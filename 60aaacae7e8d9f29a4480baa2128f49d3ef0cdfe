@@ -1,0 +1,86 @@
+"""Renders every action of `dachs.blend` in eight directions to data passes for the pixel step.
+
+    flatpak run org.blender.Blender -b art-src/characters/v8_2/blender/dachs.blend \\
+        -P art-src/characters/v8_2/blender/render_badger_passes.py -- <output dir>
+
+Per frame three 8-bit PNGs are written (alpha = silhouette, no anti-aliasing):
+  nrm_####.png  camera-space normal (x right, y up, z towards the viewer), encoded 0…1
+  ids_####.png  R = colour region, G = part group, B = fur grizzle noise
+  dep_####.png  view depth, 100…300 units → 0…1
+`blend_to_sprites.py` turns them into palette sprites with the shared pixel rules.
+Actions are read from the .blend, so edits made in Blender end up in the sprites.
+"""
+import math
+import os
+import sys
+
+import bpy
+
+DIRECTIONS = ('e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne')
+out_dir = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/badger-passes'
+only = sys.argv[sys.argv.index('--') + 2:] if '--' in sys.argv else []
+
+scene = bpy.context.scene
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.samples = 1
+scene.cycles.use_denoising = False
+scene.cycles.filter_width = 0.01  # one sample at the pixel centre: no anti-aliasing
+scene.render.film_transparent = True
+scene.render.dither_intensity = 0
+scene.render.resolution_percentage = 100
+scene.view_settings.view_transform = 'Raw'
+scene.view_settings.look = 'None'
+
+layer = scene.view_layers[0]
+for name, kind in (('nrm', 'COLOR'), ('ids', 'COLOR'), ('dep', 'VALUE')):
+    if name not in layer.aovs:
+        aov = layer.aovs.add()
+        aov.name, aov.type = name, kind
+
+scene.use_nodes = True
+tree = scene.node_tree
+tree.nodes.clear()
+layers = tree.nodes.new('CompositorNodeRLayers')
+output = tree.nodes.new('CompositorNodeOutputFile')
+output.format.file_format, output.format.color_mode, output.format.color_depth = 'PNG', 'RGBA', '8'
+output.file_slots.clear()
+for name in ('nrm', 'ids', 'dep'):
+    output.file_slots.new(f'{name}_')
+    alpha = tree.nodes.new('CompositorNodeSetAlpha')
+    alpha.mode = 'REPLACE_ALPHA'
+    tree.links.new(layers.outputs[name], alpha.inputs['Image'])
+    tree.links.new(layers.outputs['Alpha'], alpha.inputs['Alpha'])
+    tree.links.new(alpha.outputs[0], output.inputs[f'{name}_'])
+composite = tree.nodes.new('CompositorNodeComposite')
+tree.links.new(layers.outputs['Image'], composite.inputs[0])
+
+# The fox master (create_fox_blend.py) stores its rig name and clip prefix on the scene.
+rig = bpy.data.objects[scene.get('sprite_rig', 'Dachs-Rig')]
+prefix = scene.get('clip_prefix', 'badger_')
+root = bpy.data.objects['SpriteRoot']
+# Strands, whiskers and lids only serve the shaded model; one-sample passes would alias them.
+for obj in scene.objects:
+    if obj.get('beauty_only'):
+        obj.hide_render = True
+actions = [a for a in bpy.data.actions if a.name.startswith(prefix) and (not only or a.name in only)]
+count = 0
+for action in sorted(actions, key=lambda a: a.name):
+    rig.animation_data.action = action
+    frames = len(action['durations_ms'])
+    for index, direction in enumerate(DIRECTIONS):
+        # Model forward (+x) faces east at heading 0, south at π/2 (screen down).
+        root.rotation_euler = (0, 0, -index * math.pi / 4)
+        output.base_path = os.path.join(out_dir, action.name, direction)
+        for frame in range(1, frames + 1):
+            scene.frame_set(frame)
+            cams = action.get('cams')
+            if cams:
+                # Per-frame camera elevation (the owl: 30° perched, up to 54° in flight). The anchor
+                # stays at the origin, so only the camera's position and pitch change.
+                phi = math.radians(cams[frame - 1])
+                scene.camera.location = (0, -200 * math.cos(phi), 200 * math.sin(phi))
+                scene.camera.rotation_euler = (math.pi / 2 - phi, 0, 0)
+            bpy.ops.render.render(write_still=False)
+            count += 1
+print('PASSES_RENDERED', count)

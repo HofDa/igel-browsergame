@@ -1,0 +1,416 @@
+"""Refit the v3 ellipsoid hedgehog and its swept coat to the supplied painted reference."""
+import math
+import sys
+from pathlib import Path
+from random import Random
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+ART = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(ART.parent / "tools/sprites"),
+               str(ART / "characters/hedgehog_model")]
+import hedgehog_model as v3
+from blender_rig import Master, arguments, material
+from refine_hedgehog_v2 import refine, srgb as linear
+
+
+def materials():
+    specs = {
+        "Cream Fur": ("fbd59f", 0.78),
+        "Light Brown Fur": ("e2ad71", 0.82),
+        "Dark Brown Spines": ("53291e", 0.78),
+        "Highlight Spines": ("a55932", 0.68),
+        "Skin": ("c67642", 0.69),
+        "Ear Interior": ("8d4628", 0.8),
+        "Eyes": ("2d1710", 0.29),
+        "Nose": ("4e271b", 0.35),
+        "Catchlight": ("ffebc4", 0.45),
+        "Nose Gleam": ("bf8254", 0.37),
+        "Mouth": ("774025", 0.8),
+    }
+    result = {name: material(name, linear(rgb), roughness=roughness)
+              for name, (rgb, roughness) in specs.items()}
+    for name, strength in (("Cream Fur", 0.16), ("Light Brown Fur", 0.10), ("Skin", 0.07), ("Catchlight", 0.35)):
+        shader = result[name].node_tree.nodes["Principled BSDF"]
+        shader.inputs["Emission Color"].default_value = result[name].diffuse_color
+        shader.inputs["Emission Strength"].default_value = strength
+    highlight = result["Highlight Spines"]
+    nodes = highlight.node_tree.nodes
+    uv = nodes.new("ShaderNodeTexCoord")
+    uv.location = (-580, 80)
+    separate = nodes.new("ShaderNodeSeparateXYZ")
+    separate.location = (-390, 80)
+    blend = nodes.new("ShaderNodeValToRGB")
+    blend.label = "Chestnut roots to amber tips"
+    blend.location = (-190, 80)
+    ramp = blend.color_ramp
+    ramp.interpolation = "EASE"
+    ramp.elements[0].color = (*linear("542c20"), 1)
+    ramp.elements[1].color = (*linear("fbc181"), 1)
+    for t, rgb in ((0.30, "743921"), (0.61, "af5c31"), (0.85, "e69453")):
+        ramp.elements.new(t).color = (*linear(rgb), 1)
+    links = highlight.node_tree.links
+    links.new(uv.outputs["UV"], separate.inputs[0])
+    links.new(separate.outputs["Y"], blend.inputs[0])
+    links.new(blend.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
+    return result
+
+
+def mesh_object(collection, name, vertices, faces):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    collection.objects.link(obj)
+    return obj
+
+
+def surface(rings):
+    """Stitch closed, consistently ordered rings with capped ends."""
+    count = len(rings[0])
+    vertices = [v for ring in rings for v in ring]
+    faces = [tuple(reversed(range(count)))]
+    for layer in range(len(rings) - 1):
+        start = layer * count
+        for i in range(count):
+            a, b = start + i, start + (i + 1) % count
+            faces.append((a, b, b + count, a + count))
+    faces.append(tuple(range(len(vertices) - count, len(vertices))))
+    return vertices, faces
+
+
+def soft_subdivision(obj):
+    sub = obj.modifiers.new("Rounded contours", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+
+
+def oriented(normal):
+    x_axis = Vector((0, 0, 1)).cross(normal).normalized()
+    z_axis = normal.cross(x_axis)
+    return Matrix((x_axis, z_axis, normal)).transposed().to_quaternion()
+
+
+def face(master, mats):
+    # Broad brow and cheeks taper into a short muzzle in one continuous mesh.
+    sections = [
+        (0.5, 8.0, 0.15, 0.16), (1.0, 8.0, 2.65, 3.28), (2.6, 8.15, 4.05, 4.54),
+        (4.65, 8.17, 4.89, 5.09), (6.45, 8.24, 4.54, 4.88), (7.65, 8.07, 3.94, 4.23),
+        (8.55, 7.54, 3.32, 3.24), (9.55, 7.15, 2.81, 2.26), (10.30, 7.31, 1.91, 1.53),
+        (10.76, 7.25, 0.65, 0.75), (10.85, 7.30, 0.10, 0.15)
+    ]
+    rings = [[(x, w * math.cos(a), center + h * math.sin(a) - 0.47 * max(0, -math.sin(a)) ** 2)
+              for a in (i * math.tau / 32 for i in range(32))] for x, center, w, h in sections]
+    obj = mesh_object(master.meshes, "Head and muzzle", *surface(rings))
+    master.bind(obj, "Head", mats["Cream Fur"])
+    head = obj.vertex_groups["Head"]
+    snout = obj.vertex_groups.new(name="Snout")
+    for vertex in obj.data.vertices:
+        x, _, z = vertex.co
+        weight = min(1, max(0, (x - 7.0) / 2.8)) * min(1, max(0, (12 - z) / 3.2))
+        if weight:
+            head.add([vertex.index], 1 - weight, "REPLACE")
+            snout.add([vertex.index], weight, "REPLACE")
+    soft_subdivision(obj)
+    master.ellipsoid("Snout", "Nose", (10.78, 0, 7.76), (0.87, 1.34, 0.88), mats["Nose"])
+    master.ellipsoid("Snout", "Nose gleam", (11.30, -0.28, 8.31), (0.16, 0.36, 0.13),
+                     mats["Nose Gleam"])
+
+    # Sample the smoothed muzzle surface so the smile follows it in profile too.
+    bpy.context.view_layer.update()
+    hull = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    smile = []
+    for i in range(21):
+        t = (i - 10) / 10
+        y, z = t * 2.84, 5.52 + 0.98 * t * t
+        hit, point, normal, _ = hull.ray_cast(Vector((15, y, z)), Vector((-1, 0, 0)))
+        if hit:
+            smile.append(point + normal * 0.035)
+    rings = []
+    for i, center in enumerate(smile):
+        tangent = smile[min(i + 1, len(smile) - 1)] - smile[max(0, i - 1)]
+        radius = 0.085 + 0.047 * math.sin(math.pi * i / (len(smile) - 1))
+        normal = tangent.normalized()
+        u = normal.cross(Vector((0, 0, 1))).normalized()
+        v = normal.cross(u)
+        rings.append([center + radius * (u * math.cos(a) + v * math.sin(a))
+                      for a in (j * math.tau / 8 for j in range(8))])
+    master.bind(mesh_object(master.meshes, "Smile", *surface(rings)), "Snout", mats["Mouth"])
+
+
+def ear(master, mats, bone, center, side):
+    normal = Vector((0.93, side * 0.34, 0.16)).normalized()
+    u = Vector((0, 0, 1)).cross(normal).normalized()
+    v = normal.cross(u)
+    rings = []
+    for radius, depth in ((0.08, -0.82), (0.63, -0.58), (0.91, -0.21), (1, 0.24),
+                          (0.84, 0.66), (0.64, 0.59), (0.45, 0.16), (0.22, -0.08), (0.06, -0.14)):
+        row = []
+        for i in range(24):
+            a = i * math.tau / 24
+            h = math.sin(a)
+            row.append(center + 1.82 * radius * math.cos(a) * (0.88 + 0.12 * h) * u
+                       + 2.16 * radius * h * v + depth * normal)
+        rings.append(row)
+    obj = mesh_object(master.meshes, f"{bone} cup", *surface(rings))
+    master.bind(obj, bone, mats["Light Brown Fur"])
+    obj.data.materials.append(mats["Ear Interior"])
+    for poly in obj.data.polygons[1 + 5 * 24:]:
+        poly.material_index = 1
+    soft_subdivision(obj)
+
+
+def eyes(master, mats):
+    for suffix, side in (("L", 1), ("R", -1)):
+        normal = Vector((0.62, 0.76 * side, 0.23)).normalized()
+        rotation = oriented(normal)
+        center = Vector((7.87, 3.68 * side, 9.65)) - normal * 0.09
+        master.ellipsoid("Head", f"Eye rim.{suffix}", center - normal * 0.23, (1.24, 1.47, 0.47),
+                         mats["Light Brown Fur"], rotation)
+        master.ellipsoid("Head", f"Eye.{suffix}", center, (1.07, 1.26, 0.43), mats["Eyes"], rotation)
+        glint = center + normal * 0.39 + Vector((-0.13, -0.07 * side, 0.45))
+        master.ellipsoid("Head", f"Eye catchlight.{suffix}", glint, (0.27, 0.28, 0.11),
+                         mats["Catchlight"], rotation)
+
+
+def coat(master, mats, center, radii):
+    master.ellipsoid("Spine Shell", "Spine coat underlayer", center, radii, mats["Dark Brown Spines"])
+
+    sources = bpy.data.collections.new("Spine source")
+    master.meshes.children.link(sources)
+    sections = [(0.00, 0.29, 0.37, -0.10), (0.19, 0.87, 0.66, 0.00),
+                (0.46, 1.00, 0.72, 0.15), (0.70, 0.68, 0.48, 0.23),
+                (0.89, 0.34, 0.23, 0.21), (0.99, 0.09, 0.07, 0.15), (1.0, 0.025, 0.022, 0.14)]
+    slices = 12
+    rings = [[(w * math.cos(a), ridge + depth * math.sin(a), z)
+              for a in (i * math.tau / slices for i in range(slices))]
+             for z, w, depth, ridge in sections]
+    blade = mesh_object(sources, "Broad spine template", *surface(rings))
+    # Kept editable in its own collection, outside the render descendants.
+    sources.hide_render = sources.hide_viewport = True
+    blade.data.materials.append(mats["Highlight Spines"])
+    uv = blade.data.uv_layers.new(name="Root to Tip")
+    for poly in blade.data.polygons:
+        poly.use_smooth = True
+        for i in poly.loop_indices:
+            index = blade.data.loops[i].vertex_index
+            uv.data[i].uv = (index % slices / slices, blade.data.vertices[index].co.z)
+
+    # Stagger the rows from crown to rump. Keep the v3 backward sweep, and extend the
+    # lower rows toward the rear so the cream breast and eyes stay clear in front.
+    points, rotations, scales = [], [], []
+    rng = Random(7)
+    for row, (theta, count, wrap) in enumerate((
+        (0.60, 5, 0.10), (0.89, 7, 0.22), (1.19, 8, 0.45), (1.51, 9, 0.70),
+        (1.83, 10, 0.83), (2.13, 9, 0.89), (2.43, 8, 0.94), (2.70, 6, 0.96),
+        (2.91, 5, 0.96), (3.07, 3, 0.86)
+    )):
+        for col in range(count):
+            t = theta + rng.uniform(-0.047, 0.047)
+            spacing = (math.pi + 2 * wrap) / count
+            a = -wrap + (col + (0.66 if row % 2 else 0.40)) * spacing + rng.uniform(-0.075, 0.075)
+            st, ct, sa, ca = math.sin(t), math.cos(t), math.sin(a), math.cos(a)
+            unit = Vector((ct, st * ca, st * sa))
+            normal = Vector([p / r for p, r in zip(unit, radii)]).normalized()
+            tangent = Vector((-st * radii.x, ct * ca * radii.y, ct * sa * radii.z)).normalized()
+            if row >= 7:
+                down = Vector((0, 0, -1))
+                down -= normal * down.dot(normal)
+                tangent = tangent.lerp(down.normalized(), (0.62, 0.85, 1.0)[row - 7]).normalized()
+            around = normal.cross(tangent).normalized()
+            longitudinal = (tangent + normal * (0.18 if row < 7 else 0.09)
+                            + around * rng.uniform(-0.14, 0.14)).normalized()
+            width = normal.cross(longitudinal).normalized()
+            depth = longitudinal.cross(width)
+            base = center + Vector([p * r for p, r in zip(unit, radii)]) - normal * 0.42
+            length = (4.55 if row < 7 else 2.95) * rng.uniform(0.91, 1.14)
+            if row >= 7:
+                # At the rump the sweep turns downward with the surface.
+                length = min(length, (base.z - 1.25) / max(0.05, -longitudinal.z))
+            points.append(base)
+            rotations.append(Matrix((width, depth, longitudinal)).transposed().to_euler())
+            arc = st * math.hypot(sa * radii.y, ca * radii.z) * spacing
+            scales.append((max(0.86 if row >= 7 else 0.64, arc * rng.uniform(0.49, 0.61)), 1.25, length))
+
+    points_obj = mesh_object(master.meshes, "Spine distribution", points, [])
+    rig_bone = master.rig.data.bones["Spine Shell"]
+    points_obj.parent = master.rig
+    points_obj.parent_type = "BONE"
+    points_obj.parent_bone = rig_bone.name
+    points_obj.matrix_parent_inverse = (rig_bone.matrix_local @
+                                        Matrix.Translation((0, rig_bone.length, 0))).inverted()
+    for name, vectors in (("Spine rotation", rotations), ("Spine size", scales)):
+        attribute = points_obj.data.attributes.new(name, "FLOAT_VECTOR", "POINT")
+        for destination, value in zip(attribute.data, vectors):
+            destination.vector = value
+
+    tree = bpy.data.node_groups.new("Hedgehog layered spine instances", "GeometryNodeTree")
+    for direction in ("INPUT", "OUTPUT"):
+        tree.interface.new_socket(name="Geometry", in_out=direction, socket_type="NodeSocketGeometry")
+    nodes = tree.nodes
+    start = nodes.new("NodeGroupInput")
+    start.location = (-560, 230)
+    source = nodes.new("GeometryNodeObjectInfo")
+    source.location = (-560, 80)
+    source.inputs["Object"].default_value = blade
+    source.inputs["As Instance"].default_value = True
+    instance = nodes.new("GeometryNodeInstanceOnPoints")
+    instance.location = (-90, 230)
+    end = nodes.new("NodeGroupOutput")
+    end.location = (180, 230)
+    links = tree.links
+    links.new(start.outputs["Geometry"], instance.inputs["Points"])
+    links.new(source.outputs["Geometry"], instance.inputs["Instance"])
+    for socket, name, y in (("Rotation", "Spine rotation", -100), ("Scale", "Spine size", -270)):
+        attribute = nodes.new("GeometryNodeInputNamedAttribute")
+        attribute.location = (-355, y)
+        attribute.data_type = "FLOAT_VECTOR"
+        attribute.inputs["Name"].default_value = name
+        links.new(attribute.outputs["Attribute"], instance.inputs[socket])
+    links.new(instance.outputs["Instances"], end.inputs["Geometry"])
+    points_obj.modifiers.new("Layered spine instances", "NODES").node_group = tree
+
+
+def paw(master, mats, leg, foot, hip, target):
+    ankle = target.lerp(hip, 0.20)
+    master.segment(leg, f"Ankle {leg}", hip, ankle, 1.06, mats["Skin"])
+    master.ellipsoid(foot, f"Pad {leg}", target + Vector((0.23, 0, 0)), (1.49, 1.02, 0.55), mats["Skin"])
+    for i in range(3):
+        offset = (1.10 - abs(i - 1) * 0.14, (i - 1) * 0.46, -0.12)
+        master.ellipsoid(foot, f"Toe {i + 1} {leg}", target + Vector(offset), (0.59, 0.31, 0.42), mats["Skin"])
+
+
+def poses(master, legs, clip, phase):
+    t = math.tau * (phase % 1.0)
+    rests = {name: master.rig.data.bones[name].matrix_local for name in master.bones}
+    deltas = {}
+    result = {}
+
+    def apply(name, offset=(0, 0, 0), angles=(0, 0, 0), scale=(1, 1, 1)):
+        parent = master.bones[name][2]
+        relative = Matrix.LocRotScale(offset, Euler(angles).to_quaternion(), scale)
+        local = rests[name] @ relative @ rests[name].inverted()
+        deltas[name] = deltas[parent] @ local if parent else local
+        result[name] = deltas[name] @ rests[name]
+
+    apply("Root")
+    if clip == "walk":
+        apply("Body", (0, 0.07 * math.sin(t), 0.28 * math.cos(2 * t)),
+              (0.019 * math.sin(t), 0.025 * math.sin(2 * t), 0.024 * math.cos(t)))
+        apply("Head", angles=(0, -0.033 * math.cos(2 * t), 0.022 * math.sin(t)))
+    elif clip == "sniff":
+        apply("Body", angles=(0.019 * math.cos(t), 0.025 * math.sin(t), 0.037 * math.sin(t)))
+        apply("Head", (0.32, 0, -0.30), (0.024 * math.sin(t), 0.23 + 0.082 * math.cos(2 * t), 0.18 * math.sin(t)))
+    else:
+        pulse = max(0, -math.cos(t)) ** 5
+        apply("Body", (0, 0, 0.08 * math.sin(t)))
+        apply("Head", angles=(0.013 * math.sin(t), 0.035 * pulse, 0.015 * math.sin(t)))
+    for side, factor in (("L", 1), ("R", -1)):
+        motion = (0.043 if clip == "walk" else 0.022) * math.sin(t + factor * 0.8)
+        apply(f"Ear.{side}", angles=(motion * factor, 0.4 * motion, 0))
+    pulse = max(0, -math.cos(t)) ** 5
+    snout_motion = ((0.13 * math.cos(2 * t), 0.18 * math.sin(t), 0.11 * math.sin(2 * t))
+                    if clip == "sniff" else (0.11 * pulse if clip == "idle" else 0, 0, 0))
+    apply("Snout", snout_motion, (0, 0.028 * math.sin(2 * t) if clip == "sniff" else 0, 0))
+    breath = math.sin(t) if clip == "idle" else 0
+    apply("Spine Shell", angles=(0, -0.028 if clip == "sniff" else 0, 0),
+          scale=(1, 1 + 0.010 * breath, 1 + 0.013 * breath))
+
+    for leg, foot, hip, target, offset in legs:
+        foot_point = target.copy()
+        if clip == "walk":
+            p = (phase + offset) % 1.0
+            stance = 0.62
+            if p < stance:
+                foot_point.x += 1.62 * (1 - 2 * p / stance)
+            else:
+                swing = (p - stance) / (1 - stance)
+                foot_point.x += 1.62 * (-1 + 2 * swing * swing * (3 - 2 * swing))
+                foot_point.z += 1.17 * math.sin(math.pi * swing) ** 2
+        local_foot = deltas["Body"].inverted() @ foot_point
+        rest_axis = target - hip
+        pose_axis = local_foot - hip
+        turn = rest_axis.rotation_difference(pose_axis)
+        # The soft ankle follows the hip while the paw stays level on contact.
+        stretch = pose_axis.length / rest_axis.length
+        leg_pose = Matrix.LocRotScale(hip, turn @ rests[leg].to_quaternion(), (1, stretch, 1))
+        result[leg] = deltas["Body"] @ leg_pose
+        result[foot] = Matrix.Translation(foot_point - target) @ rests[foot]
+
+    return result
+
+
+def main():
+    data, output = arguments()
+    rest, _, _ = v3.build_model()
+    center = Vector(rest[0].c) + Vector((-2.8, 0, 2.65))
+    radii = Vector(rest[0].r) + Vector((-1.09, 0.19, 2.8))
+    bones = {}
+
+    def add_bone(name, pivot, parent, tip=None):
+        head = Vector(pivot)
+        tail = Vector(tip) if tip is not None else head + Vector((0, 1, 0))
+        bones[name] = (head, tail, parent)
+
+    add_bone("Root", (0, 0, 0), None)
+    add_bone("Body", (-1.5, 0, 5.4), "Root")
+    add_bone("Head", (3.9, 0, 8.3), "Body")
+    add_bone("Snout", (8.15, 0, 7), "Head")
+    add_bone("Spine Shell", center, "Body")
+    ears = [("Ear.L", Vector((4.38, 4.58, 12.27)), 1),
+            ("Ear.R", Vector((4.38, -4.58, 12.27)), -1)]
+    for name, pivot, _ in ears:
+        add_bone(name, pivot + Vector((0, 0, -1.14)), "Head")
+
+    legs = []
+    for i, (leg, offset) in enumerate((("Front Leg.L", 0.0), ("Front Leg.R", 0.50),
+                                       ("Rear Leg.L", 0.63), ("Rear Leg.R", 0.13))):
+        prior_paw = rest[13 + 2 * i].c
+        hip = Vector((prior_paw[0] - 0.55, prior_paw[1] * 1.14, 3.95))
+        target = Vector((hip.x + (0.32 if i < 2 else -0.24), hip.y, 0.55))
+        foot = f"Paw {leg}"
+        add_bone(leg, hip, "Body", target)
+        add_bone(foot, target, leg)
+        legs.append((leg, foot, hip, target, offset))
+
+    master = Master(data, bones)
+    master.rig.data.display_type = "STICK"
+    for _, foot, _, _, _ in legs:
+        master.rig.data.bones[foot].inherit_scale = "NONE"
+    mats = materials()
+    belly = rest[1]
+    master.ellipsoid("Body", "Cream belly", Vector(belly.c) + Vector((-1.63, 0, 1.08)),
+                     Vector(belly.r) + Vector((1.05, 0.60, 1.68)), mats["Light Brown Fur"])
+    for side in (-1, 1):
+        for i in range(4):
+            x = 3.7 - i * 2.05
+            rotation = Euler((-0.30 * side, -0.48, 0.12 * side)).to_quaternion()
+            master.ellipsoid("Body", f"Belly fringe {i + 1}.{side:+}",
+                             (x, side * (4.55 + 0.12 * i), 3.45 + 0.10 * i),
+                             (1.65, 0.99, 1.21), mats["Light Brown Fur"], rotation)
+    coat(master, mats, center, radii)
+    for name, pivot, side in ears:
+        ear(master, mats, name, pivot, side)
+        for i in range(3):
+            rotation = Euler((0.12 * side, -0.63, -0.19 * side)).to_quaternion()
+            master.ellipsoid("Head", f"Cheek tuft {i + 1}.{name[-1]}",
+                             (3.67 - i * 0.56, side * (4.05 + i * 0.11), 7.35 - i * 0.93),
+                             (1.60, 0.91, 0.78), mats["Cream Fur"], rotation)
+    face(master, mats)
+    eyes(master, mats)
+    for leg, foot, hip, target, _ in legs:
+        paw(master, mats, leg, foot, hip, target)
+    for clip, spec in data["animations"].items():
+        master.action(spec["action"], len(spec["durations_ms"]), lambda phase: poses(master, legs, clip, phase))
+    bpy.context.scene.render.fps = 12
+    # Open the file on the master rig, with the idle Action selected.
+    bpy.ops.object.select_all(action="DESELECT")
+    master.rig.select_set(True)
+    bpy.context.view_layer.objects.active = master.rig
+    refine(bpy.context.scene)
+    master.save(output)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190">
+  <title>Garden snail character concept</title>
+  <rect width="320" height="190" fill="#e9e4d1"/>
+  <path d="M33 149h254" stroke="#bcb39d" stroke-width="2"/>
+  <path d="M43 143q28-22 61-22l53 2q35 1 58-33 11-15 36-7 30 11 17 40-14 24-58 25H66q-22 0-23-5Z" fill="#788050" stroke="#4e5536" stroke-width="3"/>
+  <path d="M51 143q33-6 76-3l77 1q38-1 60-17-14 24-54 24H66q-14 0-15-5Z" fill="#beb17a"/>
+  <path d="M218 92q-1-27-12-42m39 39q8-18 12-48" fill="none" stroke="#788050" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="205" cy="48" r="8" fill="#29251e"/>
+  <circle cx="258" cy="40" r="9" fill="#29251e"/>
+  <circle cx="207" cy="46" r="2" fill="#f5e6bf"/>
+  <circle cx="260" cy="38" r="2" fill="#f5e6bf"/>
+  <path d="M253 111q7 4 13-3" fill="none" stroke="#4e5536" stroke-width="2" stroke-linecap="round"/>
+  <path d="M89 131C64 117 69 73 91 49c27-29 74-25 100 0 25 24 31 64 4 82-19 14-79 14-106 0Z" fill="#c78448" stroke="#673927" stroke-width="4"/>
+  <path d="M112 132c46 11 83-9 85-38 2-31-38-51-68-33-24 14-24 44 0 53 22 8 42-7 38-24-4-13-23-18-33-7-7 9 1 19 10 16" fill="none" stroke="#81462e" stroke-width="6" stroke-linecap="round"/>
+  <path d="M90 77c14-29 49-43 81-29" fill="none" stroke="#f0bd70" stroke-width="6" stroke-linecap="round"/>
+  <path d="M193 123q-20 17-49 16" fill="none" stroke="#efd191" stroke-width="5" stroke-linecap="round"/>
+</svg>

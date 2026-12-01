@@ -1,0 +1,297 @@
+"""Author or revise the editable Carabidae master and its tripod gait."""
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/sprites"))
+from blender_rig import Master, arguments, material, segment_matrix, write_action
+from contract import pixels_per_unit
+
+
+# The pose is in place. The reference scene supplies the matching forward displacement.
+# Stance fraction, maximum lift, antenna sweep and reach relative to each hip.
+GAITS = {
+    "walk": (0.625, 0.16, 0.037, ((0.40, 0.89), (0.03, 1.14), (-0.50, 0.99))),
+    "run": (0.5, 0.24, 0.058, ((0.29, 0.86), (0.015, 1.10), (-0.43, 0.98))),
+}
+# Start Walk at the end of the shared stance for a quieter raster loop seam.
+ENTRY_PHASE = {"walk": 0.125, "run": 0.0}
+
+
+def foot_motion(cycle, stride, stance, height):
+    if cycle <= stance:
+        return stride * (stance / 2 - cycle), 0.0
+
+    swing = (cycle - stance) / (1 - stance)
+    progress = swing * swing * (3 - 2 * swing)
+    # Cubic Hermite: match the backward stance velocity at lift-off and touchdown.
+    tangent = swing * (1 - swing) * (1 - 2 * swing)
+    travel = stride * (stance * (progress - 0.5) - (1 - stance) * tangent)
+    return travel, height * math.sin(math.pi * swing) ** 2
+
+
+def solve_knee(hip, rest_knee, rest_foot, foot):
+    upper, lower = (rest_knee - hip).length, (rest_foot - rest_knee).length
+    axis = foot - hip
+    reach = axis.length
+    if not abs(upper - lower) < reach < upper + lower:
+        raise ValueError(f"Foot target outside fixed joint reach: {reach:.4f} (max {upper + lower:.4f})")
+    axis.normalize()
+    bend = rest_knee - hip
+    bend = (bend - axis * bend.dot(axis)).normalized()
+    along = (upper ** 2 - lower ** 2 + reach ** 2) / (2 * reach)
+    return hip + axis * along + bend * math.sqrt(upper ** 2 - along ** 2)
+
+
+def legs(phase, gait, stride):
+    for side, label in ((1, "L"), (-1, "R")):
+        for i, (x, reach, spread) in enumerate(((0.63, 0.57, 0.99), (0.27, 0.03, 1.17),
+                                               (-0.12, -0.71, 1.09))):
+            hip = Vector((x, side * 0.26, 0.38))
+            rest_knee = Vector((x + reach * 0.53, side * spread * 0.62, 0.48))
+            rest_foot = Vector((x + reach, side * spread, 0.045))
+            knee, foot = rest_knee, rest_foot
+            if gait:
+                stance, height, _, targets = GAITS[gait]
+                cycle = (phase + 0.5 * ((i + (side < 0)) % 2)) % 1
+                travel, lift = foot_motion(cycle, stride, stance, height)
+                forward, outward = targets[i]
+                foot = Vector((x + forward + travel, side * outward, 0.045 + lift))
+                knee = solve_knee(hip, rest_knee, rest_foot, foot)
+            toe = foot + Vector((0.17, side * 0.047, -0.01))
+            for part, a, b, radius in (("femur", hip, knee, 0.111), ("tibia", knee, foot, 0.090),
+                                       ("tarsus", foot, toe, 0.061)):
+                yield f"leg.{i + 1}.{label}.{part}", a, b, radius
+
+
+def antennae(phase, gait):
+    for side, label in ((1, "L"), (-1, "R")):
+        amplitude = GAITS[gait][2] if gait else 0.106
+        wave = amplitude * math.sin(math.tau * phase + side * 0.72)
+        base = (1.10, side * 0.19, 0.46)
+        joint = (1.55, side * (0.34 + wave * 0.30), 0.57)
+        tip = (1.94 - 0.16 * wave, side * (0.78 + wave), 0.40 + wave * 0.14)
+        yield f"antenna.{label}.base", base, joint, 0.071
+        yield f"antenna.{label}.tip", joint, tip, 0.064
+
+
+def appendages(phase, gait=None, stride=0.0):
+    yield from legs(phase, gait, stride)
+    yield from antennae(phase, gait)
+
+
+def author_actions(data, rig, *, preserve_idle=False):
+    rest = {}
+    for name, _, _, _ in appendages(0):
+        bone = rig.data.bones[name]
+        start = bone.head_local
+        end = bone.tail_local
+        length = (end - start).length
+        rest[name] = length, segment_matrix(start, end, length).inverted() @ bone.matrix_local
+
+    def pose(phase, gait, stride):
+        if gait:
+            phase = (phase + ENTRY_PHASE[gait]) % 1
+        return {
+            name: segment_matrix(a, b, rest[name][0]) @ rest[name][1]
+            for name, a, b, _ in appendages(phase, gait, stride)
+        }
+
+    for clip, spec in data["animations"].items():
+        if clip == "idle" and preserve_idle:
+            continue
+        action_name = spec["action"]
+        if previous := bpy.data.actions.get(action_name):
+            bpy.data.actions.remove(previous)
+        gait = clip if clip in GAITS else None
+        stride = spec.get("stride_px", 0) / (pixels_per_unit(data) * data["ingame_display_scale"])
+        action = write_action(rig, action_name, len(spec["durations_ms"]),
+                              lambda phase: pose(phase, gait, stride), samples_per_frame=8 if gait else 1)
+        if gait:
+            # Auto handles can ease a planted foot near a contact boundary.
+            for curve in action.fcurves:
+                if curve.data_path.endswith('.tarsus"].location'):
+                    for key in curve.keyframe_points:
+                        key.interpolation = "LINEAR"
+
+
+def replace_mesh(master, name, bone, vertices, faces, regions, materials):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = master.meshes.objects.get(name)
+    if obj is None:
+        obj = bpy.data.objects.new(name, mesh)
+        master.meshes.objects.link(obj)
+    else:
+        previous = obj.data
+        obj.data = mesh
+        if previous.users == 0:
+            bpy.data.meshes.remove(previous)
+        mesh.name = name
+        obj.vertex_groups.clear()
+        if skin := obj.modifiers.get("Skin"):
+            obj.modifiers.remove(skin)
+    master.bind(obj, bone, materials[0])
+    for shade in materials[1:]:
+        mesh.materials.append(shade)
+    if regions is not None:
+        for face, region in zip(mesh.polygons, regions):
+            face.material_index = region
+
+
+def elytron(master, side, label, shell, groove, rim):
+    vertices, faces, regions = [], [], []
+    length_steps, width_steps = 32, 48
+    angles = [i * math.pi / 2 / width_steps for i in range(width_steps + 1)]
+    angles.extend((math.pi / 2 + 0.065, math.pi / 2 + 0.18, math.pi * 0.62))
+    columns = len(angles)
+    # One crown per wing case, with a raised shoulder and a suture down the middle.
+    for i in range(1, length_steps):
+        t = math.pi * i / length_steps
+        taper = math.sin(t)
+        x = -0.54 + 0.84 * math.cos(t)
+        width = 0.52 * taper ** 0.72 * (1 + 0.11 * math.cos(t))
+        base = 0.44 + 0.065 * taper + 0.027 * math.cos(t)
+        for angle in angles:
+            ridge = (0.5 + 0.5 * math.cos(12 * angle + 0.4)) ** 8
+            y = 0.02 * taper + width * math.sin(angle)
+            z = base + (0.37 * math.cos(angle) - 0.029 * ridge) * taper ** 0.64
+            vertices.append((x, side * y, z))
+
+    def face(indices, region):
+        faces.append(tuple(reversed(indices)) if side > 0 else indices)
+        regions.append(region)
+
+    for i in range(length_steps - 2):
+        for j, (a, b) in enumerate(zip(angles, angles[1:])):
+            n = i * columns + j
+            midpoint = (a + b) / 2
+            valley = math.cos(12 * midpoint + 0.4) > 0.93
+            region = 2 if width_steps - 1 <= j <= width_steps else int(valley)
+            face((n, n + columns, n + columns + 1, n + 1), region)
+    for end, x, z in ((0, 0.30, 0.467), (length_steps - 2, -1.38, 0.413)):
+        tip = len(vertices)
+        vertices.append((x, 0, z))
+        for j in range(columns - 1):
+            n = end * columns + j
+            face((tip, n, n + 1) if end == 0 else (n, tip, n + 1), 0)
+
+    replace_mesh(master, f"Elytron.{label}", "root", vertices, faces, regions, (shell, groove, rim))
+
+
+def pronotum(master, shield, rim):
+    vertices, faces, regions = [], [], []
+    slices = 48
+    rings = ((0.10, 0.81), (0.45, 0.79), (0.72, 0.72), (0.93, 0.63),
+             (1.0, 0.55), (0.99, 0.52), (0.88, 0.43))
+    for radius, z in rings:
+        for i in range(slices):
+            angle = math.tau * i / slices
+            u, v = math.cos(angle), math.sin(angle)
+            x = 0.43 + 0.43 * radius * u
+            y = radius * 0.452 * v * (1 + 0.10 * u - 0.12 * max(0, -u))
+            vertices.append((x, y, z - 0.05 * radius * u + 0.025 * radius * v * v))
+    faces.append(tuple(range(slices)))
+    regions.append(0)
+    for row in range(len(rings) - 1):
+        for i in range(slices):
+            a, b = row * slices + i, row * slices + (i + 1) % slices
+            faces.append((a, a + slices, b + slices, b))
+            regions.append(int(row == 4))
+    replace_mesh(master, "Pronotum shield", "root", vertices, faces, regions, (shield, rim))
+
+
+def tapered_segment(master, name, a, b, radius, profile, chitin):
+    start, end = Vector(a), Vector(b)
+    axis = (end - start).normalized()
+    u = axis.cross(Vector((0, 0, 1))).normalized()
+    v = axis.cross(u)
+    slices = 12
+    vertices, faces = [], []
+    for fraction, width in profile:
+        center = start.lerp(end, fraction)
+        for i in range(slices):
+            angle = math.tau * i / slices
+            vertices.append(center + radius * width * (math.cos(angle) * u + math.sin(angle) * v))
+    faces.append(tuple(reversed(range(slices))))
+    for row in range(len(profile) - 1):
+        for i in range(slices):
+            a, b = row * slices + i, row * slices + (i + 1) % slices
+            faces.append((a, b, b + slices, a + slices))
+    faces.append(tuple(range(len(vertices) - slices, len(vertices))))
+    replace_mesh(master, name, name, vertices, faces, None, (chitin,))
+
+
+def chitin_material(name, rgb, roughness, metallic=0):
+    existing = bpy.data.materials.get(name)
+    if existing is None:
+        existing = material(name, rgb, roughness, metallic)
+    existing.diffuse_color = (*rgb, 1)
+    shader = existing.node_tree.nodes["Principled BSDF"]
+    for socket, value in (("Base Color", existing.diffuse_color), ("Roughness", roughness),
+                          ("Metallic", metallic), ("Specular IOR Level", 0.28)):
+        shader.inputs[socket].default_value = value
+    return existing
+
+
+def main():
+    data, output = arguments()
+    rest = list(appendages(0))
+    bones = {"root": ((0, 0, 0), (0, 1, 0), None)}
+    for name, a, b, _ in rest:
+        # The same shortest-arc convention in rest and animated matrices keeps twist stable.
+        bones[name] = (a, b, "root")
+    reuse = bool(bpy.data.filepath)
+    master = Master(data, bones, reuse=reuse)
+    master.rig.data.display_type = "STICK"
+    shell = chitin_material("Elytra · midnight blue chitin", (0.032, 0.065, 0.128), 0.62, 0.055)
+    groove = chitin_material("Elytral striae · blue-black", (0.017, 0.034, 0.064), 0.72)
+    rim = chitin_material("Marginal bead · bronze", (0.154, 0.077, 0.032), 0.68)
+    thorax = chitin_material("Pronotum · charcoal chitin", (0.049, 0.053, 0.063), 0.69)
+    head = chitin_material("Head · charcoal chitin", (0.019, 0.022, 0.028), 0.72)
+    limb = chitin_material("Legs and antennae · brown chitin", (0.153, 0.078, 0.038), 0.67)
+    eye = chitin_material("Small lateral compound eyes", (0.011, 0.011, 0.012), 0.60)
+    if not reuse:
+        master.ellipsoid("root", "Abdomen", (-0.52, 0, 0.39), (0.84, 0.47, 0.32), groove)
+        master.ellipsoid("root", "Thorax underside", (0.34, 0, 0.36), (0.53, 0.35, 0.25), head)
+        master.ellipsoid("root", "Head", (0.92, 0, 0.43), (0.34, 0.31, 0.22), head)
+    pronotum(master, thorax, rim)
+    for side, label in ((1, "L"), (-1, "R")):
+        elytron(master, side, label, shell, groove, rim)
+        if not reuse:
+            master.ellipsoid("root", f"Eye.{label}", (0.95, side * 0.284, 0.50), (0.105, 0.074, 0.084), eye)
+            bend = (1.25, side * 0.17, 0.29)
+            master.segment("root", f"Mandible.{label}.base", (1.13, side * 0.122, 0.35), bend, 0.074, limb)
+            master.segment("root", f"Mandible.{label}.tip", bend, (1.40, side * 0.079, 0.28), 0.046, rim)
+
+    for obj in list(master.meshes.objects):
+        if obj.name.endswith(".joint") or ".article." in obj.name:
+            mesh = obj.data
+            bpy.data.objects.remove(obj, do_unlink=True)
+            if mesh.users == 0:
+                bpy.data.meshes.remove(mesh)
+    profiles = {
+        "femur": ((-0.11, 0.28), (0.06, 0.78), (0.35, 1), (0.67, 0.95),
+                  (0.89, 0.71), (1.03, 0.51), (1.11, 0.19)),
+        "tibia": ((-0.13, 0.24), (-0.03, 0.67), (0.17, 0.93), (0.49, 1),
+                  (0.84, 0.65), (1.02, 0.46), (1.09, 0.22)),
+        "tarsus": ((-0.22, 0.19), (-0.05, 0.7), (0.22, 0.82), (0.65, 0.69),
+                   (1.01, 0.43), (1.13, 0.16)),
+        "base": ((-0.12, 0.22), (0.08, 0.9), (0.37, 0.98), (0.68, 0.83),
+                 (1.03, 0.76), (1.13, 0.27)),
+        "tip": ((-0.15, 0.22), (-0.01, 0.90), (0.30, 0.88), (0.68, 0.71),
+                (0.92, 0.53), (1.05, 0.25)),
+    }
+    for name, a, b, radius in rest:
+        tapered_segment(master, name, a, b, radius, profiles[name.split(".")[-1]], limb)
+
+    author_actions(data, master.rig)
+    master.save(output)
+
+
+if __name__ == "__main__":
+    main()

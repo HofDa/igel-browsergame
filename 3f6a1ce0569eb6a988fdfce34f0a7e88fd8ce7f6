@@ -1,0 +1,600 @@
+"""Erstellt die separat versionierten v7.1-Nahrungssuche-Animationen des Igels.
+
+Ausgangsmaterial (wird ausschließlich gelesen, v4 und v5 bleiben 100 % unverändert):
+    art-src/characters/v4/hedgehog_juvenile_v4_idle_s-sw-w-nw-n-ne-e-se.png (Frame 0 = Neutralposen)
+    art-src/palette/igel_garden.gpl (20 Igel-Farben, 100 % unverändert)
+    art-src/characters/v5/build_hedgehog_v5.py (Pixel-Helper)
+
+Neue Suchanimationen (alle 8 Richtungen: s, sw, w, nw, n, ne, e, se):
+    forage_scratch  (4 Frames, 440 ms) – kompaktes oberflächliches Scharren der Vorderpfoten (Regenwurm)
+    forage_pull     (3 Frames, 320 ms) – fest gestütztes Greifen, Zurückziehen und Ablegen (Regenwurm)
+    forage_rummage  (4 Frames, 450 ms) – schnauzenbetontes Seitwärts-Wühlen im Laub, Pfoten fest (Larve)
+    forage_probe    (3 Frames, 420 ms) – vorsichtiges Abtasten & Lauschen am Totholzrand (Assel)
+
+Hinweis: `forage_sniff` (Sniff F0..1) und `forage_reveal` (Idle-Twitch F1 + Idle F0) werden
+zur Laufzeit aus v5 wiederverwendet, um unnötige Frameduplizierung zu vermeiden.
+
+Export (separat versioniert):
+    assets/art/characters/hedgehog_juvenile_forage_v7_1.png / .json  (112 Frames, 32 Tags)
+    art-src/characters/v7_1/hedgehog_v7_1_{forage_scratch,forage_pull,forage_rummage,forage_probe}_8dir.png
+    art-src/characters/v7_1/review_v7_1_forage.png
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+V5_DIR = os.path.abspath(os.path.join(ROOT, 'art-src/characters/v5'))
+if V5_DIR not in sys.path:
+    sys.path.insert(0, V5_DIR)
+
+import build_hedgehog_v5 as v5  # noqa: E402
+
+FRAME = v5.FRAME
+ANCHOR = v5.ANCHOR
+GROUND_Y = v5.GROUND_Y
+BASE_DIRS = v5.BASE_DIRS
+DIRS = v5.DIRS
+MIRROR_SRC = v5.MIRROR_SRC
+
+ANIM_SPECS = [
+    {
+        'name': 'forage_scratch',
+        'durations': [110, 110, 110, 110],
+        'loop': False,
+    },
+    {
+        'name': 'forage_pull',
+        'durations': [100, 120, 100],
+        'loop': False,
+    },
+    {
+        'name': 'forage_rummage',
+        'durations': [110, 115, 115, 110],
+        'loop': False,
+    },
+    {
+        'name': 'forage_probe',
+        'durations': [140, 150, 130],
+        'loop': False,
+    },
+]
+
+
+def dip_ear_clean(fr: np.ndarray, box: tuple[int, int, int, int], dy: int, hog: dict, dx: int = 0) -> np.ndarray:
+    """Neigt das Ohr sauber um (dx, dy) ab und verhindert Lücken zum anliegenden Stachelkleid."""
+    x0, y0, x1, y1 = box
+    out = fr.copy()
+    patch = fr[y0:y1 + 1, x0:x1 + 1].copy()
+    for y in range(y0, min(y1 + 1, y0 + dy)):
+        for x in range(x0, x1 + 1):
+            if patch[y - y0, x - x0, 3] == 0:
+                continue
+            above_empty = y == 0 or fr[y - 1, x, 3] == 0
+            left_spine = x > 0 and fr[y, x - 1, 3] > 0 and x - 1 < x0
+            right_spine = x + 1 < FRAME and fr[y, x + 1, 3] > 0 and x + 1 > x1
+            if above_empty and not (left_spine and right_spine):
+                out[y, x] = hog['hog_coat_1'] if (left_spine or right_spine) else 0
+            else:
+                out[y, x] = hog['hog_coat_1']
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px = patch[y - y0, x - x0]
+            if px[3] == 0:
+                continue
+            nx, ny = x + dx, y + dy
+            if 1 <= nx < FRAME - 1 and 1 <= ny < FRAME - 1:
+                out[ny, nx] = px
+    return out
+
+
+def safe_shift_box(
+    fr: np.ndarray,
+    box: tuple[int, int, int, int],
+    dx: int,
+    dy: int,
+    fill_from_dir: str = 'above',
+    outline_color: np.ndarray | None = None,
+) -> np.ndarray:
+    x0, y0, x1, y1 = box
+    return v5.shift_patch_masked(
+        fr, x0, y0, x1, y1, dx, dy, fill_from_dir=fill_from_dir, outline_color=outline_color
+    )
+
+
+def clear_front_paw_s(fr: np.ndarray, side: str, lift_px: int, dx: int, hog: dict, base_s: np.ndarray) -> np.ndarray:
+    """Bewegt in Frontalansicht `s` gezielt nur linke oder rechte Vorderpfote ohne Rumpf-Verschiebung."""
+    out = fr.copy()
+    x0, x1 = (13, 21) if side == 'left' else (26, 34)
+    paw = base_s[36:41, x0:x1 + 1].copy()
+    out[37:41, x0:x1 + 1] = 0
+    for ry in range(5):
+        for rx in range(x1 - x0 + 1):
+            px = paw[ry, rx]
+            if px[3] == 0:
+                continue
+            nx = x0 + rx + dx
+            ny = 36 + ry - lift_px
+            if 1 <= nx < FRAME - 1 and 34 <= ny <= GROUND_Y:
+                out[ny, nx] = px
+    if lift_px >= 1:
+        # Saubere Bauch-/Schattenkante unter angehobener Pfote
+        belly_x0 = x0 + 2
+        belly_x1 = x1 - 2
+        out[39 - lift_px, belly_x0:belly_x1 + 1] = hog['hog_coat_0']
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 1. FORAGE_SCRATCH (4 Frames) – kompaktes Vorderpfoten-Scharren (Regenwurm)
+# ---------------------------------------------------------------------------
+def build_forage_scratch(neutrals: dict, hog: dict) -> dict:
+    scratch: dict[str, list[np.ndarray]] = {}
+    O = hog['hog_coat_0']
+
+    # ---- W (Westprofil): Hinterpfoten fest auf y=40, Vorderpfoten scharren abwechselnd
+    w0 = neutrals['w']
+    w_base = v5.clean_belly_base(w0, 'w', hog)
+    # Kopf leicht zum Boden geneigt, damit der Blick auf den scharrenden Pfoten liegt
+    w_head = safe_shift_box(w_base, (1, 20, 14, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    w_head = safe_shift_box(w_head, (1, 25, 4, 29), 0, 1, fill_from_dir='above', outline_color=O)
+    w_head[25, 1:3] = 0
+    w_head[25, 3] = O
+
+    w_paws = [
+        # (FN_x, FN_y, FN_lift, FF_x, FF_y, FF_lift, dip_ear)
+        (15, 40, False, 20, 38, True, False),   # F0: nahe Vorderpfote streckt flach nach vorn
+        (18, 40, False, 17, 39, True, True),    # F1: nahe Pfote zieht Erde nach hinten, ferne setzt an
+        (20, 38, True,  15, 40, False, False),  # F2: ferne Vorderpfote streckt flach nach vorn
+        (17, 39, False, 19, 40, False, True),   # F3: ferne Pfote harkt zurück, nahe setzt auf
+    ]
+    scratch['w'] = []
+    for fnx, fny, fnl, ffx, ffy, ffl, ear_dip in w_paws:
+        fr = w_head.copy()
+        if ear_dip:
+            fr = dip_ear_clean(fr, (16, 13, 22, 18), dy=1, hog=hog)
+        v5.stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        v5.stamp_paw(fr, 34, 40, 'far', hog, 'left', False)
+        v5.stamp_paw(fr, fnx, fny, 'near', hog, 'left', fnl)
+        v5.stamp_paw(fr, 32, 39, 'near', hog, 'left', False)
+        scratch['w'].append(fr)
+
+    # ---- SW (3/4 vorn-links): Hinterpfote fest, Vorderpfoten scharren kompakt nach hinten
+    sw0 = neutrals['sw']
+    sw_base = v5.clean_belly_base(sw0, 'sw', hog)
+    sw_head = safe_shift_box(sw_base, (4, 21, 17, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    sw_paws = [
+        # (ffx, ffy, ffl, nfx, nfy, nfl, ear_perk)
+        (12, 40, False, 23, 39, True, False),
+        (15, 40, False, 21, 38, True, True),
+        (15, 38, True,  21, 40, False, False),
+        (13, 39, False, 24, 40, False, True),
+    ]
+    scratch['sw'] = []
+    for ffx, ffy, ffl, nfx, nfy, nfl, perk in sw_paws:
+        fr = sw_head.copy()
+        if perk:
+            fr = v5.perk_ear_up(fr, (23, 14, 29, 18), sw0)
+        v5.stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        v5.stamp_paw(fr, 33, 39, 'near', hog, 'left', False)
+        v5.stamp_paw(fr, nfx, nfy, 'near', hog, 'left', nfl)
+        scratch['sw'].append(fr)
+
+    # ---- NW (3/4 hinten-links): Hinterpfoten auf y=40 fest, linke Vorderpfote scharrt kompakt am Bauchrand
+    nw0 = neutrals['nw']
+    nw_base = v5.clean_belly_base(nw0, 'nw', hog)
+    nw_head = safe_shift_box(nw_base, (3, 20, 12, 30), 0, 1, fill_from_dir='above', outline_color=O)
+    nw_front = [
+        (13, 39, False, 34, 39),
+        (15, 40, False, 34, 39),
+        (14, 38, True,  34, 39),
+        (12, 39, False, 34, 39),
+    ]
+    scratch['nw'] = []
+    for idx, (ffx, ffy, ffl, bfx, bfy) in enumerate(nw_front):
+        fr = nw_head.copy()
+        if idx % 2 == 1:
+            fr = dip_ear_clean(fr, (6, 12, 12, 17), dy=1, hog=hog)
+        v5.stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        v5.stamp_paw(fr, bfx, bfy, 'far', hog, 'left', False)
+        v5.stamp_paw(fr, 24, 40, 'near', hog, 'left', False)
+        scratch['nw'].append(fr)
+
+    # ---- S (Frontansicht): Schnauze gesenkt, linke/rechte Vorderpfote scharrt abwechselnd
+    s0 = neutrals['s']
+    s_bow = safe_shift_box(s0, (15, 20, 31, 31), 0, 1, fill_from_dir='above', outline_color=s0[19, 23])
+    s_f0 = clear_front_paw_s(s_bow, 'right', lift_px=1, dx=0, hog=hog, base_s=s0)
+    s_f0 = clear_front_paw_s(s_f0, 'left', lift_px=0, dx=-1, hog=hog, base_s=s0)
+    s_f1 = clear_front_paw_s(s_bow, 'right', lift_px=0, dx=0, hog=hog, base_s=s0)
+    s_f1 = clear_front_paw_s(s_f1, 'left', lift_px=1, dx=1, hog=hog, base_s=s0)
+    s_f2 = clear_front_paw_s(s_bow, 'left', lift_px=1, dx=0, hog=hog, base_s=s0)
+    s_f2 = clear_front_paw_s(s_f2, 'right', lift_px=0, dx=1, hog=hog, base_s=s0)
+    s_f3 = clear_front_paw_s(s_bow, 'left', lift_px=0, dx=0, hog=hog, base_s=s0)
+    s_f3 = clear_front_paw_s(s_f3, 'right', lift_px=1, dx=-1, hog=hog, base_s=s0)
+    scratch['s'] = [s_f0, s_f1, s_f2, s_f3]
+
+    # ---- N (Rückansicht): Hinterfüße 100 % fest auf y=40, abwechselndes vorderes Schulter-Scharren
+    n0 = neutrals['n']
+    def n_shoulder(mode: str) -> np.ndarray:
+        fr = v5.bow_crown_rim(n0, 18, 29, max_top_y=7)
+        if mode == 'l_fwd':
+            fr = v5.dip_ear_down(fr, (9, 6, 15, 11), dy=2, dx=-1)
+            fr = v5.dip_ear_down(fr, (33, 6, 39, 11), dy=1, dx=0)
+        elif mode == 'l_back':
+            fr = v5.dip_ear_down(fr, (9, 6, 15, 11), dy=1, dx=0)
+            fr = v5.dip_ear_down(fr, (33, 6, 39, 11), dy=1, dx=-1)
+        elif mode == 'r_fwd':
+            fr = v5.dip_ear_down(fr, (9, 6, 15, 11), dy=1, dx=0)
+            fr = v5.dip_ear_down(fr, (33, 6, 39, 11), dy=2, dx=1)
+        else:
+            fr = v5.dip_ear_down(fr, (9, 6, 15, 11), dy=1, dx=1)
+            fr = v5.dip_ear_down(fr, (33, 6, 39, 11), dy=1, dx=0)
+        fr[15:, :] = n0[15:, :]
+        return fr
+
+    scratch['n'] = [
+        n_shoulder('l_fwd'),
+        n_shoulder('l_back'),
+        n_shoulder('r_fwd'),
+        n_shoulder('r_back'),
+    ]
+    return scratch
+
+
+# ---------------------------------------------------------------------------
+# 2. FORAGE_PULL (3 Frames) – Zupacken, gestütztes Herausziehen & Ablegen
+# ---------------------------------------------------------------------------
+def build_forage_pull(neutrals: dict, hog: dict) -> dict:
+    pull: dict[str, list[np.ndarray]] = {}
+    O = hog['hog_coat_0']
+
+    # ---- W: alle 4 Pfoten bleiben fest auf Neutral (y=40), Kopf packt unten & zieht zurück
+    w0 = neutrals['w']
+    w_grip = safe_shift_box(w0, (1, 20, 14, 32), 0, 2, fill_from_dir='above', outline_color=O)
+    w_grip = dip_ear_clean(w_grip, (16, 13, 22, 18), dy=1, hog=hog)
+    w_tug = safe_shift_box(w0, (1, 19, 15, 31), 2, 0, fill_from_dir='above', outline_color=O)
+    w_tug[20:32, 1:4] = 0
+    w_tug = v5.lift_crown_rim(w_tug, 18, 32, max_top_y=8, rim_depth=2)
+    w_release = safe_shift_box(w0, (1, 20, 14, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    w_release = v5.perk_ear_up(w_release, (16, 13, 22, 18), w0)
+    pull['w'] = [w_grip, w_tug, w_release]
+
+    # ---- SW
+    sw0 = neutrals['sw']
+    sw_grip = safe_shift_box(sw0, (4, 21, 17, 32), 0, 2, fill_from_dir='above', outline_color=O)
+    sw_grip = dip_ear_clean(sw_grip, (23, 14, 29, 18), dy=1, hog=hog)
+    sw_tug = safe_shift_box(sw0, (4, 20, 18, 31), 2, -1, fill_from_dir='above', outline_color=O)
+    sw_tug[21:32, 4:6] = 0
+    sw_tug = v5.lift_crown_rim(sw_tug, 17, 31, max_top_y=8, rim_depth=2)
+    sw_release = safe_shift_box(sw0, (4, 21, 17, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    sw_release = v5.perk_ear_up(sw_release, (23, 14, 29, 18), sw0)
+    pull['sw'] = [sw_grip, sw_tug, sw_release]
+
+    # ---- NW
+    nw0 = neutrals['nw']
+    nw_grip = safe_shift_box(nw0, (3, 20, 12, 30), 0, 2, fill_from_dir='above', outline_color=O)
+    nw_grip = dip_ear_clean(nw_grip, (6, 12, 12, 17), dy=1, hog=hog)
+    nw_tug = safe_shift_box(nw0, (3, 19, 13, 29), 2, -1, fill_from_dir='above', outline_color=O)
+    nw_tug[20:30, 3:5] = 0
+    nw_tug = v5.lift_crown_rim(nw_tug, 17, 30, max_top_y=8, rim_depth=2)
+    nw_release = safe_shift_box(nw0, (3, 20, 12, 30), 0, 1, fill_from_dir='above', outline_color=O)
+    nw_release = v5.perk_ear_up(nw_release, (6, 12, 12, 17), nw0)
+    pull['nw'] = [nw_grip, nw_tug, nw_release]
+
+    # ---- S
+    s0 = neutrals['s']
+    s_grip = safe_shift_box(s0, (15, 20, 31, 31), 0, 2, fill_from_dir='above', outline_color=s0[19, 23])
+    s_tug = safe_shift_box(s0, (15, 20, 31, 31), 0, -1, fill_from_dir='above', outline_color=s0[19, 23])
+    s_tug = v5.lift_crown_rim(s_tug, 16, 31, max_top_y=7, rim_depth=2)
+    s_release = safe_shift_box(s0, (15, 20, 31, 31), 0, 1, fill_from_dir='above', outline_color=s0[19, 23])
+    s_release = v5.perk_ear_up(s_release, (8, 12, 13, 17), s0)
+    s_release = v5.perk_ear_up(s_release, (33, 12, 38, 17), s0)
+    pull['s'] = [s_grip, s_tug, s_release]
+
+    # ---- N
+    n0 = neutrals['n']
+    n_grip = v5.dip_ear_down(n0, (9, 6, 15, 11), dy=2, dx=0)
+    n_grip = v5.dip_ear_down(n_grip, (33, 6, 39, 11), dy=2, dx=0)
+    n_grip[12:, :] = n0[12:, :]
+
+    n_tug = v5.lift_crown_rim(n0, 16, 31, max_top_y=7, rim_depth=2)
+    n_tug = v5.perk_ear_up(n_tug, (9, 6, 15, 11), n0)
+    n_tug = v5.perk_ear_up(n_tug, (33, 6, 39, 11), n0)
+    n_tug[12:, :] = n0[12:, :]
+
+    n_release = v5.dip_ear_down(n0, (9, 6, 15, 11), dy=1, dx=0)
+    n_release = v5.dip_ear_down(n_release, (33, 6, 39, 11), dy=1, dx=0)
+    n_release[12:, :] = n0[12:, :]
+    pull['n'] = [n_grip, n_tug, n_release]
+
+    return pull
+
+
+# ---------------------------------------------------------------------------
+# 3. FORAGE_RUMMAGE (4 Frames) – Schnauze schiebt Laub seitlich (Füße ruhig!)
+# ---------------------------------------------------------------------------
+def build_forage_rummage(neutrals: dict, hog: dict) -> dict:
+    rummage: dict[str, list[np.ndarray]] = {}
+    O = hog['hog_coat_0']
+
+    # ---- W: alle 4 Füße ruhen, Schnauze taucht tief & wühlt/hebt Blätter
+    w0 = neutrals['w']
+    w_dip = safe_shift_box(w0, (1, 20, 14, 32), 0, 2, fill_from_dir='above', outline_color=O)
+    w_push_up = safe_shift_box(w0, (1, 21, 13, 31), 1, 1, fill_from_dir='above', outline_color=O)
+    w_push_up[21:32, 1:3] = 0
+    w_scoop = safe_shift_box(w_dip, (1, 25, 5, 31), 0, -1, fill_from_dir='above', outline_color=O)
+    w_scoop = v5.perk_ear_up(w_scoop, (16, 13, 22, 18), w0)
+    w_settle = safe_shift_box(w0, (1, 20, 14, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    w_settle = v5.perk_ear_up(w_settle, (16, 13, 22, 18), w0)
+    rummage['w'] = [w_dip, w_push_up, w_scoop, w_settle]
+
+    # ---- SW: spürbare Seitwärts-/Schub-Bewegung der Schnauze
+    sw0 = neutrals['sw']
+    sw_dip = safe_shift_box(sw0, (4, 21, 17, 32), 0, 2, fill_from_dir='above', outline_color=O)
+    sw_left = safe_shift_box(sw0, (5, 22, 16, 32), -2, 1, fill_from_dir='above', outline_color=O)
+    sw_right = safe_shift_box(sw0, (5, 22, 16, 32), 1, 1, fill_from_dir='above', outline_color=O)
+    sw_right = v5.perk_ear_up(sw_right, (23, 14, 29, 18), sw0)
+    sw_settle = safe_shift_box(sw0, (4, 21, 17, 32), 0, 1, fill_from_dir='above', outline_color=O)
+    rummage['sw'] = [sw_dip, sw_left, sw_right, sw_settle]
+
+    # ---- NW
+    nw0 = neutrals['nw']
+    nw_dip = safe_shift_box(nw0, (3, 20, 12, 30), 0, 2, fill_from_dir='above', outline_color=O)
+    nw_left = safe_shift_box(nw0, (4, 21, 12, 30), -1, 1, fill_from_dir='above', outline_color=O)
+    nw_right = safe_shift_box(nw0, (4, 21, 12, 30), 2, 1, fill_from_dir='above', outline_color=O)
+    nw_right = v5.perk_ear_up(nw_right, (6, 12, 12, 17), nw0)
+    nw_settle = safe_shift_box(nw0, (3, 20, 12, 30), 0, 1, fill_from_dir='above', outline_color=O)
+    rummage['nw'] = [nw_dip, nw_left, nw_right, nw_settle]
+
+    # ---- S (Front): Schnauze schwenkt sichtbar nach links und rechts im Laub!
+    s0 = neutrals['s']
+    s_head = safe_shift_box(s0, (15, 20, 31, 31), 0, 1, fill_from_dir='above', outline_color=s0[19, 23])
+    s_f0 = safe_shift_box(s_head, (20, 26, 26, 32), 0, 1, fill_from_dir='above', outline_color=hog['hog_fur_2'])
+    s_f1 = safe_shift_box(s_head, (20, 26, 26, 32), -1, 1)
+    s_f1[27:33, 26] = hog['hog_fur_2']
+    s_f1[29:32, 26] = hog['hog_fur_3']
+    s_f2 = safe_shift_box(s_head, (20, 26, 26, 32), 1, 1)
+    s_f2[27:33, 20] = hog['hog_fur_2']
+    s_f2[29:32, 20] = hog['hog_fur_3']
+    s_f3 = v5.perk_ear_up(s_head, (8, 12, 13, 17), s0)
+    s_f3 = v5.perk_ear_up(s_f3, (33, 12, 38, 17), s0)
+    rummage['s'] = [s_f0, s_f1, s_f2, s_f3]
+
+    # ---- N (Rückansicht): klarer seitlicher Wühl-Impuls links/rechts am Kopf
+    n0 = neutrals['n']
+    def n_sway(ear_dx: int, ear_dy: int, crown_side: str) -> np.ndarray:
+        fr = n0.copy()
+        if crown_side == 'left':
+            fr = v5.bow_crown_rim(fr, 16, 24, max_top_y=7)
+        elif crown_side == 'right':
+            fr = v5.bow_crown_rim(fr, 23, 31, max_top_y=7)
+        elif crown_side == 'lift':
+            fr = v5.perk_ear_up(fr, (9, 6, 15, 11), n0)
+            fr = v5.perk_ear_up(fr, (33, 6, 39, 11), n0)
+            return fr
+        else:
+            fr = v5.bow_crown_rim(fr, 18, 29, max_top_y=7)
+        fr = v5.dip_ear_down(fr, (9, 6, 15, 11), dy=ear_dy, dx=ear_dx)
+        fr = v5.dip_ear_down(fr, (33, 6, 39, 11), dy=ear_dy, dx=ear_dx)
+        fr[12:, :] = n0[12:, :]
+        return fr
+
+    rummage['n'] = [
+        n_sway(0, 2, 'center'),
+        n_sway(-2, 2, 'left'),
+        n_sway(2, 2, 'right'),
+        n_sway(0, 1, 'lift'),
+    ]
+    return rummage
+
+
+# ---------------------------------------------------------------------------
+# 4. FORAGE_PROBE (3 Frames) – Totholzrand vorsichtig abtasten & lauschen (Assel)
+# ---------------------------------------------------------------------------
+def build_forage_probe(neutrals: dict, hog: dict) -> dict:
+    probe: dict[str, list[np.ndarray]] = {}
+    O = hog['hog_coat_0']
+
+    # ---- W: Kopf bleibt höher als beim Scharren/Wühlen, spitze Nase tastet, Ohr lauscht
+    w0 = neutrals['w']
+    w_reach = safe_shift_box(w0, (2, 23, 12, 29), -1, 0)
+    w_tap = safe_shift_box(w0, (1, 24, 6, 28), 0, 1)
+    w_tap = v5.perk_ear_up(w_tap, (16, 13, 22, 18), w0)
+    w_alert = safe_shift_box(w0, (1, 21, 13, 30), 1, -1)
+    w_alert = v5.lift_crown_rim(w_alert, 19, 30, max_top_y=8, rim_depth=2)
+    probe['w'] = [w_reach, w_tap, w_alert]
+
+    # ---- SW
+    sw0 = neutrals['sw']
+    sw_reach = safe_shift_box(sw0, (5, 25, 14, 32), -1, 0)
+    sw_tap = safe_shift_box(sw0, (5, 28, 10, 32), 0, 1)
+    sw_tap = v5.perk_ear_up(sw_tap, (23, 14, 29, 18), sw0)
+    sw_alert = safe_shift_box(sw0, (4, 22, 16, 31), 1, -1)
+    sw_alert = v5.lift_crown_rim(sw_alert, 18, 30, max_top_y=8, rim_depth=2)
+    probe['sw'] = [sw_reach, sw_tap, sw_alert]
+
+    # ---- NW
+    nw0 = neutrals['nw']
+    nw_reach = safe_shift_box(nw0, (4, 23, 11, 29), -1, 0)
+    nw_tap = safe_shift_box(nw0, (3, 25, 7, 29), 0, 1)
+    nw_tap = v5.perk_ear_up(nw_tap, (6, 12, 12, 17), nw0)
+    nw_alert = safe_shift_box(nw0, (3, 21, 12, 30), 1, -1)
+    nw_alert = v5.lift_crown_rim(nw_alert, 18, 29, max_top_y=8, rim_depth=2)
+    probe['nw'] = [nw_reach, nw_tap, nw_alert]
+
+    # ---- S
+    s0 = neutrals['s']
+    s_reach = safe_shift_box(s0, (19, 25, 27, 31), 0, 1, fill_from_dir='above', outline_color=hog['hog_fur_2'])
+    s_tap = v5.perk_ear_up(s_reach, (8, 12, 13, 17), s0)
+    s_tap = v5.perk_ear_up(s_tap, (33, 12, 38, 17), s0)
+    s_alert = v5.perk_ear_up(s0, (8, 12, 13, 17), s0)
+    s_alert = v5.perk_ear_up(s_alert, (33, 12, 38, 17), s0)
+    s_alert = v5.lift_crown_rim(s_alert, 17, 29, max_top_y=7, rim_depth=2)
+    probe['s'] = [s_reach, s_tap, s_alert]
+
+    # ---- N (Rückansicht): Ohrspitzen lauschen asymmetrisch → aufmerksam hoch
+    n0 = neutrals['n']
+    n_peek = v5.dip_ear_down(n0, (9, 6, 15, 11), dy=1, dx=-1)
+    n_peek[12:, :] = n0[12:, :]
+    n_listen = v5.perk_ear_up(n0, (33, 6, 39, 11), n0)
+    n_listen[12:, :] = n0[12:, :]
+    n_alert = v5.perk_ear_up(n0, (9, 6, 15, 11), n0)
+    n_alert = v5.perk_ear_up(n_alert, (33, 6, 39, 11), n0)
+    n_alert = v5.lift_crown_rim(n_alert, 18, 29, max_top_y=6, rim_depth=2)
+    n_alert[12:, :] = n0[12:, :]
+    probe['n'] = [n_peek, n_listen, n_alert]
+
+    return probe
+
+
+def export_runtime_and_review(all_anims: dict) -> None:
+    os.makedirs(HERE, exist_ok=True)
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        n = len(spec['durations'])
+        strip = Image.new('RGBA', (n * FRAME, len(DIRS) * FRAME), (0, 0, 0, 0))
+        for r, d in enumerate(DIRS):
+            for c, fr in enumerate(all_anims[name][d]):
+                strip.alpha_composite(Image.fromarray(fr, 'RGBA'), (c * FRAME, r * FRAME))
+        strip.save(os.path.join(HERE, f'hedgehog_v7_1_{name}_8dir.png'), optimize=True)
+
+    total_frames = sum(len(s['durations']) * len(DIRS) for s in ANIM_SPECS)
+    cols = 16
+    rows = (total_frames + cols - 1) // cols
+    sheet = Image.new('RGBA', (cols * FRAME, rows * FRAME), (0, 0, 0, 0))
+    json_frames, tags, idx = {}, [], 0
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        durs = spec['durations']
+        for d in DIRS:
+            tags.append({
+                'name': f'{name}_{d}',
+                'from': idx,
+                'to': idx + len(durs) - 1,
+                'direction': 'forward',
+                'color': '#000000ff',
+            })
+            for fr, ms in zip(all_anims[name][d], durs):
+                x, y = (idx % cols) * FRAME, (idx // cols) * FRAME
+                sheet.alpha_composite(Image.fromarray(fr, 'RGBA'), (x, y))
+                json_frames[str(idx)] = {
+                    'frame': {'x': x, 'y': y, 'w': FRAME, 'h': FRAME},
+                    'rotated': False,
+                    'trimmed': False,
+                    'spriteSourceSize': {'x': 0, 'y': 0, 'w': FRAME, 'h': FRAME},
+                    'sourceSize': {'w': FRAME, 'h': FRAME},
+                    'duration': ms,
+                }
+                idx += 1
+
+    out_dir = os.path.join(ROOT, 'assets/art/characters')
+    sheet.save(os.path.join(out_dir, 'hedgehog_juvenile_forage_v7_1.png'), optimize=True)
+    with open(os.path.join(out_dir, 'hedgehog_juvenile_forage_v7_1.json'), 'w') as f:
+        json.dump({
+            'frames': json_frames,
+            'meta': {
+                'app': 'art-src/characters/v7_1/build_hedgehog_v7_1_forage.py',
+                'version': '7.1-forage',
+                'image': 'hedgehog_juvenile_forage_v7_1.png',
+                'format': 'RGBA8888',
+                'size': {'w': sheet.width, 'h': sheet.height},
+                'scale': '1',
+                'frameTags': tags,
+                'layers': [{'name': 'hedgehog_forage', 'opacity': 255, 'blendMode': 'normal'}],
+                'slices': [],
+            }
+        }, f, indent=1)
+        f.write('\n')
+
+    # Visuelles Review-Sheet 3x Nearest Neighbor mit roter Bodenlinie y=40
+    BG = (112, 140, 74, 255)
+    PAPER = (236, 230, 214, 255)
+    INK = (25, 25, 25, 255)
+    S = 3
+    cell = FRAME * S
+    rows_cmp = [
+        ('forage_scratch (W)  - Scharren', all_anims['forage_scratch']['w']),
+        ('forage_scratch (S)  - Front',    all_anims['forage_scratch']['s']),
+        ('forage_scratch (N)  - Hinten',   all_anims['forage_scratch']['n']),
+        ('forage_pull (W)     - Ziehen',   all_anims['forage_pull']['w']),
+        ('forage_pull (S)     - Front',    all_anims['forage_pull']['s']),
+        ('forage_rummage (W)  - Wuehlen',  all_anims['forage_rummage']['w']),
+        ('forage_rummage (S)  - Front',    all_anims['forage_rummage']['s']),
+        ('forage_rummage (N)  - Hinten',   all_anims['forage_rummage']['n']),
+        ('forage_probe (W)    - Totholz',  all_anims['forage_probe']['w']),
+        ('forage_probe (S)    - Front',    all_anims['forage_probe']['s']),
+        ('forage_probe (N)    - Hinten',   all_anims['forage_probe']['n']),
+    ]
+    canvas_w = 248 + 4 * (cell + 6) + 12
+    canvas_h = 34 + len(rows_cmp) * (cell + 6) + 12
+    rev = Image.new('RGBA', (canvas_w, canvas_h), PAPER)
+    dr = ImageDraw.Draw(rev)
+    dr.text((10, 8), 'IGEL v7.1 Suchanimationen - 3x Nearest Neighbor, rote Linie = y=40', fill=INK)
+    for r_idx, (title, seq) in enumerate(rows_cmp):
+        y = 32 + r_idx * (cell + 6)
+        dr.text((10, y + cell // 2 - 6), title, fill=INK)
+        for c_idx, arr in enumerate(seq):
+            x = 248 + c_idx * (cell + 6)
+            dr.rectangle([x, y, x + cell - 1, y + cell - 1], fill=BG)
+            im_f = Image.fromarray(arr, 'RGBA')
+            rev.alpha_composite(im_f.resize((cell, cell), Image.NEAREST), (x, y))
+            gy = y + (GROUND_Y + 1) * S - 1
+            dr.line([(x, gy), (x + cell - 1, gy)], fill=(230, 75, 65, 190))
+    rev.save(os.path.join(HERE, 'review_v7_1_forage.png'))
+
+
+def main() -> None:
+    full_pal, hog = v5.load_palette()
+    neutrals = v5.load_v4_neutrals()
+
+    all_anims = {
+        'forage_scratch': v5.complete_8_dirs(build_forage_scratch(neutrals, hog)),
+        'forage_pull': v5.complete_8_dirs(build_forage_pull(neutrals, hog)),
+        'forage_rummage': v5.complete_8_dirs(build_forage_rummage(neutrals, hog)),
+        'forage_probe': v5.complete_8_dirs(build_forage_probe(neutrals, hog)),
+    }
+
+    # Strikt identische Pixel- & Bodenvalidierung wie in v5
+    issues = []
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        for d in DIRS:
+            seq = all_anims[name][d]
+            for i in range(len(seq)):
+                nxt = (i + 1) % len(seq)
+                if np.array_equal(seq[i], seq[nxt]):
+                    issues.append(f'{name}_{d}: Duplikat F{i}==F{nxt}')
+            for i, fr in enumerate(seq):
+                al = fr[..., 3]
+                if set(np.unique(al)) - {0, 255}:
+                    issues.append(f'{name}_{d}_F{i}: Halbtransparenz')
+                cols = {tuple(int(v) for v in c) for c in fr[al > 0][:, :3]}
+                if cols - full_pal:
+                    issues.append(f'{name}_{d}_F{i}: Fremdfarbe {cols - full_pal}')
+                if al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any():
+                    issues.append(f'{name}_{d}_F{i}: Rahmenrand berührt')
+                low = int(np.nonzero(al.any(1))[0].max())
+                if low != GROUND_Y:
+                    issues.append(f'{name}_{d}_F{i}: Bodenzeile {low} != {GROUND_Y}')
+    if issues:
+        print('VALIDIERUNG FEHLGESCHLAGEN:', *issues[:25], sep='\n  ')
+        sys.exit(1)
+
+    export_runtime_and_review(all_anims)
+
+    for spec in ANIM_SPECS:
+        nm = spec['name']
+        durs = spec['durations']
+        for d in ('w', 's', 'n'):
+            seq = all_anims[nm][d]
+            diffs = [int(((seq[i] != seq[(i + 1) % len(seq)]).any(axis=2)).sum()) for i in range(len(seq))]
+            print(f'{nm:15s} {d}: {len(seq)}F ({sum(durs):3d}ms) | diff={diffs}')
+    print('v7.1 Suchanimationen erfolgreich exportiert (112 Frames, 32 Tags).')
+
+
+if __name__ == '__main__':
+    main()

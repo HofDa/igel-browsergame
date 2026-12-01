@@ -1,0 +1,488 @@
+"""Uhu (Bubo bubo) v8 – pixel sprites rendered from a small rigged 3D model.
+
+The owl is assembled from ellipsoids (body, head, ear tufts, beak, feet) and thin
+feather plates (arm wing, hand wing with slotted primaries, tail). Every pixel is
+ray-traced orthographically through the game's 3/4 camera, lit from the upper left,
+quantised onto the project palette (`src/game/art/artDirection.ts`) and outlined.
+Because all eight directions come from the same rig, plumage marks, eyes and
+silhouette stay consistent while the owl turns, scans, crouches and flies.
+
+Run:  python3 art-src/characters/v8/build_owl.py
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'rig'))
+from pixelrig import (DIRECTIONS as DIR, Canvas, Ellipsoid, Plate, camera, frame_lerp, hash2, model_point,  # noqa: E402
+                      paste_stamp, render as render_parts, rot, tone as rig_tone, unit, visible_point,
+                      write_atlas)
+
+ROOT = Path(__file__).resolve().parents[3]
+ASSETS = ROOT / 'assets/art/characters'
+REVIEW = ROOT / 'docs/art-pipeline/character/v8'
+STEM = 'owl_bubo_v8'
+# 2.5 × the first owl: an eagle owl sitting is about 90 px tall, about 55 % of its real size next to
+# the deliberately enlarged juvenile hedgehog (same share as fox and badger).
+SIZE = 160
+ANCHOR = (80, 95)
+CANVAS = Canvas(SIZE, SIZE, ANCHOR, 2.5)
+GROUND_TOLERANCE = 58
+CLIPS = {'perch': [420, 320, 300, 360], 'scan': [200, 150, 220, 150, 240], 'target': [135] * 5,
+         'takeoff': [80] * 5, 'dive': [100] * 6, 'return': [100] * 6, 'land': [92] * 5}
+
+# --- palette (all colours exist in artDirection.ts) -----------------------------------
+OUTLINE = '#220c1c'
+BROWN = ['#241917', '#3b2820', '#56392a', '#755235', '#987046', '#bc9566', '#d39f73', '#ebd0a0', '#fae7c1']
+TAWNY = ['#3b2820', '#4f2419', '#834639', '#b06d48', '#c89062', '#e2b884', '#f6dfb0', '#fae7c1']
+GREY = ['#140912', '#262022', '#413537', '#615049', '#857160']
+EYE = ['#140912', '#a9592a', '#cd853b', '#e3b25a', '#fff6e6']
+RAMPS = [BROWN, TAWNY, GREY, EYE]
+
+# Light steps compressed like the dog's toon `shade` (−1…+1 instead of −2…+2): the coat reads as
+# matte fur or plumage instead of glossy bands.
+SHADE = .6
+
+
+def tone(normal_cam, bias=0.0):
+    return np.round(rig_tone(normal_cam, bias) * SHADE).astype(int)
+
+B, T, G, E = range(4)
+RGB = [[tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in ramp] for ramp in RAMPS]
+
+# --- painters ------------------------------------------------------------------------
+def body_painter(H, f, l, a):
+    def paint(hit, normal_cam, info, W):
+        P = model_point(W, info)
+        d = P - H[:, None, None]
+        zf, yl, za = (np.einsum('i,ihw->hw', axis, d) for axis in (f, l, a))
+        n = np.einsum('ij,jhw->ihw', W.T, normal_cam)
+        nf = np.einsum('i,ihw->hw', f, n)
+        sh = tone(normal_cam)
+        col, row = np.floor(yl).astype(int), np.floor(za).astype(int)
+        front = nf > .2
+        ramp = np.where(front, T, B)
+        base = np.where(front, np.where(za < 7, 5, 4), 3)
+        # drop-shaped streaks on the upper breast: every third column, staggered
+        cell = np.floor((za + (col // 3) * 1.7) / 3.4).astype(int)
+        inner = (za + (col // 3) * 1.7) % 3.4
+        streak = front & (za >= 7) & (col % 3 == 1) & (inner < 2.2) & (hash2(col // 3, cell) > .2)
+        # fine wavy barring on the belly
+        bar = front & (za < 7) & ((row + (col // 2) % 2) % 2 == 0) & (col % 4 != 0)
+        ramp = np.where(streak, B, ramp)
+        base = np.where(streak, 2, np.where(bar, base - 1, base))
+        # upperparts: staggered dark feather centres with tawny tips
+        back = ~front
+        brow_ = np.floor(za / 2.5).astype(int)
+        bcol = np.floor((zf * .0 + yl + brow_ * 1.5) / 3).astype(int)
+        fy = (yl + brow_ * 1.5) % 3
+        fz = za % 2.5
+        # At sprite size dark feather centres merge into blotches; keep only sparse pale tips,
+        # like the light spine tips of the v4 hedgehog.
+        tip = back & (fz < .7) & (fy > 1.4) & (hash2(bcol, brow_) > .75)
+        ramp = np.where(tip, T, ramp)
+        base = np.where(tip, 4, base)
+        return ramp, base + sh
+    return paint
+
+
+EYE_AZ, EYE_EL = .38, .1
+
+
+def head_painter(hc, R, radii):
+    def paint(hit, normal_cam, info, W):
+        P = model_point(W, info)
+        q = np.einsum('ji,jhw->ihw', R, P - hc[:, None, None]) / radii[:, None, None]
+        q /= np.maximum(np.linalg.norm(q, axis=0), 1e-6)
+        az, el = np.arctan2(q[1], q[0]), np.arcsin(np.clip(q[2], -1, 1))
+        aaz = np.abs(az)
+        sh = tone(normal_cam)
+        ramp = np.full(az.shape, B)
+        base = 2 + sh
+        streak = (hash2(np.round(az * 6).astype(int), np.round(el * 5).astype(int)) > .82) & (q[0] < .2)
+        ramp, base = np.where(streak, T, ramp), np.where(streak, 3 + sh, base)
+        dd = np.array([math.cos(.05), 0, -math.sin(.05)])
+        ang = np.arccos(np.clip(np.einsum('i,ihw->hw', dd, q), -1, 1))
+        disc = (ang < .98) & (el < .42)
+        ramp = np.where(disc, T, ramp)
+        base = np.where(disc, np.where(ang < .62, 5, 4) + np.clip(sh, -1, 0), base)
+        rim = (ang >= .9) & (ang < 1.1) & (el < .36)
+        ramp, base = np.where(rim, B, ramp), np.where(rim, 1, base)
+        brow = (aaz > .07) & (aaz < .72) & (el > .3 + .16 * aaz) & (el < .43 + .16 * aaz)
+        ramp, base = np.where(brow, B, ramp), np.where(brow, 7 + np.minimum(sh, 0), base)
+        stripe = (aaz < .09) & (el > -.1) & (el < .6)
+        ramp, base = np.where(stripe, B, ramp), np.where(stripe, 2, base)
+        lore = (aaz < .3) & (aaz >= .09) & (el < -.12) & (el > -.42)
+        ramp, base = np.where(lore, B, ramp), np.where(lore, 6, base)
+        throat = (el < -.42) & (aaz < .8)
+        ramp, base = np.where(throat, B, ramp), np.where(throat, 8 + np.minimum(sh, 0), base)
+        for side in (1, -1):  # dark eye sockets; the iris itself is stamped in render()
+            socket = np.hypot(az - side * EYE_AZ, el - EYE_EL) < .3
+            ramp, base = np.where(socket, B, ramp), np.where(socket, 1, base)
+        return ramp, base
+    return paint
+
+
+def flat_painter(ramp_id, base, mark=None):
+    def paint(hit, normal_cam, info, W):
+        sh = tone(normal_cam)
+        ramp = np.full(sh.shape, ramp_id)
+        b = base + sh
+        if mark is not None:
+            ramp, b = mark(info, ramp, b, W)
+        return ramp, b
+    return paint
+
+
+def wing_painter(kind):
+    def paint(hit, normal_cam, info, W):
+        u, v, top = info['u'], info['v'], info['top']
+        sh = tone(normal_cam, -.35)
+        iu, iv = np.floor(u).astype(int), np.floor(v).astype(int)
+        if not top:  # pale underwing, barred tips, dark carpal patch
+            ramp = np.full(u.shape, T)
+            base = 5 + np.minimum(sh, 1)
+            if kind == 'hand':
+                bars = (u > 4) & (np.floor(u / 1.8).astype(int) % 2 == 0)
+                base = np.where(bars, 3 + np.minimum(sh, 0), base)
+                carpal = (u < 2.6) & (v < 2.2)
+                ramp, base = np.where(carpal, B, ramp), np.where(carpal, 1, base)
+            elif kind == 'arm':
+                bars = (v > 3.8) & (np.floor(v / 1.6).astype(int) % 2 == 0)
+                base = np.where(bars, 4, base)
+            return ramp, base
+        ramp = np.full(u.shape, B)
+        base = 3 + sh
+        if kind == 'arm':
+            coverts = v < 3.2
+            spot = coverts & (hash2(iu, iv) > .84) & (sh >= 0)  # sparse spots on the lit side, no blotches
+            ramp, base = np.where(spot, T, ramp), np.where(spot, 4 + sh, base)
+            bars = ~coverts & (np.floor((v + .3 * u) / 2.2).astype(int) % 2 == 0)
+            ramp, base = np.where(bars, T, ramp), np.where(bars, 3 + sh, base)
+            dark = ~coverts & ~bars
+            base = np.where(dark, 3 + sh, base)
+            edge = v < -.3
+            base = np.where(edge, 5 + np.minimum(sh, 1), base)
+        elif kind == 'hand':
+            bars = (u > 2.5) & (np.floor((u + .35 * v) / 2.2).astype(int) % 2 == 0)
+            ramp, base = np.where(bars, T, ramp), np.where(bars, 3 + sh, base)
+            base = np.where(~bars & (u > 2.5), 3 + sh, base)
+            tipdark = u > 10
+            ramp, base = np.where(tipdark, B, ramp), np.where(tipdark, 2 + sh, base)
+            spot = (u <= 2.5) & (hash2(iu, iv, 3) > .6)
+            ramp, base = np.where(spot, T, ramp), np.where(spot, 4 + sh, base)
+        elif kind == 'folded':
+            spot = (u < 7.5) & (hash2(iu, iv, 5) > .84) & (sh >= 0)  # sparse spots on the lit side, no blotches
+            ramp, base = np.where(spot, T, ramp), np.where(spot, 4 + sh, base)
+            bars = (u >= 7.5) & (np.floor(u / 1.7).astype(int) % 2 == 0)
+            ramp, base = np.where(bars, T, ramp), np.where(bars, 3 + sh, base)
+            base = np.where((u >= 7.5) & ~bars, 2 + sh, base)
+            edge = (u < 7.5) & (v < -2.6)
+            ramp, base = np.where(edge, T, ramp), np.where(edge, 5 + np.minimum(sh, 0), base)
+        elif kind == 'tail':
+            bars = np.floor(u / 1.6).astype(int) % 2 == 0
+            ramp, base = np.where(bars, T, ramp), np.where(bars, 3 + sh, base)
+            base = np.where(~bars, 2 + sh, base)
+        return ramp, base
+    return paint
+
+
+def folded_painter(wc, Rw):
+    def paint(hit, normal_cam, info, W):
+        q = info['q']  # unit-sphere coordinates: (forward, outward, along the body)
+        sh = tone(normal_cam)
+        along = np.round((1 - q[2]) * 5).astype(int)
+        # Fine cells and sparse pale spots: coarse light and dark cells covered many pixels
+        # each and read as blotches at sprite size.
+        fine_along = np.round((1 - q[2]) * 10).astype(int)
+        fine_across = np.round(q[0] * 7).astype(int)
+        ramp = np.full(sh.shape, B)
+        base = 2 + sh
+        coverts = q[2] > -.05
+        spot = coverts & (hash2(fine_along, fine_across, 7) > .86) & (sh >= 0)
+        ramp, base = np.where(spot, T, ramp), np.where(spot, 4 + sh, base)
+        # Flight feathers: barring within the brown ramp, one step apart.
+        bars = ~coverts & (along % 2 == 0) & (q[0] > -.3)
+        base = np.where(bars, 3 + sh, base)
+        base = np.where(~coverts & ~bars, 1 + sh, base)
+        edge = (q[0] > .62) & coverts
+        ramp, base = np.where(edge, T, ramp), np.where(edge, 4 + np.minimum(sh, 0), base)
+        return ramp, base
+    return paint
+
+
+# --- feather plate silhouettes ---------------------------------------------------------
+def arm_shape(u, v):
+    trailing = 9.4 - .9 * ((u * .55) % 1)
+    return (u >= -.5) & (u <= 8.6) & (v >= -1.5 + .05 * u) & (v <= trailing)
+
+
+def hand_shape(u, v):
+    lead = -1.5 + .28 * u
+    width = 10.6 * np.sqrt(np.clip(1 - (u / 12.4) ** 2, 0, 1))
+    inside = (u >= -.3) & (v >= lead) & (v <= lead + width)
+    slot = (u > 8.2) & (((v - lead) % 2.4) < .6)
+    return inside & ~slot
+
+
+def folded_shape(u, v):
+    half = np.where(u < 8, 3.4, 3.4 - (u - 8) * .3)
+    return (u >= -1) & (u <= 16.5) & (np.abs(v - .2) <= half)
+
+
+def tail_shape(spread, length):
+    def shape(u, v):
+        return (u >= 0) & (u <= length - .12 * v * v) & (np.abs(v) <= 1.9 + u * spread)
+    return shape
+
+
+# --- rig ---------------------------------------------------------------------------------
+DEFAULT = dict(pitch=6, crouch=0, hip=(0, 0, 2.4), open=0, flap=0, hand=0, sweep=0, hsweep=0, yaw=0, roll=0,
+               hpitch=0, hside=0, tufts=0, legs='perch', breath=0, blink=False, fluff=1.0, cam=30)
+
+
+def build(pose):
+    P = {**DEFAULT, **pose}
+    p = math.radians(P['pitch'])
+    a = np.array([math.sin(p), 0, math.cos(p)])
+    f = np.array([math.cos(p), 0, -math.sin(p)])
+    l = np.array([0, 1.0, 0])
+    Rb = np.stack([f, l, a], axis=1)
+    c, br, fl = P['crouch'], P['breath'], P['fluff']
+    H = np.array(P['hip'], float) - np.array([0, 0, 1.2 * c if P['legs'] == 'perch' else 0])
+    parts = []
+    body_paint = body_painter(H, f, l, a)
+    parts.append(Ellipsoid('belly', 'body', H + a * 7.6 * (1 - .1 * c), Rb,
+                           np.array([7.0 + .3 * br, 8.6 + .2 * br, 8.0 - .5 * c]) * fl, body_paint))
+    parts.append(Ellipsoid('chest', 'body', H + a * (13.2 - 1.8 * c) + f * (.4 + .5 * c), Rb,
+                           np.array([6.6 + .25 * br, 7.2, 6.6]) * fl, body_paint))
+
+    # head stays level in the world, like a real owl's
+    Rh = rot([0, 0, 1], P['yaw']) @ rot([1, 0, 0], P['roll']) @ rot([0, 1, 0], P['hpitch'])
+    hc = H + a * (20.2 - 3.6 * c + .3 * br) + f * (1.3 + 1.8 * c) + l * P['hside']
+    if P['pitch'] > 45:  # in flight the head sits at the front, slightly raised
+        hc = H + a * 20.2 + f * (-.6) + np.array([0, 0, 1.0]) + l * P['hside']
+    hr = np.array([6.4, 8.0, 6.6])
+    parts.append(Ellipsoid('head', 'head', hc, Rh, hr, head_painter(hc, Rh, hr)))
+    eyes = []
+    for side in (1, -1):
+        d = np.array([math.cos(EYE_EL) * math.cos(EYE_AZ), side * math.cos(EYE_EL) * math.sin(EYE_AZ), math.sin(EYE_EL)])
+        eyes.append((hc + Rh @ (d * hr), Rh @ unit(d / hr)))
+    beak_c = hc + Rh @ np.array([5.9, 0, -1.6])
+    parts.append(Ellipsoid('beak', 'beak', beak_c, Rh @ rot([0, 1, 0], 18), [1.5, 1.05, 1.9], flat_painter(G, 2)))
+    for side in (1, -1):
+        back = 14 + 58 * P['tufts']
+        Rt = Rh @ rot([1, 0, 0], -side * 16) @ rot([0, 1, 0], -back)
+        tc = hc + Rh @ np.array([.9 - 1.6 * P['tufts'], side * 4.8, 4.9 - .8 * P['tufts']]) + Rt @ np.array([0, 0, 2.0])
+
+        def tuft_mark(info, ramp, b, W, Rt=Rt, tc=tc):
+            Pq = model_point(W, info)
+            front = np.einsum('i,ihw->hw', Rh[:, 0], Pq - tc[:, None, None]) > .5
+            return np.where(front, T, ramp), np.where(front, 3, b)
+        parts.append(Ellipsoid(f'tuft{side}', 'head', tc, Rt, [1.1, 1.4, 3.7], flat_painter(B, 1, tuft_mark)))
+
+    # tail fan
+    spread = .3 if P['pitch'] > 45 else .12
+    flying = P['pitch'] > 45
+    tail_u = unit(-a * .97 - f * .1) if flying else unit(-a * .92 - f * .4)
+    tail_frame = np.stack([tail_u, l, unit(np.cross(tail_u, l))], axis=1)
+    if tail_frame[:, 2] @ -f < 0:
+        tail_frame[:, 2] *= -1
+    tail_len = 8.2 if P['pitch'] > 45 else 5.0
+    tail_base = H + a * 1.5 - f * 1.5 if flying else H + a * 3.6 - f * 4.2
+    parts.append(Plate('tail', 'tail', tail_base, tail_frame, tail_shape(spread, tail_len),
+                       wing_painter('tail'), .6))
+
+    # wings
+    o = P['open']
+    for side in (1, -1):
+        if o < .3:  # folded wing: a flank panel that lifts slightly when the owl gets ready
+            Rw = rot(a, side * 70 * o) @ Rb @ rot([0, 1, 0], -10)
+            wc = H + a * (10.4 - 1.4 * c) - f * 1.4 + l * side * (5.6 + .3 * br) + l * side * 4 * o
+            parts.append(Ellipsoid(f'wing{side}', f'wing{side}', wc, Rw, [5.8, 3.6, 10.2] , folded_painter(wc, Rw)))
+            continue
+        shoulder = H + a * (14.6 - 1.4 * c) - f * 1.6 + l * side * 4.8
+        Uc = unit(-a * .93 - f * .25 + l * side * .25)
+        Vc = unit(np.cross(Uc, l * side))
+        Vc = Vc if Vc @ f < 0 else -Vc
+        closed = np.stack([Uc, Vc, unit(np.cross(Uc, Vc))], axis=1)
+        if closed[:, 2] @ (l * side) < 0:
+            closed[:, 2] *= -1
+        opened = rot(a, side * P['flap']) @ rot(-f, side * P['sweep']) @ np.stack([l * side, -a, -f], axis=1)
+        frame = frame_lerp(closed, opened, min(1, o))
+        U = frame[:, 0]
+        arm_len = 8.6 * (.55 + .45 * o)
+        parts.append(Plate(f'arm{side}', f'wing{side}', shoulder, frame, arm_shape, wing_painter('arm'), .8))
+        wrist = shoulder + U * arm_len
+        hand_frame = rot(frame[:, 1], side * P['hand']) @ rot(frame[:, 2], side * P['hsweep']) @ frame
+        parts.append(Plate(f'hand{side}', f'wing{side}', wrist, hand_frame, hand_shape, wing_painter('hand'), .75))
+
+    # feet and legs
+    def talon_mark(axis, centre, reach):
+        def mark(info, ramp, b, W):
+            Pq = model_point(W, info)
+            tip = np.einsum('i,ihw->hw', axis, Pq - centre[:, None, None]) > reach
+            return np.where(tip, G, ramp), np.where(tip, 1, b)
+        return mark
+
+    legs = P['legs']
+    for side in (1, -1):
+        if legs == 'perch':
+            fc = np.array([H[0] + 3.2, side * 2.6, .9])
+            fx = np.array([1.0, 0, 0])
+            parts.append(Ellipsoid(f'foot{side}', 'feet', fc, np.eye(3), [2.5, 1.5, 1.05],
+                                   flat_painter(B, 7, talon_mark(fx, fc, 1.2))))
+        elif legs in ('strike', 'dangle'):
+            down = unit(f * .75 + a * .65) if legs == 'strike' else unit(f + a * .15)
+            lc = H + a * 6 + f * 5.2 + l * side * 2.4 + down * 1.8
+            Rl = np.stack([unit(np.cross(l, down)), l, down], axis=1)
+            parts.append(Ellipsoid(f'leg{side}', 'feet', lc, Rl, [1.7, 1.5, 3.4],
+                                   flat_painter(B, 7, talon_mark(down, lc, 2.2))))
+    # The parts themselves (frames, radii, plate shapes) pose the Blender owl (one motion source).
+    return parts, {'eyes': eyes, 'blink': P['blink'], 'beak': hc + Rh @ np.array([7.2, 0, -2.3]),
+                   'face': Rh @ np.array([1.0, 0, 0]), 'parts': {part.name: part for part in parts},
+                   'hip': H, 'body_axes': (f, l, a), 'flying': flying}
+
+
+def render(pose, heading):
+    W = camera(heading, pose.get('cam', DEFAULT['cam']))
+    parts, features = build(pose)
+    return render_parts(parts, W, CANVAS, RGB, OUTLINE, lambda img, depth: stamp_features(img, depth, features, W),
+                        no_separation=(E,))
+
+
+def stamp_features(img, depth, features, W):
+    face = W @ features['face']
+    for pos, normal in features['eyes']:
+        pc, nc = W @ pos, W @ normal
+        at = visible_point(CANVAS, depth, pc)
+        if nc[2] < .12 or at is None:
+            continue
+        side = abs(nc[0]) > .62
+        if features['blink']:
+            rows = EYE_SHUT_SIDE if side else EYE_SHUT
+        else:
+            rows = EYE_SIDE if side else EYE_FULL
+        paste_stamp(img, rows, *at, STAMP_COLOURS, mirror=nc[0] < 0 and side)
+    at = visible_point(CANVAS, depth, W @ features['beak'])
+    if face[2] > .55 and at is not None:
+        paste_stamp(img, BEAK_FRONT, at[0], at[1] + .5, STAMP_COLOURS)
+
+
+# Hand-drawn feature stamps (row strings, '.' = keep). Codes map to palette entries.
+STAMP_COLOURS = {'o': RGB[E][2], 'y': RGB[E][3], 'r': RGB[E][1], 'p': RGB[E][0], 'w': RGB[E][4],
+                 'd': RGB[B][0], 'l': RGB[B][6], 'k': RGB[G][1], 'g': RGB[G][3]}
+# Sized for the 2.5× owl: a round orange iris with a dark ring, a large pupil and a highlight.
+EYE_FULL = ('.rrr.',
+            'roooy',
+            'rwppy',
+            'roppy',
+            '.yyy.')
+EYE_SIDE = ('.rr',
+            'rwp',
+            'rpp',
+            'roy',
+            '.yy')
+EYE_SHUT = ('.lll.',
+            'lllll',
+            '.ddd.')
+EYE_SHUT_SIDE = ('ll',
+                 'll',
+                 'dd')
+BEAK_FRONT = ('gg',
+              'gk',
+              'k.')
+
+
+# --- animation ---------------------------------------------------------------------------
+FLIGHT_HIP = (-9.5, 0, 6.6)
+
+
+def flap_pose(flap, hand, sweep, **extra):
+    return {**dict(pitch=88, open=1, flap=flap, hand=hand, hsweep=sweep, hip=FLIGHT_HIP, legs='tuck', cam=54), **extra}
+
+
+def pose_for(tag, i):
+    if tag == 'perch':
+        return dict(breath=(0, .6, 1, .4)[i], tufts=(0, 0, .08, 0)[i])
+    if tag == 'scan':
+        return dict(yaw=(-58, -24, 18, 56, 22)[i], roll=(0, -6, 10, 4, -4)[i], breath=(0, .3, .6, .3, 0)[i])
+    if tag == 'target':
+        return dict(crouch=(0, .25, .45, .6, .7)[i], pitch=(6, 10, 14, 17, 19)[i], tufts=(0, .3, .55, .7, .8)[i],
+                    hpitch=(0, 3, 5, 6, 7)[i], hside=(0, .9, -.9, .6, 0)[i], roll=(0, 8, -8, 5, 0)[i],
+                    open=(0, 0, .06, .1, .14)[i], fluff=(1, 1.02, 1.03, 1.04, 1.04)[i])
+    if tag == 'takeoff':
+        return (dict(crouch=1, pitch=30, tufts=.8, open=.18, hpitch=10),
+                dict(crouch=.5, pitch=45, open=.9, flap=58, hand=16, hip=(-3, 0, 2.4), legs='dangle', tufts=.6, cam=30),
+                dict(pitch=68, open=1, flap=18, hand=-14, hip=(-6.5, 0, 5.4), legs='dangle', tufts=.4, cam=44),
+                flap_pose(-46, -16, 0, tufts=.3, legs='dangle'),
+                flap_pose(36, 26, 22, tufts=.3))[i]
+    if tag == 'dive':
+        flap = (40, 12, -26, -40, -12, 24)[i]
+        hand = (12, -8, -18, -6, 22, 26)[i]
+        sweep = (4, 0, 0, 6, 26, 18)[i]
+        return {**flap_pose(flap, hand, sweep), 'pitch': 98, 'legs': 'strike', 'tufts': .9, 'hip': (-9.5, 0, 7.4)}
+    if tag == 'return':
+        flap = (42, 16, -24, -40, -14, 26)[i]
+        hand = (12, -8, -18, -6, 22, 26)[i]
+        sweep = (4, 0, 0, 6, 26, 18)[i]
+        return flap_pose(flap, hand, sweep, tufts=.35)
+    if tag == 'land':
+        return (dict(pitch=58, open=1, flap=48, hand=16, hsweep=-8, hip=(-6.5, 0, 5.6), legs='strike', tufts=.4, cam=48),
+                dict(pitch=36, open=1, flap=12, hand=-22, hsweep=-14, hip=(-3.5, 0, 4.6), legs='dangle', tufts=.3,
+                     cam=38),
+                dict(pitch=20, open=.9, flap=62, hand=18, hip=(-.5, 0, 2.4), crouch=.3, tufts=.2, cam=34),
+                dict(pitch=14, open=.34, flap=38, crouch=.5, tufts=.1),
+                dict(pitch=8, open=.05, crouch=.2))[i]
+    raise KeyError(tag)
+
+
+def draw(tag, facing, i):
+    heading = DIR.index(facing) * math.pi / 4
+    return render(pose_for(tag, i), heading)
+
+
+def check(image, clip, direction, i):
+    b = image.getbbox()
+    assert b and b[0] > 0 and b[1] > 0 and b[2] < SIZE and b[3] < SIZE, (clip, direction, i, b)
+    # 1 px above the anchor is rounding of the 2.5× scale (crouched target pose seen from behind).
+    assert ANCHOR[1] - 1 <= b[3] - 1 <= ANCHOR[1] + GROUND_TOLERANCE, (clip, direction, i, b)
+
+
+def main():
+    from PIL import Image, ImageDraw  # lazy: the rig also runs inside Blender's Python
+    clips = {f'owl_{name}': times for name, times in CLIPS.items()}
+    atlas = write_atlas(ASSETS / f'{STEM}.png', ASSETS / f'{STEM}.json', clips, DIR,
+                        lambda clip, direction, i: draw(clip[4:], direction, i), (SIZE, SIZE), 4096 // SIZE, check, '8')
+    cache = {(clip[4:], direction, i): image for (clip, direction, i), image in atlas.items()}
+
+    # review: every phase from the south-east, scaled 2x
+    z = 2
+    review = Image.new('RGB', (70 + 6 * (SIZE * z + 4), 7 * (SIZE * z + 6)), '#264a32')
+    d = ImageDraw.Draw(review)
+    for row, (clip, times) in enumerate(CLIPS.items()):
+        y0 = row * (SIZE * z + 6)
+        d.text((8, y0 + 8), clip, fill='#ebd0a0')
+        for i in range(len(times)):
+            pic = cache[clip, 'se', i].resize((SIZE * z, SIZE * z), Image.Resampling.NEAREST)
+            review.paste(pic, (70 + i * (SIZE * z + 4), y0 + 3), pic)
+    review.save(REVIEW / 'uhu-posen.png', optimize=True)
+
+    # review: eight directions for perch, scan and flight
+    rows = [('perch', 0), ('target', 4), ('return', 0), ('return', 3)]
+    sheet = Image.new('RGB', (70 + 8 * (SIZE * z + 4), len(rows) * (SIZE * z + 6)), '#264a32')
+    d = ImageDraw.Draw(sheet)
+    for row, (clip, i) in enumerate(rows):
+        y0 = row * (SIZE * z + 6)
+        d.text((8, y0 + 8), f'{clip} {i + 1}', fill='#ebd0a0')
+        for col, direction in enumerate(DIR):
+            pic = cache[clip, direction, i].resize((SIZE * z, SIZE * z), Image.Resampling.NEAREST)
+            sheet.paste(pic, (70 + col * (SIZE * z + 4), y0 + 3), pic)
+            d.text((70 + col * (SIZE * z + 4) + 4, y0 + SIZE * z - 12), direction.upper(), fill='#9fb35c')
+    sheet.save(REVIEW / 'uhu-richtungen.png', optimize=True)
+
+
+if __name__ == '__main__':
+    main()

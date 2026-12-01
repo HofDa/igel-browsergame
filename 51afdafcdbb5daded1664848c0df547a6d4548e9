@@ -1,0 +1,77 @@
+# 9 · Igel v4 – Animationsoptimierung (Idle, Explore/Walk, Sniff, Flee)
+
+Stand: 21.11.2026 · **Originale unter `art-src/characters/v4/` und `docs/art-pipeline/character/igel_v4_*.gif` unverändert** · Optimierte Fassung separat unter `art-src/characters/v4_optimized/` und `docs/art-pipeline/character/v4_optimized/`.
+
+![Original vs. Optimiert](character/v4_optimized/vergleich_original_vs_optimiert_sheet.png)
+
+## 1 · Diagnose der v4-Ausgangsanimationen (Einzelbild-Analyse)
+
+| Zustand | Befund im Original (v4) | Ursache | Konkrete Korrektur |
+| --- | --- | --- | --- |
+| **Idle** | 4 Frames × 200 ms = 0,8 s Zyklus wirkt zu schnell und mechanisch; Nasenzucken wiederholt sich alle 0,8 s; deutlicher Rücksprung bei `F3 → F0`. | Zu kurzer Zyklus und gekoppelte Standard-Geste im Basis-Loop. | Neuer **6-Frame-Atemzyklus (1840 ms ≈ 1,84 s)** mit sanfter 1-px-Scheitelwelle (`F0` Ruhe → `F1` Scheitel-Ansatz → `F2` voller ruhiger Einatem +1 px → `F3` Nachfedern der Flanken → `F4` Ausatmen → `F5` ruhige Pause). Gelegentliche Ohr-/Kopfbewegung als **separate Variation `idle_var`** (6 Frames, 1400 ms) ausgelagert. |
+| **Walk (Explore)** | In `W`/`SW`/`NW` teils zu weit ausgestreckte Beine (`x=9..44`); in `F1`/`F4` schwebt der gesamte Körper 1 px über dem Boden (`y=39`); Stützpfote sinkt auf `F0`/`F3` auf `y=41` ab; `F2 == F5` identisch; 12 fps (498 ms) wirkt für ruhiges Erkunden hektisch. | Pauschales Hochschieben des gesamten Frames (`dy=-1`) und ungedämpfter Vollausgriff. | Neue **kompakte 6-Frame-Explore-Gangart (670 ms ≈ 9 fps)** mit enger, biologisch plausibler Schrittweite (±2 px unter dem Bauch), 4 anatomisch getrennten Pfoten (nah warm-rosa, fern schattiert), **strikt auf `y=40` verankerten Stützpfoten in jedem Frame**, gehobenen Schwungpfoten (`y=38..39`), eigenständigen Übergängen (`F2 != F5`) und sanfter 1-px-Kuppelreaktion ohne Schweben. |
+| **Sniff** | Identische Frames (`F0 == F5` → 200 ms Standbild am Loop-Übergang; `F1 == F3`); **Rückansicht `N` hebt das gesamte Hinterteil mit großen Beinen an** und hüpft auf `F4` auf `y=39` – wirkt eher wie Bewegung/Aufstehen als wie Schnüffeln. | Wiederholte Keyframes und zu starke Rumpfhebung in `N`. | **6 durchweg eindeutige Frames (710 ms, 0 Pausen)** mit kontrolliertem Kopfabsenken (`F0`), tiefem Bodenschnüffeln (`F1`), aktivem Tasten/seitlichem Suchen (`F2`/`F4`, in `S` ±1 px links/rechts), tiefem Einatmen (`F3`) und weichem Aufrichten (`F5` → flüssig zu `idle F0`). **Rückansicht `N` komplett neu ausgearbeitet:** Hinterpfoten und Rumpf (`y >= 24`) bleiben 100 % ruhig auf `y=40`; Schnüffeln entsteht rein über abgesenkte Ohren (+1..2 px), dezentes Links-/Rechtsdrehen der oberen Schulter-/Scheitelstacheln und sanftes Einatmen. |
+| **Flee (Run)** | Fehlte als eigener Bewegungsmodus. | – | **Eigenständiger 6-Frame-Fluchtmodus (402 ms ≈ 14,9 fps):** geduckte stromlinienförmige Silhouette (Kuppel 1 px tiefer, Ohren angelegt, Schnauze geduckt), deutlich größere Schrittlänge (±3–4 px mit sauber geschlossenen Knöchelanschlüssen), höhere Frequenz und spürbarer Vorwärtsdruck – **ohne unrealistisches Hüpfen** (Stützpfoten streng auf `y=40`). |
+
+## 2 · Frame-genaue Änderungsübersicht
+
+Alle 5 Zustände teilen identische Rahmengröße (`48×48`, bzw. `50×50` mit 1-px-Rand in den 3×-Vorschau-GIFs), identischen Anker `(24, 34)`, identische Bodenlinie **`y = 40`**, exakt dieselben 8 Richtungen (`s, sw, w, nw, n, ne, e, se`) und dieselben 20 Farben aus `art-src/palette/igel_garden.gpl` (0 Anti-Aliasing, 0 Fremdfarben, 0 Halbtransparenz).
+
+### `idle` (6 Frames · 1840 ms · Loop)
+- **F0 (380 ms):** Neutrale Ruhepose (`neutral`, Bodenkontakt `y=40`).
+- **F1 (260 ms):** Einatem-Ansatz – nur der zentrale Scheitelbogen hebt sich um 1 px.
+- **F2 (340 ms):** Voller ruhiger Einatem – obere Stachelkuppel hebt sich synchron um 1 px, Pfoten & Gesicht bleiben ruhig.
+- **F3 (260 ms):** Organisches Ausatem-Nachfedern – Scheitelmitte sinkt ab, seitliche Schulterstacheln halten 1 Takt.
+- **F4 (280 ms):** Ausatem-Abschluss – Kuppel zurück auf Neutralhöhe, dezentes Entspannen der Bauchfell-Lichter.
+- **F5 (320 ms):** Ruhige Ausatem-Pause – minimale Scheitelspitzen-Ruhe (kein harter Sprung zurück zu `F0`).
+
+### `idle_var` (6 Frames · 1400 ms · periodische Variation)
+- **F0 (220 ms):** Neutrale Startpose (= `idle F0`, nahtloser Zustandswechsel).
+- **F1 (180 ms):** Sauberes Ohrenspitzen (+1 px nach oben ohne Doppelkontur).
+- **F2 (320 ms):** Neugieriges Lauschen – gespitzte Ohren + dezentes 1-px-Nasenzucken (in `N`: linkes Ohr lauscht 1 px nach links).
+- **F3 (200 ms):** Kurzes aufmerksames Halten mit sanfter 1-px-Atemwelle.
+- **F4 (240 ms):** Overlapping Action – Ohren entspannen zuerst, Nase folgt 1 Takt später.
+- **F5 (240 ms):** Sanftes Zurückgleiten zu `idle F0`.
+
+### `walk` / Explore (6 Frames · 670 ms · ~9 fps · empfohlen ~76 px/s)
+- **F0 (115 ms):** Kompakter Diagonalkontakt A (`FN` & `BF` fest auf `y=40`; Gegendiagonale kompakt angehoben `y=38–39`), minimales Nasenmitgehen.
+- **F1 (110 ms):** Stütz-/Schwungphase A – Stützpfoten bleiben fest auf `y=40`, Schwungpfoten ziehen kompakt unter dem Bauch durch (`y=38`), Kuppel hebt sich dezent um 1 px.
+- **F2 (110 ms):** Übergang A → B – Stützpfote stößt ab (`y=40`), Gegendiagonale senkt sich kompakt zur Landung, Kuppel federt 1 px nach.
+- **F3–F5 (115 / 110 / 110 ms):** Exakte Gegendiagonale (`F3 != F0`, `F5 != F2`!). In `S` und `N` kompaktes 2-px-Alternieren der Pfoten bei stets auf `y=40` geerdetem Stützfuß.
+
+### `sniff` (6 Frames · 710 ms · ~8,5 fps · 0 identische Frames)
+- **F0 (110 ms):** Kontrolliertes Absenken von Kopf & Schnauze (Übergang von `idle`).
+- **F1 (130 ms):** Nase tief am Boden (`y=40` geerdete Pfoten).
+- **F2 (115 ms):** Aktives Suchen 1 – in `S` seitliche Schnauzenbewegung 1 px nach links; in `W`/`SW`/`NW` tastendes Nasenheben + Schulterstacheln; in **`N` abgesenkte Ohren (+2 px) + Schulter-/Scheitelstacheln 1 px nach links** (0 Beinbewegung!).
+- **F3 (125 ms):** Tiefes Einatmen am Boden – dezentes 1-px-Aufwölben des oberen Rückens.
+- **F4 (115 ms):** Aktives Suchen 2 – in `S` 1 px nach rechts; in `W`/`SW`/`NW` zweites Nasentasten + Ohrspitzen; in **`N` Schulter-/Scheitelstacheln 1 px nach rechts**.
+- **F5 (115 ms):** Sanftes Aufrichten (anders als `F0`, flüssiger Übergang zurück zu `idle F0` oder in den nächsten Schnüffelzyklus).
+
+### `flee` / Run (6 Frames · 402 ms · ~14,9 fps · empfohlen ~148 px/s)
+- **Geduckte Haltung über alle 6 Frames:** Obere Stachelkuppel 1 px tiefer komprimiert, Ohren sauber nach hinten/unten angelegt, Schnauze geduckt.
+- **F0 / F3 (68 ms):** Weiter, kräftiger Diagonalausgriff mit sauber an den Bauch angeschlossenen Knöcheln, Stützfuß fest auf `y=40`, leichter Vorwärtsdruck im Rücken.
+- **F1 / F4 (65 ms):** Kräftiger Abdruck auf `y=40`, Schwungpfoten ziehen rasch nach vorn (`y=37–38`).
+- **F2 / F5 (68 ms):** Zügiger Beinwechsel (`F2 != F5`) ohne Abheben des Körpers.
+
+## 3 · Exportierte Dateien (separat von den Originalen)
+
+| Bereich | Dateien |
+| --- | --- |
+| **Transparente PNG-Spritesheets (48×48 × 8 Richtungen)** | `art-src/characters/v4_optimized/hedgehog_v4_opt_{idle,idle_var,walk,sniff,flee}_8dir.png` |
+| **Kombiniertes Master-Sheet + Aseprite-JSON** | `art-src/characters/v4_optimized/hedgehog_v4_opt_master.png` + `.json` (240 Frames, 40 Tags) |
+| **Animationskonfiguration** | `art-src/characters/v4_optimized/animations_config.json` (Kopie in `docs/art-pipeline/character/v4_optimized/`) |
+| **GIF- & WebP-Vorschauen (8 Richtungen, 3×)** | `docs/art-pipeline/character/v4_optimized/igel_v4_opt_{idle,idle_var,walk,sniff,flee}_8_richtungen.{gif,webp}` (+ `*_transparent.webp`) |
+| **Bewegungsvorschau Explore vs. Flee** | `docs/art-pipeline/character/v4_optimized/igel_v4_opt_explore_vs_flee_geschwindigkeit.{gif,webp}` |
+| **Original-vs.-Optimiert-Vergleiche** | `vergleich_original_vs_optimiert_sheet.png` · `vergleich_original_vs_optimiert_{idle,walk,sniff}.{gif,webp}` |
+| **Hintergrund-QA (Gras, Erde, Laub, Kies · 3× & 1×)** | `qa_hintergruende_gras_erde_laub_kies.png` · `qa_hintergruende_bewegung_2x.{gif,webp}` |
+
+![Hintergrund-QA](character/v4_optimized/qa_hintergruende_gras_erde_laub_kies.png)
+
+## 4 · Qualitätskontrolle (§8)
+
+- **8 Blickrichtungen konsistent?** Ja – einheitliche Proportionen, Lichtführung, Farbpalette (20 Igel-Farben) und identische Gangphasen über `s, sw, w, nw, n, ne, e, se`.
+- **Silhouette stabil?** Ja – oberer Körper und Gesicht sind zwischen den Gangframes verriegelt; maximales Atmen 1 px.
+- **Bodenkontakt glaubwürdig?** Ja – automatisch geprüft: in **allen 240 Frames** liegt der Stützfuß exakt auf Zeile `y = 40` (kein Schweben, kein Einsinken).
+- **Organischer Rhythmus?** Ja – 0 identische Nachbarframes, variable ms-Dauern für natürliche Betonung von Ein-/Ausatmen, Bodenkontakt und Schnüffelpausen.
+- **Idle, Walk, Sniff und Flee klar unterscheidbar (auch bei 1×)?** Ja – visuell auf Gras, Erde, Laub und Kies in 3× und 1× geprüft.
+- **Zustandsübergänge sprungfrei?** Ja – identischer Anker `(24, 34)`, identische Bodenlinie `y = 40`, sanfte Einstiegs-/Ausstiegsframes (`idle_var F0/F5`, `sniff F0/F5`).

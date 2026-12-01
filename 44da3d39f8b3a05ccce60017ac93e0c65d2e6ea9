@@ -1,0 +1,120 @@
+"""Project paths and manifest contract. Shared by host Python and Blender."""
+import json
+import math
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFESTS = ROOT / "art-src/sprites/manifests"
+WORK = ROOT / ".sprite-build"
+# Same world convention as pixelrig and MovementSystem: +X east, +Y north.
+DIRECTIONS = ("e", "se", "s", "sw", "w", "nw", "n", "ne")
+MIRRORS = {"w": "e", "nw": "ne", "sw": "se", "e": "w", "ne": "nw", "se": "sw"}
+PROFILES = ("soft", "crisp")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def heading(direction):
+    return -math.tau * DIRECTIONS.index(direction) / len(DIRECTIONS)
+
+
+def read_manifest(path):
+    data = json.loads(path.read_text())
+    require(data["id"] == path.stem and re.fullmatch(r"[a-z][a-z0-9_]*", data["id"]),
+            f"{path}: ID und Dateiname müssen übereinstimmen")
+    require((ROOT / data["reference"]).is_file(), "Referenz fehlt")
+    require("source" in data or "generator" in data, "Modellquelle fehlt")
+    for key in ("physical_length_m", "model_length_units", "visible_length_px", "minimum_visible_length_px"):
+        require(math.isfinite(data[key]) and data[key] > 0, f"{key}: positive Länge erwartet")
+    display_scale = data.get("ingame_display_scale", 1)
+    require(type(display_scale) in (int, float) and math.isfinite(display_scale) and display_scale > 0,
+            "ingame_display_scale: positiver Anzeigefaktor erwartet")
+    require(len(data["ground_contact"]) == 3 and all(map(math.isfinite, data["ground_contact"])),
+            "ground_contact: XYZ erwartet")
+    require(0 < data["camera_elevation_deg"] < 90, "Kamerawinkel muss zwischen 0 und 90 Grad liegen")
+    dirs, mirrors = data["directions"], data["mirror"]
+    require(bool(dirs) and len(set(dirs)) == len(dirs) and set(dirs) <= set(DIRECTIONS), "Ungültige Richtungen")
+    for target, source in mirrors.items():
+        require(target in dirs and source in dirs and source not in mirrors and MIRRORS.get(target) == source,
+                f"Ungültige Spiegelung {target} → {source}")
+    sprite = data["sprite"]
+    w, h = sprite["size"]
+    ax, ay = sprite["anchor"]
+    require(all(type(v) is int and v >= 8 and v % 8 == 0 for v in (w, h)), "Rahmen muss im 8-px-Raster liegen")
+    require(all(type(v) is int for v in (ax, ay)) and 0 < ax < w and 0 < ay < h, "Anker außerhalb des Rahmens")
+    require(not mirrors or ax * 2 == w, "Spiegelung benötigt einen horizontal zentrierten Anker")
+    fp = sprite["footprint"]
+    x, y, fw, fh = (fp[k] for k in ("x", "y", "width", "height"))
+    require(fw > 0 and fh > 0 and 0 <= ax + x <= w - fw and 0 <= ay + y <= h - fh,
+            "Kollisionsfläche außerhalb des Rahmens")
+    require(type(sprite["supersample"]) is int and 1 <= sprite["supersample"] <= 16, "Ungültiges Supersampling")
+    samples = sprite.get("cycles_samples", 8)
+    require(type(samples) is int and 1 <= samples <= 4096, "Ungültige Cycles-Samplezahl")
+    require(type(sprite.get("cycles_denoise", False)) is bool, "cycles_denoise muss boolesch sein")
+    require(type(sprite.get("connected_silhouette", False)) is bool, "connected_silhouette muss boolesch sein")
+    temporal = sprite.get("soft_temporal_palette", 0)
+    require(type(temporal) is int and 0 <= temporal <= 255, "Ungültige Soft-Palettentoleranz in sRGB-Stufen")
+    tone = sprite.get("pixel_tone", {})
+    require(type(tone) is dict and set(tone) <= {"gain", "gamma", "saturation", "detail"}
+            and all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 4 for v in tone.values()),
+            "pixel_tone: gain, gamma, saturation und detail zwischen 0 und 4 erwartet")
+    outline = sprite.get("outline", 0.0)
+    require(type(outline) in (int, float) and 0 <= outline < 1, "outline: Abdunklung zwischen 0 und 1 erwartet")
+    require(type(sprite["ground_tolerance"]) is int and sprite["ground_tolerance"] >= 0, "Ungültige Bodentoleranz")
+    require(sprite["format"] == "aseprite-png" and sprite["default_profile"] in PROFILES, "Ungültiges Exportformat")
+    output = (ROOT / sprite["output"]).resolve()
+    require(output.is_relative_to(ROOT / "assets/art") or output.is_relative_to(WORK), "Ungültiger Ausgabeordner")
+    require(set(data["profiles"]) == set(PROFILES) and all(data["profiles"].values()), "Soft- und Crisp-Palette fehlen")
+    require(bool(data["animations"]), "Animationen fehlen")
+    for clip, anim in data["animations"].items():
+        require(re.fullmatch(r"[a-z][a-z0-9_]*", clip) and anim["action"], f"Ungültiger Clip {clip}")
+        require(bool(anim["durations_ms"]) and all(type(ms) is int and ms > 0 for ms in anim["durations_ms"]),
+                f"{clip}: positive ganzzahlige Frame-Dauern erwartet")
+        require(type(anim["loop"]) is bool, f"{clip}: loop muss boolesch sein")
+        if "default_direction" in anim:
+            require(anim["default_direction"] in dirs, f"{clip}: ungültige Standardrichtung")
+        airborne = anim.get("airborne_frames", [])
+        require(type(airborne) is list
+                and all(type(frame) is int and 1 <= frame <= len(anim["durations_ms"]) for frame in airborne)
+                and len(set(airborne)) == len(airborne), f"{clip}: ungültige Flugframes")
+        if "stride_px" in anim:
+            require(math.isfinite(anim["stride_px"]) and anim["stride_px"] > 0, f"{clip}: ungültige Schrittlänge")
+    return data
+
+
+def pixels_per_unit(data):
+    return max(data["visible_length_px"], data["minimum_visible_length_px"]) / data["model_length_units"]
+
+
+def frame_path(folder, clip, direction, index):
+    return folder / clip / direction / f"{index + 1:04d}.png"
+
+
+def at_resolution(data, resolution):
+    if resolution == 1:
+        return data
+    sprite = data["sprite"]
+    require(sprite["supersample"] >= resolution, "Rohdatenauflösung reicht für den Export nicht aus")
+    return {
+        **data,
+        "resolution_scale": resolution,
+        "visible_length_px": data["visible_length_px"] * resolution,
+        "minimum_visible_length_px": data["minimum_visible_length_px"] * resolution,
+        "ingame_display_scale": data.get("ingame_display_scale", 1) / resolution,
+        "sprite": {
+            **sprite,
+            "size": [length * resolution for length in sprite["size"]],
+            "anchor": [coordinate * resolution for coordinate in sprite["anchor"]],
+            "ground_tolerance": (sprite["ground_tolerance"] + 1) * resolution - 1,
+            "raw_size": [length * sprite["supersample"] for length in sprite["size"]],
+        },
+    }
+
+
+def atlas_stem(data, profile):
+    stem = data["id"] if profile == data["sprite"]["default_profile"] else f'{data["id"]}_{profile}'
+    return f'{stem}_{data["resolution_scale"]}x' if "resolution_scale" in data else stem

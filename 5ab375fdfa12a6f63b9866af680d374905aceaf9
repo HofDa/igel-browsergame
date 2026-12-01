@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+.DS_Store
+Thumbs.db
+art-src/characters/v8_2/blender/.passes/
+
+.sprite-build/
+__pycache__/
+art-src/sprites/blender/*.blend1

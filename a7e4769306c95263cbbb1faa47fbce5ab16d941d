@@ -1,0 +1,65 @@
+# v7.5 · Schwimmen, Wasserhindernisse und Ausstiege
+
+Im Hauptmenü öffnet **Wassergarten** den Testbereich. Der direkte Einstieg ist `?scene=water`. WASD, Pfeiltasten und das Touch-Steuerkreuz bewegen den Igel. Flache Ufer und Rampen funktionieren beim Anlaufen. Die raue Steinkante am südlichen Rand des zweiten Teichs verwendet **F · Rausklettern**. An einer glatten Wand zeigt **F · Halt suchen** einen kurzen Versuch. Danach kann der Igel am Rand weiterschwimmen.
+
+| Gewässer | Spielerfahrung |
+| --- | --- |
+| Naturnaher Teich | Vom Start geradeaus nach Osten schwimmen. Flache Ufer sind von mehreren Seiten erreichbar. |
+| Teich mit Steilrand | Über die niedrige Westkante hineingleiten. Aus dem Wasser fehlt an derselben Stelle der Halt. Das flache Ostufer und die raue Südkante bieten zwei Ausstiege. |
+| Glatter Pool | Von Norden hineingleiten und den glatten Rand erkunden. Die Holzrampe im Osten führt aufs Trockene. |
+| Becken mit Ausstiegshilfe | Die feste Ostrampe führt jederzeit hinaus. In der QA kann zusätzlich eine Westrampe eingesetzt werden. |
+
+Die Figuren- und Uferparameter sind spielerisch gewählt. Igel können schwimmen. An steilen, glatten Rändern können sie trotzdem feststecken. Flache Ufer und griffige Rampen helfen ihnen, aus dem Wasser zu kommen. [British Hedgehog Preservation Society](https://www.britishhedgehogs.org.uk/gardening-with-hedgehogs/)
+
+## Bildvorlage und Sprite-Export
+
+Die Vorlage zeigt eine ruhige Körperlinie, eine freie Schnauze und einen erkennbaren Stachelmantel. Warme Brauntöne heben sich vom petrolblauen Wasser ab. Helle Pixel markieren den Wellenkamm und einzelne Spritzer. Die Seitenansichten zeigen die Schnauze und den Übergang vom Gesicht zum Stachelkleid, die Nordansicht vor allem Mantel und Ohren. In der Südansicht bleibt das Gesicht über der Wasserlinie. Beim Einstieg senkt sich der Vorderkörper, beim Ausstieg greifen die Vorderpfoten wieder am Ufer. Die neue Fassung behält die kantigen Pixel und die Proportionen des v5-Charakters.
+
+Der v7.5-Export verwendet die Originalpixel der v5-Neutralposen und ausgewählte Gelenkposen aus v7.4. Schulterprojektion, Eintauchtiefe und kurze Paddelbewegungen gestalten je Richtung neue Frames. Beim seitlichen Einstieg tauchen die Schultern ein, während die Hinterpfoten noch auf dem Ufer stehen. Eine kurze Bewegung ins Wasser bringt auch den Rücken über die Uferkante. Die Lichtpunkte in den Augen bleiben bei der Projektion der Schwimmposen erhalten. Zwischen zwei Paddelzügen hält der Zyklus die waagerechte Gleitpose kurz über zwei Frames. Die Fassung umfasst 264 Frames mit 48 × 48 px, einen Anker bei (24, 34) und 40 richtungsabhängige Tags. Farben und Alpha sind paletten- und pixelgenau. Die Wasseroberfläche, Bugwellen, Ringe und Spritzer werden als separate Grafiken im Spiel gezeichnet.
+
+## Kollision und Steuerung
+
+- `WaterTraversalSystem` übersetzt die Abschnitte eines Gewässers in `BarrierSystem`-Kanten. Ein- und Ausstieg verwenden unterschiedliche Profile für Höhe, Neigung und Grip. So kann eine Kante in einer Richtung passierbar sein.
+- Die Uferrechtecke sind dieselben statischen Phaser-Kollisionskörper, dieselben Prüfflächen für den Fußabdruck und dieselben Kanten für die gerichtete Erreichbarkeit. Der gemeinsame v7.4/v7.5-Zeitverlauf interpoliert nur zwischen geprüften Start- und Landepunkten.
+- Nach dem Einstieg verwendet der vorhandene Bewegungspfad 54 px/s für alle Richtungen. Die Bewegungsframes folgen der tatsächlich zurückgelegten Strecke. Im Stillstand läuft ein eigener Paddelzyklus weiter. Beim Landen übernimmt der bekannte Walk/Idle-Wechsel. Landtempo und Schwimmtempo sind separat eingestellt.
+- Die QA-Option ersetzt das Richtungsprofil der Westrampe. Die physischen Uferstreifen behalten dabei ihre Maße. Die gerichtete Erreichbarkeit und die sicheren Ausstiegsstellen werden neu abgefragt.
+
+## Gameplay-QA
+
+Öffne **G** oder rufe `?scene=water&gqa=1` auf. Wähle **Gewässer**, **Schwimmrichtung** und **Schwimmzustand** und starte **Pose testen**. Für N/NE/E/SE/S/SW/W/NW stehen Stand- und Bewegungszyklen bereit. Für Übergänge verwendet der Test einen zur Richtung und zum gewählten Gewässer passenden realen Uferabschnitt.
+
+- Für den Eintritt **Naturnaher Teich**, **E** und **Wassereintritt** wählen.
+- Für eine glatte Wand **Glatter Pool**, **S** und **Blockierter Ausstieg** wählen.
+- Für die nachrüstbare Rampe **Becken mit Ausstiegshilfe**, **W** und **Ausstieg** wählen. **Rampe einsetzen** schaltet den zweiten sicheren Ausstieg frei.
+- **Pause (P)**, Einzelbilder und die Zeitlupe zeigen, an welcher Position der Igel eintaucht oder an Land kommt. Die Uferdiagnose zeigt Ausstiege in Grün, gesperrte Ufer in Koralle und erreichbare Flächen in Türkis. **R** setzt Garten und Rampe zurück.
+
+## Medien
+
+| Prüfung | Datei |
+| --- | --- |
+| Acht Richtungen im Pixel-Art-Zoom | [Schwimmzyklus](character/v7_5/schwimmen-acht-richtungen.gif) |
+| Eintritt bei Spielgröße | [Wassereintritt](character/v7_5/wassereintritt.gif) |
+| Flaches Ufer bei Spielgröße | [Sicherer Ausstieg](character/v7_5/sicherer-ausstieg.gif) |
+| Glatter Beckenrand bei Spielgröße | [Blockierter Versuch](character/v7_5/glatter-beckenrand.gif) |
+| Raue Holzrampe bei Spielgröße | [Rampenausstieg](character/v7_5/ausstieg-ueber-rampe.gif) |
+| Ganzer Wassergarten | [Screenshot](character/v7_5/wasser-testgarten.png) |
+| Ufer, Erreichbarkeit und Sprite-Anker | [QA-Screenshot](character/v7_5/wasserdiagnose.png) |
+
+## Überarbeitete Klettersprites
+
+Die zweite Vorlage betont das Greifen an der Kante, die länger abgestützten Hinterpfoten und die Verlagerung des Rumpfs über die Kante. Die überarbeiteten Posen zeigen diese Phasen über eine stärkere Schulterhebung in Profil und Diagonale und eine kompaktere Silhouette in der Front- und Rückansicht. Die neuen Bilder laufen im vorhandenen Barrierengarten und verwenden dessen Bewegungs- und Kollisionszeiten.
+
+[Posenvergleich in acht Richtungen](character/v7_5/klettern-acht-richtungen.png)
+
+## Reproduktion
+
+```sh
+python3 art-src/characters/v7_5/build_swim.py
+python3 art-src/characters/v7_5/build_climb_polish.py
+npm run typecheck && npm run lint && npm test && npm run build
+npm run test:browser:water
+npm run test:browser:water -- --capture
+npm run test:browser:barriers
+```
+
+Der Sprite-Export benötigt Pillow und NumPy. Die Browser-Suite verwendet Playwright mit Chromium und bei der Aufnahme zusätzlich ffmpeg. `QA_PLAYWRIGHT_MODULE` verweist bei Bedarf auf eine vorhandene Playwright-`index.mjs`, `QA_CHROME_PATH` auf ein lokal installiertes Chromium. Die Suite testet die Tastatur, native Chromium-Touchereignisse im Hoch- und Querformat, die Rückkehr an Land, QA-Frame-Stepping und den Szenenwechsel beim Schwimmen.

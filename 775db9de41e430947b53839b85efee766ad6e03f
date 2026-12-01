@@ -1,0 +1,312 @@
+import { describe, expect, it } from 'vitest';
+import atlas from '../assets/art/characters/badger_meles_v8_2.json';
+import foxAtlas from '../assets/art/characters/fox_vulpes_v8_1.json';
+import blenderAtlas from '../assets/art/characters/badger_meles_v8_2_blender.json';
+import {
+  BADGER_SHEET, BADGER_STRIDE_PX, expectedAsepriteTags, FOX_SHEET, HEDGEHOG_OPT_SHEET
+} from '../src/game/art/artManifest';
+import { BADGER_SPECIES, selectGroundPredatorFrame } from '../src/game/art/groundPredatorAnimation';
+import {
+  BADGER_BARRIERS, BADGER_GARDEN_GOAL, BADGER_GARDEN_START, BADGER_PROFILE, BADGER_ROUTE
+} from '../src/game/config/badgerGarden';
+import { FOX_PROFILE } from '../src/game/config/foxGarden';
+import type { WorldPoint } from '../src/game/config/worldData';
+import {
+  BADGER_STEP_OVER, createBadgerGardenWorld, createBadgerHedgehogBarriers
+} from '../src/game/systems/BadgerGardenWorld';
+import type { GroundPredatorOutcome, GroundPredatorSnapshot } from '../src/game/systems/GroundPredatorController';
+import { PredatorPerceptionSystem, type AnimalNoise, type PredatorTarget } from '../src/game/systems/PredatorPerceptionSystem';
+
+const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'] as const;
+const EAST = 0;
+const WEST = Math.PI;
+
+interface Prey { position: WorldPoint; velocity?: WorldPoint; noises?: AnimalNoise[]; curled?: boolean }
+const target = (prey: Prey): PredatorTarget => ({
+  position: prey.position, velocity: prey.velocity ?? { x: 0, y: 0 }, noises: prey.noises ?? [], scent: 1, curled: prey.curled
+});
+
+function run(world: ReturnType<typeof createBadgerGardenWorld>, prey: Prey, seconds: number,
+  move?: (prey: Prey, dt: number, badger: GroundPredatorSnapshot) => void, dt = 1 / 60) {
+  const outcomes: GroundPredatorOutcome[] = [];
+  const states = new Set<string>();
+  for (let i = 0, steps = Math.round(seconds / dt); i < steps; i++) {
+    move?.(prey, dt, world.badger.snapshot());
+    const outcome = world.badger.update(dt, target(prey));
+    if (outcome) outcomes.push(outcome);
+    states.add(world.badger.snapshot().state);
+  }
+  return { outcomes, states, data: world.badger.snapshot() };
+}
+
+function staged(at: WorldPoint, heading: number) {
+  const world = createBadgerGardenWorld();
+  world.badger.place(at, heading);
+  world.badger.force('patrol');
+  return world;
+}
+
+const FAR = { position: { x: 58, y: 300 } };
+type Range = [number, number];
+const stats = atlas.meta.anchorStats as unknown as Record<string, { bottom: Range; centreX: Range; area: Range }>;
+
+describe('badger sprites from the shared 3D pipeline', () => {
+  it('exports all eleven animations in eight directions with matching tags and frame counts', () => {
+    const tags = atlas.meta.frameTags;
+    expect(tags).toHaveLength(88);
+    expect(new Set(tags.map(tag => tag.name)).size).toBe(88);
+    expect(tags.map(tag => tag.name).sort()).toEqual(expectedAsepriteTags(BADGER_SHEET).sort());
+    for (const animation of BADGER_SHEET.animations) for (const dir of DIRS) {
+      const tag = tags.find(row => row.name === `${animation.name}_${dir}`)!;
+      expect(tag.to - tag.from + 1).toBe(animation.frames);
+    }
+    expect(atlas.meta.strides).toEqual(BADGER_STRIDE_PX);
+  });
+
+  it('shares canvas, anchor and world scale with the fox and outsizes the hedgehog', () => {
+    expect(BADGER_SHEET.frame).toEqual(FOX_SHEET.frame);
+    expect(BADGER_SHEET.anchor).toEqual(FOX_SHEET.anchor);
+    expect(BADGER_SHEET.footprint.width).toBeGreaterThan(FOX_SHEET.footprint.width);
+    expect(BADGER_SHEET.footprint.width).toBeGreaterThan(1.6 * HEDGEHOG_OPT_SHEET.footprint.width);
+    // Side view (E): the badger body covers clearly more pixels than the slim fox.
+    const foxSide = (foxAtlas.meta as unknown as { strides: Record<string, number> }).strides;
+    expect(foxSide.fox_walk).toBeGreaterThan(BADGER_STRIDE_PX.badger_walk);
+    expect(stats.badger_walk_e!.area[0]).toBeGreaterThan(1600);
+  });
+
+  it('keeps body anchors and proportions stable within every clip and direction', () => {
+    for (const animation of BADGER_SHEET.animations) for (const dir of DIRS) {
+      const s = stats[`${animation.name}_${dir}`]!;
+      expect(s.bottom[0]).toBeGreaterThanOrEqual(BADGER_SHEET.anchor.y);
+      expect(s.bottom[1]).toBeLessThanOrEqual(BADGER_SHEET.anchor.y + BADGER_SHEET.groundTolerance!);
+      // Pixel tolerances were set for the 128 px frame; they scale with the drawn size.
+      const scale = BADGER_SHEET.frame.width / 128;
+      const drift = (animation.name === 'badger_turn' || animation.name === 'badger_attack' || animation.name === 'badger_alert' ? 10 : 2.5) * scale;
+      expect(s.centreX[1] - s.centreX[0]).toBeLessThanOrEqual(drift);
+      const swing = ['badger_turn', 'badger_alert', 'badger_attack'].includes(animation.name) ? .5 : .2;
+      expect(s.area[1] / s.area[0]).toBeLessThanOrEqual(1 + swing);
+    }
+  });
+
+  it('views the same body in all eight directions (comparable silhouette size)', () => {
+    const areas = DIRS.map(dir => stats[`badger_walk_${dir}`]!.area[0]);
+    expect(Math.max(...areas) / Math.min(...areas)).toBeLessThan(1.7);
+    expect(stats.badger_walk_e!.area[0]).toBeCloseTo(stats.badger_walk_w!.area[0], -2);
+  });
+
+  const view = (over: Partial<GroundPredatorSnapshot>): GroundPredatorSnapshot => ({
+    ...createBadgerGardenWorld().badger.snapshot(), ...over
+  });
+  const pick = (over: Partial<GroundPredatorSnapshot>) => selectGroundPredatorFrame(view(over), BADGER_SPECIES, .5);
+
+  it('couples gait phases to distance travelled and selects idle, sniff and dig poses', () => {
+    expect(pick({ state: 'patrol', speed: 45, travelled: 0 }).frame).toBe(0);
+    expect(pick({ state: 'patrol', speed: 45, travelled: BADGER_STRIDE_PX.badger_walk / 8, elapsed: 7 })).toMatchObject({ clip: 'badger_walk', frame: 1 });
+    expect(pick({ state: 'chasing', speed: 125, travelled: BADGER_STRIDE_PX.badger_run / 2 })).toMatchObject({ clip: 'badger_run', frame: 4 });
+    expect(pick({ state: 'approaching', speed: 80 }).clip).toBe('badger_approach');
+    expect(pick({ state: 'idle', speed: 0 }).clip).toBe('badger_idle');
+    expect(pick({ state: 'sniffing', speed: 0 }).clip).toBe('badger_sniff');
+    expect(pick({ state: 'digging', speed: 0 }).clip).toBe('badger_dig');
+    expect(pick({ state: 'resting', speed: 0 }).clip).toBe('badger_rest');
+    expect(DIRS.map((_, i) => pick({ state: 'patrol', speed: 45, heading: i * Math.PI / 4 }).direction)).toEqual([...DIRS]);
+  });
+});
+
+describe('badger sprites from the Blender source (pilot)', () => {
+  const pilot = blenderAtlas.meta as unknown as {
+    frameTags: { name: string; from: number; to: number }[]; strides: Record<string, number>;
+    anchorStats: Record<string, { bottom: Range; centreX: Range; area: Range }>; source: string;
+  };
+
+  it('has exactly the tags, frame counts and strides of the procedural atlas', () => {
+    expect(pilot.frameTags.map(tag => [tag.name, tag.to - tag.from]))
+      .toEqual(atlas.meta.frameTags.map(tag => [tag.name, tag.to - tag.from]));
+    expect(pilot.strides).toEqual(BADGER_STRIDE_PX);
+    expect(pilot.source).toMatch(/dachs(_sprite)?\.blend$/);
+  });
+
+  it('keeps anchors, ground contact and body size close to the procedural badger', () => {
+    for (const animation of BADGER_SHEET.animations) for (const dir of DIRS) {
+      const tag = `${animation.name}_${dir}`;
+      const a = pilot.anchorStats[tag]!;
+      const b = stats[tag]!;
+      expect(a.bottom[0]).toBeGreaterThanOrEqual(BADGER_SHEET.anchor.y);
+      expect(Math.abs(a.centreX[0] - b.centreX[0])).toBeLessThanOrEqual(3);
+      expect(a.area[0] / b.area[0]).toBeGreaterThan(.75);
+      expect(a.area[0] / b.area[0]).toBeLessThan(1.25);
+    }
+  });
+});
+
+describe('badger perception profile', () => {
+  const world = createBadgerGardenWorld();
+  const senses = new PredatorPerceptionSystem(world.habitat);
+  const sample = (at: WorldPoint, heading: number, prey: Prey) =>
+    senses.sample(at, BADGER_PROFILE.eyeHeight, heading, target(prey), BADGER_PROFILE);
+
+  it('uses a separate profile: short sight, strong nose, medium hearing', () => {
+    expect(BADGER_PROFILE).toMatchObject({ sightRange: 75, hearingRange: 100, smellRange: 110 });
+    expect(BADGER_PROFILE.sightRange).toBeLessThan(FOX_PROFILE.sightRange);
+    expect(BADGER_PROFILE.smellRange).toBeGreaterThan(FOX_PROFILE.smellRange);
+    expect(BADGER_PROFILE.curlProtects).toBe(false);
+  });
+
+  it('sees only at short range', () => {
+    expect(sample({ x: 300, y: 160 }, WEST, { position: { x: 240, y: 160 } }).visible).toBe(true);
+    expect(sample({ x: 300, y: 160 }, WEST, { position: { x: 200, y: 160 } }).visible).toBe(false);
+  });
+
+  it('smells the hedgehog at 100 px without seeing it, as a coarse area', () => {
+    const reading = sample({ x: 300, y: 160 }, EAST, { position: { x: 210, y: 160 } });
+    expect(reading.visible).toBe(false);
+    expect(reading.smelled).toBe(true);
+    expect(reading.smellArea).not.toEqual({ x: 210, y: 160 });
+  });
+
+  it('the hedge blocks sight but only damps scent', () => {
+    const behind = sample({ x: 300, y: 200 }, Math.PI / 2, { position: { x: 300, y: 262 } });
+    expect(behind.visible).toBe(false);
+    expect(behind.smell).toBeGreaterThan(0);
+  });
+});
+
+describe('badger behaviour', () => {
+  it('patrols, sniffs and digs on its own and is reproducible', () => {
+    const a = createBadgerGardenWorld();
+    const b = createBadgerGardenWorld();
+    const ra = run(a, FAR, 90);
+    run(b, { position: { x: 58, y: 300 } }, 90);
+    expect(a.badger.snapshot()).toEqual(b.badger.snapshot());
+    expect(ra.states.has('patrol')).toBe(true);
+    expect(ra.states.has('digging')).toBe(true);
+    expect(ra.data.travelled).toBeGreaterThan(400);
+    expect(ra.outcomes).toEqual([]);
+  });
+
+  it('gives the same result at 30, 60 and 144 frames per second', () => {
+    const final = (dt: number) => {
+      const world = createBadgerGardenWorld();
+      run(world, { position: { x: 58, y: 300 } }, 15, undefined, dt);
+      return world.badger.snapshot();
+    };
+    const reference = final(1 / 60);
+    for (const dt of [1 / 30, 1 / 144]) {
+      const other = final(dt);
+      expect(other.state).toBe(reference.state);
+      expect(other.position.x).toBeCloseTo(reference.position.x, 0);
+      expect(other.position.y).toBeCloseTo(reference.position.y, 0);
+    }
+  });
+
+  it('reacts to a noise by listening and investigating, not by attacking', () => {
+    const world = staged({ x: 300, y: 162 }, EAST);
+    const at = { x: 238, y: 205 };
+    const pause = run(world, { position: { x: 60, y: 300 }, noises: [{ point: at, intensity: .9, kind: 'running' }] }, .05);
+    expect(pause.data.state).toBe('listening');
+    const result = run(world, FAR, 2);
+    expect(result.states.has('investigating')).toBe(true);
+    expect(result.data.lastKnown).toBeNull();
+  });
+
+  it('follows a scent trail cautiously, then approaches purposefully faster than walking', () => {
+    const world = staged({ x: 300, y: 162 }, EAST);
+    const prey = { position: { x: 220, y: 170 } };
+    const result = run(world, prey, 3);
+    expect(result.states.has('alert')).toBe(true);
+    expect(result.states.has('approaching') || result.states.has('attacking')).toBe(true);
+    expect(result.data.lastKnown).not.toBeNull();
+  });
+
+  it('a close, exposed hedgehog is attacked and rolling up does not protect against the badger', () => {
+    const exposed = staged({ x: 300, y: 162 }, WEST);
+    exposed.badger.force('attacking', { x: 268, y: 162 });
+    expect(run(exposed, { position: { x: 268, y: 162 } }, 1).outcomes).toContain('hit');
+    const curled = staged({ x: 300, y: 162 }, WEST);
+    curled.badger.force('attacking', { x: 268, y: 162 });
+    const outcome = run(curled, { position: { x: 268, y: 162 }, curled: true }, 1).outcomes;
+    expect(outcome).toContain('hit');
+    expect(outcome).not.toContain('deterred');
+    const inspect = staged({ x: 330, y: 162 }, WEST);
+    inspect.badger.force('inspecting', { x: 270, y: 162 });
+    expect(run(inspect, { position: { x: 270, y: 162 }, curled: true }, 5).outcomes).toContain('hit');
+  });
+
+  it('a chase is limited and the badger gives up', () => {
+    const world = createBadgerGardenWorld({ ...BADGER_PROFILE, chaseMaxSeconds: 1 });
+    world.badger.place({ x: 200, y: 170 }, EAST);
+    world.badger.force('chasing', { x: 262, y: 170 });
+    const prey: Prey = { position: { x: 262, y: 170 } };
+    const result = run(world, prey, 4, (p, dt, b) => {
+      p.velocity = { x: b.state === 'chasing' ? 140 : 0, y: 0 };
+      p.position = { x: Math.min(480, p.position.x + p.velocity.x * dt), y: p.position.y };
+    });
+    expect(result.outcomes).toContain('gave-up');
+    expect(result.outcomes).not.toContain('hit');
+  });
+
+  it('loses the hedgehog in the deadwood cavity, keeps the last known position and gives up', () => {
+    const world = staged({ x: 448, y: 292 }, WEST);
+    const prey: Prey = { position: { x: 408, y: 292 } };
+    run(world, prey, .8);
+    const seen = world.badger.snapshot().lastKnown;
+    expect(seen).toEqual({ x: 408, y: 292 });
+    prey.position = { x: 362, y: 296 };
+    const result = run(world, prey, 9);
+    expect(result.outcomes).not.toContain('hit');
+    expect(result.outcomes.some(outcome => outcome === 'unreachable' || outcome === 'lost')).toBe(true);
+    expect(world.habitat.predatorBlockedAt(prey.position)).toBe(true);
+  });
+
+  it('can stop and restart its patrol and mute single senses for QA', () => {
+    const world = createBadgerGardenWorld();
+    world.badger.channels.patrol = false;
+    world.badger.force('patrol');
+    expect(run(world, FAR, 3).data.travelled).toBe(0);
+    world.badger.channels.patrol = true;
+    expect(run(world, FAR, 3).data.travelled).toBeGreaterThan(0);
+    const nose = staged({ x: 300, y: 160 }, EAST);
+    nose.badger.channels.smell = false;
+    nose.badger.channels.hearing = false;
+    const quiet = run(nose, { position: { x: 210, y: 160 } }, 1);
+    expect(quiet.data.reading?.smell).toBe(0);
+    expect(quiet.states.has('listening')).toBe(false);
+  });
+});
+
+describe('badger barriers, passages and refuges', () => {
+  const world = createBadgerGardenWorld();
+  const hedgehog = createBadgerHedgehogBarriers(HEDGEHOG_OPT_SHEET.footprint);
+
+  it('only the hedgehog fits through the 13 cm gap in the dry stone wall', () => {
+    const gap = BADGER_BARRIERS[0]!.passageGeometry!.geometry;
+    const west = { x: gap.x - 14, y: gap.y + gap.height / 2 };
+    const east = { x: gap.x + 22, y: gap.y + gap.height / 2 };
+    expect(hedgehog.canWalk(west, east)).toBe(true);
+    expect(world.navigator.canTravel(west, east)).toBe(false);
+  });
+
+  it('the badger steps over the fallen log that the hedgehog must climb', () => {
+    const log = BADGER_STEP_OVER[0]!;
+    const north = { x: log.x + log.width / 2, y: log.y - 16 };
+    const south = { x: log.x + log.width / 2, y: log.y + log.height + 16 };
+    expect(world.navigator.canTravel(north, south)).toBe(true);
+    expect(hedgehog.canWalk(north, south)).toBe(false);
+  });
+
+  it('the badger walks around the wall end but never into the shelter or the deadwood cavity', () => {
+    const outside = world.navigator.find({ x: 400, y: 200 }, { x: 586, y: 226 });
+    expect(outside?.reachesGoal).toBe(true);
+    const shelter = { x: BADGER_GARDEN_GOAL.x + 30, y: BADGER_GARDEN_GOAL.y + 30 };
+    expect(world.navigator.canStand(shelter)).toBe(false);
+    expect(world.navigator.canStand({ x: 362, y: 296 })).toBe(false);
+    expect(world.navigator.canStand(BADGER_GARDEN_START)).toBe(false);
+    expect(hedgehog.reachableFrom(BADGER_GARDEN_START).canReach(shelter)).toBe(true);
+    // The hedge is sight cover only: the badger can cross it.
+    expect(world.navigator.canStand({ x: 260, y: 236 })).toBe(true);
+  });
+
+  it('patrol nodes and dig spots are reachable for the badger', () => {
+    for (const node of BADGER_ROUTE.nodes) expect(world.navigator.canStand(node)).toBe(true);
+    expect(BADGER_ROUTE.digNodes?.length).toBeGreaterThan(0);
+  });
+});

@@ -1,0 +1,65 @@
+"""Quadruped helpers for the pixel rig: limb segments, two-segment IK and ground-locked gaits.
+
+Shared by the fox (v8.1) and the badger (v8.2) so both animals use the same rig conventions:
+model space x forward, y left, z up; paws are placed in model space and legs solved by IK.
+"""
+import math
+
+import numpy as np
+
+from pixelrig import Ellipsoid, unit
+
+UP = np.array([0, 0, 1.0])
+
+
+def segment(name, group, a, b, radius, paint, squash=1.0, extra=.35):
+    """Ellipsoid spanning two points (a limb or tail segment)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    axis = b - a
+    length = np.linalg.norm(axis)
+    z = axis / length if length > 1e-6 else UP
+    helper = np.array([0, 1.0, 0]) if abs(z[1]) < .9 else np.array([1.0, 0, 0])
+    x = unit(np.cross(helper, z))
+    y = np.cross(z, x)
+    return Ellipsoid(name, group, (a + b) / 2, np.stack([x, y, z], axis=1),
+                     [radius, radius * squash, length / 2 + radius * extra], paint)
+
+
+def ik(hip, foot, l1, l2, bend):
+    """Knee position of a two-segment leg; `bend` is the preferred knee direction."""
+    hip, foot = np.asarray(hip, float), np.asarray(foot, float)
+    d = foot - hip
+    dist = np.linalg.norm(d)
+    reach = l1 + l2 - 1e-3
+    if dist > reach:
+        foot = hip + d / dist * reach
+        d, dist = foot - hip, reach
+    u = d / dist
+    n = np.asarray(bend, float) - u * (np.asarray(bend, float) @ u)
+    n = unit(n) if np.linalg.norm(n) > 1e-6 else unit(np.cross(u, [0, 1, 0]))
+    cos_a = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)
+    a = math.acos(max(-1, min(1, cos_a)))
+    return hip + l1 * (math.cos(a) * u + math.sin(a) * n), foot
+
+
+def gait_feet(phase, offsets, stance, sweep, lift, rest):
+    """Paw positions for one gait phase. During stance a paw is locked to the ground and slides
+    back by `sweep` (the body moves forward by that much); during swing it arcs forward."""
+    feet = {}
+    for leg, off in offsets.items():
+        p = (phase + off) % 1
+        x0, y0, _ = rest[leg]
+        if p < stance:
+            x = x0 + sweep / 2 - sweep * p / stance
+            z = 0
+        else:
+            k = (p - stance) / (1 - stance)
+            x = x0 - sweep / 2 + sweep * (k * k * (3 - 2 * k))
+            z = lift * math.sin(math.pi * k)
+        feet[leg] = (x, y0, z)
+    return feet
+
+
+def stride_px(sweep, stance, scale):
+    """World distance covered in one gait cycle (px): stance sweep divided by stance share."""
+    return round(sweep / stance * scale)
