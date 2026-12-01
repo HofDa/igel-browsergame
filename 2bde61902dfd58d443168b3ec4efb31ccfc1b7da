@@ -1,0 +1,85 @@
+# 6 · Igel v2: Polishing und erste Laufanimationen
+
+Stand: 21.11.2026 · Standbilder v2 (5 Richtungen) + Laufzyklen West, Südwest, Nordwest · **wartet auf Freigabe**
+
+![Character Sheet v2](character/igel_character_sheet_v2.png)
+
+## Lieferumfang
+
+| Datei | Inhalt |
+| --- | --- |
+| `docs/art-pipeline/character/igel_character_sheet_v2.png` | Standbilder v2 (hell/Nacht, 4×), drei Laufzyklen Frame für Frame (4×), 1×-Leiste, Vergleich v1/v2 |
+| `docs/art-pipeline/character/igel_v1_vs_v2.png` | Vorher-Nachher der fünf Standbilder (6×) |
+| `docs/art-pipeline/character/igel_lauf_v2_4x_12fps.gif` | Laufzyklen Südwest, West, Nordwest auf der Stelle, 4×, 12 fps |
+| `docs/art-pipeline/character/igel_lauf_v2_spielgeschwindigkeit_{10,12,15}fps.gif` | Laufen mit echter Spielgeschwindigkeit (98 px/s, diagonal 69 px/s horizontal) über markiertem Boden, 3× |
+| `art-src/characters/v2/hedgehog_juvenile_v2_walk_{w,sw,nw}.png` | Die drei transparenten Laufanimations-Spritesheets (6 × 32×32, gezeichnete Blickrichtung) |
+| `art-src/characters/v2/hedgehog_juvenile_v2_stills_s-sw-w-nw-n.png` | Standbilder v2 |
+| `art-src/characters/v1/` | Gesicherte Version 1 (Laufzeit-PNG/JSON, Standbilder, 48-px-Vergleich) |
+| `assets/art/characters/hedgehog_juvenile.png/.json` | Laufzeit-Spritesheet v2: 23 Frames (256×96), Tags `idle_s/se/e/ne/n`, `walk_se/e/ne` |
+| `docs/art-pipeline/character/szene/igel_v2_*.png` | Screenshots aus der Referenzszene |
+
+## Änderungen an den Standbildern (v1 → v2)
+
+![v1 vs v2](character/igel_v1_vs_v2.png)
+
+- **Süd:** Das Gesicht ist schmaler, die Augen stehen enger (x14/x18 statt x13/x19). Die Schnauze läuft als Kegel über 5 Zeilen zu und endet mit der Nase in Zeile 25, zwischen den Füßen. Die Füße sind nur noch 1 px breite Pfoten.
+- **Nord:** Birnen- statt Kugelform, vorn schmal mit Stachelkamm und angedeuteten Ohren an den Seiten, hinten breit. Die Kopfrichtung ist dadurch ablesbar. Die Stacheln sind asymmetrisch verteilt: die belichtete Seite links ist heller, die Schattenseite rechts dunkler.
+- **Stachelkleid (alle Richtungen):** Statt eines gleichmäßigen Rasters jetzt unregelmäßige Gruppen, eine Lichtgruppe oben links (nur einzelne hellste Spitzen) und Schattengruppen nach hinten unten. Das gibt mehr Volumen bei unveränderter Silhouette.
+- **Unverändert:** Rahmen 32×32, Anker (16, 26), Kollisionsfläche 18×12, Palette (15 Farben), visuelle Größe (Silhouetten ±0 px).
+
+## Laufanimation
+
+**Bewegungskonzept (biologisch begründet):** Igel „gleiten“, der Körper mit dem Stachelkleid bleibt ruhig, darunter trippeln die kurzen Beine.
+
+- **Gang:** diagonal (vorn nah + hinten fern im Takt, dann umgekehrt). Je Bein 4 Standframes mit 1 px Rückschub pro Frame und 2 Schwungframes mit 1 px angehobenem Fuß.
+- **Körper:** In Zeilen 9–20 ändern sich je Frame höchstens 3 Pixel (gemessen) – kein Hüpfen, kein Wackeln, kein Verschieben der Figur.
+- **Schnauze:** senkt sich bei jedem Aufsetzen (Frame 0 und 3) um 1 px.
+- **Stachelsaum:** wechselt das Fransenmuster, damit das Kleid minimal mitschwingt.
+- **Ferne Beine:** dunkler (`hog_2`, `worm_0`) und ohne Kontur, damit die nahen Beine lesbar bleiben.
+
+Die Beinposen (Stand, Abstoßen, Angehoben, fernes Bein) sind von Hand gezeichnet und pro Frame gezielt unter den Körper gesetzt – wie Ebenen in Aseprite. Es gibt kein Verschieben, Strecken oder Drehen des ganzen Sprites.
+
+**Automatisch geprüft (alle 23 Frames):**
+- Alpha 0/255, nur Palettenfarben, 1-px-Granularität, kein Rahmenrand.
+- Unterste Zeile = Anker 26.
+- In jedem Laufframe steht mindestens ein naher Fuß auf dem Boden – kein Schweben.
+
+### Timing – Abweichung von der Vorgabe 8–10 fps
+
+Das Asset-Manifest legt **6 Frames bei 12 fps** fest; daran habe ich mich gehalten (Zyklus 0,5 s).
+
+Physikalische Einordnung: Bei 98 px/s legt der Igel pro Zyklus etwa 49 px zurück, die Füße bewegen sich in dieser Zeit nur wenige Pixel. Ein leichtes Fußrutschen ist bei dieser Spielgeschwindigkeit und 2–3 px kurzen Beinen deshalb mit **keiner** Bildrate vermeidbar. Echte Igel trippeln bei dieser Geschwindigkeit mit etwa 4–5 Schritten pro Sekunde, also schneller als 12 fps × 6 Frames. Die drei GIFs „Spielgeschwindigkeit“ (10 / 12 / 15 fps) dienen dir zur Entscheidung. 12 fps ist ein Kompromiss zwischen deiner Vorgabe und der Biologie; 15 fps wirkt voraussichtlich noch flinker.
+
+### Integration in der Referenzszene
+
+- West, Südwest und Nordwest werden gezeichnet abgespielt; Ost, Südost und Nordost entstehen durch Spiegelung (`walk_e/se/ne` sind gespiegelt exportiert).
+- Süd und Nord zeigen beim Laufen vorläufig ihr Standbild. Die Validierung meldet dafür korrekt 12 Hinweise (`walk_s/n`, `sniff_*`, 4-Frame-`idle`).
+- Beim Anhalten erscheint automatisch das Standbild derselben Richtung.
+- **Gefundener Fehler, behoben:** `createFromAseprite` legt Animationen ohne Wiederholung an, der Lauf stoppte nach einem Zyklus. Jetzt werden die im Manifest mit `loop: true` markierten Tags endlos wiederholt (`loopingAsepriteTags`, getestet).
+- **Weiche Übergänge:**
+  - Richtungswechsel im Lauf behält die Schrittphase bei.
+  - Beim Loslassen einer Diagonaltaste bleibt die diagonale Blickrichtung erhalten (`VisualFacing`, 120 ms Toleranz, rein visuell, getestet).
+- **Lauftempo folgt der Geschwindigkeit** (`timeScale = Geschwindigkeit / 98`), damit es im Hauptspiel später auch in Deckung (0,84×) und bei Erschöpfung (0,65×) passt.
+- Spielmechaniken, Bewegung und Kollision sind unverändert.
+
+Im Spiel geprüft (Protokoll aus dem Browser):
+- Alle 8 Richtungen spielen den richtigen Tag mit der richtigen Spiegelung.
+- Der Zyklus läuft durchgehend (Frames 11→16→11…), die Bodenhöhe bleibt konstant.
+- Silhouette hinter der Hecke und unter der Krone wird angezeigt; Tiefe = Fußpunkt.
+
+![Szene](character/szene/igel_v2_szene_uebersicht.png)
+
+![8 Richtungen](character/szene/igel_v2_8_richtungen_lauf_und_stand.png)
+
+*Obere Reihe: im Lauf (S, SW, W, NW, N, NO, O, SO). Untere Reihe: nach dem Anhalten.*
+
+## Einschränkungen – ausdrücklich
+
+- **Kein Bildgenerierungswerkzeug.** Alle Pixel sind von Hand gesetzt.
+- **Ich kann Animationen nicht als Bewegung betrachten**, nur Einzelbilder. Die Animation habe ich über Einzelbildfolgen, überlagerte Bewegungsspuren und Messwerte (Bodenkontakt, Körperstabilität, Frame-Wechsel im Spiel) geprüft. Ob sie bei Spielgeschwindigkeit flüssig und charakteristisch wirkt, muss **visuell durch dich** beurteilt werden – bitte die GIFs bzw. `?scene=reference` ansehen.
+- Bei 32×32 bleibt die Bewegung zwangsläufig klein (Beine 2–3 px). Die Entscheidung 32×32 oder 48×48 aus `05-igel-charakter.md` ist weiterhin offen. Bei 48×48 wären Schrittlänge und Schnauzenbewegung deutlich ausdrucksstärker.
+
+## Nächste Schritte (nach Freigabe)
+
+1. Feedback zu Timing (10 / 12 / 15 fps) und zur Wirkung der drei Zyklen.
+2. Danach `walk_s`, `walk_n`, 4-Frame-`idle` und `sniff`.

@@ -1,0 +1,379 @@
+"""Independent pixel-processing step with fixed palette and coverage rules."""
+import numpy as np
+from PIL import Image
+
+from contract import ROOT, require
+
+
+def palette(data, profile):
+    colours = {}
+    for line in (ROOT / data["palette"]).read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 4 and all(v.isdigit() for v in fields[:3]):
+            colours[fields[3]] = tuple(map(int, fields[:3]))
+    names = toon_colours(data) if data["sprite"].get("toon") else data["profiles"][profile]
+    require(len(set(names)) == len(names) and set(names) <= colours.keys(),
+            f"{profile}: unbekannte oder doppelte Palettenfarben")
+    return [colours[name] for name in names]
+
+
+def area(channel, size):
+    return np.asarray(Image.fromarray(channel.astype(np.float32)).resize(size, Image.Resampling.BOX))
+
+
+def largest_component(solid):
+    """Keep diagonal connections in thin, rasterized appendages."""
+    pending = set(zip(*np.where(solid)))
+    largest = []
+    while pending:
+        queue = [pending.pop()]
+        for y, x in queue:
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    point = (y + dy, x + dx)
+                    if point in pending:
+                        pending.remove(point)
+                        queue.append(point)
+        if len(queue) > len(largest):
+            largest = queue
+    result = np.zeros_like(solid)
+    if largest:
+        result[tuple(zip(*largest))] = True
+    return result
+
+
+def apply_tone(rgb, solid, tone):
+    """Optional per-asset tone step before quantisation (manifest `pixel_tone`).
+
+    `detail` sharpens inside the silhouette only, so edges get no halo; `gain`, `gamma`
+    and `saturation` lift dark, realistic renders into the readable part of the palette.
+    """
+    if not tone:
+        return rgb
+    colour = rgb / 255
+    if tone.get("detail"):
+        weight = solid.astype(np.float32)
+        kernel = np.array([[1, 2, 1], [2, 4, 2], [1, 2, 1]], np.float32)
+
+        def blur(channel):
+            padded = np.pad(channel, 1, mode="edge")
+            return sum(kernel[i, j] * padded[i:i + channel.shape[0], j:j + channel.shape[1]]
+                       for i in range(3) for j in range(3))
+
+        norm = np.maximum(blur(weight), 1e-6)
+        soft = np.stack([blur(colour[..., c] * weight) / norm for c in range(3)], axis=-1)
+        colour = np.where(solid[..., None], colour + tone["detail"] * (colour - soft), colour)
+    colour = np.clip(colour, 0, 1) ** tone.get("gamma", 1.0) * tone.get("gain", 1.0)
+    grey = (colour @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
+    colour = grey + (colour - grey) * tone.get("saturation", 1.0)
+    return np.clip(colour, 0, 1) * 255
+
+
+def sample_frame(image, size, profile, connected_silhouette, tone=None):
+    rgba = np.asarray(image, dtype=np.float32) / 255
+    alpha = rgba[..., 3]
+    coverage = area(alpha, size)
+    # Average premultiplied colour in linear light, then unpremultiply. The RGB
+    # under a transparent pixel has zero weight even when it contains a matte.
+    rgb = np.stack([area(rgba[..., c] ** 2.2 * alpha, size) for c in range(3)], axis=-1)
+    rgb = (rgb / np.maximum(coverage[..., None], 1e-8)) ** (1 / 2.2) * 255
+    if profile == "crisp":
+        center = np.asarray(image.getchannel("A").resize(size, Image.Resampling.NEAREST))
+        solid = (coverage >= 0.23) | ((coverage >= 0.11) & (center >= 128))
+    else:
+        solid = coverage >= 0.18
+    if connected_silhouette:
+        solid = largest_component(solid)
+    return apply_tone(rgb, solid, tone), solid
+
+
+def selective_outline(quantized, solid, colours, strength):
+    """Darken the silhouette's edge pixels toward a darker palette shade of their own colour.
+
+    The silhouette keeps its shape, anchor and ground contact; only the edge row inside
+    it is recoloured, which separates the animal from grass and dark soil alike.
+    """
+    padded = np.pad(solid, [(0, 0), (1, 1), (1, 1)])
+    inner = padded[:, :-2, 1:-1] & padded[:, 2:, 1:-1] & padded[:, 1:-1, :-2] & padded[:, 1:-1, 2:]
+    edge = solid & ~inner
+    darker = quantized[edge] * (1 - strength)
+    quantized[edge] = colours[((darker[:, None, :] - colours) ** 2).sum(axis=-1).argmin(axis=-1)]
+    return quantized
+
+
+def quantize_frames(samples, colours, temporal_limit=0, outline=0.0):
+    rgb = np.stack([sample[0] for sample in samples])
+    solid = np.stack([sample[1] for sample in samples])
+    colours = np.asarray(colours, dtype=np.int32)
+    quantized = colours[((rgb[..., None, :] - colours) ** 2).sum(axis=-1).argmin(axis=-1)]
+    if temporal_limit and len(samples) > 1:
+        stable = np.all(solid, axis=0) & (np.ptp(rgb, axis=0).max(axis=-1) <= temporal_limit)
+        median = np.median(rgb[:, stable], axis=0)
+        preferred = colours[((median[:, None, :] - colours) ** 2).sum(axis=-1).argmin(axis=-1)]
+        original_error = np.linalg.norm(rgb[:, stable] - quantized[:, stable], axis=-1)
+        fixed_error = np.linalg.norm(rgb[:, stable] - preferred, axis=-1)
+        acceptable = np.all(fixed_error - original_error <= temporal_limit / 2, axis=0)
+        # Hold near-ties around the cycle. Alpha and larger color changes stay authored.
+        stable[stable] = acceptable
+        quantized[:, stable] = preferred[acceptable]
+    if outline:
+        quantized = selective_outline(quantized, solid, colours, outline)
+    pixels = np.zeros((*solid.shape, 4), dtype=np.uint8)
+    pixels[solid, :3] = quantized[solid]
+    pixels[solid, 3] = 255
+    return [Image.fromarray(frame) for frame in pixels]
+
+
+def convert(image, size, colours, profile, *, connected_silhouette=False):
+    sampled = sample_frame(image, size, profile, connected_silhouette)
+    return quantize_frames([sampled], colours)[0]
+
+
+def check_frame(image, size, label, colours, anchor=None, tolerance=0, *, connected_silhouette=False,
+                airborne=False):
+    require(image.mode == "RGBA" and image.size == size, f"{label}: falscher Bildmodus oder Bildgröße")
+    alpha = image.getchannel("A")
+    bounds = alpha.getbbox()
+    require(bounds is not None, f"{label}: leerer Frame")
+    x0, y0, x1, y1 = bounds
+    require(x0 > 0 and y0 > 0 and x1 < size[0] and y1 < size[1], f"{label}: Pixel am Rahmenrand")
+    if colours is not None:
+        pixels = np.asarray(image)
+        opaque = pixels[..., 3] != 0
+        require(set(np.unique(pixels[..., 3])) == {0, 255}, f"{label}: unerwartete Alphawerte")
+        require(not pixels[~opaque].any(), f"{label}: Farbe in vollständig transparenten Pixeln")
+        require(set(map(tuple, pixels[opaque, :3])) <= set(colours), f"{label}: Farbe außerhalb der Palette")
+        require(y1 - 1 <= anchor + tolerance and (airborne or anchor <= y1 - 1),
+                f"{label}: unterste Pixelzeile {y1 - 1} außerhalb des Bodenkorridors")
+        if connected_silhouette:
+            require(np.array_equal(opaque, largest_component(opaque)), f"{label}: freistehende Silhouettenpixel")
+
+
+def clean_regions(ramp, base, solid):
+    """Merge stray pixels into their surroundings: a pixel whose colour family (or tone within
+    the family) differs from at least three of its four neighbours, while those agree, takes
+    their value. Soft paint blends then end in clean edges instead of dithered noise."""
+    h, w = ramp.shape
+    pad = lambda a, v: np.pad(a, 1, constant_values=v)
+    r, b, s = pad(ramp, -1), pad(base, -1), pad(solid, False)
+    shifts = ((0, 1), (2, 1), (1, 0), (1, 2))
+    nr = np.stack([r[y:y + h, x:x + w] for y, x in shifts])
+    nb = np.stack([b[y:y + h, x:x + w] for y, x in shifts])
+    ns = np.stack([s[y:y + h, x:x + w] for y, x in shifts])
+    new_ramp, new_base = ramp.copy(), base.copy()
+    for k in range(4):
+        candidate_r, candidate_b = nr[k], nb[k]
+        agree = ((nr == candidate_r) & (nb == candidate_b) & ns).sum(axis=0)
+        differs = (candidate_r != ramp) | (candidate_b != base)
+        take = solid & ns[k] & differs & (agree >= 3)
+        new_ramp[take], new_base[take] = candidate_r[take], candidate_b[take]
+    return new_ramp, new_base
+
+
+def clusters(mask):
+    """4-connected pixel clusters of a mask, as (rows, cols) index arrays."""
+    pending = set(zip(*np.where(mask)))
+    found = []
+    while pending:
+        queue = [pending.pop()]
+        for y, x in queue:
+            for point in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if point in pending:
+                    pending.remove(point)
+                    queue.append(point)
+        found.append((np.array([q[0] for q in queue]), np.array([q[1] for q in queue])))
+    return found
+
+
+def palette_rgb(data):
+    colours = {}
+    for line in (ROOT / data["palette"]).read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 4 and all(v.isdigit() for v in fields[:3]):
+            colours[fields[3]] = tuple(map(int, fields[:3]))
+    return colours
+
+
+def majority(ramp, solid, fixed):
+    """3×3 majority vote on the ramp index inside the silhouette; `fixed` ramps never change
+    and never spread."""
+    h, w = ramp.shape
+    padded = np.pad(np.where(solid, ramp, -1), 1, constant_values=-1)
+    window = np.stack([padded[y:y + h, x:x + w] for y in range(3) for x in range(3)])
+    out = ramp.copy()
+    candidates = [r for r in np.unique(ramp[solid]) if r not in fixed]
+    counts = np.stack([(window == r).sum(axis=0) for r in candidates])
+    best = np.array(candidates)[counts.argmax(axis=0)]
+    change = solid & ~np.isin(ramp, fixed) & (counts.max(axis=0) >= 5)
+    out[change] = best[change]
+    return out
+
+
+def grow_eyes(ramp, base, step, solid, eye, size):
+    """Enlarge the visible eyes to at least `size` = [w, h] pixels inside the silhouette.
+    Only the near eye grows, or both when they face the camera with similar size."""
+    found = sorted(clusters(solid & (ramp == eye)), key=lambda c: -len(c[0]))
+    if not found:
+        return
+    keep = found[:2] if len(found) > 1 and len(found[1][0]) >= 0.75 * len(found[0][0]) else found[:1]
+    for ys, xs in keep:
+        w, h = size
+        x0 = int(round(xs.mean() - (w - 1) / 2))
+        y1 = int(ys.max())
+        for y in range(y1 - h + 1, y1 + 1):
+            for x in range(x0, x0 + w):
+                if 0 <= y < solid.shape[0] and 0 <= x < solid.shape[1] and solid[y, x]:
+                    ramp[y, x], base[y, x], step[y, x] = eye, 0, 0
+
+
+def toon_colours(data):
+    """Every palette colour a toon sprite may use: its ramps and the outline."""
+    toon = data["sprite"]["toon"]
+    return list(dict.fromkeys([toon["outline"], *(name for ramp in toon["ramps"].values() for name in ramp)]))
+
+
+def toon_frame(data, raw, clip, direction, index, meta, upscale=True):
+    """One frame in the hand-pixelled house style from the Blender data passes.
+
+    The painted colour picks the closest entry among the ramps its material may use; the
+    camera-space normal adds the shared light step (pixelrig.tone). Separation lines between
+    overlapping body parts and the one-pixel outline come from pixelrig.finish, the same rules
+    as the procedural fox, owl and badger.
+    """
+    import sys
+    from contract import frame_path
+    sys.path.insert(0, str(ROOT / "art-src/characters/rig"))
+    from pixelrig import finish, hex_rgb, tone
+
+    toon = data["sprite"]["toon"]
+    resolution = data.get("resolution_scale", 1)
+    width, height = (v // resolution for v in data["sprite"]["size"])
+    passes = {}
+    for name in ("albedo", "normal", "data"):
+        with Image.open(frame_path(raw / f"toon_{name}", clip, direction, index)) as image:
+            pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
+        block = pixels.shape[1] // width
+        passes[name] = pixels[block // 2::block, block // 2::block][:height, :width]
+    solid = passes["data"][..., 3] > 0.5
+    if data["sprite"].get("connected_silhouette", False):
+        solid = largest_component(solid)
+    colours = palette_rgb(data)
+    ramp_names = list(toon["ramps"])
+    ramps_rgb = [[colours[name] for name in toon["ramps"][ramp]] for ramp in ramp_names]
+    material_name = {i: name for name, i in meta["materials"].items()}
+    material = np.rint(passes["data"][..., 2] * 255).astype(int)
+    albedo = passes["albedo"][..., :3] * 255
+    ramp = np.zeros(solid.shape, int)
+    base = np.zeros(solid.shape, int)
+    for mat_id in np.unique(material[solid]):
+        allowed = toon["materials"].get(material_name.get(int(mat_id), ""), toon["materials"].get("*", ramp_names))
+        entries = [(ramp_names.index(r), i, rgb) for r in allowed for i, rgb in enumerate(ramps_rgb[ramp_names.index(r)])]
+        rgb = np.array([e[2] for e in entries], dtype=np.float32)
+        mask = solid & (material == mat_id)
+        nearest = ((albedo[mask][:, None, :] - rgb) ** 2).sum(axis=-1).argmin(axis=-1)
+        ramp[mask] = np.array([e[0] for e in entries])[nearest]
+        base[mask] = np.array([e[1] for e in entries])[nearest]
+    for _ in range(toon.get("clean", 2)):
+        ramp, base = clean_regions(ramp, base, solid)
+    # `ramp_smooth`: majority filter on the colour family, so pale spots and stripes do not
+    # scatter belly colours over the back. Ramps in `no_separation` (eyes) keep their pixels.
+    fixed = [ramp_names.index(r) for r in toon.get("no_separation", ())]
+    for _ in range(toon.get("ramp_smooth", 0)):
+        ramp = majority(ramp, solid, fixed)
+    # `flat`: one base tone per ramp, so painted texture (spots, fur) no longer turns into noise;
+    # form then comes only from the light step, as in the hand-pixelled v4 hedgehog.
+    for name, index in toon.get("flat", {}).items():
+        base[solid & (ramp == ramp_names.index(name))] = index
+    normal = np.moveaxis(passes["normal"][..., :3] * 2 - 1, -1, 0)
+    normal /= np.maximum(np.linalg.norm(normal, axis=0), 1e-6)
+    step = np.rint(tone(normal) * toon.get("shade", 1.0)).astype(int)
+    # Hand-pixelled eyes: solid dark with one highlight on the pixel facing the key light.
+    from pixelrig import LIGHT
+    lit = np.einsum("ihw,i->hw", normal, LIGHT)
+    if "eye_size" in toon:
+        grow_eyes(ramp, base, step, solid, ramp_names.index(toon["highlight"][0]), toon["eye_size"])
+    for name in toon.get("highlight", ()):
+        r = ramp_names.index(name)
+        for component in clusters(solid & (ramp == r)):
+            ys, xs = component
+            base[ys, xs], step[ys, xs] = 0, 0
+            if len(ys) >= toon.get("highlight_min_px", 2):
+                # Prefer a pixel inside the eye, so the highlight never touches the face colour.
+                inside = np.array([sum((y + dy, x + dx) in set(zip(ys, xs)) for dy, dx in
+                                       ((1, 0), (-1, 0), (0, 1), (0, -1))) for y, x in zip(ys, xs)])
+                best = int(np.argmax(lit[ys, xs] + 4.0 * inside))
+                base[ys[best], xs[best]] = len(ramps_rgb[r]) - 1
+    near, far = meta["depth_range"]
+    depth = -(near + passes["data"][..., 1] * (far - near))
+    group = np.rint(passes["data"][..., 0] * 255).astype(int)
+    keep = tuple(ramp_names.index(r) for r in toon.get("no_separation", ()))
+    tone_index = np.where(solid, base + step, 0)
+    if toon.get("tone_smooth"):
+        # Majority vote on ramp and tone together: bumpy skin no longer flickers between steps.
+        code = ramp * 64 + np.clip(tone_index, 0, 63)
+        fixed_codes = [c for c in np.unique(code[solid]) if c // 64 in fixed]
+        for _ in range(toon["tone_smooth"]):
+            code = majority(code, solid, fixed_codes)
+        ramp, tone_index = code // 64, code % 64
+    image = finish(ramp, tone_index, solid, depth, group, ramps_rgb,
+                   "#%02x%02x%02x" % colours[toon["outline"]], None, keep, toon.get("separation", 1.0))
+    frame = Image.fromarray(image, "RGBA")
+    if resolution != 1 and upscale:
+        frame = frame.resize(tuple(data["sprite"]["size"]), Image.Resampling.NEAREST)
+    return frame
+
+
+def process(data, raw, processed, profile, layer="body"):
+    from contract import frame_path
+
+    sprite = data["sprite"]
+    size = tuple(sprite["size"])
+    sample_size = tuple(sprite["raw_size"]) if "raw_size" in sprite else tuple(v * sprite["supersample"] for v in size)
+    colours = palette(data, profile)
+    temporal_limit = sprite.get("soft_temporal_palette", 0) if profile == "soft" else 0
+    overrides = ROOT / data["overrides"] / profile if "overrides" in data and "resolution_scale" not in data else None
+    toon_meta = keys = None
+    if sprite.get("toon") and layer == "body":
+        import json
+        toon_meta = json.loads((raw / "toon.json").read_text())
+        if "keyframes" in data:
+            import keyframes
+            keys = keyframes.load(data)
+            bones = keyframes.bone_maps(data, raw)
+    for clip, anim in data["animations"].items():
+        for direction in data["directions"]:
+            drawn = data["mirror"].get(direction, direction)
+            frames, samples = [], []
+            if keys is not None:
+                # Hand-drawn key poses above the seam, rendered legs below; mirrors handled there.
+                drawn = direction
+                frames = [frame.resize(size, Image.Resampling.NEAREST) if frame.size != size else frame
+                          for frame in keyframes.compose_clip(
+                              data, keys, clip, direction,
+                              lambda d, i, clip=clip: toon_frame(data, raw, clip, d, i, toon_meta, upscale=False),
+                              bones(clip))]
+            elif toon_meta is not None:
+                frames = [toon_frame(data, raw, clip, drawn, index, toon_meta)
+                          for index in range(len(anim["durations_ms"]))]
+            for index in range(len(anim["durations_ms"]) if toon_meta is None else 0):
+                origin = frame_path(raw / layer, clip, drawn, index)
+                with Image.open(origin) as image:
+                    check_frame(image, sample_size, origin, None)
+                    if layer == "shadow":
+                        frames.append(image.resize(size, Image.Resampling.BOX))
+                    else:
+                        samples.append(sample_frame(image, size, profile, sprite.get("connected_silhouette", False),
+                                                    sprite.get("pixel_tone")))
+            if samples:
+                frames = quantize_frames(samples, colours, temporal_limit, sprite.get("outline", 0.0))
+            for index, frame in enumerate(frames):
+                if direction != drawn:
+                    frame = frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                if layer == "body" and overrides:
+                    replacement = frame_path(overrides, clip, direction, index)
+                    if replacement.exists():
+                        with Image.open(replacement) as image:
+                            frame = image.copy()
+                destination = frame_path(processed / layer, clip, direction, index)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                frame.save(destination)

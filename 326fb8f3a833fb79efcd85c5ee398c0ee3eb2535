@@ -1,0 +1,496 @@
+"""Realistic mixed-breed farm dog: drop ears, dark saddle, cream blaze, blue collar."""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import creature as C  # noqa: E402
+from blender_rig import arguments  # noqa: E402
+from contract import pixels_per_unit  # noqa: E402
+from create_ground_beetle import foot_motion  # noqa: E402
+
+SIDES = ((1, "L"), (-1, "R"))
+# shoulder/hip, elbow/stifle, carpus/hock, paw joint, toe tip (left side)
+LEGS = {
+    "fore": ((0.460, 0.255, 1.230), (0.200, 0.285, 0.815), (0.420, 0.295, 0.300), (0.500, 0.300, 0.125),
+             (0.700, 0.300, 0.065)),
+    "hind": ((-0.960, 0.240, 1.285), (-0.685, 0.295, 0.820), (-1.145, 0.300, 0.475), (-1.060, 0.305, 0.125),
+             (-0.860, 0.305, 0.065)),
+}
+LEG_BONES = {"fore": ("upper_arm", "forearm", "pastern", "fore_paw"),
+             "hind": ("thigh", "shin", "hock", "hind_paw")}
+TAIL = ((-1.250, 0, 1.455), (-1.580, 0, 1.490), (-1.890, 0.010, 1.575), (-2.150, 0.020, 1.715),
+        (-2.340, 0.030, 1.915))
+NECK = ((0.520, 0, 1.455), (0.760, 0, 1.660), (0.985, 0, 1.870))
+# Diagonal pairs of the trot.
+TROT_PHASE = {"fore.L": 0.5, "hind.R": 0.5, "fore.R": 0.0, "hind.L": 0.0}
+
+
+def mirrored(point, side):
+    return np.array((point[0], point[1] * side, point[2]))
+
+
+def ear_points(side):
+    return [mirrored(p, side) for p in ((1.045, 0.185, 2.115), (1.050, 0.305, 2.005), (1.105, 0.325, 1.785))]
+
+
+def toe_layout(kind, side):
+    joint = mirrored(LEGS[kind][3], side)
+    for spread, reach in ((-0.072, 0.150), (-0.026, 0.196), (0.026, 0.198), (0.072, 0.152)):
+        yield joint + (0.05, spread * 0.55, -0.045), joint + np.array((reach, spread, -0.070))
+
+
+def rig_dog():
+    rig = C.Rig()
+    rig.control("torso", (-0.30, 0, 1.30), (-0.30, 0, 1.85), "root")
+    rig.bone("pelvis", (-0.45, 0, 1.33), (-1.22, 0, 1.38), "torso")
+    parent = "pelvis"
+    for i, (a, b) in enumerate(zip(TAIL, TAIL[1:])):
+        rig.bone(f"tail.{i + 1:02d}", a, b, parent)
+        parent = f"tail.{i + 1:02d}"
+    rig.bone("spine", (-0.45, 0, 1.33), (0.02, 0, 1.31), "torso")
+    rig.bone("chest", (0.02, 0, 1.31), (0.52, 0, 1.43), "spine")
+    rig.bone("neck.01", NECK[0], NECK[1], "chest")
+    rig.bone("neck.02", NECK[1], NECK[2], "neck.01")
+    rig.bone("head", NECK[2], (1.50, 0, 1.915), "neck.02")
+    rig.bone("jaw", (1.185, 0, 1.785), (1.700, 0, 1.690), "head")
+    rig.bone("tongue", (1.375, 0, 1.755), (1.645, 0, 1.735), "jaw")
+    for side, s in SIDES:
+        base, fold, tip = ear_points(side)
+        rig.bone(f"ear.{s}.01", base, fold, "head")
+        rig.bone(f"ear.{s}.02", fold, tip, f"ear.{s}.01")
+        rig.bone(f"scapula.{s}", mirrored((0.300, 0.185, 1.565), side), mirrored(LEGS["fore"][0], side), "chest")
+        for kind, parent in (("fore", f"scapula.{s}"), ("hind", "pelvis")):
+            rig.leg(f"{kind}.{s}", [f"{n}.{s}" for n in LEG_BONES[kind]], [mirrored(p, side) for p in LEGS[kind]],
+                    parent, pole_parent="torso", pole_distance=0.9)
+    return rig
+
+
+# --- anatomy ---------------------------------------------------------------------------------------
+def body_skin():
+    skin = C.Skin(voxel=0.027, blend=0.15)
+    skin.ball("pelvis", (-0.960, 0, 1.330), (0.355, 0.285, 0.300), blend=0.2)
+    skin.cone("pelvis", (-1.170, 0, 1.385), (-0.720, 0, 1.340), 0.205, 0.285, blend=0.2)
+    skin.cone("spine", (-0.720, 0, 1.345), (-0.170, 0, 1.285), 0.265, 0.300, blend=0.22)   # tucked waist
+    skin.ball("chest", (0.140, 0, 1.215), (0.500, 0.335, 0.420), C.rotation(pitch=-8), blend=0.2)
+    skin.ball("chest", (0.470, 0, 1.285), (0.290, 0.290, 0.330), blend=0.18)
+    skin.ball("chest", (0.285, 0, 1.495), (0.340, 0.225, 0.175), blend=0.16)               # withers
+    skin.cone("neck.01", (0.470, 0, 1.405), NECK[1], 0.295, 0.220, blend=0.17)
+    skin.cone("neck.02", NECK[1], (1.040, 0, 1.920), 0.220, 0.180, blend=0.11)
+    # Skull with a clear stop in front of the eyes, then a tapering square muzzle.
+    skin.ball("head", (1.130, 0, 1.985), (0.275, 0.245, 0.220), blend=0.09)
+    skin.cone("head", (1.295, 0, 1.882), (1.700, 0, 1.842), 0.162, 0.112, blend=0.075)
+    skin.ball("head", (1.668, 0, 1.826), (0.132, 0.134, 0.108), blend=0.05)
+    skin.carve((1.360, 0, 2.150), (0.120, 0.200, 0.065), blend=0.07)
+    for side, s in SIDES:
+        skin.ball("head", mirrored((1.270, 0.115, 2.065), side), (0.105, 0.080, 0.058), blend=0.065)  # brow
+        skin.ball("head", mirrored((1.165, 0.125, 1.880), side), (0.170, 0.112, 0.125), blend=0.09)   # cheek
+        skin.ball("head", mirrored((1.535, 0.068, 1.795), side), (0.200, 0.082, 0.074), blend=0.045)  # flews
+        skin.ball(f"scapula.{s}", mirrored((0.390, 0.215, 1.375), side), (0.200, 0.125, 0.285),
+                  C.rotation(pitch=-16), blend=0.12)
+        for kind in LEGS:
+            top, middle, low, joint, _ = (mirrored(p, side) for p in LEGS[kind])
+            upper, lower, meta, paw = (f"{n}.{s}" for n in LEG_BONES[kind])
+            if kind == "hind":
+                skin.cone(upper, top, middle, 0.235, 0.112, blend=0.11)
+                skin.ball(upper, top + (middle - top) * 0.32 + (-0.045, 0, 0), (0.235, 0.145, 0.305),
+                          C.rotation(pitch=-30), blend=0.1)
+                skin.cone(lower, middle, low, 0.118, 0.063, blend=0.065)
+                skin.ball(lower, middle + (low - middle) * 0.3 + (-0.02, 0, 0), (0.17, 0.085, 0.10),
+                          C.rotation(pitch=-37), blend=0.05)
+            else:
+                skin.cone(upper, top, middle, 0.182, 0.100, blend=0.1)
+                skin.cone(lower, middle, low, 0.103, 0.064, blend=0.05)
+            skin.cone(meta, low, joint, 0.067, 0.064, blend=0.04)
+            skin.ball(meta, low, (0.078, 0.070, 0.078), blend=0.03)
+            skin.ball(paw, joint + (0.070, 0, -0.035), (0.125, 0.108, 0.068), blend=0.04)
+            for base, tip in toe_layout(kind, side):
+                skin.cone(paw, base, tip, 0.043, 0.040, blend=0.018)
+    tail_radii = (0.135, 0.102, 0.086, 0.062, 0.020)
+    skin.chain([f"tail.{i:02d}" for i in range(1, 5)], [np.array(p) for p in TAIL], tail_radii, blend=0.07)
+    return skin
+
+
+def jaw_skin():
+    """The lower jaw is its own surface, so the mouth can really open."""
+    skin = C.Skin(voxel=0.016, blend=0.05)
+    skin.cone("jaw", (1.200, 0, 1.775), (1.455, 0, 1.714), 0.108, 0.090)
+    skin.cone("jaw", (1.440, 0, 1.714), (1.662, 0, 1.711), 0.088, 0.056)
+    for side, _ in SIDES:
+        skin.ball("jaw", mirrored((1.360, 0.070, 1.738), side), (0.150, 0.055, 0.055), blend=0.04)
+    skin.carve((1.500, 0, 1.815), (0.230, 0.062, 0.052), blend=0.02)
+    return skin
+
+
+def coat_paint(body, grain=True):
+    p, normal = body.verts, body.normals
+    x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    n = len(p)
+    wobble = (C.fbm(p, 5.2, seed=6) - 0.5)
+    color = np.tile(C.rgb("#a96f3c"), (n, 1))
+    color = C.mix(color, C.rgb("#bf8a4f"), C.ramp(1.35, 0.9, z) * 0.7)
+    legs = np.clip(body.influence("upper_arm", "forearm", "pastern", "fore_paw", "thigh", "shin", "hock",
+                                  "hind_paw"), 0, 1)
+    # Black saddle over the back, shading into the tan flanks.
+    line = np.interp(x, (-1.35, -0.9, -0.35, 0.2, 0.55, 0.75), (1.43, 1.40, 1.34, 1.38, 1.55, 1.80))
+    saddle = C.ramp(-0.075, 0.085, z - line - wobble * 0.22) * C.ramp(0.86, 0.60, x) * C.ramp(-1.55, -1.25, x)
+    saddle *= 1 - 0.75 * legs * C.ramp(1.5, 1.2, z)
+    color = C.mix(color, C.rgb("#2b221d"), saddle * 0.96)
+    # Cream bib, throat, belly and inner thighs.
+    bib = C.ramp(0.35, 0.62, x - wobble * 0.14) * C.ramp(1.44, 1.22, z - 0.78 * np.maximum(x - 0.55, 0))
+    belly = C.ramp(0.05, -0.75, normal[:, 2]) * C.ramp(1.30, 1.02, z) * (1 - legs * 0.5)
+    color = C.mix(color, C.rgb("#e3cda4"), np.clip(bib + belly, 0, 1))
+    socks = C.ramp(0.56, 0.34, z - wobble * 0.14 - 0.10 * (x > -0.3)) * legs
+    color = C.mix(color, C.rgb("#e6d3ad"), socks)
+    # Face: cream muzzle sides and blaze, darker bridge of the nose, tan brow points.
+    muzzle = C.ramp(1.34, 1.52, x) * C.ramp(1.915, 1.835, z - wobble * 0.05)
+    blaze = C.ramp(0.075, 0.030, y + wobble * 0.04) * C.ramp(1.10, 1.30, x) * C.ramp(1.90, 2.02, z)
+    color = C.mix(color, C.rgb("#e6d1a9"), np.clip(muzzle + blaze, 0, 1))
+    mask = np.exp(-(((x - 1.35) / 0.13) ** 2 + ((y - 0.145) / 0.085) ** 2 + ((z - 1.985) / 0.07) ** 2))
+    color = C.mix(color, C.rgb("#4a2f1f"), np.clip(mask * 1.2, 0, 0.85))
+    brow = np.exp(-(((x - 1.31) / 0.06) ** 2 + ((y - 0.125) / 0.05) ** 2 + ((z - 2.095) / 0.042) ** 2))
+    color = C.mix(color, C.rgb("#d3a669"), np.clip(brow * 1.3, 0, 1))
+    tail_top = np.clip(body.influence("tail"), 0, 1) * C.ramp(-0.35, 0.45, normal[:, 2])
+    color = C.mix(color, C.rgb("#35271f"), tail_top * C.ramp(-2.08, -1.85, x))
+    color = C.mix(color, C.rgb("#e9d9b7"), C.ramp(-2.06, -2.20, x + wobble * 0.07))
+    lips = np.exp(-((z - (1.760 + (x - 1.3) * 0.02)) / 0.020) ** 2) * C.ramp(1.30, 1.42, x)
+    color = C.mix(color, C.rgb("#2a1712"), lips * 0.9)
+    if grain:
+        color *= (1 + 0.30 * (C.fbm(p, 13, seed=3) - 0.5))[:, None]
+    return np.clip(color, 0, 1)
+
+
+def coat_flow(body):
+    p = body.verts
+    flow = np.tile((-1.0, 0.0, -0.30), (len(p), 1))
+    flow[:, 2] -= 0.7 * C.ramp(1.35, 1.0, p[:, 2])
+    legs = np.clip(body.influence("upper_arm", "forearm", "pastern", "fore_paw", "shin", "hock", "hind_paw"), 0, 1)
+    flow = C.mix(flow, np.array((0.05, 0, -1.0)), legs)
+    neck = np.clip(body.influence("neck"), 0, 1)
+    flow = C.mix(flow, np.array((-0.65, 0, -0.76)), neck)
+    return C.unit_rows(flow)
+
+
+def collar_plane():
+    start, end = np.array(NECK[0]), np.array(NECK[2])
+    axis = (end - start) / np.linalg.norm(end - start)
+    return start + (end - start) * 0.53, axis
+
+
+def build_coat(master, body, hair):
+    p = body.verts
+    x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    legs = np.clip(body.influence("forearm", "pastern", "fore_paw", "shin", "hock", "hind_paw"), 0, 1)
+    length = np.full(len(p), 0.115)
+    length += 0.055 * np.clip(body.influence("neck"), 0, 1)                    # neck ruff
+    length += 0.075 * np.clip(body.influence("tail"), 0, 1) * C.ramp(0.3, -0.5, body.normals[:, 2])
+    length *= 1 - 0.55 * C.ramp(1.0, 1.35, x) * C.ramp(1.6, 1.75, z)           # short face
+    length *= 1 - 0.52 * legs
+    eyes = np.exp(-(((x - 1.375) / 0.07) ** 2 + ((y - 0.15) / 0.065) ** 2 + ((z - 1.99) / 0.055) ** 2))
+    pads = np.clip(body.influence("fore_paw", "hind_paw") * C.ramp(0.055, 0.03, z), 0, 1)
+    density = (1 - np.clip(C.ramp(1.755, 1.80, x) + eyes * 1.6 + pads, 0, 1)) * (1 + 1.4 * C.ramp(1.1, 1.4, x))
+    middle, axis = collar_plane()
+    along = (p - middle) @ axis
+    # Hair is flattened under the collar, so none is grown through it.
+    density *= 1 - C.ramp(-0.17, -0.13, along) * C.ramp(0.085, 0.06, along) * C.ramp(0.45, 0.36, np.linalg.norm(
+        p - middle - along[:, None] * axis, axis=1))
+    C.fur(master, "Coat fur", body, hair, count=30000, flow=coat_flow(body), length=length, width=0.0115,
+          density=density, lift=0.22, jitter=0.17, curl=0.35, shade=(0.76, 1.24), seed=12)
+
+
+def build_ears(master, hair):
+    leather = C.surface("Ear coat", None, roughness=0.74, specular=0.2, bump=0.2, bump_scale=40,
+                        bump_distance=0.006)
+    for side, s in SIDES:
+        base, fold, tip = ear_points(side)
+        skin = C.Skin(voxel=0.017, blend=0.07)
+        first, second = f"ear.{s}.01", f"ear.{s}.02"
+        skin.ball(first, base * 0.45 + fold * 0.55, (0.140, 0.042, 0.105), C.rotation(roll=side * 38))
+        skin.cone(first, base - (0, side * 0.03, 0.015), fold, 0.065, 0.045, scale=(1.5, 0.75, 1.0))
+        skin.ball(second, fold * 0.45 + tip * 0.55 + (-0.005, 0, 0), (0.128, 0.034, 0.145),
+                  C.rotation(pitch=-12, roll=side * 6))
+        skin.ball(second, tip + (0.015, 0, 0.035), (0.062, 0.027, 0.062))
+        ear = C.Body(skin, [first, second], sharpness=0.05, rounds=8)
+        n = len(ear.verts)
+        color = C.mix(np.tile(C.rgb("#69412a"), (n, 1)), C.rgb("#3b2519"), C.ramp(2.05, 1.80, ear.verts[:, 2]))
+        color *= (1 + 0.3 * (C.fbm(ear.verts, 15, seed=8) - 0.5))[:, None]
+        ear.create(master, f"Dropped ear.{s}", leather, color)
+        flow = np.tile((-0.25, 0.0, -1.0), (n, 1))
+        C.fur(master, f"Ear fur.{s}", ear, hair, count=1900, flow=C.unit_rows(flow), length=0.075, width=0.009,
+              lift=0.2, jitter=0.18, seed=60 + (side > 0))
+
+
+def eye(master, side, s, body, materials):
+    point, normal = body.snap(mirrored((1.375, 0.165, 1.990), side))
+    # The iris looks mostly sideways and a little forward.
+    gaze = C.unit_rows((normal * 0.6 + mirrored((0.75, 0.55, 0.05), side) * 0.6)[None])[0]
+    center = point - normal * 0.026
+    verts, faces = C.ellipsoid_mesh(center, (0.052, 0.052, 0.052), segments=48, rings=36)
+    along = (verts - center) @ gaze / 0.052
+    color = np.tile(C.rgb("#24120a"), (len(verts), 1))
+    color = C.mix(color, C.rgb("#6e3a12"), C.ramp(0.62, 0.74, along))
+    color = C.mix(color, C.rgb("#030202"), C.ramp(0.885, 0.915, along))
+    C.make_mesh(master, f"Eye.{s}", verts, faces, materials["eye"], colors=color, bone="head")
+    tangent = np.cross(normal, (0, 0, 1))
+    tangent /= np.linalg.norm(tangent)
+    upward = np.cross(tangent, normal)
+    ring = [point - normal * 0.006 + 0.050 * (math.cos(a) * tangent + 0.70 * math.sin(a) * upward)
+            for a in np.linspace(0, math.tau, 29)]
+    points, tube_faces = C.sweep(ring, np.full(29, 0.0105), sides=8, cap=False)
+    C.make_mesh(master, f"Eye rim.{s}", points, tube_faces, materials["lid"], bone="head")["beauty_only"] = True
+    # A heavy upper lid covers the top of the globe and takes the stare out of the eye.
+    top = C.unit_rows((upward - gaze * (upward @ gaze))[None])[0]
+    side_axis = np.cross(top, gaze)
+    lid_verts, lid_faces, lid_colors = [], [], []
+    columns, rows = 24, 8
+    for i in range(rows + 1):
+        rise = math.radians(31 + 53 * i / rows)
+        for j in range(columns + 1):
+            turn = math.radians(-96 + 192 * j / columns)
+            ahead = gaze * math.cos(turn) + side_axis * math.sin(turn)
+            droop = rise - math.radians(10) * (1 - math.cos(turn))
+            lid_verts.append(center + 0.0575 * (ahead * math.cos(droop) + top * math.sin(droop)))
+            lid_colors.append(C.rgb("#25140b") if i == 0 else C.rgb("#7a4a26"))
+    for i in range(rows):
+        for j in range(columns):
+            a = i * (columns + 1) + j
+            lid_faces.append((a, a + 1, a + columns + 2, a + columns + 1))
+    lid_mesh = C.make_mesh(master, f"Upper lid.{s}", np.array(lid_verts), lid_faces, materials["lid_skin"],
+                colors=np.array(lid_colors), bone="head")
+    lid_mesh["beauty_only"] = True
+
+
+def face(master, body, materials):
+    for side, s in SIDES:
+        eye(master, side, s, body, materials)
+    C.ellipsoid(master, "head", "Nose", (1.806, 0, 1.862), (0.076, 0.096, 0.072), materials["nose"],
+                C.rotation(pitch=12), segments=48, rings=32)
+    for side, s in SIDES:
+        C.ellipsoid(master, "head", f"Nostril.{s}", (1.857, side * 0.047, 1.852), (0.018, 0.024, 0.018),
+                    materials["hole"], C.rotation(yaw=side * 35))
+    C.ellipsoid(master, "head", "Palate", (1.470, 0, 1.748), (0.205, 0.078, 0.028), materials["mouth"])
+    C.ellipsoid(master, "jaw", "Mouth floor", (1.465, 0, 1.756), (0.200, 0.066, 0.020), materials["mouth"],
+                C.rotation(pitch=6))
+    tongue = C.Batch()
+    tongue.tube("tongue", [(1.320, 0, 1.766), (1.450, 0, 1.776), (1.560, 0, 1.772), (1.642, 0, 1.760)],
+                (0.040, 0.060, 0.056, 0.020), color=C.rgb("#c0696a"), sides=16, steps=8, flat=0.28)
+    tongue.create(master, "Tongue", materials["tongue"])
+    for bone, z, direction, label in (("head", 1.736, -1, "Upper"), ("jaw", 1.764, 1, "Lower")):
+        teeth = C.Batch()
+        for side, _ in SIDES:
+            teeth.tube(bone, [(1.630, side * 0.041, z), (1.642, side * 0.039, z + direction * 0.036)],
+                       (0.0105, 0.0015), color=C.rgb("#e9e0c8"), sides=8)
+            for k in range(5):
+                x = 1.60 - 0.048 * k
+                y = side * (0.050 + 0.007 * k)
+                teeth.tube(bone, [(x, y, z), (x, y, z + direction * 0.012)], (0.0078, 0.002),
+                           color=C.rgb("#e4d9bd"), sides=6, steps=1)
+        teeth.create(master, f"{label} teeth", materials["tooth"])
+    whiskers = C.Batch()
+    for side, _ in SIDES:
+        for i in range(8):
+            start, normal = body.snap((1.56 + 0.05 * (i % 4), side * 0.12, 1.815 - 0.030 * (i // 4)))
+            end = start + normal * 0.052 + np.array((-0.022, side * 0.014, -0.010))
+            whiskers.tube("head", [start - normal * 0.006, (start + end) / 2 + normal * 0.02, end],
+                          (0.0022, 0.0015, 0.0005), color=C.rgb("#8a735a"), sides=4, steps=4)
+    whiskers.create(master, "Whiskers", materials["hair"])
+
+
+def claws(master):
+    batch = C.Batch()
+    for side, s in SIDES:
+        for kind in LEGS:
+            bone = f"{LEG_BONES[kind][3]}.{s}"
+            for _, tip in toe_layout(kind, side):
+                batch.tube(bone, [tip + (0.025, 0, 0.012), tip + (0.062, 0, 0.002), tip + (0.080, 0, -0.030)],
+                           (0.016, 0.011, 0.002), color=C.rgb("#3a2c22"), sides=7)
+    batch.create(master, "Claws", C.surface("Claw horn", None, roughness=0.35, specular=0.5))
+
+
+def collar(master, body, materials):
+    """A flat leather band fitted to the neck surface and skinned like the skin under it."""
+    middle, axis = collar_plane()
+    across = np.array((0.0, 1.0, 0.0))
+    upward = np.cross(axis, across)
+    offsets = body.verts - middle
+    height = offsets @ axis
+    near = np.abs(height) < 0.09
+    angles = np.arctan2(offsets[near] @ upward, offsets[near] @ across)
+    radial = np.hypot(offsets[near] @ across, offsets[near] @ upward)
+    count, profile = 96, ((-0.048, 0.006), (-0.044, 0.036), (0.044, 0.036), (0.048, 0.006))
+    reach = np.empty(count)
+    for j in range(count):
+        a = -math.pi + math.tau * j / count
+        close = np.abs(np.angle(np.exp(1j * (angles - a)))) < 0.11
+        reach[j] = np.percentile(radial[close], 96) if close.any() else np.nan
+    reach = np.where(np.isnan(reach), np.nanmedian(reach), reach)
+    reach = (reach + np.roll(reach, 1) + np.roll(reach, -1) + np.roll(reach, 2) + np.roll(reach, -2)) / 5
+    verts = []
+    for along, lift in profile:
+        for j in range(count):
+            a = -math.pi + math.tau * j / count
+            out = across * math.cos(a) + upward * math.sin(a)
+            verts.append(middle + axis * along + out * (reach[j] + lift))
+    verts = np.array(verts)
+    faces = []
+    for i in range(len(profile)):
+        for j in range(count):
+            a, b = i * count + j, i * count + (j + 1) % count
+            k = (i + 1) % len(profile) * count
+            faces.append((a, b, k + (j + 1) % count, k + j))
+    nearest = np.array([np.linalg.norm(body.verts - v, axis=1).argmin() for v in verts])
+    C.make_mesh(master, "Blue leather collar", verts, faces, materials["leather"],
+                colors=C.rgb("#3f6590"), weights=body.weights[nearest], bones=body.bones, smooth=False)
+    throat = int((np.abs(verts[:, 1]) < 0.02).nonzero()[0][np.argmin(verts[np.abs(verts[:, 1]) < 0.02][:, 2])])
+    low = verts[throat]
+    weights = body.weights[nearest[throat]][None]
+    for name, center, radii in (("Tag loop", low + (0.016, 0, -0.025), (0.012, 0.012, 0.034)),
+                                ("Brass tag", low + (0.026, 0, -0.088), (0.014, 0.050, 0.048))):
+        points, tag_faces = C.ellipsoid_mesh(center, radii)
+        C.make_mesh(master, name, points, tag_faces, materials["brass"], colors=C.rgb("#b8893a"),
+                    weights=np.repeat(weights, len(points), axis=0), bones=body.bones)
+
+
+# --- animation -------------------------------------------------------------------------------------
+def animate(master):
+    data, anim = master.data, C.Animator(master)
+    stride = data["animations"]["trot"]["stride_px"] / (pixels_per_unit(data) * data["ingame_display_scale"])
+    controls = ["torso", "pelvis", "spine", "chest", "neck.01", "neck.02", "head", "jaw", "tongue"]
+    controls += [f"tail.{i:02d}" for i in range(1, 5)]
+    controls += [f"scapula.{s}" for _, s in SIDES]
+    controls += [f"ear.{s}.{p}" for _, s in SIDES for p in ("01", "02")]
+    controls += [f"foot_ik.{key}" for key in TROT_PHASE]
+
+    def pose(phase, clip):
+        t = math.tau * (phase % 1)
+        trot = clip == "trot"
+        bark = float(C.ramp(0.16, 0.39, phase) * (1 - C.ramp(0.53, 0.87, phase))) if clip == "bark" else 0.0
+        specs = {}
+        if trot:
+            bounce = 0.030 * math.cos(2 * t)
+            specs["torso"] = {"move": (0, 0, -0.095 + bounce), "rot": (0.014 * math.sin(t), 0, 0)}
+            specs["spine"] = {"rot": (0, 0.014 * math.sin(2 * t), 0.028 * math.sin(t))}
+            specs["pelvis"] = {"rot": (0.030 * math.sin(t), -0.016 * math.sin(2 * t), -0.040 * math.sin(t))}
+            nod = 0.035 * math.cos(2 * t + 0.6)
+            specs["neck.01"] = {"rot": (0, 0.10 + nod, 0.016 * math.sin(t))}
+            specs["head"] = {"rot": (0, -0.07 - nod * 0.7, -0.020 * math.sin(t))}
+            specs["jaw"] = {"rot": (0, 0.23 + 0.030 * math.sin(2 * t), 0)}      # open, panting
+            specs["tongue"] = {"move": (0.112, 0, 0.012), "rot": (0, 0.085 + 0.040 * math.sin(2 * t), 0)}
+        else:
+            breath = math.sin(t)
+            specs["torso"] = {"move": (0.020 * bark, 0, 0.007 * breath - 0.020 * bark),
+                              "rot": (0, -0.030 * bark, 0)}
+            specs["chest"] = {"scale": (1, 1 + 0.012 * breath, 1 + 0.014 * breath)}
+            specs["neck.01"] = {"rot": (0, 0.020 * breath - 0.17 * bark, 0.045 * breath * (1 - bark))}
+            specs["neck.02"] = {"rot": (0, -0.09 * bark, 0.030 * breath * (1 - bark))}
+            specs["head"] = {"rot": (0.025 * breath * (1 - bark), -0.14 * bark, 0.055 * math.sin(t - 0.5))}
+            specs["jaw"] = {"rot": (0, 0.42 * bark, 0)}
+            specs["tongue"] = {"move": (0.025 * bark, 0, 0), "rot": (0, 0.24 * bark, 0)}
+        speed = 2 if trot or clip == "idle" else 1
+        for i in range(1, 5):
+            wag = math.sin(speed * t - 0.6 * i)
+            specs[f"tail.{i:02d}"] = {"rot": (0, (-0.10 if i == 1 else -0.015) * bark + 0.018 * math.sin(2 * t - i),
+                                              (0.14 if clip == "idle" else 0.085) * wag)}
+        for side, s in SIDES:
+            flap = (0.11 if trot else 0.025) * math.sin(2 * t + side * 0.5) + 0.14 * bark
+            specs[f"ear.{s}.01"] = {"rot": (side * flap, 0.35 * flap, 0)}
+            specs[f"ear.{s}.02"] = {"rot": (side * (0.8 * flap if trot else 0.6 * flap),
+                                            0.5 * flap * math.cos(t), 0)}
+            for kind in LEGS:
+                key = f"{kind}.{s}"
+                move, pitch = np.zeros(3), 0.0
+                if trot:
+                    cycle = (phase + TROT_PHASE[key] + 0.13) % 1
+                    travel, lift = foot_motion(cycle, stride, 0.52, 0.20)
+                    swing = max(0.0, (cycle - 0.52) / 0.48)
+                    move = np.array((travel, 0.0, lift))
+                    # The paw folds back while it swings forward and flattens before landing.
+                    pitch = (0.95 if kind == "fore" else 0.62) * math.sin(math.pi * swing) ** 2 * (1 - swing)
+                    if kind == "fore":
+                        specs[f"scapula.{s}"] = {"rot": (0, -0.16 * travel / (stride * 0.26), 0)}
+                if pitch:
+                    # Pitching about the paw joint swings the wrist back and up.
+                    specs[f"foot_ik.{key}"] = {"move": tuple(move), "rot": (0, pitch * 1.25, 0)}
+                else:
+                    specs[f"foot_ik.{key}"] = {"move": tuple(move)}
+        return specs
+
+    for clip, spec in data["animations"].items():
+        anim.write(spec["action"], len(spec["durations_ms"]), lambda ph, clip=clip: pose(ph, clip),
+                   samples=4, keyed=controls, linear=True)
+
+
+def cute_proportions(master):
+    """Sprite variant: big head and eyes, short muzzle, round body, short legs."""
+    def legs(p):
+        out = p.copy()
+        z = p[:, 2]
+        out[:, 2] = np.where(z < 0.14, z, np.where(z > 1.05, z - 0.40, z - (z - 0.14) * 0.40 / 0.91))
+        return out
+
+    shape = C.region_warp(
+        ((1.32, 0, 1.86), (0.70, 1.0, 1.0), lambda p: C.ramp(1.28, 1.45, p[:, 0]) * C.ramp(1.52, 1.66, p[:, 2])),
+        ((1.08, 0, 1.92), (1.6, 1.6, 1.6), lambda p: C.ramp(0.70, 0.95, p[:, 0]) * C.ramp(1.45, 1.66, p[:, 2])),
+        ((-0.30, 0, 1.25), (0.94, 1.18, 1.14), lambda p: C.ramp(0.75, 0.45, p[:, 0]) * C.ramp(0.80, 1.05, p[:, 2])),
+        ((0.30, 0, 1.0), (0.82, 1.0, 1.0), lambda p: np.ones(len(p))),          # shorter overall
+    )
+    C.warp_master(master, lambda p: legs(shape(p)),
+                  scale_objects=(("Eye.", 1.6), ("Nose", 1.3),
+                                 ("Nostril", 1.3)))
+
+
+def main():
+    data, output = arguments()
+    master = rig_dog().build(data)
+    for side, s in SIDES:
+        # Breathing scales the chest; the shoulders must not pass that on to the leg bones.
+        master.rig.data.bones[f"scapula.{s}"].inherit_scale = "NONE"
+    bones = ["pelvis", "spine", "chest", "neck.01", "neck.02", "head", *(f"tail.{i:02d}" for i in range(1, 5))]
+    bones += [f"scapula.{s}" for _, s in SIDES]
+    bones += [f"{n}.{s}" for _, s in SIDES for kind in LEGS for n in LEG_BONES[kind]]
+    body = C.Body(body_skin(), bones, sharpness=0.040, rounds=9)
+    skin = C.surface("Dog skin under coat", None, roughness=0.78, specular=0.18, bump=0.28, bump_scale=34,
+                     bump_distance=0.008)
+    hair = C.surface("Dog hair", None, roughness=0.66, specular=0.2)
+    materials = {
+        "hair": hair,
+        "eye": C.surface("Dog eye", None, roughness=0.03, specular=0.75, coat=1.0, coat_roughness=0.01),
+        "lid": C.surface("Eyelid", C.rgb("#1c100b"), roughness=0.5),
+        "lid_skin": C.surface("Upper eyelid", None, roughness=0.75, specular=0.15, bump=0.4, bump_scale=55,
+                              bump_distance=0.006),
+        "nose": C.surface("Nose leather", C.rgb("#120e0e"), roughness=0.46, specular=0.4, bump=0.45,
+                          bump_scale=70, bump_distance=0.006, cells=True),
+        "hole": C.surface("Nostril", C.rgb("#030202"), roughness=0.8, specular=0.1),
+        "mouth": C.surface("Mouth", C.rgb("#3e1715"), roughness=0.5),
+        "tongue": C.surface("Tongue", None, roughness=0.36, specular=0.45, bump=0.3, bump_scale=90,
+                            bump_distance=0.004, cells=True),
+        "tooth": C.surface("Tooth enamel", None, roughness=0.25, specular=0.5),
+        "leather": C.surface("Blue collar leather", None, roughness=0.46, specular=0.4, bump=0.25,
+                             bump_scale=45, bump_distance=0.008, cells=True),
+        "brass": C.surface("Brass", None, roughness=0.30, metallic=0.9),
+    }
+    colors = coat_paint(body, grain=data.get("proportions") != "cute")
+    body.create(master, "Continuous coat", skin, colors)
+    jaw = C.Body(jaw_skin(), ["jaw"], relax=2)
+    jaw_color = C.mix(np.tile(C.rgb("#dcc49b"), (len(jaw.verts), 1)), C.rgb("#2a1712"),
+                      C.ramp(1.735, 1.760, jaw.verts[:, 2]) * C.ramp(1.28, 1.38, jaw.verts[:, 0]))
+    jaw.create(master, "Lower jaw", skin, jaw_color)
+    C.fur(master, "Chin fur", jaw, hair, count=2300, flow=np.tile((-1.0, 0.0, -0.25), (len(jaw.verts), 1))
+          / math.hypot(1, 0.25), length=0.045, width=0.008, lift=0.2,
+          density=C.ramp(1.748, 1.725, jaw.verts[:, 2]), seed=33)
+    build_coat(master, body, hair)
+    build_ears(master, hair)
+    face(master, body, materials)
+    claws(master)
+    collar(master, body, materials)
+    if data.get("proportions") == "cute":
+        cute_proportions(master)
+    animate(master)
+    C.finish(master, output, view=(-4, 6, -3.1), target=(-0.15, 0, 1.1), distance=6.6, fps=15)
+
+
+if __name__ == "__main__":
+    main()

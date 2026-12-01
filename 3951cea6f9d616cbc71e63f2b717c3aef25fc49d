@@ -1,0 +1,304 @@
+"""Hand-drawn keyframes on top of the toon render (same method as the v4 hedgehog reference).
+
+A manifest with `"keyframes": "<folder>"` points to a folder with `keys.json` and one PNG strip
+per key pose. Each strip holds the drawn directions side by side in the manifest frame size
+(`keys.json` → `directions`, usually s, sw, w, nw, n); the other directions are mirrored.
+The strips are ordinary palette PNGs and are meant to be edited by hand (Aseprite etc.).
+
+Every exported frame is composed from two sources:
+    rows above the direction's `seam`  the locked key pose, shifted by the body bob that best
+                                       matches the rendered frame (so head and torso never flicker)
+    rows below the seam                the rendered toon frame (legs and paws in motion)
+A frame listed as a key's `from` is the key itself, unchanged.
+
+    python3 tools/sprites/keyframes.py export dog          # first key strips from the render
+    python3 tools/sprites/keyframes.py preview dog out.png # keys, composed clips, enlarged
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from contract import MANIFESTS, MIRRORS, ROOT, WORK, read_manifest, require
+
+FOUR = ((0, 1), (0, -1), (1, 0), (-1, 0))
+
+
+def folder(data):
+    return ROOT / data["keyframes"]
+
+
+def load(data):
+    base = folder(data)
+    spec = json.loads((base / "keys.json").read_text())
+    dirs = spec["directions"]
+    require(set(dirs) <= set(data["directions"]), "keys.json: unbekannte Richtungen")
+    for direction in data["directions"]:
+        require(direction in dirs or MIRRORS.get(direction) in dirs,
+                f"keys.json: Richtung {direction} weder gezeichnet noch spiegelbar")
+    require(set(spec["seam"]) == set(dirs), "keys.json: Naht je gezeichneter Richtung erwartet")
+    for clip, rule in spec["clips"].items():
+        require(clip in data["animations"], f"keys.json: unbekannter Clip {clip}")
+        count = len(data["animations"][clip]["durations_ms"])
+        locks = rule["lock"] if isinstance(rule["lock"], list) else [rule["lock"]] * count
+        # A lock is a key name or {"auto": [names]}: the key whose silhouette best fits the render.
+        names = {n for lock in locks for n in (lock["auto"] if isinstance(lock, dict) else [lock])}
+        require(len(locks) == count and names <= set(spec["keys"]),
+                f"keys.json: {clip} braucht eine Schlüsselpose je Frame")
+        rule["locks"] = locks
+    # Keys are 1× art; 2× atlases enlarge the composed frames pixel for pixel.
+    w, h = (v // data.get("resolution_scale", 1) for v in data["sprite"]["size"])
+    spec["images"] = {}
+    for name in spec["keys"]:
+        with Image.open(base / f"{name}.png") as strip:
+            require(strip.size == (w * len(dirs), h), f"{name}.png: {len(dirs)} Zellen à {w}×{h} erwartet")
+            strip = strip.convert("RGBA")
+            spec["images"][name] = {d: np.array(strip.crop((i * w, 0, (i + 1) * w, h))) for i, d in enumerate(dirs)}
+    return spec
+
+
+def sources(data):
+    """Files whose change must invalidate processed frames."""
+    base = folder(data)
+    return [base / "keys.json", *sorted(base.glob("*.png")), Path(__file__)]
+
+
+def outline_rgb(data, spec=None):
+    """Outline colours as rows: the first is drawn, all of them count as outline when stripping
+    (`outline_colours` in keys.json, for keys with selective outlining)."""
+    from pixels import palette_rgb
+    colours = palette_rgb(data)
+    names = [data["sprite"]["toon"]["outline"], *((spec or {}).get("outline_colours", []))]
+    return np.array([colours[name] for name in dict.fromkeys(names)], np.uint8)
+
+
+def strip_outline(img, outline):
+    """Remove the one-pixel outline: outline-coloured pixels that touch transparency."""
+    outline = np.atleast_2d(outline)
+    solid = img[..., 3] > 0
+    padded = np.pad(solid, 1)
+    open_side = np.zeros_like(solid)
+    for dy, dx in FOUR:
+        open_side |= ~padded[1 + dy:1 + dy + solid.shape[0], 1 + dx:1 + dx + solid.shape[1]]
+    edge = solid & open_side & np.any(np.all(img[..., None, :3] == outline, axis=-1), axis=-1)
+    body = img.copy()
+    body[edge] = 0
+    return body
+
+
+def add_outline(img, outline):
+    from pixels import largest_component
+    solid = largest_component(img[..., 3] > 0)
+    img = np.where(solid[..., None], img, 0).astype(np.uint8)
+    padded = np.pad(solid, 1)
+    edge = np.zeros_like(solid)
+    for dy, dx in FOUR:
+        edge |= padded[1 + dy:1 + dy + solid.shape[0], 1 + dx:1 + dx + solid.shape[1]]
+    edge &= ~solid
+    img[edge, :3] = np.atleast_2d(outline)[0]
+    img[edge, 3] = 255
+    return img
+
+
+def shift(img, dx, dy):
+    out = np.zeros_like(img)
+    h, w = img.shape[:2]
+    out[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = img[max(-dy, 0):h - max(dy, 0), max(-dx, 0):w - max(dx, 0)]
+    return out
+
+
+def align(key, frame, seam, outline, search):
+    """Best body bob `(score, dx, dy)` of the key's upper part on the rendered frame."""
+    key_body, frame_body = strip_outline(key, outline), strip_outline(frame, outline)
+    rows = np.arange(key.shape[0])[:, None]
+    upper = np.where((rows < seam)[..., None], key_body, 0)
+    best = ((-1.0, 0), 0, 0)
+    ys, xs = np.nonzero(upper[..., 3])
+    h, w = key.shape[:2]
+    for dy in range(-search[1], search[1] + 1):
+        for dx in range(-search[0], search[0] + 1):
+            if len(xs) and (xs.min() + dx < 2 or xs.max() + dx > w - 3 or ys.min() + dy < 2):
+                continue  # keep room for the outline inside the frame
+            moved = shift(upper, dx, dy)[..., 3] > 0
+            target = (frame_body[..., 3] > 0) & (rows < seam + dy)
+            union = (moved | target).sum()
+            score = ((moved & target).sum() / union if union else 0, -abs(dx) - abs(dy))
+            if score > best[0]:
+                best = (score, dx, dy)
+    return best
+
+
+def compose(key, frame, seam, outline, search):
+    """Locked key pose above the seam, rendered frame below it."""
+    key_body, frame_body = strip_outline(key, outline), strip_outline(frame, outline)
+    rows = np.arange(key.shape[0])[:, None]
+    upper = np.where((rows < seam)[..., None], key_body, 0)
+    _, dx, dy = align(key, frame, seam, outline, search)
+    out = np.where((rows >= seam + dy)[..., None], frame_body, 0).astype(np.uint8)
+    moved = shift(upper, dx, dy)
+    out = np.where((moved[..., 3] > 0)[..., None], moved, out)
+    # Close one-pixel gaps along the seam so key and legs form one silhouette.
+    solid = out[..., 3] > 0
+    for y in range(max(seam + dy - 2, 1), min(seam + dy + 2, out.shape[0] - 1)):
+        gap = ~solid[y] & solid[y - 1] & solid[y + 1]
+        out[y, gap] = out[y - 1, gap]
+    return add_outline(out, outline)
+
+
+def darker_rgb(data):
+    """Palette colour → the next darker entry of its toon ramp (far-side limbs sit in shadow)."""
+    from pixels import palette_rgb
+    colours = palette_rgb(data)
+    darker = {}
+    for ramp in data["sprite"]["toon"]["ramps"].values():
+        for lo, hi in zip(ramp, ramp[1:]):
+            darker.setdefault(colours[hi], colours[lo])
+    return darker
+
+
+def add_far_leg(frame, source, bones, rule, seam, outline, darker):
+    """Draw a limb the render hides behind the body: the near limb of `source`, shifted to the
+    far side, one tone darker and only where the frame is still empty."""
+    body = strip_outline(frame, outline)
+    leg = strip_outline(source, outline)
+    rows = np.arange(frame.shape[0])[:, None]
+    cols = np.arange(frame.shape[1])[None, :]
+    x0, x1 = rule.get("x_range", (0, frame.shape[1]))
+    mask = (np.isin(bones, rule["bones"]) & (leg[..., 3] > 0) & (rows >= seam - rule.get("rows_above_seam", 3))
+            & (cols >= x0) & (cols <= x1))
+    moved = shift(np.where(mask[..., None], leg, 0).astype(np.uint8), *rule["offset"])
+    for y, x in zip(*np.where((moved[..., 3] > 0) & (body[..., 3] == 0))):
+        rgb = tuple(int(v) for v in moved[y, x, :3])
+        body[y, x] = (*darker.get(rgb, rgb), 255)
+    return add_outline(body, outline)
+
+
+def bone_maps(data, raw):
+    """`(clip) → (direction, index) → array of bone names` from the toon data pass, at 1×."""
+    from contract import frame_path
+    meta = json.loads((raw / "toon.json").read_text())
+    names = np.array([""] + [name for name, _ in sorted(meta["bones"].items(), key=lambda kv: kv[1])], object)
+    lookup = np.zeros(max(meta["bones"].values()) + 1, int)
+    for i, (_, value) in enumerate(sorted(meta["bones"].items(), key=lambda kv: kv[1]), start=1):
+        lookup[value] = i
+    w, h = (v // data.get("resolution_scale", 1) for v in data["sprite"]["size"])
+
+    def read(clip, direction, index):
+        with Image.open(frame_path(raw / "toon_data", clip, direction, index)) as image:
+            pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
+        block = pixels.shape[1] // w
+        pixels = pixels[block // 2::block, block // 2::block][:h, :w]
+        ids = np.clip(np.rint(pixels[..., 0] * 255).astype(int), 0, len(lookup) - 1)
+        return np.where(pixels[..., 3] > 0.5, names[lookup[ids]], "")
+    return lambda clip: lambda direction, index: read(clip, direction, index)
+
+
+def compose_clip(data, spec, clip, direction, render, bones=None):
+    """1× frames of one clip and direction; `render(direction, index)` gives the toon frame and
+    `bones(direction, index)` its bone names (needed for `far_legs`)."""
+    drawn = direction if direction in spec["directions"] else MIRRORS[direction]
+    outline = outline_rgb(data, spec)
+    rule = spec["clips"].get(clip)
+    far = spec.get("far_legs", {}).get(drawn) if bones else None
+    darker = darker_rgb(data) if far else None
+    count = len(data["animations"][clip]["durations_ms"])
+    frames = []
+    for index in range(count):
+        frame = np.array(render(drawn, index).convert("RGBA"))
+        if rule:
+            name = rule["locks"][index]
+            if isinstance(name, dict):
+                name = max(name["auto"], key=lambda n: align(spec["images"][n][drawn], frame, spec["seam"][drawn],
+                                                             outline, spec.get("search", [2, 3]))[0])
+            key = spec["images"][name][drawn]
+            if spec["keys"][name].get("from") == [clip, index]:
+                frame = key.copy()
+            else:
+                frame = compose(key, frame, spec["seam"][drawn], outline, spec.get("search", [2, 3]))
+        if far:
+            # The far limb moves in opposite phase where the gait asks for it (trot: half a cycle).
+            other = (index + round(far.get("phase", {}).get(clip, 0) * count)) % count
+            frame = add_far_leg(frame, np.array(render(drawn, other).convert("RGBA")), bones(drawn, other),
+                                far, spec["seam"][drawn], outline, darker)
+        image = Image.fromarray(frame, "RGBA")
+        frames.append(image.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if drawn != direction else image)
+    return frames
+
+
+def toon_render(data):
+    from pixels import toon_frame
+    raw = WORK / data["id"] / "raw"
+    meta = json.loads((raw / "toon.json").read_text())
+    return lambda clip: lambda direction, index: toon_frame(data, raw, clip, direction, index, meta)
+
+
+def export(data, force):
+    base = folder(data)
+    spec = json.loads((base / "keys.json").read_text())
+    render = toon_render(data)
+    w, h = data["sprite"]["size"]
+    for name, key in spec["keys"].items():
+        target = base / f"{name}.png"
+        if "from" not in key:
+            continue  # drawn or taken from elsewhere, nothing to seed from the render
+        if target.exists() and not force:
+            print(f"{target.relative_to(ROOT)} existiert (gezeichnet?) – übersprungen, --force überschreibt")
+            continue
+        clip, index = key["from"]
+        strip = Image.new("RGBA", (w * len(spec["directions"]), h))
+        for i, direction in enumerate(spec["directions"]):
+            strip.alpha_composite(render(clip)(direction, index), (i * w, 0))
+        strip.save(target)
+        print(f"{target.relative_to(ROOT)} aus {clip}[{index}] exportiert")
+
+
+def preview(data, output, zoom):
+    spec = load(data)
+    render = toon_render(data)
+    bones = bone_maps(data, WORK / data["id"] / "raw")
+    rows = []
+    for name in spec["keys"]:
+        rows.append([Image.fromarray(spec["images"][name][d], "RGBA") for d in spec["directions"]])
+    for clip in spec["clips"]:
+        for direction in spec.get("preview_directions", ["w", "s"]):
+            rows.append(compose_clip(data, spec, clip, direction, render(clip), bones(clip)))
+    boxes = [img.getbbox() for row in rows for img in row]
+    x0, y0 = min(b[0] for b in boxes) - 1, min(b[1] for b in boxes) - 1
+    x1, y1 = max(b[2] for b in boxes) + 1, max(b[3] for b in boxes) + 1
+    cw, ch = (x1 - x0) * zoom, (y1 - y0) * zoom
+    sheet = Image.new("RGB", (cw * max(map(len, rows)), ch * len(rows)), (79, 122, 59))
+    for j, row in enumerate(rows):
+        for i, img in enumerate(row):
+            cell = img.crop((x0, y0, x1, y1)).resize((cw, ch), Image.Resampling.NEAREST)
+            sheet.paste(cell, (i * cw, j * ch), cell)
+    sheet.save(output)
+    print(f"{output}: {sheet.size[0]}×{sheet.size[1]}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    ex = sub.add_parser("export", help="Schlüsselposen aus dem Toon-Render anlegen")
+    ex.add_argument("asset")
+    ex.add_argument("--force", action="store_true", help="vorhandene (gezeichnete) Streifen überschreiben")
+    pv = sub.add_parser("preview", help="Schlüsselposen und zusammengesetzte Clips vergrößert")
+    pv.add_argument("asset")
+    pv.add_argument("output", type=Path)
+    pv.add_argument("--zoom", type=int, default=4)
+    options = parser.parse_args()
+    data = read_manifest(MANIFESTS / f"{options.asset}.json")
+    require("keyframes" in data, f"{options.asset}: Manifest ohne keyframes-Ordner")
+    if options.command == "export":
+        export(data, options.force)
+    else:
+        preview(data, options.output, options.zoom)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ValueError as error:
+        sys.exit(f"Keyframes fehlgeschlagen: {error}")
