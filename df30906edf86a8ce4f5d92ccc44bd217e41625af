@@ -1,0 +1,668 @@
+{
+  "px_per_m": 140,
+  "atlas": "assets/art/props/garden_plants",
+  "palette": "art-src/palette/igel_garden.gpl",
+  "ramps": {
+    "leaf": [
+      "foliage_0",
+      "foliage_1",
+      "foliage_2",
+      "foliage_3",
+      "foliage_4",
+      "foliage_5",
+      "foliage_6",
+      "foliage_7"
+    ],
+    "wood": [
+      "wood_0",
+      "wood_1",
+      "wood_2",
+      "wood_3",
+      "wood_4"
+    ],
+    "blossom": [
+      "wood_4",
+      "bloom_white",
+      "bloom_white"
+    ]
+  },
+  "plants": [
+    {
+      "id": "shrub_a",
+      "kind": "shrub",
+      "seed": 11,
+      "connected_silhouette": true,
+      "size": [
+        256,
+        256
+      ],
+      "anchor": [
+        128,
+        200
+      ],
+      "floor_z": 0.035,
+      "crown_centre": [
+        -0.02,
+        0.02,
+        0.31
+      ],
+      "crown_radii": [
+        0.52,
+        0.4,
+        0.35
+      ],
+      "normal_mix": [
+        0.35,
+        0.45,
+        0.2
+      ],
+      "stems": 5,
+      "stem_forks": 3,
+      "stem_radius": 0.019,
+      "leaf": [
+        "#122421",
+        "#1b362c",
+        "#264a32",
+        "#366137",
+        "#4f7a3b"
+      ],
+      "highlight_colour": "#719447",
+      "wood": "#615049",
+      "wood_colours": [
+        "#262022",
+        "#413537",
+        "#615049"
+      ],
+      "inner_boughs": [
+        {
+          "center": [
+            0.0,
+            0.04,
+            0.22
+          ],
+          "radius": [
+            0.19,
+            0.15,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            -0.18,
+            0.03,
+            0.2
+          ],
+          "radius": [
+            0.16,
+            0.14,
+            0.13
+          ]
+        },
+        {
+          "center": [
+            0.19,
+            0.03,
+            0.19
+          ],
+          "radius": [
+            0.16,
+            0.14,
+            0.13
+          ]
+        },
+        {
+          "center": [
+            -0.08,
+            0.08,
+            0.35
+          ],
+          "radius": [
+            0.17,
+            0.15,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.12,
+            0.07,
+            0.33
+          ],
+          "radius": [
+            0.16,
+            0.15,
+            0.13
+          ]
+        }
+      ],
+      "lobes": [
+        {
+          "center": [
+            -0.11,
+            -0.02,
+            0.49
+          ],
+          "radii": [
+            0.19,
+            0.16,
+            0.14
+          ],
+          "tier": "top",
+          "sub_clusters": 3,
+          "sub_angles": [
+            2.6,
+            3.5,
+            1.2,
+            5.4
+          ]
+        },
+        {
+          "center": [
+            0.15,
+            0.04,
+            0.44
+          ],
+          "radii": [
+            0.18,
+            0.15,
+            0.13
+          ],
+          "tier": "top",
+          "sub_clusters": 3,
+          "sub_angles": [
+            0.5,
+            1.6,
+            5.6,
+            3.8
+          ]
+        },
+        {
+          "center": [
+            -0.31,
+            -0.05,
+            0.28
+          ],
+          "radii": [
+            0.18,
+            0.15,
+            0.14
+          ],
+          "tier": "mid",
+          "sub_clusters": 3,
+          "sub_angles": [
+            2.9,
+            3.9,
+            2.1,
+            4.8
+          ]
+        },
+        {
+          "center": [
+            0.32,
+            -0.02,
+            0.25
+          ],
+          "radii": [
+            0.18,
+            0.15,
+            0.13
+          ],
+          "tier": "mid",
+          "sub_clusters": 3,
+          "sub_angles": [
+            0.1,
+            5.4,
+            1.1,
+            4.5
+          ]
+        },
+        {
+          "center": [
+            0.01,
+            -0.19,
+            0.31
+          ],
+          "radii": [
+            0.17,
+            0.14,
+            0.12
+          ],
+          "tier": "mid",
+          "sub_clusters": 2,
+          "sub_angles": [
+            3.8,
+            5.6,
+            2.5,
+            0.4
+          ]
+        },
+        {
+          "center": [
+            -0.21,
+            -0.15,
+            0.14
+          ],
+          "radii": [
+            0.16,
+            0.13,
+            0.11
+          ],
+          "tier": "low",
+          "sub_clusters": 2,
+          "sub_angles": [
+            3.4,
+            4.4,
+            2.6,
+            5.2
+          ]
+        },
+        {
+          "center": [
+            0.22,
+            -0.14,
+            0.14
+          ],
+          "radii": [
+            0.16,
+            0.13,
+            0.11
+          ],
+          "tier": "low",
+          "sub_clusters": 2,
+          "sub_angles": [
+            5.9,
+            4.9,
+            0.6,
+            4.1
+          ]
+        }
+      ],
+      "toon": {
+        "outline": "foliage_0",
+        "separation": 0.1,
+        "materials": {
+          "Leaf": [
+            "leaf"
+          ],
+          "Wood": [
+            "wood"
+          ]
+        },
+        "tone_smooth": 1,
+        "clean": 2
+      }
+    },
+    {
+      "id": "shrub_b",
+      "kind": "shrub",
+      "seed": 27,
+      "connected_silhouette": true,
+      "size": [
+        256,
+        256
+      ],
+      "anchor": [
+        128,
+        200
+      ],
+      "floor_z": 0.04,
+      "crown_centre": [
+        0.02,
+        0.02,
+        0.38
+      ],
+      "crown_radii": [
+        0.45,
+        0.38,
+        0.42
+      ],
+      "normal_mix": [
+        0.35,
+        0.45,
+        0.2
+      ],
+      "stems": 5,
+      "stem_forks": 3,
+      "stem_radius": 0.018,
+      "leaf": [
+        "#122421",
+        "#1b362c",
+        "#264a32",
+        "#366137",
+        "#4f7a3b"
+      ],
+      "highlight_colour": "#719447",
+      "wood": "#615049",
+      "wood_colours": [
+        "#262022",
+        "#413537",
+        "#615049"
+      ],
+      "inner_boughs": [
+        {
+          "center": [
+            0.0,
+            0.05,
+            0.25
+          ],
+          "radius": [
+            0.17,
+            0.14,
+            0.15
+          ]
+        },
+        {
+          "center": [
+            -0.14,
+            0.04,
+            0.26
+          ],
+          "radius": [
+            0.15,
+            0.13,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.15,
+            0.04,
+            0.27
+          ],
+          "radius": [
+            0.15,
+            0.13,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.02,
+            0.07,
+            0.44
+          ],
+          "radius": [
+            0.16,
+            0.14,
+            0.15
+          ]
+        },
+        {
+          "center": [
+            -0.06,
+            0.06,
+            0.54
+          ],
+          "radius": [
+            0.15,
+            0.14,
+            0.14
+          ]
+        }
+      ],
+      "lobes": [
+        {
+          "center": [
+            0.06,
+            0.01,
+            0.61
+          ],
+          "radii": [
+            0.17,
+            0.15,
+            0.14
+          ],
+          "tier": "top",
+          "sub_clusters": 3,
+          "sub_angles": [
+            2.1,
+            0.8,
+            3.3,
+            5.5
+          ]
+        },
+        {
+          "center": [
+            -0.18,
+            -0.03,
+            0.51
+          ],
+          "radii": [
+            0.16,
+            0.14,
+            0.13
+          ],
+          "tier": "top",
+          "sub_clusters": 2,
+          "sub_angles": [
+            2.8,
+            3.9,
+            1.7,
+            4.8
+          ]
+        },
+        {
+          "center": [
+            0.26,
+            0.0,
+            0.44
+          ],
+          "radii": [
+            0.16,
+            0.14,
+            0.13
+          ],
+          "tier": "mid",
+          "sub_clusters": 2,
+          "sub_angles": [
+            0.2,
+            5.3,
+            1.2,
+            4.4
+          ]
+        },
+        {
+          "center": [
+            -0.27,
+            -0.06,
+            0.31
+          ],
+          "radii": [
+            0.16,
+            0.14,
+            0.13
+          ],
+          "tier": "mid",
+          "sub_clusters": 3,
+          "sub_angles": [
+            2.9,
+            4.0,
+            2.0,
+            5.0
+          ]
+        },
+        {
+          "center": [
+            0.03,
+            -0.18,
+            0.35
+          ],
+          "radii": [
+            0.16,
+            0.13,
+            0.12
+          ],
+          "tier": "mid",
+          "sub_clusters": 2,
+          "sub_angles": [
+            3.9,
+            5.5,
+            2.6,
+            0.5
+          ]
+        },
+        {
+          "center": [
+            -0.19,
+            -0.13,
+            0.15
+          ],
+          "radii": [
+            0.15,
+            0.13,
+            0.11
+          ],
+          "tier": "low",
+          "sub_clusters": 2,
+          "sub_angles": [
+            3.5,
+            4.5,
+            2.5,
+            5.3
+          ]
+        },
+        {
+          "center": [
+            0.2,
+            -0.12,
+            0.14
+          ],
+          "radii": [
+            0.15,
+            0.13,
+            0.11
+          ],
+          "tier": "low",
+          "sub_clusters": 2,
+          "sub_angles": [
+            5.9,
+            4.8,
+            0.5,
+            4.0
+          ]
+        }
+      ],
+      "toon": {
+        "outline": "foliage_0",
+        "separation": 0.1,
+        "materials": {
+          "Leaf": [
+            "leaf"
+          ],
+          "Wood": [
+            "wood"
+          ],
+          "Accent": [
+            "blossom"
+          ]
+        },
+        "tone_smooth": 1,
+        "clean": 2,
+        "no_separation": [
+          "blossom"
+        ]
+      },
+      "accent": {
+        "colour": "#e8e2c8",
+        "clusters": 7,
+        "florets": [
+          3,
+          5
+        ],
+        "radius": 0.013,
+        "spread": 0.019,
+        "min_z": 0.25,
+        "min_spacing": 0.115
+      }
+    },
+    {
+      "id": "grass_tuft_a",
+      "kind": "grass",
+      "seed": 3,
+      "size": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        72
+      ],
+      "blades": 11,
+      "base_radius": 0.025,
+      "length": [
+        0.18,
+        0.32
+      ],
+      "lean": [
+        0.25,
+        0.7
+      ],
+      "width": [
+        0.012,
+        0.017
+      ],
+      "colours": [
+        "#366137",
+        "#4f7a3b",
+        "#719447"
+      ],
+      "toon": {
+        "outline": "foliage_1",
+        "separation": 99,
+        "materials": {
+          "*": [
+            "leaf"
+          ]
+        }
+      }
+    },
+    {
+      "id": "grass_tuft_b",
+      "kind": "grass",
+      "seed": 8,
+      "size": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        72
+      ],
+      "blades": 14,
+      "base_radius": 0.05,
+      "length": [
+        0.09,
+        0.17
+      ],
+      "lean": [
+        0.5,
+        1.0
+      ],
+      "width": [
+        0.012,
+        0.017
+      ],
+      "colours": [
+        "#366137",
+        "#4f7a3b",
+        "#719447"
+      ],
+      "seed_heads": 1,
+      "seed_size": [
+        0.01,
+        0.01,
+        0.03
+      ],
+      "seed_colour": "#9fb35c",
+      "toon": {
+        "outline": "foliage_1",
+        "separation": 99,
+        "materials": {
+          "*": [
+            "leaf"
+          ]
+        }
+      }
+    }
+  ]
+}

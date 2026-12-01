@@ -1,0 +1,144 @@
+"""Eagle owl sprites from the Blender source, in the matte style of the Blender fox and badger.
+
+    python3 art-src/characters/v8/build_owl_blender.py [--skip-render] [--model]
+
+--model   regenerate `blender/uhu_sprite.blend` first (create_owl_blend.py)
+
+1. Blender (headless) renders every owl action in eight directions to data passes with the
+   badger's pass renderer; the camera elevation follows each frame (30° perched, up to 54° in flight).
+2. Pixel rules as for fox and badger: matte light steps (−1…+1), the plumage code of every face
+   (ramp × 16 + base tone), majority smoothing, feather tufts on the outline, separation lines
+   and the one-pixel outline (`pixelrig.finish`).
+3. The hand-drawn eye and beak stamps of the procedural owl are pasted where the rig's eyes
+   project, if the head is visible there.
+4. Writes `owl_bubo_v8_blender` (1×) and its 2× atlas with the procedural atlas's tags and frames.
+"""
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path[:0] = [str(HERE.parent / 'rig'), str(HERE), str(HERE.parent / 'v8_2'), str(ROOT / 'tools/sprites')]
+import build_owl as O  # noqa: E402
+import build_badger_blender as BB  # noqa: E402  (blender command, fringe; main() is guarded)
+from pixelrig import DIRECTIONS as DIR, camera, finish, paste_stamp, write_atlas  # noqa: E402
+from pixels import majority  # noqa: E402
+
+BLEND = HERE / 'blender' / 'uhu_sprite.blend'
+PASSES = ROOT / '.sprite-build' / 'owl_passes'
+STEM = 'owl_bubo_v8_blender'
+B, T, G, E = O.B, O.T, O.G, O.E
+HEAD_PART = 2
+SMOOTH = 1
+FRINGE = .66
+
+
+def render_passes():
+    script = HERE.parent / 'v8_2' / 'blender' / 'render_badger_passes.py'
+    cmd = BB.blender_command() + ['-b', str(BLEND), '-P', str(script), '--', str(PASSES)]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if 'PASSES_RENDERED' not in result.stdout:
+        sys.stderr.write(result.stdout[-4000:] + result.stderr[-4000:])
+        raise SystemExit('Blender render failed')
+    print(result.stdout.strip().splitlines()[-1])
+
+
+def make_model():
+    script = HERE / 'blender' / 'create_owl_blend.py'
+    cmd = BB.blender_command() + ['-b', '--factory-startup', '--python-exit-code', '1', '-P', str(script)]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if 'BLEND_SAVED' not in result.stdout:
+        sys.stderr.write(result.stdout[-4000:] + result.stderr[-4000:])
+        raise SystemExit('Blender model failed')
+
+
+def load(clip, direction, i, name):
+    return np.array(Image.open(PASSES / clip / direction / f'{name}_{i + 1:04d}.png').convert('RGBA'))
+
+
+def stamps(img, part, tag, direction, i):
+    """Hand-drawn eyes and beak where the rig's eyes project and the head is in front."""
+    pose = O.pose_for(tag, i)
+    W = camera(DIR.index(direction) * math.pi / 4, pose.get('cam', O.DEFAULT['cam']))
+    _, features = O.build(pose)
+
+    def on_head(point):
+        x, y = O.CANVAS.to_screen(W @ point)
+        ix, iy = int(x), int(y)
+        window = part[max(iy - 1, 0):iy + 2, max(ix - 1, 0):ix + 2]
+        return (x, y) if (window == HEAD_PART).any() else None
+
+    for pos, normal in features['eyes']:
+        nc = W @ normal
+        at = on_head(pos)
+        if nc[2] < .12 or at is None:
+            continue
+        side = abs(nc[0]) > .62
+        if features['blink']:
+            rows = O.EYE_SHUT_SIDE if side else O.EYE_SHUT
+        else:
+            rows = O.EYE_SIDE if side else O.EYE_FULL
+        paste_stamp(img, rows, *at, O.STAMP_COLOURS, mirror=nc[0] < 0 and side)
+    face = W @ features['face']
+    at = on_head(features['beak'])
+    if face[2] > .55 and at is not None:
+        paste_stamp(img, O.BEAK_FRONT, at[0], at[1] + .5, O.STAMP_COLOURS)
+
+
+def sprite(clip, direction, i):
+    nrm, ids, dep = (load(clip, direction, i, name) for name in ('nrm', 'ids', 'dep'))
+    solid = nrm[..., 3] > 0
+    normal = np.moveaxis(nrm[..., :3].astype(float) / 255 * 2 - 1, -1, 0)
+    normal /= np.maximum(np.linalg.norm(normal, axis=0), 1e-6)
+    sh = np.clip(O.tone(normal), -1, 1)
+    region, part, grizzle = ids[..., 0].astype(int), ids[..., 1].astype(int), ids[..., 2] / 255
+    depth = -(dep[..., 0] / 255 * 200 + 100)
+    ramp = region // 16
+    idx = region % 16 + sh
+    code = np.where(solid, ramp * 64 + np.clip(idx, 0, 63), -1)
+    for _ in range(SMOOTH):
+        code = majority(code, solid, [])
+    ramp, idx = np.where(solid, code // 64, ramp), np.where(solid, code % 64, idx)
+    solid, ramp, idx, depth, part = BB.fringe(solid, ramp, idx, depth, part, grizzle, coat_ramps=(B, T), level=FRINGE)
+    tag = clip[4:]
+    img = finish(ramp, idx, solid, depth, part, O.RGB, O.OUTLINE,
+                 lambda image, _depth: stamps(image, part, tag, direction, i), (E,), 1.0)
+    return Image.fromarray(img, 'RGBA')
+
+
+def write_dense(meta, cache, density=2):
+    from build_rig_2x import save_atlas
+    with TemporaryDirectory(prefix='.owl-2x-', dir=O.ASSETS) as folder:
+        for tag in meta['meta']['frameTags']:
+            clip, direction = tag['name'].rsplit('_', 1)
+            for index in range(tag['from'], tag['to'] + 1):
+                image = cache[clip, direction, index - tag['from']]
+                image.resize((image.width * density, image.height * density), Image.Resampling.NEAREST) \
+                    .save(Path(folder) / f'{index}.png')
+        save_atlas(meta, Path(folder), O.ASSETS, f'{STEM}_2x', [v * density for v in O.ANCHOR])
+
+
+def main():
+    if '--model' in sys.argv:
+        make_model()
+    if '--skip-render' not in sys.argv:
+        render_passes()
+    clips = {f'owl_{name}': times for name, times in O.CLIPS.items()}
+    cache = write_atlas(O.ASSETS / f'{STEM}.png', O.ASSETS / f'{STEM}.json', clips, DIR, sprite,
+                        (O.SIZE, O.SIZE), 4096 // O.SIZE, O.check, '8-blender')
+    meta = json.loads((O.ASSETS / f'{STEM}.json').read_text())
+    meta['meta']['source'] = 'art-src/characters/v8/blender/uhu_sprite.blend'
+    (O.ASSETS / f'{STEM}.json').write_text(json.dumps(meta, indent=1) + '\n')
+    write_dense(meta, cache)
+    print('ATLAS', O.ASSETS / f'{STEM}.png')
+
+
+if __name__ == '__main__':
+    main()

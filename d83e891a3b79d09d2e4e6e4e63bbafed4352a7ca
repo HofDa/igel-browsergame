@@ -1,0 +1,465 @@
+"""Rotfuchs (Vulpes vulpes) v8.1 – directional sprites rendered from a rigged pixel model.
+
+The reference sheet (sitting, listening, sniffing, lying, walk, run, pounce, turning)
+fixes proportions, palette and markings: rust-orange coat, white throat, chest, cheeks
+and tail tip, black ear backs, stockings and nose. Its frames vary in scale and contain
+grass, labels and only tiny eight-direction views, so the sprites are rebuilt from one
+rig instead of being cut out. Legs use two-segment IK with ground-locked paws, so the
+gait cycles match real ground speed (see `STRIDE_PX`).
+
+Run:  python3 art-src/characters/v8_1/build_fox.py
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'rig'))
+from pixelrig import (DIRECTIONS as DIR, Canvas, Ellipsoid, Plate, camera, hash2, model_point,  # noqa: E402
+                      paste_stamp, render as render_parts, rot, tone as rig_tone, unit, visible_point,
+                      write_atlas)
+from quadruped import UP, gait_feet as locked_feet, ik, segment  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[3]
+ASSETS = ROOT / 'assets/art/characters'
+REVIEW = ROOT / 'docs/art-pipeline/character/v8_1'
+STEM = 'fox_vulpes_v8_1'
+W_PX, H_PX = 192, 144
+ANCHOR = (96, 105)
+GROUND_TOLERANCE = 33
+# Model units → px. An adult fox (≈ 140 px nose to tail tip, about 55 % of its real size next to
+# the deliberately enlarged 48×48 juvenile hedgehog) clearly dominates the scene. 1.35 × 1.5.
+SCALE = 2.025
+CANVAS = Canvas(W_PX, H_PX, ANCHOR, SCALE)
+ELEVATION = 30
+
+# Distance the fox covers during one full gait cycle (px). Exported for gameplay coupling.
+STRIDE_PX = {'fox_walk': 52.5, 'fox_run': 93, 'fox_approach': 36}
+CLIPS = {
+    'fox_idle': [380, 300, 260, 300, 340, 300],
+    'fox_walk': [90] * 8,
+    'fox_run': [60] * 8,
+    'fox_sniff': [150, 130, 150, 130, 150, 170],
+    'fox_listen': [220, 260, 300, 260],
+    'fox_alert': [90, 110, 140, 260],
+    'fox_approach': [130] * 6,
+    'fox_attack': [110, 90, 70, 80, 80, 90, 120, 160],
+    'fox_rest': [520, 440, 400, 440, 520, 600],
+    'fox_turn': [70] * 6,
+}
+
+# --- palette (all colours exist in artDirection.ts) -----------------------------------
+OUTLINE = '#220c1c'
+# Matte coat like the dog: the orange comes from the warm, less saturated hedgehog-spine browns
+# (no light-FX yellow at the top) and the white from the hog_fur creams.
+ORANGE = ['#220c1c', '#6e3925', '#974e2e', '#ac5e35', '#c6753e', '#e09150', '#e09150']
+WHITE = ['#834639', '#a56e51', '#d39f73', '#e2b884', '#ebd0a0', '#f6dfb0', '#fae7c1']
+# Light steps compressed like the dog's toon `shade`: −1…+1 instead of −2…+2, so the coat reads
+# as soft fur instead of glossy bands.
+SHADE = .6
+
+
+def tone(normal_cam, bias=0.0):
+    return np.round(rig_tone(normal_cam, bias) * SHADE).astype(int)
+DARK = ['#140912', '#220c1c', '#3c192b', '#5d2b31', '#615049']
+EYE = ['#140912', '#a9592a', '#e3b25a', '#fff6e6']
+RAMPS = [ORANGE, WHITE, DARK, EYE]
+O, Wt, D, E = range(4)
+RGB = [[tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in ramp] for ramp in RAMPS]
+STAMP_COLOURS = {'a': RGB[E][2], 'r': RGB[E][1], 'p': RGB[E][0], 'w': RGB[E][3], 'k': RGB[D][0], 'g': RGB[D][3]}
+EYE_SIDE = ('pa',)
+EYE_FRONT = ('ap',)
+EYE_SHUT = ('kk',)
+NOSE = ('k',)
+NOSE_FRONT = ('kk',)
+
+# --- painters ---------------------------------------------------------------------------
+def coat_painter(white_below=None, white_front=None, dark_below=None, centre=None, stroke=.0):
+    """Orange coat with optional white underside / front and black lower part (model-space tests)."""
+    def paint(hit, normal_cam, info, W):
+        P = model_point(W, info)
+        n = np.einsum('ij,jhw->ihw', W.T, normal_cam)
+        sh = tone(normal_cam)
+        ramp = np.full(sh.shape, O)
+        base = 3 + sh
+        if stroke:
+            # Thin strokes along the body; square cells read as blotches at the adult fox's size.
+            fur = hash2(np.floor(P[0] / 4.5).astype(int), np.floor(P[2] / .9).astype(int), np.floor(P[1] / .9).astype(int))
+            base = np.where(fur > 1 - stroke * .6, base - 1, base)
+        if white_below is not None:
+            white = n[2] < white_below
+            ramp, base = np.where(white, Wt, ramp), np.where(white, 4 + sh, base)
+        if white_front is not None:
+            fwd, limit = white_front
+            white = (np.einsum('i,ihw->hw', fwd, n) > limit) & (n[2] < .55)
+            ramp, base = np.where(white, Wt, ramp), np.where(white, 4 + sh, base)
+        if dark_below is not None:
+            dark = P[2] < dark_below
+            ramp, base = np.where(dark, D, ramp), np.where(dark, 2 + np.clip(sh, -1, 1), base)
+        return ramp, base
+    return paint
+
+
+def head_painter(hc, Rh, radii):
+    def paint(hit, normal_cam, info, W):
+        P = model_point(W, info)
+        q = np.einsum('ji,jhw->ihw', Rh, P - hc[:, None, None]) / radii[:, None, None]
+        sh = tone(normal_cam)
+        ramp = np.full(sh.shape, O)
+        base = 3 + sh
+        cheek = (q[2] < -.18 + .25 * np.clip(q[0], 0, 1)) & (q[0] > -.35)
+        ramp, base = np.where(cheek, Wt, ramp), np.where(cheek, 5 + np.minimum(sh, 0), base)
+        brow = (q[2] > .55) & (np.abs(q[1]) < .4) & (q[0] > .2)
+        base = np.where(brow & ~cheek, 3 + sh, base)
+        return ramp, base
+    return paint
+
+
+def muzzle_painter(mc, Rh, radii):
+    def paint(hit, normal_cam, info, W):
+        P = model_point(W, info)
+        q = np.einsum('ji,jhw->ihw', Rh, P - mc[:, None, None]) / radii[:, None, None]
+        sh = tone(normal_cam)
+        lower = q[2] < .05
+        ramp = np.where(lower, Wt, O)
+        base = np.where(lower, 5 + np.minimum(sh, 0), 3 + sh)
+        tip = q[0] > .78
+        ramp, base = np.where(tip, D, ramp), np.where(tip, 1, base)
+        return ramp, base
+    return paint
+
+
+def ear_painter(hit, normal_cam, info, W):
+    u, v, top = info['u'], info['v'], info['top']
+    sh = tone(normal_cam)
+    if not top:  # back of the ear: black with an orange base
+        ramp = np.where(u < 1.6, O, D)
+        return ramp, np.where(u < 1.6, 3 + sh, 2 + np.clip(sh, -1, 1))
+    inner = (u > .8) & (np.abs(v) < 1.5 * (1 - u / 7.5))
+    ramp = np.where(inner, Wt, D)
+    return ramp, np.where(inner, 4 + np.minimum(sh, 0), 2)
+
+
+def tail_painter(index, count):
+    def paint(hit, normal_cam, info, W):
+        sh = tone(normal_cam)
+        q = info['q']
+        if index == count - 1:
+            tip = q[2] > -.35  # the far half of the last segment is the white tip
+            return np.where(tip, Wt, O), np.where(tip, 5 + np.minimum(sh, 0), 3 + sh)
+        fur = hash2(np.round(q[2] * 3).astype(int), np.round(q[1] * 3).astype(int), index) > .8
+        under = np.einsum('ij,jhw->ihw', W.T, normal_cam)[2] < -.45
+        ramp = np.where(under, Wt, O)
+        base = np.where(under, 3 + sh, np.where(fur, 2 + sh, 3 + sh))
+        return ramp, base
+    return paint
+
+
+# --- shapes ------------------------------------------------------------------------------
+def ear_shape(u, v):
+    return (u >= 0) & (u <= 7.6) & (np.abs(v) <= 3.0 * (1 - u / 8.0))
+
+
+# --- rig ---------------------------------------------------------------------------------
+DEFAULT = dict(hip=(-9, 0, 16.5), shoulder=(9.5, 0, 17.5), head_up=9, head_fwd=7.5, yaw=0, hpitch=0, roll=0,
+               ears=0, tail_lift=-28, tail_sway=0, tail_curl=0, tail_droop=8, legs=None, breath=0, blink=False,
+               lift=0, bend=0)
+L1_FRONT, L2_FRONT, L1_HIND, L2_HIND = 7.2, 9.4, 8.0, 9.6
+
+
+def standing_feet(P):
+    hip, sh = np.array(P['hip']), np.array(P['shoulder'])
+    return {'lf': (sh[0] + .5, 3.7, 0), 'rf': (sh[0] + .5, -3.7, 0), 'lh': (hip[0] - .5, 4.0, 0), 'rh': (hip[0] - .5, -4.0, 0)}
+
+
+def build(pose):
+    P = {**DEFAULT, **pose}
+    hip = np.array(P['hip'], float) + UP * P['lift']
+    sh = np.array(P['shoulder'], float) + UP * P['lift']
+    spine = sh - hip
+    ax = unit(spine)
+    side = np.array([0, 1.0, 0])
+    belly = unit(np.cross(ax, side))  # perpendicular, pointing down for a level spine
+    if belly[2] > 0:
+        belly = -belly
+    Rs = np.stack([ax, side, -belly], axis=1)
+    br = P['breath']
+    parts = []
+    # Joint positions and frames of this pose; the Blender rig is posed from these (one motion source).
+    joints = {'hip': hip, 'shoulder': sh, 'spine': Rs, 'legs': {}, 'ears': {}}
+    coat = coat_painter(white_below=-.62, stroke=.12)
+    parts.append(Ellipsoid('rump', 'body', hip + ax * .5, Rs, [7.4, 6.9, 6.8], coat))
+    parts.append(Ellipsoid('trunk', 'body', (hip + sh) / 2 - belly * .2, Rs, [np.linalg.norm(spine) / 2 + 2.5, 6.6 + .2 * br, 6.3 + .25 * br], coat))
+    chest_paint = coat_painter(white_below=-.5, white_front=(ax, .35), stroke=.08)
+    parts.append(Ellipsoid('chest', 'body', sh - belly * -.6 + ax * .4, Rs, [6.6, 6.4 + .2 * br, 7.4 + .2 * br], chest_paint))
+
+    # head and neck; the head keeps its own level frame like a real fox's
+    Rh = rot(UP, P['yaw']) @ rot([1, 0, 0], P['roll']) @ rot([0, 1, 0], P['hpitch'])
+    hc = sh + np.array([P['head_fwd'], 0, P['head_up']])
+    hc = sh + rot(UP, P['yaw'] * .35) @ (hc - sh)
+    joints.update(head=hc, head_frame=Rh)
+    neck_paint = coat_painter(white_front=(unit(hc - sh + belly * 4), .25))
+    parts.append(segment('neck', 'body', sh + ax * 2.5 - belly * 2.2, hc - Rh @ np.array([2.2, 0, 1.2]), 4.6, neck_paint, 1.0, .1))
+    hr = np.array([5.3, 4.9, 4.6])
+    parts.append(Ellipsoid('head', 'head', hc, Rh, hr, head_painter(hc, Rh, hr)))
+    mc = hc + Rh @ np.array([5.6, 0, -1.6])
+    mr = np.array([4.6, 2.3, 2.1])
+    parts.append(Ellipsoid('muzzle', 'head', mc, Rh @ rot([0, 1, 0], 6), mr, muzzle_painter(mc, Rh, mr)))
+    for s in (1, -1):
+        back = 12 + 55 * P['ears']
+        frame = Rh @ rot(UP, s * 32) @ rot([1, 0, 0], -s * 16) @ rot([0, 1, 0], -back)
+        U, N = frame[:, 2], frame[:, 0]
+        V = np.cross(N, U)
+        base = hc + Rh @ np.array([-.4, s * 3.1, 3.4])
+        joints['ears'][s] = (base, np.stack([U, V, N], axis=1))
+        parts.append(Plate(f'ear{s}', 'ears', base, np.stack([U, V, N], axis=1), ear_shape, ear_painter, .55))
+
+    # legs (two segments with IK, paws locked to the ground or swung by the gait)
+    feet = standing_feet(P)
+    feet.update(P['legs'] or {})
+    stocking = coat_painter(dark_below=7.5)
+    for name, root, l1, l2, bend in (
+            ('lf', sh + np.array([.6, 3.5, -3.4]), L1_FRONT, L2_FRONT, (-1, 0, .1)),
+            ('rf', sh + np.array([.6, -3.5, -3.4]), L1_FRONT, L2_FRONT, (-1, 0, .1)),
+            ('lh', hip + np.array([-.6, 3.8, -2.4]), L1_HIND, L2_HIND, (1, 0, .2)),
+            ('rh', hip + np.array([-.6, -3.8, -2.4]), L1_HIND, L2_HIND, (1, 0, .2))):
+        foot = np.array(feet[name], float)
+        bend_dir = np.asarray(feet.get(name + '_bend', bend), float)
+        knee, foot = ik(root, foot, l1, l2, bend_dir)
+        joints['legs'][name] = (root, knee, foot)
+        group = 'leg_' + name
+        thigh_r = 2.9 if name[1] == 'h' else 2.3
+        parts.append(segment(name + '_upper', group, root, knee, thigh_r, coat_painter(white_below=-.7)))
+        parts.append(segment(name + '_lower', group, knee, foot + UP * .8, 1.35, stocking, 1.0, .25))
+        parts.append(Ellipsoid(name + '_paw', group, foot + np.array([.9, 0, .9]), np.eye(3), [1.9, 1.4, 1.0],
+                               coat_painter(dark_below=99)))
+
+    # bushy tail: a chain of growing segments ending in the white tip
+    base = hip - ax * 5.2 + UP * 1.2
+    radii = (2.4, 3.3, 3.9, 3.9, 3.2)
+    direction = rot(UP, P['tail_sway']) @ rot([0, 1, 0], -P['tail_lift']) @ unit(-np.array([ax[0], ax[1], 0]) + 1e-9)
+    point = base
+    joints['tail'] = [base]
+    for i, r in enumerate(radii):
+        bend = rot(UP, P['tail_curl'] * (i + 1) / len(radii)) @ rot([0, 1, 0], P['tail_droop'] * i / len(radii))
+        nxt = point + bend @ direction * 5.6
+        parts.append(segment(f'tail{i}', 'tail', point, nxt, r, tail_painter(i, len(radii)), 1.0, .55))
+        point = nxt
+        joints['tail'].append(point)
+
+    eyes = []
+    for s in (1, -1):
+        d = unit([.78, s * .48, .28])
+        eyes.append((hc + Rh @ (d * hr), Rh @ unit(d / hr)))
+    features = {'eyes': eyes, 'nose': mc + Rh @ np.array([mr[0] - .2, 0, .5]), 'face': Rh @ np.array([1.0, 0, 0]),
+                'blink': P['blink'], 'joints': joints}
+    return parts, features
+
+
+def stamp_features(img, depth, features, W):
+    for pos, normal in features['eyes']:
+        pc, nc = W @ pos, W @ normal
+        at = visible_point(CANVAS, depth, pc, 1.0)
+        if nc[2] < .1 or at is None:
+            continue
+        face = W @ features['face']
+        frontal = abs(face[0]) < .55
+        rows = EYE_SHUT if features['blink'] else EYE_FRONT if frontal else EYE_SIDE
+        paste_stamp(img, rows, *at, STAMP_COLOURS, mirror=(face[0] < 0) != frontal and not features['blink'])
+    nose = W @ features['nose']
+    at = visible_point(CANVAS, depth, nose, 1.2)
+    if at is not None:
+        face = W @ features['face']
+        paste_stamp(img, NOSE_FRONT if abs(face[0]) < .5 else NOSE, *at, STAMP_COLOURS)
+
+
+def render(pose, heading):
+    W = camera(heading, ELEVATION)
+    parts, features = build(pose)
+    return render_parts(parts, W, CANVAS, RGB, OUTLINE, lambda img, depth: stamp_features(img, depth, features, W),
+                        no_separation=(E,), separation=1.0)
+
+
+# --- gaits ---------------------------------------------------------------------------------
+def gait_feet(phase, offsets, stance, sweep, lift, P):
+    return locked_feet(phase, offsets, stance, sweep, lift, standing_feet(P))
+
+
+WALK = {'lh': 0, 'lf': .25, 'rh': .5, 'rf': .75}
+GALLOP = {'lf': 0, 'rf': .1, 'lh': .5, 'rh': .58}
+
+
+def walk_pose(i, frames=8, crouch=0.0, sweep=16, lift=3.6, **extra):
+    phase = i / frames
+    P = {**DEFAULT, **extra}
+    bob = .5 * math.cos(4 * math.pi * phase)
+    hip = np.array(P['hip']) - UP * (6 * crouch) + UP * bob
+    shoulder = np.array(P['shoulder']) - UP * (5 * crouch) + UP * bob
+    P = {**P, 'hip': tuple(hip), 'shoulder': tuple(shoulder)}
+    feet = gait_feet(phase, WALK, .62, sweep, lift * (1 - .4 * crouch), P)
+    return {**P, 'legs': feet, 'tail_sway': 6 * math.sin(2 * math.pi * phase)}
+
+
+def run_pose(i):
+    phase = i / 8
+    flex = math.sin(2 * math.pi * phase)
+    hip = (-10 - 1.2 * flex, 0, 15.5 + 1.2 * math.cos(2 * math.pi * phase))
+    shoulder = (10 + 1.2 * flex, 0, 16.5 + 1.2 * math.cos(2 * math.pi * (phase - .15)))
+    P = {**DEFAULT, 'hip': hip, 'shoulder': shoulder}
+    feet = gait_feet(phase, GALLOP, .38, 18, 5.5, P)
+    return {**P, 'legs': feet, 'head_up': 6.5, 'head_fwd': 9, 'hpitch': -4 + 4 * flex, 'ears': .45,
+            'tail_lift': -8 + 4 * flex, 'tail_droop': 4}
+
+
+SIT = dict(hip=(-5.5, 0, 8.5), shoulder=(2.5, 0, 21.5), head_up=8, head_fwd=5.5, tail_lift=-6, tail_droop=0,
+           tail_curl=-70, legs={'lh': (3.5, 3.8, 0), 'rh': (3.5, -3.8, 0), 'lh_bend': (0, 0, 1), 'rh_bend': (0, 0, 1),
+                                'lf': (4.2, 2.8, 0), 'rf': (4.2, -2.8, 0)})
+LIE = dict(hip=(-8, 0, 6.6), shoulder=(8, 0, 6.8), head_up=3.2, head_fwd=6.5, hpitch=8, yaw=-28, ears=.35,
+           tail_lift=-2, tail_droop=0, tail_curl=-150, tail_sway=-40,
+           legs={'lf': (17, 3, 0), 'rf': (16, -2.4, 0), 'lh': (-2, 4.2, 0), 'rh': (-2.5, -4.6, 0),
+                 'lh_bend': (0, 0, 1), 'rh_bend': (0, 0, 1), 'lf_bend': (0, 0, 1), 'rf_bend': (0, 0, 1)})
+
+
+def pose_for(clip, i):
+    if clip == 'fox_idle':
+        return {**SIT, 'yaw': (0, 0, 8, 16, 8, 0)[i], 'breath': (0, .5, 1, .5, 0, 0)[i],
+                'tail_sway': (0, 3, 6, 3, 0, -3)[i], 'blink': i == 5}
+    if clip == 'fox_walk':
+        return walk_pose(i)
+    if clip == 'fox_run':
+        return run_pose(i)
+    if clip == 'fox_approach':
+        return walk_pose(i, 6, crouch=.75, sweep=12, lift=2.6, head_up=3.5, head_fwd=10, hpitch=-6, ears=-.1,
+                         tail_lift=-6, tail_droop=-2)
+    if clip == 'fox_sniff':
+        lean = (0, .5, 1, 1, 1, .5)[i]
+        return {'head_up': 9 - 12 * lean, 'head_fwd': 7.5 + 3 * lean, 'hpitch': 50 * lean,
+                'yaw': (0, -6, 10, -8, 6, 0)[i], 'tail_lift': -22, 'ears': .1}
+    if clip == 'fox_listen':
+        return {'head_up': 10.5, 'head_fwd': 6.5, 'hpitch': -8, 'roll': (0, 12, 16, 8)[i], 'yaw': (0, 10, 18, 12)[i],
+                'ears': -.15, 'tail_lift': -20}
+    if clip == 'fox_alert':
+        k = (0, .45, .85, 1)[i]
+        legs = {'lf': (10 + 2.5 * k, 3.2, 4.2 * max(0, k - .4) / .6)} if k > .4 else None
+        return {'head_up': 9 + 2.5 * k, 'head_fwd': 7.5 - 1 * k, 'hpitch': -8 * k, 'ears': -.2 * k,
+                'tail_lift': -28 + 22 * k, 'tail_droop': 8 - 6 * k, 'legs': legs, 'shoulder': (9.5, 0, 17.5 + .8 * k)}
+    if clip == 'fox_attack':
+        return ATTACK[i]
+    if clip == 'fox_rest':
+        return {**LIE, 'breath': (0, .5, 1, .6, .2, 0)[i], 'blink': True, 'tail_sway': -40 + (0, 1, 2, 1, 0, 0)[i]}
+    if clip == 'fox_turn':
+        k = i / 5
+        step = math.sin(math.pi * k)
+        return {'yaw': 26 * (1 - k), 'tail_sway': -18 * (1 - k), 'turn': -70 * (1 - k),
+                'legs': {'lf': (11 + 2 * step, 4.5, 2.4 * step), 'rh': (-9.5 - 1.5 * step, -2.8, 1.6 * step)}}
+    raise KeyError(clip)
+
+
+ATTACK = (
+    # crouch, coil, spring, airborne, descend, land, bite, recover
+    {**walk_pose(0, crouch=.55), 'head_up': 4, 'head_fwd': 9, 'ears': -.2, 'tail_lift': -10},
+    {'hip': (-8, 0, 9.5), 'shoulder': (9, 0, 12), 'head_up': 5.5, 'head_fwd': 8, 'hpitch': -6, 'ears': -.2,
+     'tail_lift': -6, 'legs': {'lf': (11, 3.2, 0), 'rf': (11, -3.2, 0), 'lh': (-4, 3.6, 0), 'rh': (-4, -3.6, 0)}},
+    {'hip': (-7, 0, 14), 'shoulder': (10, 0, 20), 'head_up': 7, 'head_fwd': 8.5, 'hpitch': -10, 'ears': -.1,
+     'tail_lift': 4, 'legs': {'lf': (15, 3.2, 8), 'rf': (14, -3.2, 7), 'lh': (-15, 3.6, 0), 'rh': (-14, -3.6, 0)}},
+    {'hip': (-7, 0, 15), 'shoulder': (11, 0, 19), 'head_up': 6, 'head_fwd': 9.5, 'hpitch': 8, 'ears': 0,
+     'tail_lift': 10, 'tail_droop': -6,
+     'legs': {'lf': (21, 3.2, 8), 'rf': (20, -3.2, 7), 'lh': (-17, 3.6, 0), 'rh': (-16, -3.6, 0)}},
+    {'hip': (-6, 0, 15), 'shoulder': (12, 0, 14.5), 'head_up': 5, 'head_fwd': 9.5, 'hpitch': 28, 'ears': 0,
+     'tail_lift': 18, 'tail_droop': -8,
+     'legs': {'lf': (20, 3.2, 2), 'rf': (19, -3.2, 2.5), 'lh': (-13, 3.6, 0), 'rh': (-12, -3.6, 1.5)}},
+    {'hip': (-8, 0, 15), 'shoulder': (9, 0, 11.5), 'head_up': 3, 'head_fwd': 9, 'hpitch': 38, 'ears': .1,
+     'tail_lift': 12, 'legs': {'lf': (16, 3.2, 0), 'rf': (15, -3.2, 0), 'lh': (-9, 3.6, 2), 'rh': (-8, -3.6, 1.5)}},
+    {'hip': (-8.5, 0, 14.5), 'shoulder': (9, 0, 12), 'head_up': 1, 'head_fwd': 9.5, 'hpitch': 52, 'ears': .1,
+     'tail_lift': 0, 'legs': {'lf': (14, 3.2, 0), 'rf': (13, -3.2, 0), 'lh': (-9.5, 3.6, 0), 'rh': (-9, -3.6, 0)}},
+    {'hip': (-9, 0, 16), 'shoulder': (9.5, 0, 16), 'head_up': 6, 'head_fwd': 8, 'hpitch': 16, 'ears': .05,
+     'tail_lift': -18, 'legs': {'lf': (12, 3.2, 0), 'rf': (11, -3.2, 0)}},
+)
+
+
+def draw(clip, facing, i):
+    heading = DIR.index(facing) * math.pi / 4
+    pose = dict(pose_for(clip, i))
+    heading += math.radians(pose.pop('turn', 0))
+    return render(pose, heading)
+
+
+def check(image, clip, direction, i):
+    b = image.getbbox()
+    assert b and b[0] > 0 and b[1] > 0 and b[2] < W_PX and b[3] < H_PX, (clip, direction, i, b)
+    assert ANCHOR[1] <= b[3] - 1 <= ANCHOR[1] + GROUND_TOLERANCE, (clip, direction, i, b)
+
+
+def review_sheets(cache):
+    from PIL import Image, ImageDraw  # lazy: the rig also runs inside Blender's Python
+    z = 2
+    cell_w, cell_h = W_PX * z, H_PX * z
+    rows = list(CLIPS.items())
+    sheet = Image.new('RGB', (90 + 8 * (cell_w + 2), len(rows) * (cell_h + 4)), '#264a32')
+    d = ImageDraw.Draw(sheet)
+    for row, (clip, times) in enumerate(rows):
+        y0 = row * (cell_h + 4)
+        d.text((6, y0 + 8), clip.replace('fox_', ''), fill='#ebd0a0')
+        for i in range(len(times)):
+            pic = cache[clip, 'se', i].resize((cell_w, cell_h), Image.Resampling.NEAREST)
+            sheet.paste(pic, (90 + i * (cell_w + 2), y0 + 2), pic)
+    sheet.save(REVIEW / 'fuchs-posen.png', optimize=True)
+
+    picks = [('fox_idle', 0), ('fox_walk', 2), ('fox_run', 1), ('fox_sniff', 3), ('fox_approach', 2),
+             ('fox_attack', 3), ('fox_rest', 0)]
+    sheet = Image.new('RGB', (90 + 8 * (cell_w + 2), len(picks) * (cell_h + 4)), '#264a32')
+    d = ImageDraw.Draw(sheet)
+    for row, (clip, i) in enumerate(picks):
+        y0 = row * (cell_h + 4)
+        d.text((6, y0 + 8), f'{clip.replace("fox_", "")} {i + 1}', fill='#ebd0a0')
+        for col, direction in enumerate(DIR):
+            pic = cache[clip, direction, i].resize((cell_w, cell_h), Image.Resampling.NEAREST)
+            sheet.paste(pic, (90 + col * (cell_w + 2), y0 + 2), pic)
+            d.text((92 + col * (cell_w + 2), y0 + cell_h - 10), direction.upper(), fill='#9fb35c')
+    sheet.save(REVIEW / 'fuchs-richtungen.png', optimize=True)
+
+
+def review_gifs(cache):
+    from PIL import Image, ImageDraw  # lazy: the rig also runs inside Blender's Python
+    """Animated review GIFs straight from the atlas frames (3× scale, eight directions where useful)."""
+    z = 3
+    bg = (38, 74, 50)
+
+    def grid(clips, directions, name, cols=4):
+        frames, durations = [], []
+        for clip in clips:
+            for i, ms in enumerate(CLIPS[clip]):
+                rows = math.ceil(len(directions) / cols)
+                sheet = Image.new('RGB', (cols * W_PX * z, rows * H_PX * z), bg)
+                d = ImageDraw.Draw(sheet)
+                for k, direction in enumerate(directions):
+                    pic = cache[clip, direction, i].resize((W_PX * z, H_PX * z), Image.Resampling.NEAREST)
+                    x, y = (k % cols) * W_PX * z, (k // cols) * H_PX * z
+                    sheet.paste(pic, (x, y), pic)
+                    d.text((x + 6, y + 6), f'{clip.replace("fox_", "")} {direction.upper()}', fill=(235, 208, 160))
+                frames.append(sheet)
+                durations.append(ms)
+        frames[0].save(REVIEW / name, save_all=True, append_images=frames[1:], duration=durations, loop=0,
+                       optimize=True, disposal=1)
+
+    grid(['fox_idle', 'fox_listen'], ['se', 's', 'sw', 'e'], 'fuchs-idle-lauschen.gif')
+    grid(['fox_sniff'], ['se', 's', 'sw', 'e'], 'fuchs-schnueffeln.gif')
+    grid(['fox_walk', 'fox_walk'], list(DIR), 'fuchs-gehen-8-richtungen.gif')
+    grid(['fox_run', 'fox_run'], list(DIR), 'fuchs-rennen-8-richtungen.gif')
+
+
+def main():
+    REVIEW.mkdir(parents=True, exist_ok=True)
+    cache = write_atlas(ASSETS / f'{STEM}.png', ASSETS / f'{STEM}.json', CLIPS, DIR, draw, (W_PX, H_PX), 4096 // W_PX, check,
+                        '8.1')
+    meta = json.loads((ASSETS / f'{STEM}.json').read_text())
+    meta['meta']['strides'] = STRIDE_PX
+    (ASSETS / f'{STEM}.json').write_text(json.dumps(meta, indent=1) + '\n')
+    review_sheets(cache)
+    review_gifs(cache)
+
+
+if __name__ == '__main__':
+    main()

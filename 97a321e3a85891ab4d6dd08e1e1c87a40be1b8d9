@@ -1,0 +1,200 @@
+"""Badger sprites from the Blender source (pilot of the hybrid pipeline).
+
+    python3 art-src/characters/v8_2/build_badger_blender.py [--skip-render]
+
+1. Blender (headless) renders every action of `blender/dachs.blend` in eight directions to
+   data passes: camera-space normal, colour region, part group, fur grizzle and depth.
+2. The same pixel rules as the procedural sprites turn the passes into palette sprites:
+   key-light tone steps, region ramps from the project palette, separation lines between
+   overlapping body parts and the one-pixel outline (`pixelrig.finish`).
+3. The atlas is written as `badger_meles_v8_2_blender` (pilot) next to the procedural atlas,
+   plus side-by-side comparison sheets in `docs/art-pipeline/character/v8_2/blender/`.
+
+Blender is called as `$BLENDER` or, if unset, `flatpak run org.blender.Blender`.
+"""
+import json
+import math
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / 'rig'), str(HERE)]
+import build_badger as B  # noqa: E402
+from pixelrig import DIRECTIONS as DIR, finish, write_atlas  # noqa: E402
+sys.path.insert(0, str(HERE.parents[2] / 'tools/sprites'))
+from pixels import majority  # noqa: E402
+tone = B.tone  # matte light steps (−1…+1), shared with the procedural badger
+
+# The cute sprite variant of the realistic master (create_badger_blend.py --cute).
+BLEND = HERE / 'blender' / 'dachs_sprite.blend'
+PASSES = HERE / 'blender' / '.passes'
+STEM = 'badger_meles_v8_2_blender'
+REVIEW = B.REVIEW / 'blender'
+G, D, Wt, E = B.G, B.D, B.Wt, B.E
+SMOOTH = 2     # majority passes on colour and tone
+FRINGE = .62   # grizzle level above which an outline pixel grows a fur tuft
+RGB = B.RGB    # stone grey coat; a warm grey-violet ramp was tried and read as purple
+
+
+def blender_command():
+    custom = os.environ.get('BLENDER')
+    return shlex.split(custom) if custom else ['flatpak', 'run', 'org.blender.Blender']
+
+
+def render_passes():
+    script = HERE / 'blender' / 'render_badger_passes.py'
+    cmd = blender_command() + ['-b', str(BLEND), '-P', str(script), '--', str(PASSES)]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if 'PASSES_RENDERED' not in result.stdout:
+        sys.stderr.write(result.stdout[-4000:] + result.stderr[-4000:])
+        raise SystemExit('Blender render failed')
+    print(result.stdout.strip().splitlines()[-1])
+
+
+def load(clip, direction, i, name):
+    return np.array(Image.open(PASSES / clip / direction / f'{name}_{i + 1:04d}.png').convert('RGBA'))
+
+
+def fringe(solid, ramp, idx, depth, part, grizzle, coat_ramps=None, level=None):
+    """Fur tufts on the coat outline: an edge pixel of the grey coat grows one pixel outward
+    where the model's grizzle noise peaks along the edge. The noise is painted on the model, so
+    the tufts move with the body instead of flickering from frame to frame."""
+    h, w = solid.shape
+    coat = solid & np.isin(ramp, (G,) if coat_ramps is None else coat_ramps)
+    level = FRINGE if level is None else level
+    grown = solid.copy()
+    out = [a.copy() for a in (ramp, idx, depth, part)]
+    pad = np.pad(grizzle, 1)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        # p is a coat pixel whose neighbour q = p + d lies outside the silhouette
+        q_out = np.zeros_like(solid)
+        q_out[max(-dy, 0):h - max(dy, 0), max(-dx, 0):w - max(dx, 0)] = \
+            ~solid[max(dy, 0):h - max(-dy, 0) or None, max(dx, 0):w - max(-dx, 0) or None]
+        edge = coat & q_out
+        # one-pixel tufts: the noise must peak against both neighbours along the edge
+        side_a = pad[1 + dx:1 + dx + h, 1 + dy:1 + dy + w]
+        side_b = pad[1 - dx:1 - dx + h, 1 - dy:1 - dy + w]
+        tuft = edge & (grizzle > level) & (grizzle > side_a) & (grizzle >= side_b)
+        ys, xs = np.nonzero(tuft)
+        ty, tx = ys + dy, xs + dx
+        keep = (ty > 0) & (ty < h - 1) & (tx > 0) & (tx < w - 1)
+        ys, xs, ty, tx = ys[keep], xs[keep], ty[keep], tx[keep]
+        grown[ty, tx] = True
+        for target, source in zip(out, (ramp, idx, depth, part)):
+            target[ty, tx] = source[ys, xs]
+        out[1][ty, tx] = idx[ys, xs] - (dy < 0 or dx > 0)   # tufts on the shadow side a step darker
+    return (grown, *out)
+
+
+def sprite(clip, direction, i):
+    nrm, ids, dep = (load(clip, direction, i, name) for name in ('nrm', 'ids', 'dep'))
+    solid = nrm[..., 3] > 0
+    normal = np.moveaxis(nrm[..., :3].astype(float) / 255 * 2 - 1, -1, 0)
+    normal /= np.maximum(np.linalg.norm(normal, axis=0), 1e-6)
+    sh = tone(normal)
+    region, part, grizzle = ids[..., 0].astype(int), ids[..., 1].astype(int), ids[..., 2] / 255
+    # larger = nearer the camera, in model units (as in the procedural renderer)
+    depth = -(dep[..., 0] / 255 * 200 + 100)
+    ramp = np.full(solid.shape, G)
+    idx = 2 + np.clip(sh, -1, 1)
+    rules = {
+        2: (D, 2 + np.clip(sh, -1, 1)),
+        3: (Wt, 3 + np.minimum(sh, 1)),
+        4: (D, 1 + (sh > 0)),
+        5: (D, np.zeros_like(sh)),
+        6: (Wt, 2 + np.clip(sh, 0, 1)),
+        7: (E, np.full_like(sh, 2)),
+    }
+    for rid, (r, b) in rules.items():
+        mask = region == rid
+        ramp, idx = np.where(mask, r, ramp), np.where(mask, b, idx)
+    # Majority vote on colour family and tone together (like the toon `tone_smooth`): bumpy fur
+    # normals no longer flicker between steps; eyes keep their pixels.
+    code = np.where(solid, ramp * 64 + np.clip(idx, 0, 63), -1)
+    fixed = [c for c in np.unique(code[solid]) if c // 64 == E]
+    for _ in range(SMOOTH):
+        code = majority(code, solid, fixed)
+    ramp, idx = np.where(solid, code // 64, ramp), np.where(solid, code % 64, idx)
+    solid, ramp, idx, depth, part = fringe(solid, ramp, idx, depth, part, grizzle)
+    img = finish(ramp, idx, solid, depth, part, RGB, B.OUTLINE, None, (E,), 1.0)
+    return Image.fromarray(img, 'RGBA')
+
+
+def compare(cache):
+    """Procedural sprite (left) next to the Blender sprite (right) for key frames."""
+    z = 3
+    picks = [('badger_walk', 'e', 2), ('badger_walk', 'se', 2), ('badger_walk', 's', 2), ('badger_run', 'sw', 1),
+             ('badger_sniff', 'e', 3), ('badger_dig', 'se', 2), ('badger_alert', 'e', 3), ('badger_rest', 'se', 0)]
+    cw, ch = B.W_PX * z, B.H_PX * z
+    sheet = Image.new('RGB', (2 * cw + 20, len(picks) * ch), '#264a32')
+    d = ImageDraw.Draw(sheet)
+    for row, (clip, direction, i) in enumerate(picks):
+        old = B.draw(clip, direction, i).resize((cw, ch), Image.Resampling.NEAREST)
+        new = cache[clip, direction, i].resize((cw, ch), Image.Resampling.NEAREST)
+        sheet.paste(old, (0, row * ch), old)
+        sheet.paste(new, (cw + 20, row * ch), new)
+        d.text((6, row * ch + 6), f'prozedural · {clip.replace("badger_", "")} {direction.upper()}', fill='#ebd0a0')
+        d.text((cw + 26, row * ch + 6), 'Blender', fill='#ebd0a0')
+    sheet.save(REVIEW / 'vergleich-prozedural-blender.png', optimize=True)
+
+    sheet = Image.new('RGB', (8 * (B.W_PX * 2 + 2), 3 * (B.H_PX * 2 + 4)), '#264a32')
+    for row, (clip, i) in enumerate((('badger_walk', 2), ('badger_dig', 2), ('badger_alert', 3))):
+        for col, direction in enumerate(DIR):
+            pic = cache[clip, direction, i].resize((B.W_PX * 2, B.H_PX * 2), Image.Resampling.NEAREST)
+            sheet.paste(pic, (col * (B.W_PX * 2 + 2), row * (B.H_PX * 2 + 4)), pic)
+    sheet.save(REVIEW / 'blender-richtungen.png', optimize=True)
+
+    frames, durations = [], []
+    for clip in ('badger_walk', 'badger_walk', 'badger_dig', 'badger_dig'):
+        for i, ms in enumerate(B.CLIPS[clip]):
+            canvas = Image.new('RGB', (2 * cw + 20, ch), (38, 74, 50))
+            old = B.draw(clip, 'se', i).resize((cw, ch), Image.Resampling.NEAREST)
+            new = cache[clip, 'se', i].resize((cw, ch), Image.Resampling.NEAREST)
+            canvas.paste(old, (0, 0), old)
+            canvas.paste(new, (cw + 20, 0), new)
+            frames.append(canvas)
+            durations.append(ms)
+    frames[0].save(REVIEW / 'vergleich-gehen-graben.gif', save_all=True, append_images=frames[1:],
+                   duration=durations, loop=0, optimize=True, disposal=1)
+
+
+def main():
+    if '--skip-render' not in sys.argv:
+        render_passes()
+    REVIEW.mkdir(parents=True, exist_ok=True)
+    cache = write_atlas(B.ASSETS / f'{STEM}.png', B.ASSETS / f'{STEM}.json', B.CLIPS, DIR, sprite,
+                        (B.W_PX, B.H_PX), 4096 // B.W_PX, B.check, '8.2-blender')
+    meta = json.loads((B.ASSETS / f'{STEM}.json').read_text())
+    meta['meta']['strides'] = B.STRIDE_PX
+    meta['meta']['anchorStats'] = B.anchor_stats(cache)
+    meta['meta']['source'] = 'art-src/characters/v8_2/blender/dachs_sprite.blend'
+    (B.ASSETS / f'{STEM}.json').write_text(json.dumps(meta, indent=1) + '\n')
+    write_dense(meta, cache)
+    compare(cache)
+    print('ATLAS', B.ASSETS / f'{STEM}.png')
+
+
+def write_dense(meta, cache, density=2):
+    """2× atlas for the game's default render resolution: every pixel enlarged to a 2×2 block,
+    like the other toon sprites (the pixel grid stays the 1× grid), trimmed and packed by the
+    same writer as the procedural 2× atlases."""
+    from tempfile import TemporaryDirectory
+    from build_rig_2x import save_atlas
+    with TemporaryDirectory(prefix='.badger-2x-', dir=B.ASSETS) as folder:
+        for tag in meta['meta']['frameTags']:
+            clip, direction = tag['name'].rsplit('_', 1)
+            for index in range(tag['from'], tag['to'] + 1):
+                image = cache[clip, direction, index - tag['from']]
+                image.resize((image.width * density, image.height * density), Image.Resampling.NEAREST) \
+                    .save(Path(folder) / f'{index}.png')
+        save_atlas(meta, Path(folder), B.ASSETS, f'{STEM}_2x', [v * density for v in B.ANCHOR])
+
+
+if __name__ == '__main__':
+    main()

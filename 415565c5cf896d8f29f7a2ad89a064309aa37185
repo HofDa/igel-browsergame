@@ -1,0 +1,142 @@
+# v8.2 · Der Dachs am Gehölzrand
+
+Im Hauptmenü öffnet **Dachs** den Testgarten. Der direkte Einstieg ist `?scene=predator-badger`. Ziel ist, eine Nahrungsquelle zu erreichen und dann sicher in den **Unterschlupf** hinter der Trockenmauer zu kommen.
+
+- **Direkter Weg:** Der Regenwurm liegt mitten auf dem Rasen. Genau dort kreuzt der Dachs mit seiner Grabstelle.
+- **Geschützter Weg:** Er führt im Süden hinter der Hecke entlang. Die Hecke blockiert die Sicht, aber nicht den Dachs. Danach geht es durch die Laubstreu (raschelt) und am Totholz vorbei. Unter dem Totholz liegt ein Hohlraum mit Asseln, der für den Igel zugänglich ist und für den Dachs zu eng. Ins Ziel führt eine 13 cm breite Lücke in der Trockenmauer. Der Dachs kann nur um das nördliche Mauerende herumgehen und kommt nicht in den Unterschlupf.
+- **Bewegungsbarrieren:** Über den liegenden Baumstamm steigt der Dachs einfach hinweg, der Igel muss klettern. Die 45 cm hohe Mauer trennt beide; nur die enge Lücke ist durchlässig, und nur für den Igel.
+
+Der Dachs ist kein Bossgegner. Er folgt einer teils vorhersehbaren Route vom Bau über den Gehölzrand, gräbt auf dem Rasen, ruht und schnüffelt. Wer ihn beobachtet und auf Rascheln achtet, quert zur richtigen Zeit. Ein Treffer setzt den Igel ins Startversteck zurück.
+
+## 3D-Modell und Sprites
+
+Die bestehende 3D→Pixel-Art-Pipeline ist der Python-Rig-Renderer: `art-src/characters/rig/pixelrig.py` für Raytracing, Licht, Palettenquantisierung, Umriss und Atlas, sowie `rig/quadruped.py` für Gliedmaßen, Zwei-Segment-IK und den bodenfesten Gang. Blender-Projekte gibt es im Projekt nicht. Der Dachs nutzt dieselbe Kamera (30°), dieselbe Lichtrichtung, dieselbe Rahmengröße (192 × 144, Anker 96/105) und denselben Weltmaßstab (2,025 px pro Rig-Einheit) wie der Fuchs. Die Dachs-Anatomie ist im Rig 22 % größer gebaut; das gilt einheitlich für alle Richtungen und Clips. Zuvor existierte kein Dachsmodell.
+
+Für die Pipeline wurde nur Folgendes ergänzt:
+- Die Bein- und Gangfunktionen des Fuchses wurden unverändert nach `rig/quadruped.py` verschoben. Der Fuchs-Atlas bleibt pixelgleich.
+- Der Atlas-Export packt jetzt 32 Bilder pro Zeile. So bleiben Fuchs- und Dachs-Atlas unter 4096 px, der Grenze vieler Mobil-GPUs.
+
+Quelle: `art-src/characters/v8_2/build_badger.py`. Modell und Rig:
+- Gedrungener, breiter Rumpf aus Kruppe, Rumpf und Brust entlang der Wirbelsäule, dazu ein tiefer Flankenbehang für die breite Silhouette.
+- Rücken grau meliert mit silbernen Spitzen, Unterseite und Beine schwarz.
+- Keilförmiger Kopf mit langer Schnauze: weißes Gesicht, zwei schwarze Streifen über die Augen, schwarzes Kinn und schwarze Nase.
+- Kleine Ohren mit weißem Rand, kurzer kräftiger Schwanz.
+- Vier unabhängige Zwei-Segment-Beine; die Vorderpfoten haben helle Grabkrallen.
+- Das Rig steuert Schulter- und Hüfthöhe, Schulterrollen, Kopf und Hals (Gieren, Neigen, Rollen), Schnauzenabsenkung, Ohren, Schwanz, das Aufrichten des Vorderkörpers und das abwechselnde Graben der Vorderpfoten.
+
+Wie beim Fuchs und beim Hund sind die Lichtstufen auf −1…+1 gestaucht (`SHADE = .6` im Build-Skript), damit Fell und Gefieder matt statt glänzend wirken. Die weißen Kopfstreifen enden bei `#e8e2c8`; das reine Weiß `#fff6e6` bleibt den Augen vorbehalten.
+
+Elf Animationen in acht Richtungen (88 Tags), alle aus demselben Modell: `badger_idle` (6), `badger_walk` (8), `badger_run` (8), `badger_sniff` (6), `badger_dig` (8), `badger_listen` (4), `badger_alert` (4), `badger_approach` (6), `badger_attack` (6), `badger_rest` (6), `badger_turn` (6).
+- **Gehen:** kurze Schritte (Standphase 66 %), tiefe Haltung, Schulterrollen, kaum Hub.
+- **Rennen:** bodennaher Trab mit längeren Schritten und etwas mehr Rumpfbewegung, ohne Sprünge.
+- **Graben:** Der Vorderkörper sinkt, die Vorderpfoten greifen abwechselnd nach vorn und ziehen zurück. Erdpartikel bleiben ein separater Effekt; auf dem Rasen liegen die Grabstellen als Bodendetail.
+- **Gangkopplung:** Die Gangbilder hängen an der Wegstrecke: 24 px pro Gehzyklus, 50 px im Trab, 28 px bei der Annäherung (`meta.strides`, `BADGER_STRIDE_PX`).
+- **Ankerstatistik:** Der Build schreibt pro Tag die unterste Pixelzeile, die horizontale Körpermitte und die Silhouettenfläche in den Atlas (`meta.anchorStats`). Die Tests prüfen damit stabile Anker, konstante Proportionen und gleich große Richtungsansichten. Manuelle Korrekturen an Einzelbildern gibt es nicht; jeder Build erzeugt den Atlas vollständig neu.
+
+| Prüfung | Datei |
+| --- | --- |
+| 3D-Vorschau (gleiches Rig, 5-fache Auflösung) und Spielsprite | [Vorschau](character/v8_2/dachs-3d-vorschau.png) |
+| Alle Posen (SO) | [Posen](character/v8_2/dachs-posen.png) |
+| Acht Richtungen | [Richtungen](character/v8_2/dachs-richtungen.png) |
+| Gehen / Rennen (acht Richtungen) | [GIF](character/v8_2/dachs-gehen.gif) · [GIF](character/v8_2/dachs-rennen.gif) |
+| Schnüffeln / Graben / Ruhen / Angriff | [GIF](character/v8_2/dachs-schnueffeln.gif) · [GIF](character/v8_2/dachs-graben.gif) · [GIF](character/v8_2/dachs-ruhen.gif) · [GIF](character/v8_2/dachs-angriff.gif) |
+| Dachs verliert die Spur am Totholz | [GIF](character/v8_2/dachs-verliert-spur.gif) |
+| Igel entkommt durch die Mauerlücke | [GIF](character/v8_2/igel-entkommt-durch-mauerluecke.gif) |
+| Vollständiger Testgarten | [Screenshot](character/v8_2/dachsgarten.png) |
+| KI- und Wahrnehmungsdiagnose | [Screenshot](character/v8_2/ki-diagnose.png) |
+| QA: acht Richtungen und Größenvergleich | [Screenshot](character/v8_2/qa-richtungen-und-groesse.png) |
+| Geschützte Route bis zum Ziel | [Spielaufnahme](character/v8_2/spielverlauf-geschuetzte-route.mp4) |
+
+## Blender-Dachs (Standard)
+
+Der Dachs im Spiel kommt aus der Blender-Quelle `art-src/characters/v8_2/blender/dachs_sprite.blend` (Sprite-Variante von `dachs.blend`). Blender liefert Modell, Rig und Animation. Die Pixel-Regeln bleiben gleich: Palette, Lichtstufen, Trennlinien, Umriss, Atlas und Ankerstatistik. Der Atlas `badger_meles_v8_2_blender` hat dieselben Tags, Bildzahlen, Anker und Schrittweiten wie der prozedurale Atlas; `build_badger_blender.py` schreibt zusätzlich den 2×-Atlas (jedes Pixel als 2×2-Block, wie bei den anderen Toon-Sprites). Seit der matten Überarbeitung ist er der Standard: Die Lichtstufen sind auf −1…+1 gestaucht, die frühere ±1-Fellmelierung (fleckig) und die hellen Einzelpixel sind entfernt. Stattdessen wächst der graue Umriss an Rücken und Flanken in kleinen Fellbüscheln um ein Pixel nach außen, dort wo die auf das Modell gemalte Melierung entlang der Kante ihr Maximum hat; die Büschel wandern so mit dem Körper und flackern nicht. Ein warmes Grauviolett als Fellrampe wurde getestet und verworfen (wirkte lila). und ein Mehrheitsfilter auf Farbe und Ton (wie `tone_smooth` bei den Blender-Sprites) glättet das Fell. Der prozedurale Dachs bleibt mit `?scene=predator-badger&art=procedural` erreichbar.
+
+| Schritt | Datei | Inhalt |
+| --- | --- | --- |
+| 1 · Quelle anlegen (einmalig) | `blender/create_badger_blend.py` | Naturnahes Modell mit Fell, Krallen und Tasthaaren um die Gelenke des prozeduralen Rigs, Farbregionen als Materialien, 36 Knochen (22 verformend) mit IK-Beinen, alle 11 Animationen als Actions auf Fußcontrollern, Kniepolen und Körperknochen (gelöst aus denselben Posen), Spielkamera (orthografisch, 30°) |
+| 2 · Datenpässe rendern | `blender/render_badger_passes.py` | Cycles, 1 Sample pro Pixel ohne Anti-Aliasing. Pro Bild: Kameranormale, Farbregion, Körperteil, Fell-Melierung und Tiefe als PNG |
+| 3 · Sprites bauen | `build_badger_blender.py` | ruft Blender headless auf, wendet `pixelrig.finish` an, schreibt Atlas und Vergleichsbilder |
+
+```sh
+# einmalig (überschreibt mit --force auch eine bearbeitete .blend):
+flatpak run org.blender.Blender -b --factory-startup -P art-src/characters/v8_2/blender/create_badger_blend.py -- --force
+# nach jeder Änderung in Blender (ca. 30 s):
+python3 art-src/characters/v8_2/build_badger_blender.py
+```
+
+**In Blender bearbeiten:**
+- **Farbflächen:** Flächen ein anderes Material zuweisen, zum Beispiel *Streifen schwarz* oder *Gesicht weiß*.
+- **Form:** Das Netz modellieren oder sculpten. Die Gewichte der Vertex-Gruppen gehören zu den Knochen.
+- **Bewegung:** Pfoten über `foot_ik.*`, Kniepole über `pole.*`, Körper über Rumpf-, Hals- und Kopfknochen posieren. Die Keys der Actions `badger_*` liegen auf diesen Knochen. Die Bildzahl einer Action ergibt sich aus ihrer Liste `durations_ms`.
+
+Der Build liest die Actions direkt aus der Datei, Änderungen landen also im Atlas.
+
+Form, Fellkontur und Gesicht sind inzwischen in Blender eigenständig modelliert (spitzere Schnauze, anatomische Beine, Grabklauen). Die Datenpässe lassen Haarsträhnen, Tasthaare und Lidränder aus. Anker, Mittelpunkt und Silhouettenfläche liegen weiter in den Toleranzen der Tests gegenüber dem prozeduralen Dachs. Vergleich: [Standbilder](character/v8_2/blender/vergleich-prozedural-blender.png) · [Gehen und Graben (GIF)](character/v8_2/blender/vergleich-gehen-graben.gif) · [acht Richtungen](character/v8_2/blender/blender-richtungen.png)
+
+Tests: `tests/predatorBadger.test.ts` prüft, dass der Pilot-Atlas dieselben Tags, Bildzahlen und Schrittweiten hat und dass Anker und Körpergröße nahe am prozeduralen Dachs bleiben.
+
+## KI
+
+Der Dachs nutzt dasselbe System wie der Fuchs: `GroundPredatorController`, `PredatorPerceptionSystem`, `HabitatCoverSystem`, `BarrierSystem` und `PredatorNavigator`. Er unterscheidet sich nur durch sein Artenprofil (`BADGER_PROFILE`) und seine Route (`BADGER_ROUTE`). Erweitert wurde der gemeinsame Controller nur dort, wo der Dachs es braucht:
+
+- **Zustand `digging`:** An Grabstellen der Route (`digNodes`) gräbt der Dachs für `digSeconds`.
+- **`curlProtects: false`:** Ein eingerollter Igel ist vor dem Dachs nicht sicher. Der Fuchs bricht ab (`deterred`), der Dachs greift trotzdem an. Im regulären Spiel rollt sich der Igel nie automatisch ein. Der Browser-Test protokolliert den Igelzustand während einer Begegnung und stellt sicher, dass kein Einrollen vorkommt. Nur **Einroll-Test (QA)** nutzt die v7.2-Animation.
+- **QA-Schalter:** Sicht, Gehör, Geruch und Patrouille lassen sich einzeln abschalten (`channels`).
+
+Ablauf einer Begegnung: Der Dachs hört oder riecht etwas, hält inne und lauscht. Dann untersucht er die grobe Hör- oder Geruchszelle. Sieht er den Igel (nur bis 75 px) oder riecht er ihn aus nächster Nähe (unter 40 px), folgt eine Alarm-Pause. Danach nähert er sich zielgerichtet mit 85 px/s. Bei Flucht in der Nähe verfolgt er den Igel mit 125 px/s, höchstens 3 s oder 220 px weit, und greift aus 34 px Entfernung an. Liegt der Igel in einer Sperrfläche (Hohlraum, Unterschlupf), erreicht ihn der Dachs nicht. Er sucht kurz an der letzten bekannten Position und zieht dann ab.
+
+| Wert | Dachs | Fuchs |
+| --- | ---: | ---: |
+| Erkunden / Gehen / Annäherung | 45 / 65 / 85 px/s | 55 / 85 / 65 px/s |
+| Verfolgung / Angriff | 125 / 150 px/s | 165 / 190 px/s |
+| Sicht / Blickwinkel / Augenhöhe | 75 px / 140° / 7 | 140 px / 120° / 11 |
+| Hören / Geruch (Schwelle) | 100 px / 110 px (0,05) | 120 px / 64 px (0,2) |
+| Einrollen schützt | nein | ja |
+
+## Gameplay-QA
+
+Öffnen mit **G** oder `?scene=predator-badger&gqa=1`. Gemeinsam mit dem Fuchs gibt es:
+- Zustandsauswahl, Platzieren, Angriffstest, Einroll-Test und Verfolgungsabbruch
+- Sicht-, Winkel-, Hör- und Geruchsweite, Deckung je Objekt, Pause, Einzelbilder, Zeitlupe und Zurücksetzen
+
+Neu (für beide Arten):
+- **Sicht / Gehör / Geruchssinn / Patrouille:** Wahrnehmungskanäle einzeln abschalten, Patrouille stoppen und wieder starten.
+- **Animation zeigen:** Jede Animation lässt sich in jeder Richtung abspielen.
+- **8 Richtungen:** Das aktuelle Bild erscheint in allen acht Richtungen nebeneinander.
+- **Größenvergleich:** Der Fuchs steht im selben Weltmaßstab neben dem Dachs, im Fuchsgarten umgekehrt. Das Sheet der anderen Art wird erst bei Bedarf geladen.
+
+Die Diagnose zeigt Sichtkegel, Hör- und Geruchsbereich, Angriffsreichweite und Sichtlinie mit verdeckenden Strukturen. Außerdem zu sehen: letzte Position, Verdachtszellen, Patrouillenroute mit Grabstellen (ocker), aktueller Zielpunkt, geplante Route und Verfolgungsstart. Sperrflächen sind schraffiert, Engstellen grün umrandet. **Begehbarkeit** zeigt die für den Dachs begehbaren Zellen und die vom Igel erreichbaren Flächen.
+
+## Architektur
+
+- `GroundPredatorGardenMode` ist der gemeinsame Gartenmodus für Fuchs und Dachs. Er wird über eine `GroundGardenDefinition` konfiguriert. `FoxGardenMode` und `BadgerGardenMode` liefern nur ihre Definition.
+- `GroundPredatorSprite` und `selectGroundPredatorFrame` übernehmen die Bildwahl für beide Arten.
+- `SceneryKit` stellt Requisiten, Hecken, Laub, Zaun, Trockenmauer und das Ausblenden von Laub vor dem Igel bereit.
+- Die Referenzszene kennt weiterhin nur den Vertrag `PredatorGardenMode`.
+
+## Reproduktion
+
+```sh
+python3 art-src/characters/v8_2/build_badger.py
+npm run typecheck && npm run lint && npm test && npm run build
+npm run test:browser:badger
+npm run test:browser:badger -- --capture
+npm run test:browser:fox && npm run test:browser:owl
+```
+
+`tests/predatorBadger.test.ts` prüft:
+- Export aller Animationen, Tags und Bildzahlen; gemeinsamen Rahmen und Maßstab mit dem Fuchs; die Größe gegenüber dem Igel
+- stabile Anker und Proportionen je Clip und Richtung sowie vergleichbare Richtungsansichten
+- streckengekoppelte Gangbilder und die Posen für Idle, Schnüffeln, Graben und Ruhen
+- das getrennte Wahrnehmungsprofil: kurze Sicht, Geruch auf 100 px, Hecke als reiner Sichtschutz
+- eigenständige Patrouille mit Graben, reproduzierbar per Seed und gleich bei 30, 60 und 144 FPS
+- Geräusch → Lauschen → Untersuchen, zielgerichtete Annäherung, Angriff auch auf einen eingerollten Igel
+- begrenzte Verfolgung, Spurverlust am Totholz mit gespeicherter Position sowie das Stoppen von Patrouille und Sinnen
+- die Mauerlücke nur für den Igel, den übersteigbaren Stamm, unzugängliche Rückzugsräume und erreichbare Routenpunkte
+
+`tests/browser/badger.mjs` fährt:
+- die geschützte Route bei 60 FPS
+- eine Begegnung bei 30 FPS: Alarm, Annäherung, Treffer, Checkpoint, ohne automatisches Einrollen
+- die Flucht durch die Mauerlücke und den Spurverlust am Totholz
+- alle QA-Funktionen, darunter den Einroll-Test mit Treffer
+- Szenenwechsel über das Menü zu Dachs und Fuchs und Touch im Hoch- und Querformat

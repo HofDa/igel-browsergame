@@ -1,0 +1,189 @@
+{
+  "id": "garden_frog",
+  "species": "Stylized garden frog",
+  "category": "creature",
+  "reference": "art-src/sprites/references/garden_frog.svg",
+  "source": "art-src/sprites/blender/garden_frog_sprite.blend",
+  "generator": "art-src/sprites/blender/realistic/frog.py",
+  "physical_length_m": 0.075,
+  "model_length_units": 2.4,
+  "visible_length_px": 20,
+  "minimum_visible_length_px": 20,
+  "ingame_display_scale": 1,
+  "ground_contact": [
+    0,
+    0,
+    0
+  ],
+  "rig": "Rig",
+  "camera_elevation_deg": 30,
+  "directions": [
+    "e",
+    "se",
+    "s",
+    "sw",
+    "w",
+    "nw",
+    "n",
+    "ne"
+  ],
+  "mirror": {},
+  "sprite": {
+    "size": [
+      40,
+      40
+    ],
+    "anchor": [
+      20,
+      26
+    ],
+    "footprint": {
+      "x": -8,
+      "y": -5,
+      "width": 17,
+      "height": 10
+    },
+    "ground_tolerance": 6,
+    "supersample": 6,
+    "cycles_samples": 10,
+    "cycles_denoise": true,
+    "connected_silhouette": true,
+    "format": "aseprite-png",
+    "output": "assets/art/creatures",
+    "default_profile": "soft",
+    "shadow_frame": "shadow_tiny",
+    "toon": {
+      "outline": "hog_eye",
+      "separation": 0.06,
+      "shade": 0.8,
+      "ramps": {
+        "green": [
+          "frog_0",
+          "frog_1",
+          "frog_2",
+          "frog_3",
+          "frog_4",
+          "frog_5",
+          "frog_6"
+        ],
+        "belly": [
+          "snail_skin_4",
+          "snail_skin_5",
+          "frog_belly",
+          "hog_fur_3"
+        ],
+        "iris": [
+          "litter_2",
+          "litter_3",
+          "litter_4"
+        ],
+        "eye": [
+          "hog_eye",
+          "hog_eye",
+          "hog_eye_light"
+        ]
+      },
+      "materials": {
+        "Frog eye": [
+          "eye",
+          "iris",
+          "green"
+        ],
+        "Tympanum": [
+          "iris",
+          "green"
+        ],
+        "*": [
+          "green",
+          "belly"
+        ]
+      },
+      "no_separation": [
+        "eye",
+        "iris"
+      ],
+      "highlight": [
+        "eye"
+      ],
+      "flat": {
+        "green": 3,
+        "belly": 2
+      },
+      "eye_size": [
+        2,
+        2
+      ],
+      "ramp_smooth": 2,
+      "tone_smooth": 1
+    }
+  },
+  "palette": "art-src/palette/igel_garden.gpl",
+  "profiles": {
+    "soft": [
+      "hog_eye",
+      "frog_0",
+      "frog_1",
+      "frog_2",
+      "frog_3",
+      "frog_4",
+      "frog_5",
+      "frog_6",
+      "frog_belly",
+      "snail_skin_4",
+      "snail_skin_5",
+      "litter_3",
+      "litter_4",
+      "warm_light",
+      "hedgehog_fur_5",
+      "hog_tip_2",
+      "hog_eye_light"
+    ],
+    "crisp": [
+      "hog_eye",
+      "frog_0",
+      "frog_1",
+      "frog_3",
+      "frog_5",
+      "frog_belly",
+      "snail_skin_5",
+      "litter_4",
+      "hog_tip_2"
+    ]
+  },
+  "animations": {
+    "idle": {
+      "action": "idle",
+      "durations_ms": [
+        200,
+        200,
+        180,
+        85,
+        150,
+        220
+      ],
+      "loop": true
+    },
+    "hop": {
+      "action": "hop",
+      "durations_ms": [
+        90,
+        90,
+        65,
+        65,
+        80,
+        75,
+        70,
+        100,
+        150
+      ],
+      "loop": false,
+      "airborne_frames": [
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "proportions": "cute"
+}

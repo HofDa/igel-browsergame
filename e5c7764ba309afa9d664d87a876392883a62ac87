@@ -1,0 +1,131 @@
+"""Small helpers for generated masters. Imported .blend assets need only honor the render contract."""
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+from blender_scene import collection, stage
+from contract import read_manifest
+
+
+def arguments():
+    manifest, output = sys.argv[sys.argv.index("--") + 1:]
+    return read_manifest(Path(manifest)), Path(output)
+
+
+def material(name, rgb, roughness=0.55, metallic=0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*rgb, 1)
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Base Color"].default_value = mat.diffuse_color
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+def segment_matrix(start, end, rest_length):
+    axis = Vector(end) - Vector(start)
+    rotation = Vector((0, 1, 0)).rotation_difference(axis)
+    return Matrix.LocRotScale(start, rotation, (1, axis.length / rest_length, 1))
+
+
+def write_action(rig, name, frames, pose, *, samples_per_frame=1):
+    action = bpy.data.actions.new(name)
+    action.use_fake_user = True
+    rig.animation_data_create().action = action
+    for i in range(frames * samples_per_frame + 1):
+        matrices = pose(i / (frames * samples_per_frame))
+        for pb in rig.pose.bones:
+            pb.rotation_mode = "QUATERNION"
+            matrix = matrices.get(pb.name, pb.bone.matrix_local)
+            parent_args = {"parent_matrix": matrices.get(pb.parent.name, pb.parent.bone.matrix_local),
+                           "parent_matrix_local": pb.parent.bone.matrix_local} if pb.parent else {}
+            pb.matrix_basis = pb.bone.convert_local_to_pose(matrix, pb.bone.matrix_local,
+                                                            invert=True, **parent_args)
+            for prop in ("location", "rotation_quaternion", "scale"):
+                pb.keyframe_insert(prop, frame=1 + i / samples_per_frame, group=pb.name)
+    return action
+
+
+class Master:
+    def __init__(self, data, bones, *, reuse=False):
+        self.data = data
+        self.reuse = reuse
+        if reuse:
+            self.meshes = bpy.data.collections["Sprite Mesh"]
+            self.rigs = bpy.data.collections["Sprite Rig"]
+            self.root = self.rigs.objects["SpriteRoot"]
+            self.rig = self.rigs.objects[data["rig"]]
+            if bpy.context.object and bpy.context.object.mode != "OBJECT":
+                bpy.ops.object.mode_set(mode="OBJECT")
+            self.rig.animation_data_clear()
+        else:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            self.meshes = collection("Sprite Mesh")
+            self.rigs = collection("Sprite Rig")
+            collection("Sprite Shadow")
+            self.root = bpy.data.objects.new("SpriteRoot", None)
+            self.rigs.objects.link(self.root)
+            self.rig = bpy.data.objects.new(data["rig"], bpy.data.armatures.new("Sprite skeleton"))
+            self.rigs.objects.link(self.rig)
+            self.rig.parent = self.root
+        self.rig.show_in_front = True
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = self.rig
+        self.rig.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        self.bones = bones
+        for name, (head, tail, parent) in bones.items():
+            edit_bones = self.rig.data.edit_bones
+            bone = edit_bones.get(name) or edit_bones.new(name)
+            bone.head, bone.tail = head, tail
+            if parent:
+                bone.parent = self.rig.data.edit_bones[parent]
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    def bind(self, obj, bone, mat):
+        obj.parent = self.root
+        obj.data.materials.append(mat)
+        for face in obj.data.polygons:
+            face.use_smooth = True
+        weights = obj.vertex_groups.new(name=bone)
+        weights.add(list(range(len(obj.data.vertices))), 1, "REPLACE")
+        skin = obj.modifiers.new("Skin", "ARMATURE")
+        skin.object = self.rig
+
+    def ellipsoid(self, bone, name, center, scale, mat, rotation=None):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1)
+        obj = bpy.context.object
+        obj.name = name
+        for group in list(obj.users_collection):
+            group.objects.unlink(obj)
+        self.meshes.objects.link(obj)
+        obj.data.transform(Matrix.LocRotScale(center, rotation, scale))
+        self.bind(obj, bone, mat)
+
+    def segment(self, bone, name, a, b, radius, mat):
+        a, b = Vector(a), Vector(b)
+        axis = b - a
+        self.ellipsoid(bone, name, (a + b) / 2, (radius, axis.length / 2 + radius * 0.7, radius),
+                       mat, Vector((0, 1, 0)).rotation_difference(axis))
+
+    def action(self, name, frames, pose):
+        return write_action(self.rig, name, frames, pose)
+
+    def save(self, output):
+        scene = bpy.context.scene
+        existing = bpy.data.collections.get("Sprite Stage") if self.reuse else None
+        group = stage(self.data, existing)
+        for obj in group.objects:
+            obj.location += Vector(self.data["ground_contact"])
+        scene.render.engine = "CYCLES"
+        scene.cycles.samples = self.data["sprite"].get("cycles_samples", 8)
+        scene.cycles.use_denoising = self.data["sprite"].get("cycles_denoise", False)
+        scene.frame_end = max(len(a["durations_ms"]) for a in self.data["animations"].values())
+        self.rig.animation_data.action = bpy.data.actions[self.data["animations"][next(iter(self.data["animations"]))]["action"]]
+        scene.frame_set(1)
+        bpy.context.preferences.filepaths.save_version = 0
+        output.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(output))

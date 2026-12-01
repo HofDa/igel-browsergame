@@ -1,0 +1,119 @@
+# 5 · Charakter: Junger Igel – Style Sheet v1 (Standbilder)
+
+Stand: 21.11.2026 · Version 1 (gesichert unter `art-src/characters/v1/`) · **abgelöst durch v2, siehe `06-igel-v2-laufanimation.md`**
+
+![Style Sheet](character/igel_style_sheet_v1.png)
+
+## Herstellung – ehrliche Einordnung
+
+- Das Referenzbild lag vor (1672×941 px) und wurde ausgewertet. Es wirkt wie ein generiertes Bild im Pixel-Art-Stil, nicht wie ein exaktes Pixelraster: Ein Grafikpixel entspricht dort etwa 2,5–3 Bildschirmpixeln, der Igel ist darin rund **42–48 Grafikpixel** lang.
+- Ein Bildgenerierungswerkzeug stand **nicht** zur Verfügung. Alle Ansichten sind von Hand Pixel für Pixel gesetzt (Pixelraster als Text, vergrößert begutachtet und über mehrere Fassungen korrigiert). Es wurden keine Formen aus Ellipsen oder Rechtecken und keine Zufallsverteilungen verwendet.
+- Das Ergebnis ist sauber gesetzte, palettentreue Pixel-Art auf einem soliden Indie-Niveau, erreicht aber **nicht** die Detailtiefe des Referenzbildes (siehe Qualitätskontrolle).
+
+## Dateien
+
+| Datei | Inhalt |
+| --- | --- |
+| `art-src/characters/v1/hedgehog_juvenile_v1.png` | Laufzeit-Spritesheet v1 160×32, 5 Frames à 32×32, RGBA (gesichert) |
+| `art-src/characters/v1/hedgehog_juvenile_v1.json` | Aseprite-JSON v1 (gesichert) |
+| `art-src/characters/v1/hedgehog_juvenile_v1_stills_s-sw-w-nw-n.png` | Arbeitsdatei: die 5 **gezeichneten** Richtungen in Zeichenreihenfolge (in Aseprite öffnen) |
+| `art-src/characters/v1/hedgehog_juvenile_w_48px_vergleich.png` | Westansicht in 48×48 (nur Vergleich, nicht integriert) |
+| `docs/art-pipeline/character/` | Style Sheet, 32/48-Vergleich, Szenen-Screenshots |
+
+## Pixelmaße und Anker
+
+| | Wert |
+| --- | --- |
+| Rahmen | 32×32 (Manifest unverändert) |
+| Anker | (16, 26) – unterste Pixelzeile **jeder** Ansicht liegt auf Zeile 26 |
+| Kollisionsfläche | 18×12 um den Anker (unverändert) |
+| Silhouette (Breite × Höhe) | Süd 21×18 · Südwest 27×18 · West 29×18 · Nordwest 24×17 · Nord 21×18 |
+| Körper ohne Schnauze/Beine | ca. 20 × 13 (Seitenansicht) |
+
+## Palette
+
+15 der 50 Palettenfarben, ohne Halbtransparenz:
+
+| Rolle | Farben |
+| --- | --- |
+| Kontur (selektiv), Stachelschatten | `hog_0 #1e1716` · `hog_1 #3e3029` · `earth_1 #3b2820` |
+| Stachelkleid Grundton → Licht | `earth_2 #56392a` · `earth_3 #755235` · `earth_4 #987046` |
+| Stachelspitzen | `hog_4 #d6c4a3` · `bloom_white #e8e2c8` (nur oberste Spitzen, Lichtseite) |
+| Gesicht und Bauch | `hog_4` (Licht) · `earth_5 #bc9566` (Mittelton) · `hog_face #8a6c58` (Schatten) · `hog_2 #6a5545` (Bauchschatten) |
+| Auge, Nase | `hog_nose #120d0e` |
+| Füße | `worm_2 #d99488` · `worm_1 #b2676a` · `worm_0 #73404a` (abgewandte Seite) |
+
+Gestaltungsregeln:
+- Licht von links oben: Die hellsten Stachelspitzen sitzen oben, der Bauchbereich und die rückwärtigen Stacheln liegen im Schatten.
+- Stacheln bestehen aus kurzen Strichen (Mittelton → helle Spitze, dahinter ein dunkler Schattenpixel). Sie zeigen immer vom Kopf weg: in West nach rechts, in Süd nach oben, in Nord zur Kamera.
+- Die Spitzen ragen nur 1 px aus der Kontur (kein Stachelschwein-Look).
+
+## Exportformat und Richtungszuordnung
+
+Vertragsgemäß sind die Richtungen `s, se, e, ne, n` als Tags hinterlegt; Westrichtungen entstehen im Spiel durch Spiegeln. Gezeichnet wurden auf Wunsch S, SW, W, NW, N. Daher:
+
+| Tag | Frame | Inhalt |
+| --- | --- | --- |
+| `idle_s` | 0 | Süd (gezeichnet) |
+| `idle_se` | 1 | Südwest, horizontal gespiegelt |
+| `idle_e` | 2 | West, horizontal gespiegelt |
+| `idle_ne` | 3 | Nordwest, horizontal gespiegelt |
+| `idle_n` | 4 | Nord (gezeichnet) |
+
+Im Spiel erscheinen SW/W/NW damit exakt wie gezeichnet; SO/O/NO sind gespiegelt und haben das Licht leicht von rechts. Bei der kleinen Figur fällt das kaum auf, weil das Licht überwiegend von oben kommt (siehe 8-Richtungs-Aufnahme unten).
+
+Laufzeitverhalten: Bis Lauf- und Schnüffelanimationen existieren, zeigt die Referenzszene für jede Aktion das Standbild der passenden Richtung. Die Ladevalidierung meldet dazu 15 Hinweise (`walk_*`/`sniff_*` fehlen, `idle_*` hat 1 statt 4 Frames). Diese Hinweise sind korrekt und verschwinden mit Produktionsstufe 2.
+
+## Automatische Prüfung
+
+Neu in `assetValidation.ts` (`validateSpritePixels`) und bei jedem Laden aktiv. Zusätzlich wurde unabhängig per Skript geprüft. Ergebnis für `hedgehog_juvenile.png`: **keine Befunde**.
+
+- Alpha ausschließlich 0 oder 255
+- alle Farben aus der Palette
+- echte 1-px-Granularität (keine hochskalierten Blöcke)
+- kein Pixel auf dem Rahmenrand
+- Bodenkontakt aller Frames auf der Ankerzeile 26
+- Bildmaße 160×32, Frames 32×32
+
+## In der Referenzszene
+
+| | |
+| --- | --- |
+| ![8 Richtungen](character/szene/igel_8_richtungen_szene_4x.png) | Alle 8 Richtungen im Spiel (S, SW, W, NW, N, NO, O, SO) |
+| ![Hinter der Hecke](character/szene/igel_hinter_hecke.png) | Y-Sortierung: hinter `hedge_end_r` verdeckt, helle Silhouette zeigt die Position |
+| ![Unter der Krone](character/szene/igel_unter_baumkrone.png) | Unter der Apfelbaumkrone: Krone blendet aus |
+| ![Nacht](character/szene/igel_nacht.png) | Nacht 00:00: lesbar über helle Stachelspitzen und Gesicht |
+
+Die übrigen Szenenobjekte sind weiterhin Greybox, weil dafür noch keine Grafik existiert.
+
+## Qualitätskontrolle
+
+| Frage | Bewertung |
+| --- | --- |
+| Bei 1× sofort erkennbar? | **Ja** in West/Südwest (Profil mit spitzer Schnauze). Süd und Nord sind bei 1× eher „brauner Stachelball“; die Richtung erkennt man an Gesicht bzw. Füßen. |
+| Junger Europäischer Igel? | Ja: gedrungen, kurze Beine, spitze Schnauze, kleine Ohren, helles Gesicht und Bauch, keine Comic-Proportionen. |
+| Proportionen in allen Richtungen? | Konsistent (gleiche Kuppelhöhe 17–18 px, gleiche Bodenlinie). Die Nordwestansicht ist die schwächste: Der Kopf wirkt leicht gereckt. |
+| Überzeugende Silhouette? | Gut im Profil; frontal/rückseitig rund, aber durch die Stachelzacken eindeutig. |
+| Harmonische Palette? | Ja: 15 warme Erd- und Igeltöne aus der Palette, keine Fremdtöne. |
+| Passende Pixelgrößen? | Ja, durchgehend 1 px, automatisch geprüft. |
+| Heller und dunkler Hintergrund? | Ja (Style Sheet, Zeilen 1–3); auf Nachtgrund trägt die helle Stachelspitzen-Kante. |
+| Stilistisch passend zum Referenzbild? | **Nur teilweise.** Farbwelt, Lichtführung und Anatomie passen. Die Detailtiefe (Augenglanz, Ohrmuschel, Maul, viele einzelne Stachelspitzen) ist bei 32×32 nicht erreichbar. |
+
+### 32×32 oder 48×48 – Entscheidungsvorlage
+
+![32 vs 48](character/igel_32_vs_48_west.png)
+
+Bei 32×32 schrumpft das Gesicht auf einen 1-px-Augenpunkt. Bei 48×48 sind Auge mit Glanzlicht, Ohr, Maullinie und feinere Stachelstriche möglich, und das Größenverhältnis Hecke:Igel nähert sich dem Referenzbild (dort ≈ 2,2 : 1, laut aktueller Art-Direction ≈ 4 : 1).
+
+**Empfehlung:** Wenn die Referenz-Detailtiefe das Ziel ist, auf 48×48 wechseln. Das ist eine Vertragsänderung und braucht deine Freigabe:
+- Rahmen 48×48, Anker ca. (24, 38).
+- Kollisionsfläche bleibt 18×12.
+- Größentabelle der Art-Direction anpassen.
+
+Der Aufwand für die 80 Animationsframes steigt dabei etwa um den Faktor 2.
+
+## Nächste Schritte (nach Freigabe)
+
+1. Entscheidung 32×32 oder 48×48.
+2. Feedback zu den Ansichten, insbesondere Nordwest und Süd.
+3. Produktionsstufe 2: `idle` (4 Frames), `walk` (6), `sniff` (6) je Richtung, also 80 Frames.

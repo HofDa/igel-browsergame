@@ -1,0 +1,19 @@
+import { spawn } from 'node:child_process';
+
+export function ffmpeg(args, level = 'error') {
+  return new Promise((fulfill, reject) => {
+    const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', level, '-y', ...args]);
+    let messages = '';
+    child.stderr.setEncoding('utf8').on('data', data => { messages += data; });
+    child.on('error', reject);
+    child.on('close', code => code === 0 ? fulfill(messages) : reject(new Error(messages)));
+  });
+}
+
+export async function firstGardenFrame(file) {
+  const messages = await ffmpeg([
+    '-i', file, '-an', '-vf', 'blackdetect=d=0.15:pix_th=0.25:pic_th=0.985', '-f', 'null', '-'
+  ], 'info');
+  const intro = /black_start:([\d.]+) black_end:([\d.]+)/.exec(messages);
+  return intro && Number(intro[1]) < 0.25 ? intro[2] : '0';
+}
