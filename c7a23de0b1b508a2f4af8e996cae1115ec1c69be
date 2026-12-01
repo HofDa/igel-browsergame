@@ -1,0 +1,178 @@
+"""Realistic earthworm (Lumbricus) on a stretch-and-squash joint rig.
+
+Seventeen joint controls sit along the body. Every deform segment copies the position of
+the control behind it and stretches to the one ahead while keeping its volume, so pushing
+two controls together thickens the body there, like a real peristaltic wave. Three section
+controls move the tail, middle and head groups together.
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import creature as C  # noqa: E402
+from blender_rig import arguments  # noqa: E402
+
+LENGTH = 2.8
+BONES = 16
+ANNULI = 128
+SECTIONS = (("tail", range(0, 6)), ("middle", range(6, 12)), ("head", range(12, 17)))
+
+
+def band(u):
+    return C.ramp(0.652, 0.678, u) * (1 - C.ramp(0.778, 0.808, u))
+
+
+def radius(u):
+    arc = np.maximum(0, np.sin(math.pi * np.asarray(u, float)))
+    taper = C.ramp(0.0, 0.23, u) * 0.31 + 0.68
+    return 0.020 + 0.150 * arc ** 0.45 * taper
+
+
+def centerline(u, phase=0.0, clip=None):
+    t = math.tau * phase
+    wave = math.tau * u + t
+    crawl = clip == "crawl"
+    pace = 0.955 + 0.065 * math.cos(t - 0.42) if crawl else 1
+    compression = 0.29 if crawl else 0
+    stretch = pace + compression * math.cos(wave)
+    x = LENGTH * ((u - 0.5) * pace + compression * (math.sin(wave) - math.sin(t)) / math.tau)
+    y = 0.315 * math.sin(math.tau * 1.2 * (u + 0.026)) + 0.045 * math.sin(math.pi * u)
+    if clip:
+        y += (0.114 if crawl else 0.092) * math.sin(wave + 0.66) * (0.24 + 0.76 * u ** 2)
+    lift = float(C.ramp(0.70, 1, u)) * (0.073 + (0.134 if crawl else 0.055) * (1 + math.cos(t)) / 2)
+    return np.array((x, y, float(radius(u)) / math.sqrt(stretch) + 0.012 + lift))
+
+
+def bone_name(index):
+    return f"segment.{index + 1:02d}"
+
+
+def control_name(index):
+    return f"joint.{index:02d}"
+
+
+def build_rig(data):
+    points = [centerline(i / BONES) for i in range(BONES + 1)]
+    rig = C.Rig()
+    for label, members in SECTIONS:
+        center = points[members[len(members) // 2]] + (0, 0, 0.42)
+        rig.control(f"section.{label}", center, center + (0, 0, 0.22), "root")
+        for i in members:
+            rig.control(control_name(i), points[i], points[i] + (0, 0, 0.12), f"section.{label}")
+    for i in range(BONES):
+        rig.bone(bone_name(i), points[i], points[i + 1], "root")
+    master = rig.build(data)
+    for i in range(BONES):
+        pb = master.rig.pose.bones[bone_name(i)]
+        follow = pb.constraints.new("COPY_LOCATION")
+        follow.target, follow.subtarget = master.rig, control_name(i)
+        aim = pb.constraints.new("STRETCH_TO")
+        aim.target, aim.subtarget = master.rig, control_name(i + 1)
+        aim.rest_length = pb.bone.length
+        aim.volume = "VOLUME_XZX"
+        aim.keep_axis = "SWING_Y"
+    master.rig.data.display_type = "STICK"
+    return master
+
+
+def build_body(master, material):
+    rings, sides = 1280, 64
+    u = np.linspace(0, 1, rings + 1)
+    centers = np.array([centerline(v) for v in u])
+    base = radius(u)
+    saddle = band(u)
+    # One shallow furrow between neighbouring body segments, faint across the saddle.
+    cycle = np.mod(u * ANNULI * (1 + 0.10 * (u - 0.5)), 1.0)
+    furrow = np.exp(-((cycle - 0.5) / 0.095) ** 2)
+    swell = np.sin(math.pi * cycle) ** 2
+    shape = 1 + 0.028 * (1 - swell) * (1 - saddle) - furrow * (0.095 * (1 - 0.82 * saddle)) + 0.075 * saddle
+    flat = C.ramp(0.17, 0.02, u)                         # the tail is flattened
+    verts, params = [], []
+    normal = None
+    for i, center in enumerate(centers):
+        tangent = centers[min(i + 1, rings)] - centers[max(i - 1, 0)]
+        tangent /= np.linalg.norm(tangent)
+        across = np.cross((0, 0, 1), tangent)
+        across /= np.linalg.norm(across)
+        up = np.cross(tangent, across)
+        for j in range(sides):
+            angle = math.tau * j / sides
+            r = base[i] * shape[i]
+            # The saddle is a thick band over back and flanks, thinner underneath.
+            r *= 1 - 0.045 * saddle[i] * max(0.0, -math.sin(angle)) ** 2
+            verts.append(center + r * (math.cos(angle) * across * (1 + 0.24 * flat[i])
+                                       + math.sin(angle) * up * (1 - 0.26 * flat[i])))
+            params.append((u[i], angle, furrow[i]))
+    verts, params = np.array(verts), np.array(params)
+    faces = []
+    for i in range(rings):
+        for j in range(sides):
+            a, b = i * sides + j, i * sides + (j + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces.append(tuple(reversed(range(sides))))
+    faces.append(tuple(range(len(verts) - sides, len(verts))))
+
+    v, angle, groove = params.T
+    n = len(verts)
+    dorsal = C.ramp(-0.30, 0.75, np.sin(angle))
+    color = np.tile(C.rgb("#c48b80"), (n, 1))                        # pale belly
+    back = C.mix(np.tile(C.rgb("#a35a5e"), (n, 1)), C.rgb("#6d3342"), C.ramp(0.42, 0.95, v))
+    color = color * (1 - dorsal[:, None]) + back * dorsal[:, None]
+    color = C.mix(color, C.rgb("#b97a72"), C.ramp(0.24, 0.03, v) * 0.7)
+    color = C.mix(color, C.rgb("#c77578"), C.ramp(0.93, 0.995, v) * 0.75)
+    color = C.mix(color, C.rgb("#c98b76"), band(v) * C.ramp(-0.75, -0.2, np.sin(angle)))
+    vessel = np.exp(-(((angle - math.pi / 2 + 0.07 * np.sin(v * 90)) / 0.105) ** 2))
+    color = C.mix(color, C.rgb("#4b1e2c"), vessel * 0.62 * (1 - band(v)) * C.ramp(0.02, 0.2, v))
+    color = C.mix(color, C.rgb("#62313a"), groove * 0.42 * (1 - 0.7 * band(v)))
+    color *= (1 + 0.26 * (C.fbm(verts, 17, seed=3) - 0.5))[:, None]
+
+    # Quadratic B-spline weights: every ring blends at most three neighbouring segments.
+    position = np.clip(v * BONES - 0.5, -0.5, BONES - 0.5)
+    weights = np.zeros((n, BONES))
+    nearest = np.floor(position + 0.5).astype(int)
+    offset = position - nearest
+    for shift, value in ((-1, 0.5 * (0.5 - offset) ** 2), (0, 0.75 - offset ** 2), (1, 0.5 * (0.5 + offset) ** 2)):
+        np.add.at(weights, (np.arange(n), np.clip(nearest + shift, 0, BONES - 1)), value)
+    weights = C.limit_weights(weights, floor=0.004)
+    C.make_mesh(master, "Continuous annulated body", verts, faces, material, colors=np.clip(color, 0, 1),
+                weights=weights, bones=[bone_name(i) for i in range(BONES)])
+
+
+def animate(master):
+    anim = C.Animator(master)
+    keyed = [control_name(i) for i in range(BONES + 1)]
+
+    def pose(phase, clip):
+        specs = {}
+        for i in range(BONES + 1):
+            name = control_name(i)
+            goal = centerline(i / BONES, phase % 1, clip)
+            specs[name] = {"move": tuple(Vector(goal) - anim.head(name))}
+        return specs
+
+    for clip, spec in master.data["animations"].items():
+        anim.write(spec["action"], len(spec["durations_ms"]), lambda ph, clip=clip: pose(ph, clip),
+                   samples=4, keyed=keyed, linear=True)
+
+
+def main():
+    data, output = arguments()
+    master = build_rig(data)
+    skin = C.surface("Earthworm skin · wet", None, roughness=0.24, specular=0.5, coat=0.55,
+                     coat_roughness=0.10, bump=0.30, bump_scale=42, bump_distance=0.007, rough_variation=0.10)
+    shader = skin.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Subsurface Weight"].default_value = 0.45
+    shader.inputs["Subsurface Radius"].default_value = (1.0, 0.45, 0.3)
+    shader.inputs["Subsurface Scale"].default_value = 0.06
+    build_body(master, skin)
+    animate(master)
+    C.finish(master, output, view=(-3, 5.5, -4), target=(0, 0, 0.2), distance=4.6, fps=10)
+
+
+if __name__ == "__main__":
+    main()

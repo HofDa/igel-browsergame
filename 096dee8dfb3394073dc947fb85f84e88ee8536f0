@@ -1,0 +1,267 @@
+"""Model and animate the segmented woodlouse master."""
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/sprites"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_rig import Master, arguments, material, segment_matrix, write_action
+from contract import pixels_per_unit
+from create_ground_beetle import foot_motion, solve_knee, tapered_segment
+from create_garden_snail import colored_material, linear_rgb, mesh_part, smooth
+
+
+# Tail cap, seven overlapping trunk plates, and head shield. Width is a half-width.
+PLATES = (
+    ("tail", -0.99, 0.307, 0.30, 0.235),
+    ("plate.01", -0.76, 0.446, 0.35, 0.313),
+    ("plate.02", -0.52, 0.529, 0.36, 0.379),
+    ("plate.03", -0.27, 0.572, 0.37, 0.416),
+    ("plate.04", -0.02, 0.586, 0.37, 0.429),
+    ("plate.05", 0.23, 0.575, 0.37, 0.417),
+    ("plate.06", 0.48, 0.541, 0.37, 0.375),
+    ("plate.07", 0.71, 0.484, 0.35, 0.329),
+    ("head", 0.95, 0.396, 0.39, 0.263),
+)
+HINGE_Z = 0.385
+LIMB_PROFILE = ((-0.08, 0.30), (0.04, 0.84), (0.23, 1.0), (0.60, 0.78), (0.95, 0.77), (1.08, 0.27))
+TIP_PROFILE = ((-0.08, 0.37), (0.06, 0.97), (0.34, 0.85), (0.76, 0.66), (0.98, 0.46), (1.08, 0.21))
+
+
+def build_plate(master, index, spec, surface, belly):
+    name, x, width, length, depth = spec
+    shadow, mid, lip = map(linear_rgb, ("#504758", "#83788e", "#a799a8"))
+    profile = (
+        (0, 0.960, 0.008), (0.047, 0.990, 0.031), (0.105, 1.0, 0.029),
+        (0.23, 1.014, 0.018), (0.48, 1.005, 0.007), (0.72, 0.970, -0.012),
+        (0.91, 0.925, -0.033), (1.0, 0.883, -0.048),
+    )
+    rows, columns = len(profile), 31
+    overlap = length * (1.12 if name in ("head", "tail") else 1.28)
+    vertices, colors = [], []
+    for lower in (False, True):
+        for u, umbra, height in profile:
+            for j in range(columns):
+                angle = (j / (columns - 1) - 0.5) * 3.48
+                across, dome = math.sin(angle), math.cos(angle)
+                sweep = (0.075 if name == "head" else -0.105) * (1 - dome)
+                edge = smooth(0.65, 1.05, abs(angle) / 1.7)
+                thickness = 0.039 if lower else 0
+                vertices.append((
+                    x + (u - 0.5) * overlap + sweep,
+                    (width * umbra - thickness * 0.78) * across,
+                    HINGE_Z + (depth + height - thickness) * dome - 0.048 * edge,
+                ))
+                grain = 0.036 * math.sin(31 * angle + 12 * u + index * 1.8)
+                grain += 0.025 * math.cos(63 * angle - 23 * u + index * 0.7)
+                tint = 0.62 + 0.30 * dome - 0.16 * edge + grain
+                highlights = 0.50 * (1 - smooth(0.052, 0.22, u)) * (0.74 + 0.26 * dome)
+                colors.append(shadow if lower else shadow.lerp(mid, tint).lerp(lip, highlights))
+
+    side_size = rows * columns
+    faces = []
+    for i in range(rows - 1):
+        for j in range(columns - 1):
+            a = i * columns + j
+            top = (a, a + columns, a + columns + 1, a + 1)
+            faces.append(top)
+            faces.append(tuple(v + side_size for v in reversed(top)))
+    perimeter = (
+        list(range(columns)) + [i * columns + columns - 1 for i in range(1, rows)]
+        + list(range(rows * columns - 2, (rows - 1) * columns - 1, -1))
+        + [i * columns for i in range(rows - 2, 0, -1)]
+    )
+    for a, b in zip(perimeter, perimeter[1:] + perimeter[:1]):
+        faces.append((a, b, b + side_size, a + side_size))
+
+    mesh_part(master, f"Armor {index + 1:02d} · {name}", name, surface, vertices, faces, colors)
+    core_x = x + 0.028
+    master.ellipsoid(name, f"Body segment {index + 1:02d}", (core_x, 0, HINGE_Z + 0.032),
+                     (length * 0.61, width * 0.78, 0.13 + depth * 0.19), belly)
+
+
+def leg_rest(index, side):
+    _, x, width, _, _ = PLATES[index + 1]
+    return (
+        Vector((x - 0.025, side * width * 0.57, 0.378)),
+        Vector((x + 0.111, side * (width + 0.031), 0.244)),
+        Vector((x - 0.068 + 0.012 * index, side * (width + 0.117), 0.045)),
+    )
+
+
+def antenna_rest(side):
+    return (
+        Vector((1.065, side * 0.211, 0.482)),
+        Vector((1.374, side * 0.348, 0.522)),
+        Vector((1.678, side * 0.612, 0.434)),
+    )
+
+
+def leg_bones(index, label):
+    base = f"leg.{index + 1:02d}.{label}"
+    return base + ".upper", base + ".lower"
+
+
+def antenna_bones(label):
+    return f"antenna.{label}.base", f"antenna.{label}.tip"
+
+
+def armature(data):
+    bones = {"root": ((0, 0, 0), (0, 0, 0.33), None)}
+    for name, x, _, _, _ in PLATES:
+        bones[name] = ((x, 0, HINGE_Z), (x + 0.14, 0, HINGE_Z), "root")
+
+    for side, label in ((1, "L"), (-1, "R")):
+        for index in range(7):
+            upper, lower = leg_bones(index, label)
+            hip, knee, foot = leg_rest(index, side)
+            bones[upper] = (hip, knee, PLATES[index + 1][0])
+            bones[lower] = (knee, foot, upper)
+        base, tip = antenna_bones(label)
+        antenna, joint, end = antenna_rest(side)
+        bones[base] = (antenna, joint, "head")
+        bones[tip] = (joint, end, base)
+    return Master(data, bones)
+
+
+def build_appendages(master, limb, shin, eye, brow):
+    for side, label in ((1, "L"), (-1, "R")):
+        for index in range(7):
+            upper, lower = leg_bones(index, label)
+            hip, knee, foot = leg_rest(index, side)
+            tapered_segment(master, upper, hip, knee, 0.066, LIMB_PROFILE, limb)
+            tapered_segment(master, lower, knee, foot, 0.052, TIP_PROFILE, shin)
+        base, tip = antenna_bones(label)
+        antenna, joint, end = antenna_rest(side)
+        tapered_segment(master, base, antenna, joint, 0.057, LIMB_PROFILE, limb)
+        tapered_segment(master, tip, joint, end, 0.050, TIP_PROFILE, shin)
+        master.ellipsoid("head", f"Eye rim.{label}", (1.071, side * 0.272, 0.526),
+                         (0.111, 0.085, 0.094), brow)
+        master.ellipsoid("head", f"Eye.{label}", (1.111, side * 0.309, 0.532),
+                         (0.072, 0.055, 0.066), eye)
+
+
+def plate_pose(x, curl, lift):
+    pivot = Vector((x, 0, HINGE_Z))
+    if curl < 1e-6:
+        return Matrix.Translation((0, 0, lift))
+    curvature = 2.97 * curl
+    angle = curvature * x
+    radius = (1 - 0.16 * curl) / curvature
+    rotated = Vector((
+        radius * math.sin(angle),
+        0,
+        HINGE_Z + 0.698 * curl + radius * (math.cos(angle) - 1),
+    ))
+    return Matrix.Translation(rotated) @ Matrix.Rotation(angle, 4, "Y") @ Matrix.Translation(-pivot)
+
+
+def author_actions(master):
+    rig, data = master.rig, master.data
+    rest = {bone.name: bone.matrix_local.copy() for bone in rig.data.bones}
+    inverse_rest = {name: matrix.inverted() for name, matrix in rest.items()}
+    contact_meshes = [(obj.vertex_groups[0].name, obj.data.vertices) for obj in master.meshes.objects]
+    limbs = {}
+    for name, (start, end, _) in master.bones.items():
+        if name.startswith(("leg.", "antenna.")):
+            length = (Vector(end) - Vector(start)).length
+            limbs[name] = length, segment_matrix(start, end, length).inverted() @ rest[name]
+    stride = data["animations"]["scuttle"]["stride_px"] / (pixels_per_unit(data) * data["ingame_display_scale"])
+
+    def pose(phase, clip):
+        curling = clip == "curl"
+        scuttling = clip == "scuttle"
+        bend = smooth(0, 0.78, phase) if curling else 0
+        tuck = smooth(0.0, 0.61, phase) if curling else 0
+        t = math.tau * (phase % 1)
+        bounce = 0.012 * (1 + math.cos(2 * t)) if scuttling else 0
+        plates = {name: plate_pose(x, bend, bounce) for name, x, _, _, _ in PLATES}
+        matrices = {name: transform @ rest[name] for name, transform in plates.items()}
+
+        def limb(name, a, b, body):
+            length, correction = limbs[name]
+            matrices[name] = body @ segment_matrix(a, b, length) @ correction
+
+        for side, label in ((1, "L"), (-1, "R")):
+            for index in range(7):
+                parent, x, width, _, _ = PLATES[index + 1]
+                hip, rest_knee, rest_foot = leg_rest(index, side)
+                knee, foot = rest_knee.copy(), rest_foot.copy()
+                foot.z -= bounce
+                if scuttling:
+                    cycle = (phase + index * 0.19 + (0.5 if side < 0 else 0)) % 1
+                    travel, lift = foot_motion(cycle, stride, 0.63, 0.092)
+                    foot += Vector((travel, 0, lift))
+                    knee = solve_knee(hip, rest_knee, rest_foot, foot)
+                if curling:
+                    knee = knee.lerp(Vector((x + 0.16, side * width * 0.50, 0.246)), tuck)
+                    foot = foot.lerp(Vector((x + 0.04, side * width * 0.32, 0.321)), tuck)
+                upper, lower = leg_bones(index, label)
+                limb(upper, hip, knee, plates[parent])
+                limb(lower, knee, foot, plates[parent])
+
+            antenna, joint, tip = antenna_rest(side)
+            flick = 0.112 * math.sin(t + side * 0.9) * (0.68 if scuttling else 1)
+            if curling:
+                joint = joint.lerp(Vector((1.202, side * 0.269, 0.45)), tuck)
+                tip = tip.lerp(Vector((1.135, side * 0.173, 0.266)), tuck)
+            else:
+                joint.y += side * flick * 0.32
+                tip += Vector((-0.16 * flick, side * flick, 0.58 * flick))
+            base_bone, tip_bone = antenna_bones(label)
+            limb(base_bone, antenna, joint, plates["head"])
+            limb(tip_bone, joint, tip, plates["head"])
+        if curling:
+            lowest = math.inf
+            for name, vertices in contact_meshes:
+                vertical = (matrices[name] @ inverse_rest[name])[2]
+                axis = vertical.to_3d()
+                lowest = min(lowest, min(axis.dot(vertex.co) for vertex in vertices) + vertical.w)
+            adjustment = Matrix.Translation((0, 0, 0.021 - lowest))
+            matrices = {name: adjustment @ matrix for name, matrix in matrices.items()}
+        return matrices
+
+    for clip, spec in data["animations"].items():
+        frames = len(spec["durations_ms"])
+        # Use subframes for the motion that needs a steady ground contact.
+        write_action(rig, spec["action"], frames, lambda phase: pose(phase, clip),
+                     samples_per_frame=1 if clip == "idle" else 4)
+
+
+def main():
+    data, output = arguments()
+    master = armature(data)
+    armor = colored_material("Slate armor with pale trailing edges", "#83788e", 0.58)
+    belly = material("Charcoal underplates", linear_rgb("#473943"), 0.72)
+    limb = material("Copper leg joints", linear_rgb("#8f5e53"), 0.66)
+    shin = material("Warm antennae and feet", linear_rgb("#ad7b6b"), 0.64)
+    brow = material("Shadowed eye rim", linear_rgb("#544653"), 0.68)
+    eye = material("Dark glossy eyes", linear_rgb("#211921"), 0.28)
+    for index, spec in enumerate(PLATES):
+        build_plate(master, index, spec, armor, belly)
+    build_appendages(master, limb, shin, eye, brow)
+    author_actions(master)
+
+    master.rig.show_in_front = False
+    bpy.context.scene.render.fps = 15
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = master.rig
+    master.rig.select_set(True)
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                space = area.spaces.active
+                space.overlay.show_overlays = False
+                space.shading.color_type = "MATERIAL"
+                space.region_3d.view_rotation = Vector((-3.1, 6, -3.9)).to_track_quat("-Z", "Y")
+                space.region_3d.view_location = (0.17, 0, 0.53)
+                space.region_3d.view_distance = 4.4
+                space.region_3d.view_perspective = "ORTHO"
+    master.save(output)
+
+
+if __name__ == "__main__":
+    main()

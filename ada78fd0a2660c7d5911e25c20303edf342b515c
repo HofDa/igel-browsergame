@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import atlas from '../assets/art/characters/hedgehog_juvenile_swim_v7_5.json';
+import { ALL_DIRECTIONS, HEDGEHOG_OPT_SHEET, HEDGEHOG_WATER_SHEET } from '../src/game/art/artManifest';
+import type { Direction8 } from '../src/game/config/gameConfig';
+import { WATER_BODIES, WATER_GARDEN_SPAWN, WATER_SPEED } from '../src/game/config/waterGarden';
+import type { WorldPoint } from '../src/game/config/worldData';
+import { computePlayerMovement, direction8To4, DIRECTION8_UNIT_VECTORS } from '../src/game/systems/MovementSystem';
+import { WATER_CLIPS, WATER_TIMING, WaterTraversalSystem } from '../src/game/systems/WaterTraversalSystem';
+
+const footprint = HEDGEHOG_OPT_SHEET.footprint;
+
+function move(direction: Direction8, moving = true) {
+  const [x, y] = DIRECTION8_UNIT_VECTORS[direction];
+  return computePlayerMovement(moving ? x : 0, moving ? y : 0,
+    { baseSpeed: WATER_SPEED, currentFacing: direction8To4(direction), currentFacing8: direction });
+}
+
+function startNatural() {
+  const water = new WaterTraversalSystem(footprint);
+  const at = { x: 118, y: 117 };
+  water.reset(at);
+  const movement = move('e');
+  const frame = water.step(0.016, at, movement, water.contact(at, movement), false)!;
+  expect(frame.plan.barrierId).toBe('natural-west');
+  return { water, frame, movement };
+}
+
+function advance(water: WaterTraversalSystem, at: WorldPoint, direction: Direction8, seconds = 1) {
+  return water.step(seconds, at, move(direction, false), null, false)!;
+}
+
+describe('water traversal', () => {
+  it('automatically enters at a bank and holds a paddling idle after crossing', () => {
+    const { water, frame } = startNatural();
+    expect(water.getSnapshot()).toMatchObject({ state: 'entering_water', clip: 'water_enter', immersion: 0 });
+    const done = advance(water, frame.position, 'e');
+    expect(done.complete).toBe(true);
+    expect(done.position.x).toBeGreaterThan(140);
+    expect(water.getSnapshot()).toMatchObject({ state: 'swimming', clip: 'swim_idle', speed: 0 });
+    const initial = water.getSnapshot().frameIndex;
+    water.step(0.32, done.position, move('e', false), null, false);
+    expect(water.getSnapshot().frameIndex).not.toBe(initial);
+  });
+
+  it.each(['e', 'w'] as const)('finishes the lateral entry toward %s with the silhouette clear of the bank', direction => {
+    const water = new WaterTraversalSystem(footprint);
+    const at = water.stage('natural', direction, 'water_enter')!;
+    const opening = direction === 'e' ? 131 : 271;
+    const sign = direction === 'e' ? 1 : -1;
+    expect((at.x - opening) * sign).toBeLessThan(0);
+    const dryFrame = water.getSnapshot();
+    expect(dryFrame.immersion).toBe(0);
+    const result = advance(water, at, direction);
+    expect((result.position.x - opening) * sign).toBeGreaterThan(23);
+    expect(water.barriers.canWalk(result.position, result.position)).toBe(true);
+    expect(water.getSnapshot()).toMatchObject({ clip: 'swim_idle', immersion: 1 });
+  });
+
+  it.each(ALL_DIRECTIONS)('couples movement animation to real travelled distance toward %s', direction => {
+    const water = new WaterTraversalSystem(footprint);
+    const staging = water.stage('natural', direction, 'swim_idle')!;
+    const [x, y] = DIRECTION8_UNIT_VECTORS[direction];
+    const movement = move(direction);
+    expect(Math.hypot(movement.vx, movement.vy)).toBeCloseTo(WATER_SPEED);
+    const after = { x: staging.x + x * 10, y: staging.y + y * 10 };
+    water.step(10 / WATER_SPEED, after, movement, null, false);
+    expect(water.getSnapshot()).toMatchObject({ clip: 'swim_move', state: 'swimming', facing: direction, frameIndex: 3 });
+    expect(water.getSnapshot().speed).toBeCloseTo(WATER_SPEED);
+    water.step(0.25, after, move(direction, false), null, false);
+    expect(water.getSnapshot()).toMatchObject({ clip: 'swim_idle', speed: 0 });
+  });
+
+  it('exits at the bank and restores grounded state', () => {
+    const water = new WaterTraversalSystem(footprint);
+    const at = water.stage('natural', 'e', 'water_exit')!;
+    expect(water.getSnapshot()).toMatchObject({ state: 'exiting_water', clip: 'water_exit' });
+    const frame = advance(water, at, 'e');
+    expect(frame.plan.barrierId).toBe('natural-east');
+    expect(frame.position.x).toBeGreaterThan(284);
+    expect(water.getSnapshot()).toMatchObject({ state: 'land', clip: null, immersion: 0 });
+    expect(water.isWet).toBe(false);
+  });
+
+  it('allows entry from a low sill and blocks the opposite climb on the smooth side', () => {
+    const water = new WaterTraversalSystem(footprint);
+    const start = water.stage('stone', 'e', 'water_enter')!;
+    expect(advance(water, start, 'e').plan.barrierId).toBe('stone-drop');
+    const edge = { x: 384, y: 119 };
+    const towardWall = move('w');
+    const contact = water.contact(edge, towardWall);
+    expect(contact?.assessment.passability).toBe('blocked');
+    expect(water.step(0.05, edge, towardWall, contact, false)).toBeNull();
+    const failed = water.step(0.05, edge, towardWall, contact, true)!;
+    expect(failed.clip).toBe('swim_blocked');
+    expect(failed.plan.start).toEqual(failed.plan.end);
+    expect(advance(water, edge, 'w').position).toEqual(edge);
+    expect(water.step(0.05, edge, towardWall, contact, false)).toBeNull();
+    expect(water.getSnapshot()).toMatchObject({ state: 'swimming', clip: 'swim_idle' });
+  });
+
+  it('requires the context action at the rough stone ledge and validates every landing', () => {
+    const water = new WaterTraversalSystem(footprint);
+    const at = { x: 455, y: 154 };
+    water.place(at, 's');
+    const movement = move('s');
+    const contact = water.contact(at, movement);
+    expect(contact?.assessment.interaction).toBe('interact');
+    expect(water.step(.02, at, movement, contact, false)).toBeNull();
+    expect(water.step(.02, at, movement, contact, true)?.clip).toBe('water_exit');
+  });
+
+  it('uses continuous shore fixtures and rejects straight sweeps through walls and along corners', () => {
+    const water = new WaterTraversalSystem(footprint);
+    expect(water.barriers.canWalk({ x: 191, y: 264 }, { x: 191, y: 333 })).toBe(false);
+    expect(water.barriers.canWalk({ x: 98, y: 220 }, { x: 125, y: 246 })).toBe(false);
+    expect(water.barriers.canWalk({ x: 151, y: 265 }, { x: 247, y: 265 })).toBe(true);
+    expect(water.stage('pool', 's', 'water_exit')).toBeNull();
+    expect(water.stage('pool', 's', 'swim_blocked')).toBeTruthy();
+  });
+
+  it('always offers a safe exit and updates directed reachability when the optional ramp is fitted', () => {
+    const water = new WaterTraversalSystem(footprint);
+    for (const body of WATER_BODIES) expect(water.safeExits(body.id).length).toBeGreaterThan(0);
+    const start = { x: 417, y: 275 };
+    const west = { x: 350, y: 275 };
+    const options = { avoidBarrierIds: ['basin-ramp'] };
+    expect(water.safeExits('basin', start).map(shore => shore.id)).toEqual(['basin-ramp']);
+    expect(water.barriers.reachableFrom(start, options).canReach(west)).toBe(false);
+    expect(water.setAid(true)).toBe(true);
+    expect(water.safeExits('basin', start).map(shore => shore.id)).toEqual(['basin-aid', 'basin-ramp']);
+    expect(water.barriers.reachableFrom(start, options).canReach(west)).toBe(true);
+    const edge = water.stage('basin', 'w', 'water_exit')!;
+    expect(water.setAid(false)).toBe(false);
+    expect(advance(water, edge, 'w')).toMatchObject({ aidUsed: true });
+    water.reset(WATER_GARDEN_SPAWN);
+    expect(water.hasAid).toBe(false);
+    expect(water.getSnapshot().state).toBe('land');
+  });
+
+  it.each([1 / 240, 1 / 60, 1 / 30, 0.05])('advances continuously at dt %s without tunnelling or shifting the idle pose', dt => {
+    const { water, frame, movement } = startNatural();
+    let previous = frame;
+    while (!previous.complete) {
+      const next = water.step(dt, previous.position, movement, null, true)!;
+      expect(next.position.x).toBeGreaterThanOrEqual(previous.position.x);
+      expect(next.position.x - previous.position.x).toBeLessThan(4);
+      expect(next.position.y).toBe(previous.position.y);
+      previous = next;
+    }
+    expect(previous.position).toEqual(frame.plan.end);
+    expect(water.getSnapshot().state).toBe('swimming');
+  });
+
+  it('steps sequences both directions, preserves stable targets, and clears the reservation on reset', () => {
+    const { water, movement } = startNatural();
+    const next = water.stepFrame(1)!;
+    expect(next.frameIndex).toBe(1);
+    expect(water.stepFrame(-1)?.frameIndex).toBe(0);
+    expect(water.stage('natural', 'w', 'water_exit')).toBeNull();
+    water.reset(WATER_GARDEN_SPAWN);
+    expect(water.step(.2, WATER_GARDEN_SPAWN, movement, null, true)).toBeNull();
+    expect(water.lastTransition).toBeNull();
+    expect(water.getSnapshot().state).toBe('land');
+  });
+});
+
+describe('water animation atlas', () => {
+  it('has a unique key per clip and direction and keeps the established frame and anchor', () => {
+    const tags = new Map(atlas.meta.frameTags.map(tag => [tag.name, tag]));
+    expect(tags.size).toBe(40);
+    expect(tags.size).toBe(atlas.meta.frameTags.length);
+    expect(HEDGEHOG_WATER_SHEET.anchor).toEqual(HEDGEHOG_OPT_SHEET.anchor);
+    expect(HEDGEHOG_WATER_SHEET.frame).toEqual(HEDGEHOG_OPT_SHEET.frame);
+    for (const clip of WATER_CLIPS) for (const facing of ALL_DIRECTIONS) {
+      const tag = tags.get(`${clip}_${facing}`)!;
+      const rows = Object.values(atlas.frames).slice(tag.from, tag.to + 1);
+      expect(rows.map(row => row.duration)).toEqual(WATER_TIMING[clip].durationsMs);
+      expect(rows.every(row => row.frame.w === 48 && row.frame.h === 48)).toBe(true);
+    }
+  });
+});

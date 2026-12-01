@@ -1,0 +1,334 @@
+"""Build the garden dog's mesh, armature, and in-place actions."""
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/sprites"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_rig import Master, arguments, material, segment_matrix, write_action
+from contract import pixels_per_unit
+from create_garden_snail import colored_material, linear_rgb, mesh_part, smooth, tube
+from create_ground_beetle import foot_motion, solve_knee, tapered_segment
+
+
+PELVIS = (-1.00, 0, 1.18)
+CHEST = (0.42, 0, 1.19)
+NECK = (0.63, 0, 1.51)
+JAW = (1.16, 0, 1.49)
+TAIL = (-1.26, 0, 1.35)
+TAIL_JOINT = (-1.85, 0.015, 1.51)
+
+# X, center height, half-width, half-height of successive body cross-sections.
+BODY = (
+    (-1.47, 1.10, 0.021, 0.050), (-1.38, 1.11, 0.191, 0.257),
+    (-1.17, 1.13, 0.34, 0.379), (-0.89, 1.15, 0.393, 0.438),
+    (-0.58, 1.17, 0.365, 0.414), (-0.23, 1.17, 0.366, 0.415),
+    (0.12, 1.21, 0.409, 0.478), (0.39, 1.27, 0.425, 0.502),
+    (0.58, 1.39, 0.366, 0.460), (0.72, 1.54, 0.313, 0.391),
+    (0.86, 1.65, 0.334, 0.351), (1.03, 1.66, 0.346, 0.322),
+    (1.20, 1.62, 0.299, 0.275), (1.35, 1.60, 0.245, 0.190),
+    (1.49, 1.566, 0.204, 0.131), (1.67, 1.559, 0.172, 0.109),
+    (1.81, 1.548, 0.107, 0.079), (1.89, 1.547, 0.018, 0.023),
+)
+UPPER_PROFILE = (
+    (-0.20, 0.23), (-0.07, 0.72), (0.19, 1), (0.44, 0.94),
+    (0.68, 0.70), (0.94, 0.54), (1.13, 0.38), (1.20, 0.13),
+)
+LOWER_PROFILE = ((-0.12, 0.44), (0.11, 0.88), (0.34, 0.98), (0.72, 0.69), (1.12, 0.51), (1.2, 0.25))
+
+
+def body_sections():
+    control = tuple(map(Vector, BODY))
+    yield control[0]
+    for i, (a, b) in enumerate(zip(control, control[1:])):
+        left, right = control[max(0, i - 1)], control[min(i + 2, len(control) - 1)]
+        for j in range(1, 7):
+            t = j / 6
+            yield 0.5 * (2*a + (b-left)*t + (2*left-5*a+4*b-right)*t**2
+                         + (-left+3*a-3*b+right)*t**3)
+
+
+def ring_skin(point, angle, colors):
+    tan, gold, charcoal, cream = colors
+    x, y, z = point
+    top = math.sin(angle)
+    lit = smooth(-0.36, 0.88, top)
+    shade = tan.lerp(gold, 0.26 + 0.56 * lit)
+    fur = math.sin(67*x + 23*y) * math.sin(51*y - 19*z)
+    edge = -0.03 + 0.16 * math.sin(4 * x + 0.45) + 0.026 * fur
+    saddle = smooth(edge - 0.085, edge + 0.10, top) * (1 - smooth(0.32, 0.64, x))
+    shade = shade.lerp(charcoal, 0.93 * saddle)
+    throat = smooth(0.21, 0.57, x) * (1 - smooth(-0.46, -0.24, top)) * (1 - smooth(0.98, 1.38, x))
+    muzzle = smooth(1.21, 1.47, x) * (1 - smooth(0.12, 0.42, top))
+    bridge = (1 - smooth(0.046, 0.113, abs(y))) * smooth(0.46, 0.85, top) * smooth(1.05, 1.50, x)
+    return shade.lerp(cream, max(throat, muzzle, bridge))
+
+
+def weight_neck(obj):
+    chest = obj.vertex_groups["chest"]
+    head = obj.vertex_groups.new(name="head")
+    for vertex in obj.data.vertices:
+        ratio = smooth(0.50, 0.91, vertex.co.x)
+        chest.add([vertex.index], 1 - ratio, "REPLACE")
+        head.add([vertex.index], ratio, "REPLACE")
+    return chest
+
+
+def build_body(master, sections, coat, collar):
+    colors = tuple(map(linear_rgb, ("#aa713d", "#cd9954", "#4c4139", "#ead0a6")))
+    vertices, faces, pigment = [], [], []
+    sides = 52
+    for x, center, width, height in sections:
+        for j in range(sides):
+            angle = math.tau * j / sides
+            point = (x, width * math.cos(angle), center + height * math.sin(angle))
+            vertices.append(point)
+            pigment.append(ring_skin(point, angle, colors))
+    faces.append(tuple(reversed(range(sides))))
+    for i in range(len(sections) - 1):
+        for j in range(sides):
+            a, b = i * sides + j, i * sides + (j + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces.append(tuple(range(len(vertices) - sides, len(vertices))))
+    trunk = mesh_part(master, "Continuous coat, neck and muzzle", "chest", coat, vertices, faces, pigment)
+    chest = weight_neck(trunk)
+    pelvis = trunk.vertex_groups.new(name="pelvis")
+    for vertex in trunk.data.vertices:
+        weight = 1 - smooth(-0.97, -0.26, vertex.co.x)
+        if weight > 0:
+            chest.add([vertex.index], 1 - weight, "REPLACE")
+            pelvis.add([vertex.index], weight, "REPLACE")
+
+    ring = []
+    collar_profile = ((.565, .012), (.581, .029), (.691, .028), (.714, .012), (.711, .004), (.568, .004))
+    for x, offset in collar_profile:
+        a, b = next((a, b) for a, b in zip(sections, sections[1:]) if a.x <= x <= b.x)
+        _, z, wy, hz = a.lerp(b, (x - a.x) / (b.x - a.x))
+        for j in range(sides):
+            angle = math.tau*j/sides
+            ring.append((x, (wy + offset)*math.cos(angle), z + (hz + offset)*math.sin(angle)))
+    surface = []
+    for i in range(len(collar_profile)):
+        for j in range(sides):
+            a, b = i*sides+j, i*sides+(j+1)%sides
+            k = (i+1)%len(collar_profile)*sides
+            surface.append((a, b, k+(j+1)%sides, k+j))
+    weight_neck(mesh_part(master, "Blue leather collar", "chest", collar, ring, surface))
+
+
+def ear_base(side):
+    return (0.89, side * 0.286, 1.902)
+
+
+def build_face(master, tan, ear, cream, eye, nose, lips, tongue, brass):
+    for side, label in ((1, "L"), (-1, "R")):
+        base = ear_base(side)
+        sections = [
+            (base, .127, .072), ((.86, side*.357, 1.907), .164, .098),
+            ((.837, side*.417, 1.765), .176, .085), ((.825, side*.459, 1.60), .183, .063),
+            ((.850, side*.459, 1.434), .158, .053), ((.901, side*.430, 1.333), .106, .050),
+            ((.931, side*.409, 1.304), .026, .020),
+        ]
+        tube(master, f"Dropped ear.{label}", f"ear.{label}", ear, sections, reference=(0, 1, 0))
+        look = Vector((.51, side*.81, .14)).normalized()
+        eye_turn = Vector((1, 0, 0)).rotation_difference(look)
+        socket = Vector((1.188, side*.261, 1.756))
+        master.ellipsoid("head", f"Eye socket.{label}", socket, (.047, .103, .086), tan, eye_turn)
+        master.ellipsoid("head", f"Dark eye.{label}", socket + .035*look, (.039, .075, .065), eye, eye_turn)
+    master.ellipsoid("head", "Charcoal nose", (1.840, 0, 1.565), (.162, .151, .089), nose)
+    master.ellipsoid("jaw", "Lower muzzle", (1.460, 0, 1.434), (.390, .181, .077), cream)
+    master.ellipsoid("jaw", "Mouth interior", (1.501, 0, 1.473), (.311, .164, .032), lips)
+    master.ellipsoid("jaw", "Tongue", (1.565, 0, 1.492), (.148, .090, .016), tongue)
+    master.ellipsoid("chest", "Tag loop", (.677, -.079, .973), (.023, .023, .063), brass)
+    master.ellipsoid("chest", "Brass tag", (.695, -.079, .901), (.032, .086, .076), brass)
+
+
+def build_tail(master, coat):
+    sections = [
+        (TAIL, .175, .141), ((-1.41, .002, 1.420), .158, .145),
+        ((-1.59, .006, 1.476), .144, .127), (TAIL_JOINT, .126, .104),
+        ((-2.06, .026, 1.548), .106, .099), ((-2.25, .042, 1.609), .089, .080),
+        ((-2.43, .055, 1.709), .058, .058), ((-2.553, .061, 1.833), .013, .016),
+    ]
+    charcoal, tan, cream = map(linear_rgb, ("#59483b", "#a98150", "#ead0a6"))
+
+    def color_at(point, angle):
+        return charcoal.lerp(tan, 0.28 + 0.22 * math.sin(angle)).lerp(cream, 1 - smooth(-2.32, -2.19, point.x))
+
+    tail = tube(master, "Tapered tail with a cream tip", "tail.base", coat, sections, color_at=color_at)
+    base = tail.vertex_groups["tail.base"]
+    tip = tail.vertex_groups.new(name="tail.tip")
+    for vertex in tail.data.vertices:
+        weight = 1 - smooth(-2.07, -1.66, vertex.co.x)
+        base.add([vertex.index], 1 - weight, "REPLACE")
+        tip.add([vertex.index], weight, "REPLACE")
+
+
+def limb_points(limb, side):
+    if limb == "fore":
+        points = ((.490, .303, 1.160), (.252, .354, .605),
+                  (.550, .361, .108), (.710, .361, .104))
+    else:
+        points = ((-1.014, .277, 1.142), (-.762, .342, .681), (-1.228, .373, .347),
+                  (-1.082, .377, .108), (-.911, .377, .104))
+    return tuple(Vector((x, side * y, z)) for x, y, z in points)
+
+
+def limb_names(limb, label):
+    parts = ("upper", "lower", "paw") if limb == "fore" else ("upper", "lower", "hock", "paw")
+    return tuple(f"{limb}.{label}.{part}" for part in parts)
+
+
+def armature(data):
+    bones = {
+        "root": ((0, 0, 0), (0, 0, .42), None),
+        "pelvis": (PELVIS, (-.62, 0, 1.19), "root"),
+        "chest": (CHEST, (.63, 0, 1.42), "root"),
+        "head": (NECK, (1.42, 0, 1.58), "chest"),
+        "jaw": (JAW, (1.62, 0, 1.42), "head"),
+        "tail.base": (TAIL, TAIL_JOINT, "pelvis"),
+        "tail.tip": (TAIL_JOINT, (-2.53, .06, 1.80), "tail.base"),
+    }
+    for side, label in ((1, "L"), (-1, "R")):
+        bones[f"ear.{label}"] = (ear_base(side), (.87, side*.428, 1.35), "head")
+        for limb in ("fore", "hind"):
+            points = limb_points(limb, side)
+            parent = "chest" if limb == "fore" else "pelvis"
+            for name, a, b in zip(limb_names(limb, label), points, points[1:]):
+                bones[name] = (a, b, parent)
+                parent = name
+    return Master(data, bones)
+
+
+def build_limbs(master, tan, cream, hock_skin):
+    for side, label in ((1, "L"), (-1, "R")):
+        for limb in ("fore", "hind"):
+            names, points = limb_names(limb, label), limb_points(limb, side)
+            rear = limb == "hind"
+            radii = (.115, .093, .082) if rear else (.141, .113)
+            for i, (name, a, b, radius) in enumerate(zip(names, points, points[1:], radii)):
+                upper = i == 0
+                part_radius = .195 if upper and rear else radius
+                part_material = tan if upper else hock_skin if rear and i == 1 else cream
+                tapered_segment(master, name, a, b, part_radius, UPPER_PROFILE if upper else LOWER_PROFILE,
+                                part_material)
+                surface = master.meshes.objects[name].modifiers.new("Smooth contours", "SUBSURF")
+                surface.levels = surface.render_levels = 1
+            foot = points[-2]
+            master.ellipsoid(names[-1], f"Paw.{limb}.{label}", (foot.x + .096, foot.y, .096),
+                             (.205, .131 if not rear else .118, .091), cream)
+            for i, offset in enumerate((-.058, 0, .060)):
+                master.ellipsoid(names[-1], f"Toe.{limb}.{label}.{i+1}",
+                                 (foot.x+.232-abs(offset)*.32, foot.y+offset, .077),
+                                 (.072, .045, .055), cream)
+
+
+def around(pivot, shift=(0, 0, 0), rotation=(0, 0, 0)):
+    pivot = Vector(pivot)
+    return Matrix.Translation(pivot + Vector(shift)) @ Euler(rotation).to_matrix().to_4x4() @ Matrix.Translation(-pivot)
+
+
+def author_actions(master):
+    rig = master.rig
+    rest = {bone.name: bone.matrix_local.copy() for bone in rig.data.bones}
+    segments = {}
+    for name, (a, b, _) in master.bones.items():
+        if name.startswith(("fore.", "hind.")):
+            length = (b - a).length
+            segments[name] = length, segment_matrix(a, b, length).inverted() @ rest[name]
+    stride = master.data["animations"]["trot"]["stride_px"] / (
+        pixels_per_unit(master.data) * master.data["ingame_display_scale"]
+    )
+
+    def pose(phase, clip):
+        t = math.tau * (phase % 1)
+        walking = clip == "trot"
+        bark = (smooth(.16, .39, phase) * (1 - smooth(.53, .87, phase))) if clip == "bark" else 0
+        bounce = .025 * math.cos(2*t) if walking else .012 * math.sin(t)
+        chest = around(CHEST, (.022*bark, 0, bounce+.025*bark), (0, .024*math.sin(t) - .036*bark, 0))
+        pelvis = around(PELVIS, (0, 0, bounce), (0, -.018*math.sin(t), 0))
+        head = chest @ around(NECK, rotation=(.019*math.sin(t), .031*math.sin(t) - .16*bark, .061*math.sin(t)))
+        tail = pelvis @ around(TAIL, rotation=(0, .060*math.sin(t), .24*math.sin(2*t)))
+        transformations = {
+            "chest": chest, "pelvis": pelvis, "head": head,
+            "jaw": head @ around(JAW, rotation=(0, .48*bark, 0)),
+            "tail.base": tail,
+            "tail.tip": tail @ around(TAIL_JOINT, rotation=(0, .087*math.sin(t), .20*math.sin(2*t-.9))),
+        }
+        for side, label in ((1, "L"), (-1, "R")):
+            sway = (0.094 if walking else .047)*math.sin(2*t + side*.6) + side*bark*.10
+            transformations[f"ear.{label}"] = head @ around(ear_base(side), rotation=(side*sway, .62*sway, 0))
+        matrices = {name: transform @ rest[name] for name, transform in transformations.items()}
+
+        for side, label in ((1, "L"), (-1, "R")):
+            for limb, torso in (("fore", chest), ("hind", pelvis)):
+                points = limb_points(limb, side)
+                names = limb_names(limb, label)
+                travel, lift = 0, 0
+                if walking:
+                    offset = .5 if (limb == "fore") == (side > 0) else 0
+                    travel, lift = foot_motion((phase+offset+.13)%1, stride, .52, .18)
+                target = points[-2] + Vector((travel, 0, lift))
+                joint = target.copy() if limb == "fore" else target + points[2] - points[3]
+                start, knee_rest, joint_rest = (torso @ point for point in points[:3])
+                reach = (knee_rest - start).length + (joint_rest - knee_rest).length - .002
+                if (joint - start).length >= reach:
+                    shift = start + (joint - start).normalized() * reach - joint
+                    joint += shift
+                    target += shift
+                knee = solve_knee(start, knee_rest, joint_rest, joint)
+                toe = target + points[-1] - points[-2]
+                pose_points = (start, knee, target, toe) if limb == "fore" else (start, knee, joint, target, toe)
+                for name, a, b in zip(names, pose_points, pose_points[1:]):
+                    length, correction = segments[name]
+                    matrices[name] = segment_matrix(a, b, length) @ correction
+        return matrices
+
+    for clip, spec in master.data["animations"].items():
+        write_action(rig, spec["action"], len(spec["durations_ms"]),
+                     lambda phase: pose(phase, clip), samples_per_frame=4 if clip == "trot" else 2)
+
+
+def main():
+    data, output = arguments()
+    master = armature(data)
+    coat = colored_material("Charcoal saddle, tan coat and cream blaze", "#be884e", .67)
+    tan = material("Tan fur", linear_rgb("#ba8250"), .67)
+    ear = material("Chestnut ear fur", linear_rgb("#77523b"), .74)
+    cream = material("Cream fur", linear_rgb("#e5cda6"), .74)
+    hock = material("Shaded tan", linear_rgb("#ad7544"), .72)
+    collar = material("Blue leather", linear_rgb("#476782"), .48)
+    eye = material("Glossy umber eyes", linear_rgb("#2e1d16"), .23)
+    nose = material("Matte charcoal nose", linear_rgb("#342a28"), .41)
+    lips = material("Dark mouth", linear_rgb("#4f2929"), .67)
+    tongue = material("Rose tongue", linear_rgb("#aa685e"), .62)
+    brass = material("Brushed brass collar tag", linear_rgb("#be9957"), .38, .33)
+    build_body(master, list(body_sections()), coat, collar)
+    build_face(master, tan, ear, cream, eye, nose, lips, tongue, brass)
+    build_tail(master, coat)
+    build_limbs(master, tan, cream, hock)
+    author_actions(master)
+
+    master.rig.show_in_front = False
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = master.rig
+    master.rig.select_set(True)
+    bpy.context.scene.render.fps = 15
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                space = area.spaces.active
+                space.overlay.show_overlays = False
+                space.shading.color_type = "MATERIAL"
+                space.region_3d.view_rotation = Vector((-4, 6, -3.1)).to_track_quat("-Z", "Y")
+                space.region_3d.view_location = (-.13, 0, 1.05)
+                space.region_3d.view_distance = 6.6
+                space.region_3d.view_perspective = "ORTHO"
+    master.save(output)
+
+
+if __name__ == "__main__":
+    main()

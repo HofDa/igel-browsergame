@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { GameState } from '../src/game/state/GameState';
+import { migrateSaveData, SaveSystem, type StorageLike } from '../src/game/systems/SaveSystem';
+
+class MemoryStorage implements StorageLike {
+  private readonly store = new Map<string, string>();
+
+  public getItem(key: string): string | null {
+    return this.store.get(key) ?? null;
+  }
+
+  public setItem(key: string, value: string): void {
+    this.store.set(key, value);
+  }
+
+  public removeItem(key: string): void {
+    this.store.delete(key);
+  }
+}
+
+describe('SaveSystem & GameState', () => {
+  it('saves, loads, and resets versioned game state accurately', () => {
+    const storage = new MemoryStorage();
+    const saveSystem = new SaveSystem(storage, 'test_save_key');
+
+    expect(saveSystem.hasSave()).toBe(false);
+
+    const state = GameState.createFresh();
+    state.recordFoodCollected('food_a_worm_1', 'earthworm', 88, 22);
+    state.recordZoneEntered('area_c_hedge_corridor');
+    state.recordShelterDiscovered('shelter_deadwood_pile');
+
+    expect(saveSystem.save(state.toSaveData())).toBe(true);
+    expect(saveSystem.hasSave()).toBe(true);
+
+    const loaded = saveSystem.load();
+    expect(loaded).not.toBeNull();
+    expect(loaded?.version).toBe(1);
+    expect(loaded?.night).toBe(1);
+    expect(loaded?.energy).toBe(88);
+    expect(loaded?.fatReserves).toBe(22);
+    expect(loaded?.collectedFoodIds).toEqual(['food_a_worm_1']);
+    expect(loaded?.missions.reachedNewShelter).toBe(true);
+    expect(loaded?.discoveredNotes).toContain('note_foraging');
+    expect(loaded?.discoveredNotes).toContain('note_day_shelter');
+
+    expect(saveSystem.reset()).toBe(true);
+    expect(saveSystem.hasSave()).toBe(false);
+    expect(saveSystem.load()).toBeNull();
+  });
+
+  it('transitions to night 2 at chosen shelter while keeping fat reserves and resetting night food', () => {
+    const storage = new MemoryStorage();
+    const saveSystem = new SaveSystem(storage, 'test_night2_key');
+    const state = GameState.createFresh();
+
+    state.recordFoodCollected('food_a_worm_1', 'earthworm', 70, 28);
+    state.completeNightAtShelter('shelter_deadwood_pile', 90, 28);
+
+    saveSystem.save(state.toSaveData());
+    const reloaded = GameState.fromSaveData(saveSystem.load()!);
+
+    expect(reloaded.night).toBe(2);
+    expect(reloaded.lastShelterId).toBe('shelter_deadwood_pile');
+    expect(reloaded.energy).toBe(90);
+    expect(reloaded.fatReserves).toBe(28);
+    expect(reloaded.collectedFoodIds).toEqual([]);
+    expect(reloaded.missions.nightsCompleted).toBe(1);
+    expect(reloaded.stats.totalFoodCollected).toBe(1);
+  });
+
+  it('rejects unsupported versions and corrupted JSON safely without throwing', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('bad_key', '{not valid json');
+    const saveSystem = new SaveSystem(storage, 'bad_key');
+    expect(saveSystem.load()).toBeNull();
+
+    expect(migrateSaveData({ version: 99, night: 5 })).toBeNull();
+
+    // Clamps out-of-range numeric values cleanly for valid version 1 saves
+    const sanitized = migrateSaveData({
+      version: 1,
+      night: -4,
+      energy: 999,
+      fatReserves: -10,
+      lastShelterId: 'invalid_shelter'
+    });
+    expect(sanitized).not.toBeNull();
+    expect(sanitized?.night).toBe(1);
+    expect(sanitized?.energy).toBe(100);
+    expect(sanitized?.fatReserves).toBe(0);
+    expect(sanitized?.lastShelterId).toBe('shelter_birth_nest');
+  });
+});

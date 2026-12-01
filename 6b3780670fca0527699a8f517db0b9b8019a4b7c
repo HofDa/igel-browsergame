@@ -1,0 +1,115 @@
+"""Blender entry point: render raw PNGs with a fixed ortho stage and in-place actions."""
+import sys
+from pathlib import Path
+
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_scene import stage
+from contract import frame_path, heading, pixels_per_unit, read_manifest, require
+
+
+def main():
+    manifest, output, engine = sys.argv[sys.argv.index("--") + 1:]
+    data, output = read_manifest(Path(manifest)), Path(output)
+    scene = bpy.context.scene
+    source_root = scene.objects.get("SpriteRoot")
+    rig = scene.objects.get(data["rig"])
+    require(source_root is not None and rig is not None, "SpriteRoot oder Animationsträger fehlt im Master")
+    descendants = set(source_root.children_recursive)
+    require(source_root.parent is None, "SpriteRoot muss auf Szenenebene liegen")
+    require(rig in descendants, "Animationsträger muss unter SpriteRoot liegen")
+    for obj in scene.objects:
+        if obj not in descendants:
+            obj.hide_render = True
+
+    stage(data)
+    scene.render.engine = engine
+    if engine == "CYCLES":
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = data["sprite"].get("cycles_samples", 8)
+        scene.cycles.use_adaptive_sampling = False
+        scene.cycles.use_denoising = data["sprite"].get("cycles_denoise", False)
+        scene.cycles.seed = 0
+        scene.cycles.use_animated_seed = False
+    else:
+        scene.eevee.taa_render_samples = 16
+    scene.render.use_motion_blur = False
+    scene.render.use_persistent_data = True
+    scene.render.threads_mode, scene.render.threads = "FIXED", 4
+
+    pivot = Vector(data["ground_contact"])
+    width, height = data["sprite"]["size"]
+    ax, ay = data["sprite"]["anchor"]
+    bpy.context.view_layer.update()
+    point = world_to_camera_view(scene, scene.camera, Vector((0, 0, 0)))
+    require(abs(point.x * width - ax) < 1e-4 and abs((1 - point.y) * height - ay) < 1e-4,
+            "Kameraprojektion weicht vom Anker ab")
+    placement = bpy.data.objects.new("Render placement", None)
+    scene.collection.objects.link(placement)
+    source_root.parent = placement
+
+    body = set(descendants)
+    shadow = data["sprite"].get("shadow_collection")
+    shadow_objects = set()
+    if shadow:
+        require(shadow in bpy.data.collections, f"Schatten-Collection {shadow} fehlt")
+        shadow_objects = set(bpy.data.collections[shadow].all_objects) & descendants
+        require(any(obj.type == "MESH" for obj in shadow_objects), "Schatten benötigt mindestens ein Mesh")
+        body -= shadow_objects
+        # Keep the rig and other non-rendering controllers evaluated for both layers.
+        shadow_objects |= {obj for obj in body if obj.type in {"ARMATURE", "EMPTY"}}
+
+    toon = data["sprite"].get("toon")
+    if toon:
+        import json
+        import toon_passes
+        hidden = {obj for obj in body if toon_passes.hidden_for_toon(obj)}
+        body -= hidden
+        meshes = [obj for obj in body if obj.type == "MESH"]
+        distance = (scene.camera.location - placement.matrix_world.translation).length
+        reach = max(data["sprite"]["size"]) / pixels_per_unit(data)
+        depth_range = (distance - reach, distance + reach)
+        overrides, ids = toon_passes.prepare(meshes, depth_range)
+        toon_passes.configure(scene)
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "toon.json").write_text(json.dumps({**ids, "depth_range": depth_range}, indent=1))
+
+    channel = rig.animation_data_create()
+    channel.use_nla = False
+    for clip, spec in data["animations"].items():
+        action = bpy.data.actions.get(spec["action"])
+        require(action is not None, f"Action {spec['action']} fehlt")
+        start = spec.get("start_frame", 1)
+        require(action.frame_range[0] <= start and
+                action.frame_range[1] >= start + len(spec["durations_ms"]) - 1,
+                f"Action {action.name} deckt den Framebereich nicht ab")
+        channel.action = action
+        if spec.get("slot"):
+            channel.action_slot = action.slots[spec["slot"]]
+        require(not getattr(action, "slots", None) or channel.action_slot is not None,
+                f"Kein Action Slot für {action.name}")
+        for direction in data["directions"]:
+            if direction in data["mirror"]:
+                continue
+            placement.matrix_world = Matrix.Rotation(heading(direction), 4, "Z") @ Matrix.Translation(-pivot)
+            for layer, visible in (("body", body), ("shadow", shadow_objects)):
+                if not visible:
+                    continue
+                for obj in descendants:
+                    obj.hide_render = obj not in visible
+                for index in range(len(spec["durations_ms"])):
+                    scene.frame_set(start + index)
+                    if toon and layer == "body":
+                        toon_passes.render_passes(scene, overrides, lambda name: frame_path(
+                            output / f"toon_{name}", clip, direction, index))
+                        continue
+                    path = frame_path(output / layer, clip, direction, index)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    scene.render.filepath = str(path)
+                    bpy.ops.render.render(write_still=True)
+
+
+main()

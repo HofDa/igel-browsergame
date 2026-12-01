@@ -1,0 +1,289 @@
+"""Build the garden snail master with an in-place crawl and idle."""
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/sprites"))
+from blender_rig import Master, arguments, material
+
+
+HEAD = (0.69, 0, 0.40)
+TAIL = (-0.47, 0, 0.16)
+SHELL = (-0.53, 0, 0.56)
+
+
+def linear_rgb(hex_color):
+    hex_color = hex_color.removeprefix("#")
+    channels = (int(hex_color[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return Vector(tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels))
+
+
+def smooth(lower, upper, value):
+    t = min(1, max(0, (value - lower) / (upper - lower)))
+    return t * t * (3 - 2 * t)
+
+
+def colored_material(name, fallback, roughness):
+    surface = material(name, linear_rgb(fallback), roughness)
+    nodes = surface.node_tree.nodes
+    color = nodes.new("ShaderNodeVertexColor")
+    color.layer_name = "Surface color"
+    color.location = (-300, 300)
+    surface.node_tree.links.new(color.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    return surface
+
+
+def mesh_part(master, name, bone, surface, vertices, faces, colors=None):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    if colors is not None:
+        layer = mesh.color_attributes.new(name="Surface color", type="FLOAT_COLOR", domain="POINT")
+        for point, rgb in zip(layer.data, colors):
+            point.color = (*rgb, 1)
+    obj = bpy.data.objects.new(name, mesh)
+    master.meshes.objects.link(obj)
+    master.bind(obj, bone, surface)
+    return obj
+
+
+def tube(master, name, bone, surface, sections, *, reference=(0, 0, 1), sides=24, color_at=None):
+    """Sweep elliptical sections through an open centerline and close both ends."""
+    centers = [Vector(center) for center, _, _ in sections]
+    vertices, faces, colors = [], [], []
+    for i, ((_, width, height), center) in enumerate(zip(sections, centers)):
+        tangent = (centers[min(i + 1, len(centers) - 1)] - centers[max(i - 1, 0)]).normalized()
+        u = tangent.cross(Vector(reference)).normalized()
+        v = tangent.cross(u)
+        for j in range(sides):
+            angle = math.tau * j / sides
+            point = center + width * math.cos(angle) * u + height * math.sin(angle) * v
+            vertices.append(point)
+            if color_at:
+                colors.append(color_at(point, angle))
+    for i in range(len(centers) - 1):
+        for j in range(sides):
+            a = i * sides + j
+            b = i * sides + (j + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces.append(tuple(reversed(range(sides))))
+    faces.append(tuple(range(len(vertices) - sides, len(vertices))))
+    return mesh_part(master, name, bone, surface, vertices, faces, colors if color_at else None)
+
+
+def build_body(master, skin):
+    # The center height and section height keep the broad foot close to the ground.
+    profile = [
+        (-1.56, 0.119, 0.014, 0.020), (-1.46, 0.122, 0.17, 0.054),
+        (-1.27, 0.141, 0.26, 0.101), (-1.00, 0.170, 0.35, 0.145),
+        (-0.66, 0.202, 0.41, 0.185), (-0.28, 0.229, 0.45, 0.210),
+        (0.08, 0.245, 0.44, 0.222), (0.37, 0.270, 0.38, 0.242),
+        (0.61, 0.317, 0.34, 0.280), (0.83, 0.355, 0.35, 0.326),
+        (1.06, 0.393, 0.39, 0.359), (1.26, 0.425, 0.38, 0.313),
+        (1.43, 0.439, 0.30, 0.236), (1.57, 0.449, 0.185, 0.145),
+        (1.65, 0.452, 0.080, 0.067), (1.68, 0.454, 0.012, 0.012),
+    ]
+    olive, foot, cheeks = map(linear_rgb, ("#7d854c", "#b0a06b", "#a69d59"))
+
+    def skin_color(point, angle):
+        skirt = 1 - smooth(-0.85, -0.55, -math.sin(angle))
+        cheek = smooth(0.82, 1.4, point.x) * smooth(0.35, 0.54, point.z)
+        return olive.lerp(cheeks, cheek).lerp(foot, skirt)
+
+    sections = [((x, 0, z), width, height) for x, z, width, height in profile]
+    body = tube(master, "Mantle, head and foot", "root", skin, sections, sides=40, color_at=skin_color)
+    subdiv = body.modifiers.new("Smooth skin", "SUBSURF")
+    subdiv.levels = subdiv.render_levels = 2
+    root = body.vertex_groups["root"]
+    head = body.vertex_groups.new(name="head")
+    tail = body.vertex_groups.new(name="tail")
+    for vertex in body.data.vertices:
+        x = vertex.co.x
+        head_weight = smooth(0.27, 1.15, x)
+        tail_weight = 1 - smooth(-1.36, -0.35, x)
+        root.add([vertex.index], 1 - head_weight - tail_weight, "REPLACE")
+        head.add([vertex.index], head_weight, "REPLACE")
+        tail.add([vertex.index], tail_weight, "REPLACE")
+
+
+def build_shell(master, surface, lip):
+    """Shape the rounded shell and its recessed spiral on both visible sides."""
+    copper, honey, umber, cream = map(linear_rgb, ("#bd743e", "#df9b4f", "#6e321e", "#f0bd78"))
+    center_x, center_z = -0.52, 0.94
+    vertices, faces, colors = [(center_x, 0.638, center_z)], [], [copper]
+    rings, sides = 80, 144
+    for ring in range(1, rings):
+        inclination = math.pi * ring / rings
+        radial = math.sin(inclination)
+        side = math.cos(inclination)
+        for j in range(sides):
+            theta = math.tau * j / sides
+            x, z = radial * math.cos(theta), radial * math.sin(theta)
+            # Offset the apex and spiral inward so the outer whorl wraps around the lip.
+            u, v = x + 0.105, z - 0.115
+            distance = math.hypot(u, v)
+            phase = math.atan2(v, u) - 5.5 * math.log(max(distance, 0.07) / 0.3) + 1.4
+            ridge_angle = math.remainder(phase, math.tau)
+            visible = smooth(0.12, 0.23, distance) * smooth(0.03, 0.36, abs(side))
+            groove = visible * math.exp(-0.5 * (ridge_angle / 0.32) ** 2)
+            shoulder = visible * math.exp(-0.5 * ((ridge_angle - 0.66) / 0.35) ** 2)
+            striae = smooth(0.25, 0.72, radial) * (
+                0.5 + 0.5 * math.sin(52 * theta + 17 * radial + 0.7 * math.sin(9 * theta))
+            ) ** 6
+            bulge = 0.638 - 0.082 * groove + 0.028 * shoulder - 0.006 * striae
+            vertices.append((
+                center_x + 0.938 * x * (1 - 0.13 * z),
+                bulge * side,
+                center_z + 0.819 * z + 0.073 * x,
+            ))
+            hue = 0.18 + 0.29 * (0.5 + 0.5 * z) + 0.29 * abs(side)
+            band = 0.55 * math.exp(-0.5 * ((abs(side) - 0.33) / 0.09) ** 2)
+            shade = copper.lerp(honey, hue).lerp(cream, band + 0.16 * shoulder)
+            colors.append(shade.lerp(umber, 0.91 * groove + 0.07 * striae * abs(side)))
+    far_apex = len(vertices)
+    vertices.append((center_x, -0.638, center_z))
+    colors.append(copper)
+    for j in range(sides):
+        k = (j + 1) % sides
+        faces.append((0, 1 + k, 1 + j))
+        for i in range(rings - 2):
+            a, b = 1 + i * sides + j, 1 + i * sides + k
+            faces.append((a, b, b + sides, a + sides))
+        base = 1 + (rings - 2) * sides
+        faces.append((far_apex, base + j, base + k))
+    mesh_part(master, "Spiral shell", "shell", surface, vertices, faces, colors)
+
+    sections = []
+    for i in range(29):
+        t = i / 28
+        angle = (t - 0.5) * math.pi * 0.98
+        y, z = 0.39 * math.sin(angle), 0.48 + 0.34 * math.cos(angle)
+        # Follow the shell's forward surface so the lip rolls into the whorl.
+        x = 1
+        for _ in range(3):
+            height = (z - center_z - 0.073 * x) / 0.819
+            x = math.sqrt(1 - (y / 0.638) ** 2 - height ** 2)
+        radius = 0.009 + 0.033 * math.sin(math.pi * t) ** 0.57
+        sections.append(((center_x + 0.938 * x * (1 - 0.13 * height) - 0.012, y, z), radius, radius))
+    tube(master, "Shell aperture lip", "shell", lip, sections, reference=(1, 0, 0))
+
+
+def face_parts(side):
+    return (
+        ((0.97, side * 0.212, 0.580), (1.25, side * 0.495, 1.52)),
+        ((1.36, side * 0.249, 0.481), (1.64, side * 0.431, 0.529)),
+    )
+
+
+def build_face(master, skin, eye, mouth):
+    for side, suffix in ((1, "L"), (-1, "R")):
+        (base, tip), (feel_base, feel_tip) = face_parts(side)
+        stalk = "eyestalk." + suffix
+        feeler = "feeler." + suffix
+        tube(master, "Upper tentacle." + suffix, stalk, skin, [
+            (base, 0.128, 0.120), ((1.012, side * 0.285, 0.79), 0.128, 0.119),
+            ((1.045, side * 0.329, 0.943), 0.114, 0.102),
+            ((1.079, side * 0.377, 1.104), 0.093, 0.087),
+            ((1.129, side * 0.426, 1.255), 0.085, 0.081),
+            ((1.184, side * 0.470, 1.386), 0.089, 0.083),
+            (tip, 0.100, 0.092),
+        ], reference=(0, 1, 0))
+        master.ellipsoid(stalk, "Eye." + suffix, (tip[0] + 0.039, tip[1] + side * 0.009, tip[2] + 0.024),
+                         (0.124, 0.111, 0.110), eye)
+        tube(master, "Lower tentacle." + suffix, feeler, skin, [
+            (feel_base, 0.089, 0.075), ((1.46, side * 0.322, 0.493), 0.066, 0.058),
+            ((1.56, side * 0.393, 0.514), 0.048, 0.049), (feel_tip, 0.028, 0.028),
+            ((1.655, side * 0.441, 0.535), 0.011, 0.011),
+        ], reference=(0, 0, 1))
+
+    sections = []
+    for i in range(17):
+        t = i / 8 - 1
+        radius = 0.006 + 0.014 * (1 - t * t)
+        sections.append(((1.665 - 0.107 * t * t, 0.200 * t, 0.395 + 0.061 * t * t), radius, radius))
+    tube(master, "Mouth", "head", mouth, sections, reference=(1, 0, 0), sides=12)
+
+
+def author_actions(master):
+    rig = master.rig
+    rest = {bone.name: bone.matrix_local.copy() for bone in rig.data.bones}
+
+    def around(pivot, translation=(0, 0, 0), rotation=(0, 0, 0)):
+        pivot = Vector(pivot)
+        return (Matrix.Translation(pivot + Vector(translation))
+                @ Euler(rotation).to_matrix().to_4x4() @ Matrix.Translation(-pivot))
+
+    def pose(phase, crawl):
+        t = math.tau * (phase % 1)
+        wave = math.sin(t)
+        pulse = math.cos(t)
+        shifts = {
+            "head": around(HEAD, (0.138 * wave, 0, 0.028 * pulse) if crawl else (0, 0, 0.02 * pulse),
+                           (0, -0.049 * wave, 0.043 * pulse) if crawl else (0, 0, 0.025 * wave)),
+            "tail": around(TAIL, (0.113 * pulse, 0, 0) if crawl else (0, 0, 0),
+                           (0, 0, 0.061 * wave if crawl else 0)),
+            "shell": around(SHELL, (0.053 * math.sin(t - 0.8), 0, 0.018 * pulse) if crawl else (0, 0, 0),
+                            (0.024 * wave, 0.047 * pulse, 0) if crawl else (0.01 * wave, 0, 0)),
+        }
+        for side, suffix in ((1, "L"), (-1, "R")):
+            (base, _), (feel_base, _) = face_parts(side)
+            flick = math.sin(t + 0.85 * side)
+            shifts["eyestalk." + suffix] = shifts["head"] @ around(
+                base, rotation=(0.068 * flick, 0.109 * flick, 0.025 * pulse)
+            )
+            shifts["feeler." + suffix] = shifts["head"] @ around(
+                feel_base, rotation=(0, 0.14 * flick, -0.12 * wave)
+            )
+        return {name: shift @ rest[name] for name, shift in shifts.items()}
+
+    for clip, spec in master.data["animations"].items():
+        master.action(spec["action"], len(spec["durations_ms"]), lambda phase: pose(phase, clip == "crawl"))
+
+
+def main():
+    data, output = arguments()
+    bones = {
+        "root": ((0, 0, 0), (0, 0, 0.32), None),
+        "head": (HEAD, (1.28, 0, 0.54), "root"),
+        "tail": (TAIL, (-1.38, 0, 0.16), "root"),
+        "shell": (SHELL, (-0.53, 0, 1.43), "root"),
+    }
+    for side, suffix in ((1, "L"), (-1, "R")):
+        stalk, feeler = face_parts(side)
+        bones["eyestalk." + suffix] = (*stalk, "head")
+        bones["feeler." + suffix] = (*feeler, "head")
+    master = Master(data, bones)
+    skin = colored_material("Olive skin and pale foot", "#7d854c", 0.72)
+    stalk_skin = material("Olive tentacles", linear_rgb("#7d854c"), 0.65)
+    shell = colored_material("Amber shell and growth lines", "#c78448", 0.48)
+    lip = material("Buff shell lip", linear_rgb("#d7ac73"), 0.62)
+    eye = material("Dark glossy eyes", linear_rgb("#211915"), 0.24)
+    mouth = material("Moss-brown mouth", linear_rgb("#43452c"), 0.86)
+    build_body(master, skin)
+    build_shell(master, shell, lip)
+    build_face(master, stalk_skin, eye, mouth)
+    author_actions(master)
+    master.rig.show_in_front = False
+    scene = bpy.context.scene
+    scene.render.fps = 10
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = master.rig
+    master.rig.select_set(True)
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                space = area.spaces.active
+                space.overlay.show_overlays = False
+                space.shading.color_type = "MATERIAL"
+                space.region_3d.view_rotation = Vector((-3, 6, -2.6)).to_track_quat("-Z", "Y")
+                space.region_3d.view_location = (0, 0, 0.75)
+                space.region_3d.view_distance = 4.9
+                space.region_3d.view_perspective = "ORTHO"
+    master.save(output)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,170 @@
+{
+  "id": "ground_beetle",
+  "species": "Carabidae",
+  "category": "prey",
+  "reference": "art-src/sprites/references/ground_beetle_reference.png",
+  "source": "art-src/sprites/blender/ground_beetle_sprite.blend",
+  "generator": "art-src/sprites/blender/realistic/beetle.py",
+  "physical_length_m": 0.025,
+  "model_length_units": 2.64,
+  "visible_length_px": 8,
+  "minimum_visible_length_px": 8,
+  "ingame_display_scale": 1,
+  "ground_contact": [
+    0,
+    0,
+    0
+  ],
+  "rig": "Rig",
+  "camera_elevation_deg": 30,
+  "directions": [
+    "e",
+    "se",
+    "s",
+    "sw",
+    "w",
+    "nw",
+    "n",
+    "ne"
+  ],
+  "mirror": {},
+  "sprite": {
+    "size": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      14
+    ],
+    "footprint": {
+      "x": -4,
+      "y": -3,
+      "width": 8,
+      "height": 5
+    },
+    "ground_tolerance": 4,
+    "supersample": 14,
+    "cycles_samples": 20,
+    "cycles_denoise": true,
+    "connected_silhouette": true,
+    "format": "aseprite-png",
+    "output": "assets/art/creatures",
+    "default_profile": "crisp",
+    "shadow_frame": "shadow_tiny",
+    "toon": {
+      "outline": "hog_eye",
+      "separation": 0.06,
+      "shade": 1.0,
+      "ramps": {
+        "shell": [
+          "beetle_0",
+          "beetle_1",
+          "beetle_blue_mid",
+          "beetle_2"
+        ],
+        "limb": [
+          "beetle_0",
+          "wood_0",
+          "earth_1",
+          "earth_2"
+        ],
+        "eye": [
+          "hog_eye",
+          "hog_eye",
+          "hog_eye_light"
+        ]
+      },
+      "materials": {
+        "Chitin · blue-black lacquer": [
+          "shell"
+        ],
+        "Compound eye": [
+          "eye"
+        ],
+        "Chitin · legs and mouthparts": [
+          "limb"
+        ],
+        "*": [
+          "shell"
+        ]
+      },
+      "no_separation": [
+        "eye"
+      ],
+      "tone_smooth": 1
+    }
+  },
+  "palette": "art-src/palette/igel_garden.gpl",
+  "profiles": {
+    "soft": [
+      "beetle_0",
+      "night_0",
+      "night_1",
+      "beetle_1",
+      "stone_0",
+      "stone_1",
+      "stone_2",
+      "stone_3",
+      "wood_0",
+      "wood_1",
+      "earth_1",
+      "earth_2"
+    ],
+    "crisp": [
+      "beetle_0",
+      "night_0",
+      "beetle_1",
+      "stone_0",
+      "stone_1",
+      "stone_2",
+      "wood_0",
+      "earth_2"
+    ]
+  },
+  "animations": {
+    "idle": {
+      "action": "idle",
+      "durations_ms": [
+        111,
+        111,
+        111,
+        111,
+        111,
+        111
+      ],
+      "loop": true
+    },
+    "walk": {
+      "action": "walk",
+      "durations_ms": [
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42
+      ],
+      "loop": true,
+      "stride_px": 4
+    },
+    "run": {
+      "action": "run",
+      "durations_ms": [
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28
+      ],
+      "loop": true,
+      "stride_px": 6
+    }
+  },
+  "proportions": "cute"
+}

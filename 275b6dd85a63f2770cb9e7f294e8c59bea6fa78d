@@ -1,0 +1,49 @@
+# IGEL v7.3 · Gehör und akustische Gefahrenerkennung
+
+Der Vertical Slice läuft im bestehenden Nahrungssuche-Garten unter `?scene=forage`. Er ist auch über **Nahrungssuche** im Hauptmenü erreichbar.
+
+## Zwei spielbare Szenarien
+
+- **Rascheln im Laub.** Vom Startplatz nach Nordwesten gehen und kurz warten. Hellblaue Schallbögen am Igel zeigen einen von acht Richtungsbereichen. Im Stand kann der Kopf mit einer vorhandenen v5-Pose reagieren. In der Nähe mit **E** oder **Schnüffeln** die Spur aufnehmen. **F** oder **Untersuchen** startet das vorhandene Laubwühlen, ein weiteres **F** bzw. **Aufnehmen** sammelt die Käferlarve ein. Das Rascheln verwendet die ID `forage_leaf_larva`. Eine sichtbare oder gesammelte Larve raschelt nicht weiter.
+- **Hund am südöstlichen Gartenrand.** Vom Startplatz nach rechts gehen und im südlichen Teil des Gartens bleiben. Sobald der Igel den Bereich erreicht, nähert sich das Geräusch auf einer geraden Strecke der Position, an der der Spieler den Bereich betreten hat. Leises Bellen oder Schritte können hörbar werden, bevor eine Bedrohung vorliegt. Im Stand kann der Igel auf ein deutliches Signal mit dem vorhandenen Erschrecken reagieren. In unmittelbarer Nähe rollt er sich ein. Der Hund hält kurz und zieht sich zurück. Nach durchgehender Entwarnungszeit rollt der Igel sich wieder aus. Der nächste Durchlauf wird beim Verlassen des Bereichs freigegeben.
+
+Die Bögen bleiben am Igel und verschwinden nach höchstens 550 ms. Duftpartikel und Entdeckung sind weiterhin an die bisherigen Suchaktionen und den Fundstatus gebunden. Die v7.1-Versteckinteraktion kann direkt in Reichweite oder nach einem Schnüffelhinweis gestartet werden.
+
+## Modell und Spielparameter
+
+[`HearingDetectionSystem`](../../src/game/systems/HearingDetectionSystem.ts) läuft in reinem TypeScript mit einem Simulationsschritt von 1/120 s. Es verarbeitet kontinuierliche Geräusche und periodische bzw. manuell ausgelöste Impulse. Der Hund ist eine einzelne Quelle mit Bewegung und überlagerten Bellimpulsen. Pro logischer Gefahr meldet das System ausschließlich Änderungen an `setDangerActive`; beim Szenenende meldet es seine verbleibenden Gefahr-IDs ab.
+
+Die Signalstärke basiert auf `Intensität × max(0, 1 − Entfernung / Reichweite)^1,5`. Geräusche von hinten sind um bis zu 12 % leiser. Für die Abstandsprüfung wird die Bewegungsstärke des Hundes verwendet; ein lauter Bellimpuls verändert die allgemeine Hörstärke.
+
+| Parameter | Standardwert |
+| --- | --- |
+| Laubrascheln | 142 px, Intensität 0,79, 0,34 s je 2,35 s |
+| Hundebewegung | 186 px, Intensität 1,08 |
+| Bellen | 270 px, Intensität 0,94, 0,30 s je 1,90 s |
+| Wahrnehmung an / aus | 0,085 / 0,055 |
+| Aufmerksamkeit an / aus | 0,32 / 0,23 |
+| Akute Gefahr an / aus | 0,64 / 0,48 und 40 / 52 px |
+| Bestätigung / Sicherheitsfrist | 0,18 s / 1,15 s |
+| Hundepass | 78 px/s, 1,6 s Halt, dann Rückweg |
+
+Rascheln, Schritte und Bellen sind kurze synthetische Web-Audio-Geräusche mit wahrnehmungsabhängigem Pegel. Ein einzelner Hörsound kann gleichzeitig laufen. Falls Stereo-Panning verfügbar ist, folgt es der Links-rechts-Komponente des Richtungshinweises. Die Audiofreigabe erfolgt bei Tastatur- oder Touch-/Mausinteraktion. **Ton aus** oder `?scene=forage&audio=0` schaltet die Audioausgabe ab.
+
+## Gameplay-QA und Aufnahme
+
+**H** öffnet die Hördiagnose im vorhandenen Gameplay-QA. Auf Touch-Geräten **Gameplay-QA (G)** und **Hören (H)** antippen. Direkteinstieg über `?scene=forage&mode=gameplay-qa&hearing=1`.
+
+Die Anzeige enthält Hörzustand, Abstand, Signal, Gefahrstärke und die laufende Entwarnungszeit. **Hörkreise** schaltet Reichweiten und akute Nähe ein oder aus. **Rascheln** erzwingt einen Laubimpuls. **Hund heran**, **Hund halten** und **Hund zurück** steuern die Quelle, **Hundetempo** setzt 30–140 px/s. Beide Quellen können deaktiviert werden. **Geruchs-QA** und Hördiagnose können gleichzeitig aktiv sein. **Pause (P)** und die Zeitlupe wirken auch auf die Hörsimulation.
+
+[Gameplay-Aufnahme mit Original-Spielton](character/v7_3/gehoer-gameplay.mp4)
+
+## Biologische Einordnung und Grenzen
+
+Rasmussen et al. maßen 2026 in *Biology Letters* bei Europäischen Igeln Hirnstammantworten auf Frequenzen im untersuchten Bereich von 4 bis 85 kHz. Die Hörmessung belegt die Wahrnehmung von Ultraschall. Ob Igel Ultraschall beim Beutefang gezielt nutzen, blieb in diesem Versuchsaufbau offen. [Originalarbeit](https://pubmed.ncbi.nlm.nih.gov/41818799/)
+
+Die Spielwerte beschreiben konfigurierbare Pixelradien und Zeitfenster. Richtungshinweise werden in acht Sektoren angezeigt, der Hund folgt einer linearen Teststrecke. Die Weltgeometrie dämpft Geräusche in diesem Prototyp nicht. Die Ausgabe nutzt für Menschen hörbare Signale.
+
+## Verifikation
+
+Typecheck, Lint, 105 Vitest-Tests und Production-Build liefen erfolgreich. Die Tests decken Signalabfall, Impulse, 30/60 FPS und unregelmäßige Zeitschritte, gemeinsam genutzte Gefahren-IDs sowie Entwarnung und bestehende Nahrungssuche ab.
+
+Chromium lief auf dem Desktop sowie mit emulierten Touch-Eingaben im Hoch- und Querformat. Geprüft wurden aktive und stumme Audioausgabe, parallele Hör- und Geruchsdiagnose, erneute Gefahrensignale und der Szenenwechsel aus der Verteidigung. Die lokale WebKit-Installation konnte wegen einer fehlenden Bibliothek (`libavif.so.13`) nicht starten.
