@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { HEDGEHOG_OPT_SHEET, OWL_SHEET } from '../src/game/art/artManifest';
+import atlas from '../assets/art/characters/owl_bubo_v8.json';
+import blenderAtlas from '../assets/art/characters/owl_bubo_v8_blender.json';
+import { OWL_BARRIERS, OWL_COVERS, OWL_GARDEN_BOUNDS, OWL_GARDEN_GOAL, OWL_GARDEN_START, OWL_PROFILE } from '../src/game/config/owlGarden';
+import { BarrierSystem } from '../src/game/systems/BarrierSystem';
+import { HabitatCoverSystem, type HabitatCover } from '../src/game/systems/HabitatCoverSystem';
+import { PredatorController } from '../src/game/systems/PredatorController';
+import { PredatorPerceptionSystem, type PredatorTarget } from '../src/game/systems/PredatorPerceptionSystem';
+
+const origin = { x: 100, y: 80 };
+const front = { x: 100, y: 175 };
+const back = { x: 100, y: 20 };
+const south = Math.PI / 2;
+const perches = [{ id: 'a', position: origin, facing: south, height: 42 },
+  { id: 'b', position: { x: 170, y: 100 }, facing: south, height: 35 }];
+const second = { x: 320, y: 250 };
+const target = (position = front): PredatorTarget => ({ position, velocity: { x: 0, y: 0 }, noises: [] });
+const wall = (overrides: Partial<HabitatCover> = {}): HabitatCover => ({
+  id: 'thicket', label: 'Thicket', geometry: { x: 88, y: 143, width: 24, height: 16 },
+  height: 28, visualOcclusion: 1, overheadProtection: 0, groundAccessibility: 'open', ...overrides
+});
+
+function setup(regions: HabitatCover[] = []) {
+  const habitat = new HabitatCoverSystem(regions);
+  const perception = new PredatorPerceptionSystem(habitat);
+  const owl = new PredatorController(habitat, perches, OWL_PROFILE);
+  return { habitat, perception, owl };
+}
+
+describe('owl perception and habitat', () => {
+  it('recognizes an exposed target in range and ignores the visual channel behind the perch', () => {
+    const { perception } = setup();
+    expect(perception.sample(origin, 42, south, target(), OWL_PROFILE)).toMatchObject({ visible: true, inCone: true });
+    expect(perception.sample(origin, 42, south, target(back), OWL_PROFILE)).toMatchObject({ visible: false, visual: 0 });
+    expect(perception.sample(origin, 42, south, target(second), OWL_PROFILE).inCone).toBe(false);
+  });
+
+  it('traces blocking geometry and distinguishes partial cover and a real gap', () => {
+    const cover = wall();
+    const { perception, habitat } = setup([cover]);
+    const blocked = perception.sample(origin, 42, south, target(), OWL_PROFILE);
+    expect(blocked.visible).toBe(false);
+    expect(blocked.line.hits[0]?.cover.id).toBe('thicket');
+    expect(blocked.line.transmission).toBe(0);
+    expect(perception.sample(origin, 42, south, target({ x: 141, y: 170 }), OWL_PROFILE).visible).toBe(true);
+    habitat.setEnabled(cover.id, false);
+    expect(perception.sample(origin, 42, south, target(), OWL_PROFILE).visible).toBe(true);
+    expect(setup([wall({ visualOcclusion: .23 })]).perception.sample(origin, 42, south, target(), OWL_PROFILE)
+      .line.transmission).toBeCloseTo(.77);
+  });
+
+  it('leaves the view open over low cover but blocks descending flight under a true roof', () => {
+    const roof = wall({ height: 10, visualOcclusion: .8, overheadProtection: 1 });
+    const { habitat } = setup([roof]);
+    expect(habitat.sight(origin, front, 55).transmission).toBe(1);
+    expect(habitat.blocksFlight({ x: 100, y: 147 }, front, 30, 26)).toBe(false);
+    expect(habitat.blocksFlight({ x: 100, y: 140 }, front, 12, 1)).toBe(true);
+    expect(habitat.protectionAt({ x: 100, y: 150 })).toBe(1);
+  });
+
+  it('hears a rustle behind the owl and reports a coarser location', () => {
+    const { owl } = setup();
+    const prey = target(back);
+    prey.noises = [{ point: back, intensity: .86, kind: 'leaves' }];
+    owl.update(.1, prey);
+    const data = owl.snapshot();
+    expect(data.state).toBe('investigating');
+    expect(data.reading?.heard).toBe(true);
+    expect(data.heardArea).toEqual({ x: 108, y: 12 });
+    expect(data.heardArea).not.toEqual(back);
+    expect(data.lastSeen).toBeNull();
+  });
+
+  it('combines channels and boosts attention for movement without losing their independent strengths', () => {
+    const { perception } = setup();
+    const base = perception.sample(origin, 42, south, target(), OWL_PROFILE);
+    const running = { ...target(), velocity: { x: 98, y: 0 },
+      noises: [{ point: front, intensity: .9, kind: 'running' }] as const };
+    const mixed = perception.sample(origin, 42, south, running, OWL_PROFILE);
+    expect(mixed.visual).toBeGreaterThan(base.visual);
+    expect(mixed.hearing).toBeGreaterThan(0);
+    expect(mixed.combined).toBeGreaterThan(mixed.visual);
+  });
+
+  it('cannot attack on a sustained acoustic signal without visual confirmation', () => {
+    const { owl } = setup([wall()]);
+    const hidden = target();
+    hidden.noises = [{ point: front, intensity: .8, kind: 'crossing' }];
+    owl.update(4, hidden);
+    expect(owl.snapshot().attackStarts).toBe(0);
+    expect(owl.snapshot().lastSeen).toBeNull();
+  });
+});
+
+describe('owl state transitions', () => {
+  it('remembers the last confirmed target and drops targeting after losing visual contact', () => {
+    const { owl } = setup();
+    owl.update(.4, target());
+    expect(owl.snapshot()).toMatchObject({ state: 'targeting', lastSeen: front });
+    owl.update(.35, target(second));
+    expect(owl.snapshot()).toMatchObject({ state: 'investigating', lastSeen: front, attackStarts: 0 });
+  });
+
+  it('honors the full wind-up and enters the attack once on many consecutive observations', () => {
+    const { owl } = setup();
+    owl.update(OWL_PROFILE.confirmSeconds + OWL_PROFILE.prepareSeconds - .13, target());
+    expect(owl.snapshot()).toMatchObject({ state: 'targeting', attackStarts: 0 });
+    owl.update(.18, target());
+    expect(owl.snapshot()).toMatchObject({ state: 'attacking', attackStarts: 1 });
+    owl.update(.9, target());
+    expect(owl.snapshot()).toMatchObject({ attackStarts: 1, outcome: 'hit' });
+  });
+
+  it('misses a target which moves faster and farther than the correction budget', () => {
+    const { owl } = setup();
+    owl.stageAttack(front);
+    owl.update(.97, target());
+    const start = owl.snapshot().attackAim!;
+    owl.update(.9, target({ x: 157, y: 175 }));
+    const end = owl.snapshot().attackAim!;
+    expect(Math.hypot(start.x - end.x, start.y - end.y)).toBeLessThanOrEqual(OWL_PROFILE.correctionBudget + 1e-6);
+    expect(owl.snapshot().outcome).toBe('evaded');
+  });
+
+  it('prevents a hit once the target reaches a covered route during the dive', () => {
+    const cover = wall({ geometry: { x: 120, y: 157, width: 30, height: 38 }, overheadProtection: 1 });
+    const { owl } = setup([cover]);
+    owl.stageAttack(front);
+    owl.update(.98, target());
+    expect(owl.snapshot().state).toBe('attacking');
+    expect(owl.update(.08, target({ x: 127, y: 169 }))).toBe('covered');
+    expect(owl.snapshot().state).toBe('disengaging');
+  });
+
+  it('flies back to its perch and can relocate to a second perch', () => {
+    const { owl } = setup();
+    owl.stageAttack(front);
+    expect(owl.update(1.8, target())).toBe('hit');
+    owl.update(2, target(second));
+    expect(owl.snapshot().position).toEqual(origin);
+    owl.switchPerch();
+    expect(owl.snapshot().state).toBe('returning');
+    owl.update(2, target(second));
+    expect(owl.snapshot().position).toEqual(perches[1]!.position);
+    expect(owl.snapshot().perch.id).toBe('b');
+  });
+
+  it('keeps fixed-step results at different frame rates and clears all transient state on reset', () => {
+    const first = setup().owl;
+    const secondOwl = setup().owl;
+    for (let i = 0; i < 110; i++) first.update(1 / 60, target());
+    for (let i = 0; i < 55; i++) secondOwl.update(1 / 30, target());
+    expect(first.snapshot()).toEqual(secondOwl.snapshot());
+    first.profile.sightRange = 100;
+    first.reset();
+    expect(first.snapshot()).toMatchObject({ state: 'perched', attackStarts: 0, lastSeen: null, cooldown: 0, outcome: null });
+    expect(first.profile.sightRange).toBe(180);
+  });
+});
+
+describe('owl test garden and directional atlas', () => {
+  it('connects the safe start and goal through both the fence opening and the climbable lower route', () => {
+    const system = new BarrierSystem(OWL_BARRIERS, HEDGEHOG_OPT_SHEET.footprint, OWL_GARDEN_BOUNDS,
+      OWL_COVERS.flatMap(cover => cover.groundSolid ? [cover.groundSolid] : []));
+    const goal = { x: OWL_GARDEN_GOAL.x + 20, y: 181 };
+    expect(system.canWalk({ x: 450, y: 180 }, goal)).toBe(true);
+    expect(system.reachableFrom(OWL_GARDEN_START, { avoidBarrierIds: ['owl-fence'] }).canReach(goal)).toBe(true);
+    expect(system.contact({ x: 261, y: 290 }, { x: 1, y: 0 })?.assessment.interaction).toBe('automatic');
+  });
+
+  it('has unique directional animations with compatible anchor and frame size', () => {
+    const tags = atlas.meta.frameTags;
+    expect(new Set(tags.map(tag => tag.name)).size).toBe(56);
+    for (const animation of OWL_SHEET.animations) for (const dir of ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne']) {
+      const tag = tags.find(row => row.name === `${animation.name}_${dir}`)!;
+      expect(tag.to - tag.from + 1).toBe(animation.frames);
+    }
+  });
+});
+
+describe('owl sprites from the Blender source (game default)', () => {
+  const meta = blenderAtlas.meta as unknown as { frameTags: { name: string; from: number; to: number }[]; source: string };
+
+  it('has exactly the tags and frame counts of the procedural atlas', () => {
+    expect(meta.frameTags.map(tag => [tag.name, tag.to - tag.from]))
+      .toEqual(atlas.meta.frameTags.map(tag => [tag.name, tag.to - tag.from]));
+    expect(meta.source).toMatch(/uhu_sprite\.blend$/);
+  });
+
+  it('is the atlas the game loads unless the procedural rig is requested', () => {
+    expect(OWL_SHEET.files.png).toBe('characters/owl_bubo_v8_blender.png');
+  });
+});

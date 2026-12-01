@@ -1,0 +1,104 @@
+# v8.1 · Der Fuchs im Garten
+
+Im Hauptmenü öffnet **Fuchs** den Testgarten. Der direkte Einstieg ist `?scene=predator-fox`. Ziel ist, eine Nahrungsquelle zu finden und das **Zielversteck** hinter dem Zaun zu erreichen.
+
+- **Direkter Weg:** vom Startversteck über den offenen Rasen. Dort sieht der Fuchs den Igel früh.
+- **Geschützter Weg:** am westlichen Heckenrand nach Norden, dann unter der dichten Hecke nach Osten. Am Heckenrand liegt feuchter Boden mit Nahrung. Die 13 cm breite Igellücke im Zaun führt zum Ziel.
+- **Weitere Strukturen:** Im Laubhaufen liegt Nahrung, aber jeder Schritt raschelt dort. Unter dem Totholz liegt ein Hohlraum mit Nahrung, der für den Igel zugänglich ist und für den Fuchs nicht. Zwei Gebüsche bieten Deckung. Die niedrige Steinmauer stoppt den Igel, der Fuchs springt darüber.
+
+Der Fuchs muss nicht besiegt werden. Wer ihn beobachtet, offene Flächen zum richtigen Zeitpunkt quert und Hecke, Totholz und Zaunlücke nutzt, kommt ohne Begegnung ans Ziel. Ein Treffer setzt den Igel ins Startversteck zurück. Bereits gefundene Nahrung zählt weiter.
+
+## Fuchs-Sprites
+
+Das Referenz-Spritesheet ist eine Übersicht mit wechselndem Maßstab, Gras und Beschriftungen. Die Acht-Richtungs-Ansichten darin sind sehr klein. Daraus geschnittene Frames hätten Maßstab, Ankerpunkte und Fellzeichnung zwischen den Richtungen nicht konsistent gehalten. Die Referenz legt deshalb Proportionen, Palette und Zeichnung fest: rostrotes Fell, weiße Kehle, Brust, Wangen und Rutenspitze sowie schwarze Ohrrückseiten, „Strümpfe“ und Nase. Gerendert wird mit der Rig-Pipeline des Uhus (`art-src/characters/rig/pixelrig.py`).
+
+- `art-src/characters/v8_1/build_fox.py` baut den Fuchs aus Rumpf entlang der Wirbelsäule, Hals, Kopf, Schnauze, Ohrplatten, vier zweigliedrigen Beinen mit IK und einer fünfteiligen Rute. Augen und Nase sind handgezeichnete Pixelstempel. Alle Farben stammen aus der Projektpalette. Das Fell ist matt wie beim Hund: Das Orange kommt aus den warmen `hedgehog_spine`-Brauntönen, das Weiß aus den `hog_fur`-Cremetönen, und die Lichtstufen sind auf −1…+1 gestaucht (`SHADE = .6`). Die frühere Rampe bis zum Licht-FX-Gelb `#ffcf7a` mit fünf Lichtstufen wirkte glänzend.
+- Rahmen 192 × 144 px, Anker (96, 105) unter der Körpermitte, Modellmaßstab 2,025, Atlas mit 21 Bildern pro Zeile (unter 4096 px). Von der Schnauze bis zur Rutenspitze misst der Fuchs etwa 140 px, der Jungigel etwa 46 px (siehe „Größenverhältnisse“ in [20-blender-sprites.md](20-blender-sprites.md)). ![Größenvergleich](character/v8_1/groessenvergleich.png)
+- Zehn Animationen in acht Richtungen (80 Tags): `fox_idle`, `fox_walk`, `fox_run`, `fox_sniff`, `fox_listen`, `fox_alert`, `fox_approach`, `fox_attack`, `fox_rest`, `fox_turn`. Kein Frame wird gespiegelt.
+- Die Gangzyklen hängen an der tatsächlich zurückgelegten Strecke: 35 px pro Gehzyklus, 62 px im Galopp, 24 px bei der geduckten Annäherung. Die Werte stehen im Atlas (`meta.strides`) und im Manifest (`FOX_STRIDE_PX`).
+
+| Prüfung | Datei |
+| --- | --- |
+| Alle Posen (SO) | [Posen](character/v8_1/fuchs-posen.png) |
+| Acht Richtungen | [Richtungen](character/v8_1/fuchs-richtungen.png) |
+| Idle und Lauschen | [GIF](character/v8_1/fuchs-idle-lauschen.gif) |
+| Schnüffeln | [GIF](character/v8_1/fuchs-schnueffeln.gif) |
+| Gehen in acht Richtungen | [GIF](character/v8_1/fuchs-gehen-8-richtungen.gif) |
+| Rennen in acht Richtungen | [GIF](character/v8_1/fuchs-rennen-8-richtungen.gif) |
+| Vorsichtige Annäherung und Angriffsversuch | [GIF](character/v8_1/fuchs-annaeherung-und-angriff.gif) |
+| Fuchs untersucht eingerollten Igel (QA) | [GIF](character/v8_1/fuchs-untersucht-eingerollten-igel.gif) |
+| Fuchs verliert den Igel hinter der Hecke | [GIF](character/v8_1/fuchs-verliert-igel-hinter-hecke.gif) |
+| Vollständiger Testgarten | [Screenshot](character/v8_1/fuchsgarten.png) |
+| KI- und Wahrnehmungsdiagnose | [Screenshot](character/v8_1/ki-diagnose.png) |
+| Geschützte Route bis zum Ziel | [Spielaufnahme](character/v8_1/spielverlauf-heckenroute.mp4) |
+
+## Blender-Fuchs (Standard)
+
+Wie beim Dachs kommt der Fuchs im Spiel aus einer Blender-Quelle: `art-src/characters/v8_1/blender/fuchs_sprite.blend`. `blender/create_fox_blend.py` modelliert ihn um die Gelenke des prozeduralen Rigs (`build_fox.build` liefert sie unter `features['joints']`): schlanker Rumpf, Wangenkrause, lange schmale Schnauze, hohe gewölbte Ohren, eine buschige Rute aus fünf Knochen mit weißer Spitze, dunkle Läufe und ein weißer Latz. Alle zehn Clips werden aus denselben Posen gelöst (IK-Beine, Polziele), daher bleiben Timing, Gang und Schrittweiten gleich. Material-, Matrix- und Posen-Hilfen kommen aus `create_badger_blend.py`, die Datenpässe rendert `v8_2/blender/render_badger_passes.py` (Rig-Name und Clip-Präfix stehen in der Szene).
+
+`build_fox_blender.py` setzt die Pässe mit den Regeln des Blender-Dachses in Pixel um: matte Lichtstufen (−1…+1), Farbregionen → Fuchsrampen, Mehrheitsfilter auf Farbe und Ton, Fellbüschel am Umriss des roten Fells, Trennlinien und einpixeliger Umriss. Es schreibt `fox_vulpes_v8_1_blender` und den 2×-Atlas (jedes Pixel als 2×2-Block). Der prozedurale Fuchs bleibt mit `&art=procedural` erreichbar.
+
+```bash
+# Modell neu erzeugen, Pässe rendern, Atlanten schreiben (ca. 1 min):
+python3 art-src/characters/v8_1/build_fox_blender.py --model
+# nur Pixelregeln geändert:
+python3 art-src/characters/v8_1/build_fox_blender.py --skip-render
+```
+
+## Architektur
+
+Der Fuchs nutzt dieselben Bausteine wie der Uhu. Es gibt keine zweite KI-Architektur.
+
+- `PredatorPerceptionSystem` hat einen zusätzlichen, optionalen Geruchskanal (`smellRange`, `olfactoryThreshold`, `scentCellSize`). Er wirkt im Nahbereich, unabhängig vom Blickkegel, und wird über `HabitatCoverSystem.scentTransmission` gedämpft. Geruch liefert nur eine grobe Zelle. Erst unter 26 px wird der Igel daraus ungefähr geortet. Für den Uhu ist der Kanal aus.
+- `HabitatCover.predatorSolid` markiert Boden, den der Fuchs nicht betreten kann: Kern der Hecke, Gebüschkerne, Hohlraum im Totholz, Start- und Zielversteck. Der Igel kann dort hinein. Die Flächen gehen in Navigation und Trefferprüfung ein. Schaltet die QA eine Deckung ab, entfällt auch ihre Sperrfläche.
+- Der Fuchs hat ein eigenes `BarrierSystem` mit eigenem Fußabdruck und eigenen Einstellungen (`FOX_BARRIER_SETTINGS`). Durchgänge unter 20 cm bleiben für ihn zu, so dass die 13-cm-Lücke nur dem Igel offen steht. Mauern bis 60 cm überspringt er; die Grafik zeigt dabei einen Sprung.
+- `PredatorNavigator` plant mit Gitter-A* (8 px) und prüft jede Verbindung mit dem Fußabdruck-Sweep des `BarrierSystem`. Liegt das Ziel in einer Sperrfläche, endet der Weg am nächsten erreichbaren Punkt (`reachesGoal = false`).
+- `GroundPredatorController` läuft wie der Uhu in festen Schritten von 1/120 s und nutzt einen seedbaren Zufallsgenerator. Zustände: `idle → patrol → sniffing/listening → investigating → alert → approaching → chasing → attacking → searching → disengaging → patrol`, dazu `resting` und `inspecting` für den eingerollten Igel. Beschleunigung und Abbremsen sind begrenzt. Aus dem Stand dreht sich der Fuchs zuerst auf der Stelle (`fox_turn`).
+- Die Position des Igels erfährt der Fuchs nur über seine Sinne. Sicht liefert die genaue Position, Gehör und Geruch nur eine Zelle. Verliert er den Kontakt länger als 0,9 s, sucht er an der zuletzt erkannten Stelle und bricht dann ab.
+- Verfolgungen sind auf 3,4 s und 280 px begrenzt. Danach folgt eine Abklingzeit von 7 s, in der er sich vom Igel entfernt.
+- `FoxGardenMode` und `OwlGardenMode` erfüllen den gemeinsamen Vertrag `PredatorGardenMode`. Die Referenzszene kennt nur noch diesen Vertrag (`predatorGarden`). Seit v8.2 ist `FoxGardenMode` eine Definition des gemeinsamen `GroundPredatorGardenMode`, siehe [19 · Dachs](19-igel-v8_2-dachs.md).
+
+### Spielwerte (`FOX_PROFILE`)
+
+| Wert | Fuchs |
+| --- | ---: |
+| Streifen / Gehen / Annäherung | 55 / 85 / 65 px/s |
+| Verfolgung / Angriff | 165 / 190 px/s |
+| Sicht / Blickwinkel / Augenhöhe | 140 px / 120° / 11 |
+| Hören / Geruch | 120 px / 64 px |
+| Reaktionszeit (Alarm) | 0,75 s |
+| Verfolgung beginnt bei Flucht innerhalb | 95 px |
+| Angriffsreichweite | 30 px |
+
+Der Igel läuft 98 px/s, schnell 140 px/s (Gameplay-QA). Alle Werte sind Balancingparameter.
+
+### Eingerollter Igel
+
+Manuelles Einrollen bleibt zurückgestellt. Im normalen Spiel rollt sich der Igel nie automatisch ein. Ein Treffer bedeutet Checkpoint. Nur die QA-Schaltfläche **Einroll-Test (QA)** startet die vorhandene v7.2-Einrollanimation über die Gefahrenquelle `fox-qa`. Der Fuchs nähert sich, stupst mit der Schnauze, scheitert am Stachelmantel (`deterred`) und entfernt sich. Danach rollt sich der Igel wieder aus. Die spätere Verteidigung nutzt denselben Weg (`PredatorTarget.curled`).
+
+## Gameplay-QA
+
+Öffnen mit **G** oder `?scene=predator-fox&gqa=1`. In der Diagnose markieren Gelb den Sichtkegel, Hellblau den Hörbereich und Violett den Geruchsbereich. Koralle zeigt die Angriffsreichweite. Die Linie zum Igel ist grün bei Sichtkontakt, rote Kreise markieren verdeckende Strukturen. Außerdem zu sehen: der Aufmerksamkeitsbalken, die zuletzt erkannte Position (gelber Kreis), Hör- und Geruchszellen, die Patrouillenroute mit dem aktuellen Knoten, die geplante Route (rot während der Verfolgung) und der Startpunkt der Verfolgung. Fuchs-Sperrflächen sind schraffiert. **Begehbarkeit** zeigt die für den Fuchs begehbaren Zellen und die vom Igel erreichbaren Flächen.
+
+Bedienung: KI-Zustand auswählen und auslösen, Verfolgung abbrechen, Fuchs an definierte Punkte oder neben den Igel setzen, Angriff testen, Einroll-Test, Sicht/Winkel/Hören/Geruch einstellen, Deckung je Objekt an- und abschalten, Pause, Einzelbilder der aktuellen Fuchsanimation (◀/▶), Zeitlupe und vollständiges Zurücksetzen. Der Wertebereich nennt Zustand, Position, Richtung, tatsächliche Geschwindigkeit, alle drei Kanäle, Sichtlinie, letzte Position, Route, Verfolgungsbudget, Angriffe, Deckung am Igel und Animations-Tag mit Bildnummer.
+
+## Reproduktion
+
+```sh
+python3 art-src/characters/v8_1/build_fox.py
+npm run typecheck && npm run lint && npm test && npm run build
+npm run test:browser:fox
+npm run test:browser:fox -- --capture
+npm run test:browser:owl
+```
+
+`tests/predatorFox.test.ts` prüft den Atlas (Tags, Bildanzahl, Rahmen, Schrittweiten), die Größe gegenüber dem Igel, die streckengekoppelten Gangbilder und die Posenwahl. Außerdem prüft er:
+- Sicht im und außerhalb des Kegels, Hecke und Mauer als Sichtblocker
+- Hören mit grober Ortung und Geruch hinter dem Fuchs, gedämpft durch Struktur
+- Patrouille mit Pausen, reproduzierbar per Seed und gleich bei 30, 60 und 144 FPS
+- Aufwachen aus dem Ruhen, vorsichtige Annäherung, Verfolgung und Angriff mit Treffer
+- Abbruch nach Budget, Verlust in der Hecke mit Suche an der letzten Position, Untersuchen eines Geräuschs
+- Eingerollter Igel, QA-Abbruch und Zurücksetzen
+- Wegplanung um das Totholz, die nur für den Igel passierbare Zaunlücke, die übersprungene Mauer und die gesperrten Rückzugsräume
+
+`tests/browser/fox.mjs` fährt die Heckenroute bei 60 FPS und die Begegnung mit Checkpoint sowie das Ausweichen in die Hecke bei 30 FPS. Danach prüft er alle QA-Funktionen, den Einroll-Test, das Zurücksetzen, den Menüeintrag und die Touch-Steuerung im Hoch- und Querformat.

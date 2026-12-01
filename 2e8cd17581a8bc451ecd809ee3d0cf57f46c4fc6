@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { TimeSystem } from '../src/game/systems/TimeSystem';
+
+describe('TimeSystem', () => {
+  it('starts at 20:00 in DUSK phase with 0 progress', () => {
+    const time = new TimeSystem({ nightDurationRealSeconds: 300 });
+    expect(time.getClockDisplay().formatted).toBe('20:00');
+    expect(time.getPhase()).toBe('DUSK');
+    expect(time.getProgress()).toBe(0);
+    expect(time.isDaybreakReached()).toBe(false);
+  });
+
+  it('advances deterministically through all phases from 20:00 to 06:00', () => {
+    // 300 real seconds = 600 simulated minutes => 2 simulated minutes per real second
+    const time = new TimeSystem({ nightDurationRealSeconds: 300 });
+
+    // After 40s => +80 min => 21:20 (NIGHT)
+    time.update(40);
+    expect(time.getClockDisplay().formatted).toBe('21:20');
+    expect(time.getPhase()).toBe('NIGHT');
+
+    // After +200s (total 240s => 480 min) => 04:00 (DAWN)
+    time.update(200);
+    expect(time.getClockDisplay().formatted).toBe('04:00');
+    expect(time.getPhase()).toBe('DAWN');
+
+    // After +40s (total 280s => 560 min) => 05:20 (SUNRISE_WARNING)
+    const warnEvent = time.update(40);
+    expect(time.getClockDisplay().formatted).toBe('05:20');
+    expect(time.getPhase()).toBe('SUNRISE_WARNING');
+    expect(warnEvent.enteredSunriseWarning).toBe(true);
+    expect(warnEvent.reachedDaybreak).toBe(false);
+
+    // After +20s (total 300s => 600 min) => 06:00 (DAYBREAK_EXPIRED)
+    const endEvent = time.update(20);
+    expect(time.getClockDisplay().formatted).toBe('06:00');
+    expect(time.getPhase()).toBe('DAYBREAK_EXPIRED');
+    expect(endEvent.reachedDaybreak).toBe(true);
+    expect(time.getProgress()).toBe(1);
+    expect(time.isDaybreakReached()).toBe(true);
+  });
+
+  it('pauses time progression while paused', () => {
+    const time = new TimeSystem({ nightDurationRealSeconds: 300 });
+    time.update(15); // 20:30
+    expect(time.getClockDisplay().formatted).toBe('20:30');
+
+    time.setPaused(true);
+    time.update(120);
+    expect(time.getClockDisplay().formatted).toBe('20:30');
+
+    time.setPaused(false);
+    time.update(15); // 21:00
+    expect(time.getClockDisplay().formatted).toBe('21:00');
+  });
+
+  it('supports debug time scale acceleration and night reset', () => {
+    const time = new TimeSystem({ nightDurationRealSeconds: 300 });
+    expect(time.getTimeScale()).toBe(1);
+    const nextScale = time.cycleDebugTimeScale();
+    expect(nextScale).toBe(5);
+
+    // 6 real seconds * 5x * 2 sim-min/s = 60 sim-min => 21:00
+    time.update(6);
+    expect(time.getClockDisplay().formatted).toBe('21:00');
+
+    time.resetNight();
+    expect(time.getClockDisplay().formatted).toBe('20:00');
+    expect(time.getPhase()).toBe('DUSK');
+  });
+
+  it('brightens ambient lighting during dawn compared to deep night', () => {
+    const time = new TimeSystem({ nightDurationRealSeconds: 300 });
+    time.setElapsedSimulatedMinutes(240); // 00:00 NIGHT
+    const nightLight = time.getLightingState();
+
+    time.setElapsedSimulatedMinutes(580); // 05:40 SUNRISE_WARNING
+    const dawnLight = time.getLightingState();
+
+    expect(nightLight.alpha).toBeGreaterThan(dawnLight.alpha);
+    expect(nightLight.fireflyVisibility).toBeGreaterThan(dawnLight.fireflyVisibility);
+    expect(nightLight.lightSourceIntensity).toBeGreaterThan(dawnLight.lightSourceIntensity);
+    expect(time.getRemainingSimulatedMinutes()).toBe(20);
+  });
+});

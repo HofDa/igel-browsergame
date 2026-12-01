@@ -1,0 +1,6 @@
+# art-src – Arbeitsdateien der Grafiker
+
+- `palette/igel_garden.gpl` – verbindliche Palette (in Aseprite laden). Wird per Test mit
+  `src/game/art/artDirection.ts` abgeglichen.
+- `.aseprite`-Quellen in `characters/`, `creatures/`, `props/`, `tilesets/`.
+- Export-Befehle und Konventionen: `docs/art-pipeline/02-asset-architektur.md` §2.3.

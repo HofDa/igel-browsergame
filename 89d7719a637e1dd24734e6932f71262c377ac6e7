@@ -1,0 +1,141 @@
+# 3 · Asset-Manifest der Referenzszene
+
+Maschinenlesbare Quelle: `src/game/art/artManifest.ts`. Bei Abweichungen gilt der Code; `npm test` prüft Rahmen, Anker und Bodenflächen gegen die Art-Direction.
+
+Der Igel und der Laufkäfer sind als Laufzeit-Atlanten verfügbar. Die Angaben in §4 beschreiben den früheren 32×32-Stand des Igels. [Blender-Sprites](20-blender-sprites.md)
+
+Rahmen und Anker sind in Atlaspixeln angegeben. Bodenflächen liegen in Weltpixeln relativ zum Anker. Beim Laufkäfer verbindet ein separater Anzeigefaktor diese beiden Maßstäbe.
+
+## 1 · Lieferumfang
+
+| # | Paket | Dateien unter `assets/art/` | Priorität | Umfang |
+| --- | --- | --- | --- | --- |
+| 1 | Boden-Tileset | `tilesets/ground_16.png` | Pflicht | 256×160, 160 Kacheln |
+| 2 | Bodendetails | `tilesets/ground_detail_16.png` | optional | 256×64, bis 64 Kacheln |
+| 3 | Junger Igel | `characters/hedgehog_juvenile.png` + `.json` | Pflicht | 80 Frames (+5 optional) à 32×32 |
+| 4 | Regenwurm | `creatures/earthworm.png` + `.json` | Pflicht | 96 Frames à 16×16 |
+| 5 | Laufkäfer | `creatures/ground_beetle_soft.png` + `.json` | Pflicht | 176 Frames à 56×56, 8 Richtungen |
+| 6 | Garten-Requisiten | `props/garden_props.png` + `.json` | Pflicht | 9 Objekte + 5 Schatten |
+
+Quelldateien (`.aseprite`) gehören nach `art-src/` mit gleicher Unterordnerstruktur. Palette: `art-src/palette/igel_garden.gpl`.
+
+## 2 · Boden-Tileset `ground_16.png` (256×160, 16 Spalten × 10 Zeilen)
+
+| Zeile | Inhalt |
+| --- | --- |
+| 0–1 | **Gras-Basis**: 2 × 16 vollflächige, nahtlos kachelbare Grasvarianten |
+| 2 | Erde (kahle Stelle) – 16 Übergangskacheln nach Eckmaske |
+| 3 | Erde – 16 Vollflächen-Varianten |
+| 4 | Trampelpfad – 16 Übergangskacheln |
+| 5 | Trampelpfad – 16 Vollflächen-Varianten |
+| 6 | Moos – 16 Übergangskacheln |
+| 7 | Moos – 16 Vollflächen-Varianten |
+| 8 | Laubstreu – 16 Übergangskacheln |
+| 9 | Laubstreu – 16 Vollflächen-Varianten |
+
+### Übergangskacheln (Dual-Grid)
+
+Die sichtbaren Kacheln liegen um eine halbe Kachel versetzt zu den gemalten Zellen. Jede Kachel zeigt an ihren vier **Ecken**, ob dort das Terrain liegt. Spalte = Summe der gesetzten Ecken:
+
+```text
+   NW=1 ┌───────┐ NE=2        Beispiele:   Spalte 3  (NW+NE)  = obere Hälfte Pfad
+        │       │                          Spalte 5  (NW+SW)  = linke Hälfte Pfad
+        │       │                          Spalte 14 (NE+SW+SE) = alles außer NW-Ecke
+   SW=4 └───────┘ SE=8                     Spalte 15 = voll (wird durch Zeile „Varianten“ ersetzt)
+```
+
+- Spalte 0 bleibt leer (wird nie gezeichnet), Spalte 15 wird zur Laufzeit durch eine Vollflächen-Variante ersetzt – trotzdem zeichnen (Referenz für Tiled).
+- Außerhalb des Terrains **transparent** lassen; das Gras darunter scheint durch.
+- Ränder organisch: unregelmäßige Kante mit 2–4 px Ausfransung, einzelne Halme/Blätter, die über die Kante ragen; keine geraden Linien, keine Diagonalen im 45°-Treppenmuster.
+- Übergänge müssen an den Kachelkanten zu allen Nachbarmasken passen (in Aseprite mit „Tiled Mode“ prüfen).
+
+### Varianten (Vollflächen)
+
+Gewichtung im Spiel: Spalten 0–3 je 12 ×, 4–9 je 4 ×, 10–15 je 1 ×.
+
+| Spalten | Charakter |
+| --- | --- |
+| 0–3 | schlicht, nur Grundtextur (häufig – hier keine auffälligen Merkmale!) |
+| 4–9 | dezente Details: Farbinseln, einzelne Halme, kleines Blatt |
+| 10–15 | seltene Merkmale: Kiesel, Blüte, Wurmhäufchen, Pilzchen, Wurzel |
+
+Variantenwahl ist deterministisch nach Position – jede Karte sieht bei jedem Laden gleich aus.
+
+## 3 · Bodendetails `ground_detail_16.png` (256×64, optional)
+
+Flache Aufkleber ohne Höhe, handplatziert in der Tiled-Ebene `ground_detail`. Transparenter Hintergrund, kein Schatten nötig. Vorschlag je Zeile: 0 Kiesel & Steinchen · 1 Einzelblätter & Zweige · 2 Klee, Gänseblümchen, Wildkräuter · 3 Moospolster, Pilze, Wurmlöcher.
+
+## 4 · Junger Igel `hedgehog_juvenile` (Aseprite)
+
+| Eigenschaft | Wert |
+| --- | --- |
+| Rahmen | 32×32 |
+| Anker | (16, 26) |
+| Bodenfläche | (−9, −6, 18, 12) – identisch zur bestehenden Spielkollision |
+| Körper (Silhouette) | ca. 22 lang × 14 hoch in Seitenansicht; Draufsicht ca. 16 × 20 |
+| Schatten | `shadow_small` (separat, nicht ins Sprite zeichnen) |
+| Gezeichnete Richtungen | `s, se, e, ne, n` – `sw, w, nw` werden gespiegelt |
+
+| Tag(s) | Frames | fps | Schleife | Priorität | Inhalt |
+| --- | --- | --- | --- | --- | --- |
+| `idle_s` … `idle_n` (5) | 4 | 5 | ja | Pflicht | ruhiges Atmen, Nase zuckt einmal pro Zyklus |
+| `walk_s` … `walk_n` (5) | 6 | 12 | ja | Pflicht | Trippelgang, Körper wippt 1 px, Stacheln federn nach |
+| `sniff_s` … `sniff_n` (5) | 6 | 10 | ja | Pflicht | Kopf gesenkt, Schnauze tastet über den Boden |
+| `curl` | 5 | 12 | nein | optional | Einrollen zur Stachelkugel (spätere Phase) |
+
+Gestaltung: Anatomie muss in jeder Richtung erkennbar sein – spitze Schnauze mit dunkler Nase, helles Gesicht, Stachelkleid als Fläche mit 2–3 Tonwerten und hellen Stachelspitzen oben (nicht als Streifen!), kurze Beinchen nur im Lauf sichtbar. Bodenkontakt: Füße bzw. Bauchunterkante liegen auf Zeile 26; nichts unterhalb Zeile 28.
+
+## 5 · Regenwurm `earthworm` und Laufkäfer `ground_beetle` (Aseprite)
+
+| | Regenwurm | Laufkäfer |
+| --- | --- | --- |
+| Rahmen | 16×16 | 56×56 im Atlas |
+| Anker | (8, 12) | (28, 36) im Atlas |
+| Bodenfläche (nur Interaktion) | (−6, −2, 12, 4) | (−4, −3, 8, 5) |
+| Silhouette | 12 lang × 2 dick, leicht gebogen | ca. 32 Atlaspixel in Seitenansicht, bei 0,25× ca. 8 Weltpixel Körperlänge |
+| Schatten | `shadow_tiny` | `shadow_tiny` |
+| `idle` (Pflicht) | 4 Frames · 6 fps · langsames Schlängeln | 6 Frames à 111 ms · ruhige Fühlerbewegung |
+| weitere Clips | `crawl` mit 8 Frames à 110 ms · Kontraktionswelle. Optionales `burrow` mit 6 Frames · 12 fps | `walk` mit 8 Frames à 42 ms und `run` mit 8 Frames à 28 ms · alternierender Dreibeingang |
+
+Die matte blaue Flügeldecke hebt sich vom dunklen Kopf und den warmbraunen Beinen ab. Der Regenwurm hat ein helles Rückenlicht (`worm_2`).
+
+## 6 · Garten-Requisiten `garden_props` (Atlas, Phaser JSON Hash)
+
+Frame-Name = ID. Trimmen erlaubt; `sourceSize` muss dem Rahmen entsprechen.
+
+| ID | Rahmen | Anker | Bodenfläche | Überhangzone | Schatten | spiegelbar |
+| --- | --- | --- | --- | --- | --- | --- |
+| `hedge_mid_a` | 64×72 | (32, 66) | (−24, −12, 48, 14) | – | `shadow_hedge` | ja |
+| `hedge_mid_b` | 64×72 | (32, 66) | (−24, −12, 48, 14) | – | `shadow_hedge` | ja |
+| `hedge_mid_c` | 64×72 | (32, 66) | (−24, −12, 48, 14) | – | `shadow_hedge` | ja |
+| `hedge_end_l` | 48×72 | (24, 66) | (−16, −12, 32, 14) | – | `shadow_hedge` | nein |
+| `hedge_end_r` | 48×72 | (24, 66) | (−16, −12, 32, 14) | – | `shadow_hedge` | nein |
+| `tree_apple` | 128×176 | (64, 170) | (−10, −8, 20, 10) | (−58, −150, 116, 134) | `shadow_tree` | ja |
+| `shelter_deadwood_leaf_pile` | 96×64 | (48, 58) | (−40, −16, 80, 16) | – | `shadow_pile` | ja |
+| `grass_tuft_a` | 24×24 | (12, 21) | begehbar | – | – | ja |
+| `grass_tuft_b` | 24×24 | (12, 21) | begehbar | – | – | ja |
+| `shadow_tree` | 112×40 | (52, 18) | – | – | – | ja |
+| `shadow_hedge` | 64×16 | (30, 6) | – | – | – | ja |
+| `shadow_pile` | 96×24 | (46, 10) | – | – | – | ja |
+| `shadow_small` | 24×8 | (12, 4) | – | – | – | nein |
+| `shadow_tiny` | 16×8 | (8, 4) | – | – | – | nein |
+
+### Gestaltungsbriefing
+
+- **Hecke (`hedge_mid_*`, `hedge_end_*`)** – dichter Weißdorn/Liguster als zusammenhängender Vegetationskörper, nicht als Mauer: unregelmäßige Kuppel-Kronenlinie aus Blattbüscheln, tiefe dunkle Blatthöhlen in der Vorderseite, Lichtkante oben links. 8 px Blattüberhang links/rechts über die Bodenfläche hinaus, damit benachbarte Stücke ohne Naht ineinandergreifen. Die drei Mittelstücke müssen in beliebiger Reihenfolge und gespiegelt aneinanderpassen. Enden: Krone fällt zur offenen Seite ab, einzelne Äste und Stammansätze am Durchlass sichtbar. Am Fuß dunkler Übergang ins Laub – klare Grenze „hier geht es nicht weiter“.
+- **Apfelbaum (`tree_apple`)** – kurzer, knorriger Stamm mit Wurzelansätzen (nur der Stamm ist Hindernis), weit ausladende, lockere Krone mit Lücken, durch die Boden durchscheint. Die Krone überdeckt den Igel, wenn er dahinter läuft, und wird dann teilweise ausgeblendet – deshalb keine wichtigen Details nur in der Krone.
+- **Totholz- und Laubhaufen (`shelter_deadwood_leaf_pile`)** – gekreuzte Äste und Reisig mit Herbstlaub dazwischen, dunkle, gut lesbare Eingangsöffnung unten Mitte (Südseite) als Ziel des Spielers.
+- **Grasbüschel** – `a`: hoch und locker (4–6 Halme), darf den Igel unten leicht überdecken; `b`: niedrig, breit, ein Samenstand.
+- **Schatten** – je eine Farbe (`night_0`) mit 45 % Deckkraft, weiche Kante durch 1-px-Stufen (kein Verlauf), nach rechts unten versetzt (Lichtrichtung Nordwest).
+
+## 7 · Abnahmekriterien je Lieferung
+
+1. Dateien liegen unter den angegebenen Pfaden; `npm run dev`, dann `/?scene=reference` aufrufen.
+2. Overlay zeigt das Paket als geladen (`F3`), Konsole meldet **keine** `[ART]`-Hinweise.
+3. `F3`: Rote Kollisionsrahmen liegen exakt auf dem gezeichneten Fuß des Objekts.
+4. Mit `L` alle vier Lichtstimmungen prüfen – Igel, Futter und Durchlass bleiben in jeder erkennbar.
+5. Keine Farben außerhalb der Palette (Aseprite: *Sprite → Color Mode → Indexed* mit `igel_garden.gpl` als Gegenprobe).
+
+## 8 · Nach Freigabe (noch nicht spezifiziert)
+
+Fuchs (8 Richtungen, Patrouille/Alarm/Jagd), weitere Vegetation (Farn, Brombeere, Brennnessel, Baumstumpf, Steine, Blumen), Gartenmauer, Lichtquellen (Fenster, Laterne), UI-Iconsatz 12×12. Diese werden erst nach visueller Freigabe der Referenzszene ins Manifest aufgenommen.

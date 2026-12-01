@@ -1,0 +1,485 @@
+"""Baut und exportiert den jungen Igel (v4 – moderne handgepixelte Cluster-Art, 48x48, 8 Richtungen).
+
+Quelle:
+    art-src/characters/v4/keyframes/hedgehog_v4_key_{neutral,walk_a,walk_b,sniff_1,sniff_2}_s-sw-w-nw-n.png
+    art-src/palette/igel_garden.gpl
+
+Aufruf (aus dem Projektordner):
+    python3 art-src/characters/v4/build_hedgehog_v4.py            # nur Laufzeit-Assets
+    python3 art-src/characters/v4/build_hedgehog_v4.py --review   # zusätzlich Character Sheet, Vergleich, GIFs
+
+Ergebnis:
+    assets/art/characters/hedgehog_juvenile.png/.json   Aseprite-JSON (Hash, Frames "0"…), 128 Frames
+    art-src/characters/v4/hedgehog_juvenile_v4_…png     transparente Animations-Streifen (8 Zeilen)
+    docs/art-pipeline/character/…                       (--review) Character Sheet, Vergleich v1–v4, GIFs
+
+Benötigt: Python 3, numpy, Pillow.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+
+FRAME = 48
+ANCHOR = (24, 34)          # muss zu HEDGEHOG_SHEET in src/game/art/artManifest.ts passen
+GROUND_TOLERANCE = 12
+BASE_DIRS = ['s', 'sw', 'w', 'nw', 'n']
+DIRS = ['s', 'sw', 'w', 'nw', 'n', 'ne', 'e', 'se']
+MIRROR_SRC = {'ne': 'nw', 'e': 'w', 'se': 'sw'}
+ANIMS = [('idle', 4, 200), ('walk', 6, 83), ('sniff', 6, 100)]
+
+# Leg-seam rows (in 48x48 frame coords): rows < seam are locked to neutral in walk keyframes
+# so the upper quill dome & face have 0% pixel boiling while legs move briskly underneath.
+WALK_SEAM_Y = {
+    's': 33,
+    'sw': 30,
+    'w': 31,
+    'nw': 30,
+    'n': 32,
+}
+
+# Upper dome breathing row (in 48x48 frame coords): rows <= breath_y swell cleanly 1 px upward
+# without touching eyes, ears or grounded paws.
+BREATH_Y = {
+    's': 15,
+    'sw': 15,
+    'w': 15,
+    'nw': 15,
+    'n': 17,
+}
+
+# Exact nose / snout micro-twitch boxes (x0, y0, x1, y1 inclusive) in 48x48 frame coords
+NOSE_BOX_IDLE = {
+    's': (21, 26, 25, 29),
+    'sw': (5, 29, 8, 31),
+    'w': (1, 24, 3, 27),
+    'nw': (3, 25, 5, 27),
+}
+NOSE_BOX_SNIFF = {
+    's': (21, 35, 25, 39),
+    'sw': (5, 33, 8, 37),
+    'w': (1, 33, 4, 37),
+    'nw': (4, 33, 6, 37),
+}
+# Ear perk boxes for North idle (where nose is hidden)
+EAR_BOXES_N = [(7, 7, 13, 12), (34, 7, 40, 12)]
+
+
+def load_full_and_hog_palette():
+    full_pal = set()
+    hog_colors = {}
+    with open(os.path.join(ROOT, 'art-src/palette/igel_garden.gpl')) as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 4 and all(x.isdigit() for x in parts[:3]):
+                rgb = (int(parts[0]), int(parts[1]), int(parts[2]))
+                name = parts[3]
+                full_pal.add(rgb)
+                if name.startswith('hog_'):
+                    hog_colors[name] = rgb
+    return full_pal, hog_colors
+
+
+def quantize_to_hog_palette(rgba: np.ndarray, hog_colors: dict) -> np.ndarray:
+    """Maps every opaque pixel cleanly to the 20-color hedgehog palette with perceptual redmean distance."""
+    names = list(hog_colors.keys())
+    pal = np.array([hog_colors[n] for n in names], dtype=float)
+    out = np.zeros_like(rgba)
+    mask = rgba[..., 3] > 127
+    if not mask.any():
+        return out
+
+    arr = rgba[mask, :3].astype(float)
+    diff = arr[:, None, :] - pal[None, :, :]
+    rmean = 0.5 * (arr[:, None, 0] + pal[None, :, 0])
+    d2 = (
+        (2.0 + rmean / 256.0) * diff[:, :, 0] ** 2
+        + 4.0 * diff[:, :, 1] ** 2
+        + (2.0 + (255.0 - rmean) / 256.0) * diff[:, :, 2] ** 2
+    )
+    idx = np.argmin(d2, axis=1)
+    mapped = pal[idx].astype(np.uint8)
+
+    # Preserve crisp bright catchlights in eyes & nose
+    bright = (arr[:, 0] > 235) & (arr[:, 1] > 220) & (arr[:, 2] > 195)
+    mapped[bright] = np.array(hog_colors['hog_eye_light'], dtype=np.uint8)
+
+    out[mask, :3] = mapped
+    out[mask, 3] = 255
+    return out
+
+
+def shift_frame(fr: np.ndarray, dx: int = 0, dy: int = 0) -> np.ndarray:
+    out = np.zeros_like(fr)
+    H, W = fr.shape[:2]
+    src_y0 = max(0, -dy)
+    src_y1 = min(H, H - dy)
+    src_x0 = max(0, -dx)
+    src_x1 = min(W, W - dx)
+    out[src_y0 + dy:src_y1 + dy, src_x0 + dx:src_x1 + dx] = fr[src_y0:src_y1, src_x0:src_x1]
+    return out
+
+
+def swell_upper_dome(fr: np.ndarray, split_y: int) -> np.ndarray:
+    """Lifts upper spine dome (y <= split_y) 1 px upward for breathing / follow-through,
+    preserving crisp silhouette & filling the 1-px seam seamlessly."""
+    out = fr.copy()
+    out[0:split_y] = fr[1:split_y + 1]
+    # Row split_y stays from fr[split_y] (bridges smoothly between lifted upper dome and fixed face!)
+    # Clear row 0 just in case to strictly guarantee zero border pixels.
+    out[0, :, :] = 0
+    return out
+
+
+def twitch_box_up(fr: np.ndarray, box: tuple, fill_below_from_neighbor: bool = True) -> np.ndarray:
+    """Shifts a small feature (nose or ear) cleanly 1 px up within `box`, keeping outline intact."""
+    x0, y0, x1, y1 = box
+    out = fr.copy()
+    # First clear the bottom row of the box where opaque pixels move up (unless outside outline)
+    region = fr[y0:y1 + 1, x0:x1 + 1].copy()
+    # Move only pixels inside the region up by 1 px
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if region[y - y0, x - x0, 3] > 0:
+                if y - 1 >= 1:
+                    out[y - 1, x] = region[y - y0, x - x0]
+    # Restore clean underside on bottom row y1 from row y1-1 or keep fur below
+    if fill_below_from_neighbor:
+        for x in range(x0, x1 + 1):
+            # If the pixel originally at (y1, x) was dark outline/nose and below (y1+1, x) is transparent,
+            # clear (y1, x) so the nose tip genuinely rises 1 px cleanly!
+            if y1 + 1 < FRAME and fr[y1 + 1, x, 3] == 0:
+                out[y1, x] = 0
+            elif y1 + 1 < FRAME and fr[y1 + 1, x, 3] > 0:
+                out[y1, x] = fr[y1 + 1, x]
+    return out
+
+
+def lock_upper_body(neutral: np.ndarray, walk_fr: np.ndarray, seam_y: int) -> np.ndarray:
+    """Locks rows < seam_y to `neutral` to guarantee zero quill/face flicker during walk cycles."""
+    out = walk_fr.copy()
+    out[:seam_y] = neutral[:seam_y]
+    return out
+
+
+def mirror_lower_legs_symmetric(neutral: np.ndarray, walk_a: np.ndarray, seam_y: int) -> np.ndarray:
+    """For front (S) and back (N), mirrors ONLY the animated lower paws (y >= seam_y)
+    around the sprite's horizontal center so left/right steps alternate cleanly while
+    top-left lighting on quills and face stays untouched."""
+    al = neutral[..., 3] > 0
+    xs = np.where(al.any(axis=0))[0]
+    x_min, x_max = int(xs[0]), int(xs[-1])
+    out = neutral.copy()
+    for y in range(seam_y, FRAME):
+        for x in range(FRAME):
+            mx = x_min + x_max - x
+            if 0 <= mx < FRAME:
+                out[y, x] = walk_a[y, mx]
+            else:
+                out[y, x] = 0
+    return out
+
+
+def mirror_frame_x(fr: np.ndarray) -> np.ndarray:
+    """Horizontally mirrors a 48x48 frame around x=23.5 (matching anchor x=24 cleanly)."""
+    return fr[:, ::-1, :].copy()
+
+
+def load_keyframes(hog_colors: dict) -> dict:
+    kf_dir = os.path.join(HERE, 'keyframes')
+    raw = {}
+    for tag in ('neutral', 'walk_a', 'walk_b', 'sniff_1', 'sniff_2'):
+        strip = np.array(Image.open(os.path.join(kf_dir, f'hedgehog_v4_key_{tag}_s-sw-w-nw-n.png')).convert('RGBA'))
+        raw[tag] = {}
+        for idx, d in enumerate(BASE_DIRS):
+            fr = strip[:, idx * FRAME:(idx + 1) * FRAME].copy()
+            raw[tag][d] = quantize_to_hog_palette(fr, hog_colors)
+    return raw
+
+
+def build_all_frames(kf: dict) -> dict:
+    """Builds all 128 animation frames: (anim, dir) -> [PIL.Image]."""
+    frames = {}
+
+    # Prepare clean zero-boil walk keyframes for the 5 base directions
+    walk_clean_a = {}
+    walk_clean_b = {}
+    for d in BASE_DIRS:
+        seam = WALK_SEAM_Y[d]
+        wa = lock_upper_body(kf['neutral'][d], kf['walk_a'][d], seam)
+        if d in ('s', 'n'):
+            wb = mirror_lower_legs_symmetric(kf['neutral'][d], wa, seam)
+        else:
+            wb = lock_upper_body(kf['neutral'][d], kf['walk_b'][d], seam)
+        walk_clean_a[d] = wa
+        walk_clean_b[d] = wb
+
+    # ---- IDLE (4 frames, 5 fps = 200 ms): gentle breath + cute nose twitch (or ear perk in N)
+    for d in BASE_DIRS:
+        n0 = kf['neutral'][d]
+        by = BREATH_Y[d]
+        f0 = n0.copy()
+        f1 = swell_upper_dome(n0, by)
+        if d == 'n':
+            f2 = f1.copy()
+            for box in EAR_BOXES_N:
+                f2 = twitch_box_up(f2, box, fill_below_from_neighbor=True)
+        else:
+            f2 = twitch_box_up(f1, NOSE_BOX_IDLE[d], fill_below_from_neighbor=True)
+        # Frame 3: gentle exhale settling back (dome neutral, soft ear/breath rest)
+        f3 = n0.copy()
+        if d != 'n':
+            # subtle 1-frame settle: dome settles down while nose returns smoothly
+            f3 = swell_upper_dome(n0, by - 3)
+        else:
+            f3 = swell_upper_dome(n0, by - 3)
+        frames[('idle', d)] = [Image.fromarray(f, 'RGBA') for f in (f0, f1, f2, f3)]
+
+    # ---- WALK (6 frames, 12 fps = 83 ms): bouncy scuttling diagonal stride + secondary dome follow-through
+    for d in BASE_DIRS:
+        n0 = kf['neutral'][d]
+        wa = walk_clean_a[d]
+        wb = walk_clean_b[d]
+        by = BREATH_Y[d]
+        passing = swell_upper_dome(n0, by)   # legs passing on ground, upper dome trails 1 px up
+        seq = [
+            wa,                              # 0: contact stride A
+            shift_frame(wa, 0, -1),          # 1: drive / cheerful 1px bounce A
+            passing,                         # 2: passing A (secondary dome follow-through)
+            wb,                              # 3: contact stride B (crossover / opposite foot)
+            shift_frame(wb, 0, -1),          # 4: drive / cheerful 1px bounce B
+            passing,                         # 5: passing B (secondary dome follow-through)
+        ]
+        frames[('walk', d)] = [Image.fromarray(f, 'RGBA') for f in seq]
+
+    # ---- SNIFF (6 frames, 10 fps = 100 ms): head lowered to soil + rapid curious nose wiggle
+    for d in BASE_DIRS:
+        s1 = kf['sniff_1'][d]
+        s2 = kf['sniff_2'][d]
+        by = BREATH_Y[d]
+        if d == 'n':
+            wiggle1 = swell_upper_dome(s2, by + 2)
+            wiggle2 = shift_frame(s2, 0, -1)
+        else:
+            wiggle1 = twitch_box_up(swell_upper_dome(s2, by), NOSE_BOX_SNIFF[d], fill_below_from_neighbor=True)
+            wiggle2 = twitch_box_up(s2, NOSE_BOX_SNIFF[d], fill_below_from_neighbor=True)
+        seq = [
+            s1,        # 0: head dipping down toward ground
+            s2,        # 1: deep sniff on ground
+            wiggle1,   # 2: curious nose wiggle + cozy breath
+            s2,        # 3: deep sniff on ground
+            wiggle2,   # 4: second quick nose wiggle
+            s1,        # 5: slight lift bridging smoothly into frame 0
+        ]
+        frames[('sniff', d)] = [Image.fromarray(f, 'RGBA') for f in seq]
+
+    # ---- East directions (ne, e, se): razor-sharp horizontal mirror of nw, w, sw
+    for anim, _, _ in ANIMS:
+        for dst, src in MIRROR_SRC.items():
+            frames[(anim, dst)] = [
+                Image.fromarray(mirror_frame_x(np.array(im)), 'RGBA')
+                for im in frames[(anim, src)]
+            ]
+
+    return frames
+
+
+def check_frames(flat_frames, palette):
+    issues = []
+    for name, im in flat_frames:
+        a = np.array(im)
+        alpha = a[..., 3]
+        if set(np.unique(alpha)) - {0, 255}:
+            issues.append(f'{name}: Halbtransparenz')
+        cols = {tuple(int(v) for v in c) for c in a[alpha > 0][:, :3]}
+        if cols - palette:
+            issues.append(f'{name}: {len(cols - palette)} Farben außerhalb der Palette')
+        if alpha[0].any() or alpha[-1].any() or alpha[:, 0].any() or alpha[:, -1].any():
+            issues.append(f'{name}: Pixel am Rahmenrand')
+        low = int(np.nonzero(alpha.any(1))[0].max())
+        if not (ANCHOR[1] <= low <= ANCHOR[1] + GROUND_TOLERANCE):
+            issues.append(f'{name}: unterste Zeile {low} außerhalb [{ANCHOR[1]}, {ANCHOR[1] + GROUND_TOLERANCE}]')
+
+    # Verify true 1-px granularity (never 2x/3x/4x upscaled)
+    for k in (2, 3, 4):
+        all_blocky = True
+        for _, im in flat_frames:
+            a = np.array(im)
+            sub = a[::k, ::k]
+            rep = np.repeat(np.repeat(sub, k, axis=0), k, axis=1)
+            if not np.array_equal(a, rep):
+                all_blocky = False
+                break
+        if all_blocky:
+            issues.append(f'Sheet hat Pixelgranularität {k}x statt 1x')
+    return issues
+
+
+def make_review(frames):
+    doc = os.path.join(ROOT, 'docs/art-pipeline/character')
+    os.makedirs(doc, exist_ok=True)
+    PAPER = (236, 230, 214, 255)
+    INK = (30, 30, 30, 255)
+    LIGHT = (112, 140, 74, 255)
+    DARK = (20, 30, 36, 255)
+    S = 4
+    big = lambda im, s=S: im.resize((im.width * s, im.height * s), Image.NEAREST)
+    label = {'s': 'S', 'sw': 'SW', 'w': 'W', 'nw': 'NW', 'n': 'N', 'ne': 'NO', 'e': 'O', 'se': 'SO'}
+
+    # ---- Character sheet v4
+    cell = FRAME * S
+    W = 68 + 8 * (cell + 6)
+    anim_rows = [('walk', 'w'), ('walk', 'sw'), ('walk', 's'), ('walk', 'n'), ('sniff', 'w'), ('sniff', 's'), ('idle', 'w')]
+    total_rows = 2 + len(anim_rows)
+    img = Image.new('RGBA', (W, 40 + total_rows * (cell + 6) + 120), PAPER)
+    d = ImageDraw.Draw(img)
+    d.text((10, 10), f'IGEL - junger Europaeischer Igel - Character Sheet v4 (48x48, Anker {ANCHOR[0]}/{ANCHOR[1]}, 4x Nearest Neighbor, moderne Cluster-Pixel-Art)', fill=INK)
+    y = 30
+    for bg, title in ((LIGHT, 'Stand'), (DARK, 'Nacht')):
+        d.text((10, y + cell // 2), title, fill=INK)
+        for c, dname in enumerate(DIRS):
+            x = 68 + c * (cell + 6)
+            d.rectangle([x, y, x + cell - 1, y + cell - 1], fill=bg)
+            img.alpha_composite(big(frames[('idle', dname)][0]), (x, y))
+            if bg == LIGHT:
+                d.text((x + 4, y + 4), label[dname], fill=(255, 255, 255, 255))
+        y += cell + 6
+    for anim, dname in anim_rows:
+        seq = frames[(anim, dname)]
+        d.text((10, y + cell // 2), f'{anim} {label[dname]}', fill=INK)
+        for c, im in enumerate(seq):
+            x = 68 + c * (cell + 6)
+            d.rectangle([x, y, x + cell - 1, y + cell - 1], fill=LIGHT)
+            img.alpha_composite(big(im), (x, y))
+        y += cell + 6
+
+    d.text((10, y + 4), 'Originalgroesse 1x:', fill=INK)
+    strip = Image.new('RGBA', (8 * 50, 50), LIGHT)
+    for c, dname in enumerate(DIRS):
+        strip.alpha_composite(frames[('idle', dname)][0], (c * 50 + 1, 1))
+    img.alpha_composite(strip, (10, y + 20))
+    img.crop((0, 0, W, y + 80)).save(os.path.join(doc, 'igel_character_sheet_v4.png'))
+
+    # ---- v1 / v2 / v3 / v4 comparison (west, same world scale)
+    cmp = Image.new('RGBA', (4 * (FRAME * 5 + 10) + 10, FRAME * 5 + 40), PAPER)
+    dc = ImageDraw.Draw(cmp)
+    entries = [
+        ('v1 (Hand, 32 px)', 'art-src/characters/v1/hedgehog_juvenile_v1.png', (64, 0, 96, 32), True, (8, ANCHOR[1] - 26)),
+        ('v2 (Hand, 32 px)', 'art-src/characters/v2/hedgehog_juvenile_v2_runtime.png', (64, 0, 96, 32), True, (8, ANCHOR[1] - 26)),
+        ('v3 (3D-Modell, 48 px)', 'art-src/characters/v3/hedgehog_juvenile_v3_runtime.png', (8 * 48, 0, 9 * 48, 48), False, (0, 0)),
+        ('v4 (Modern Pixel-Art, 48 px)', None, None, False, (0, 0)),
+    ]
+    for k, (title, path, box, flip, off) in enumerate(entries):
+        tile = Image.new('RGBA', (FRAME, FRAME), LIGHT)
+        if path and os.path.exists(os.path.join(ROOT, path)):
+            src = Image.open(os.path.join(ROOT, path)).convert('RGBA').crop(box)
+            if flip:
+                src = src.transpose(Image.FLIP_LEFT_RIGHT)
+            tile.alpha_composite(src, off)
+        elif path is None:
+            tile.alpha_composite(frames[('idle', 'w')][0])
+        x = 10 + k * (FRAME * 5 + 10)
+        cmp.alpha_composite(big(tile, 5), (x, 30))
+        dc.text((x, 10), title, fill=INK)
+    cmp.save(os.path.join(doc, 'igel_v1_v2_v3_v4_vergleich.png'))
+
+    # ---- GIFs (8 directions in place + real game speed)
+    def save_gif(seq, path, ms):
+        pal = [f.convert('RGB').quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for f in seq]
+        pal[0].save(path, save_all=True, append_images=pal[1:], duration=ms, loop=0, disposal=2)
+
+    for anim, n, ms in ANIMS:
+        seq = []
+        for i in range(n):
+            fr = Image.new('RGBA', (8 * 50, 50), LIGHT)
+            for c, dname in enumerate(DIRS):
+                fr.alpha_composite(frames[(anim, dname)][i], (c * 50 + 1, 1))
+            seq.append(big(fr, 3))
+        save_gif(seq, os.path.join(doc, f'igel_v4_{anim}_8_richtungen.gif'), ms)
+
+    seq, t = [], 0.0
+    while t < 3.2:
+        fr = Image.new('RGBA', (420, 3 * 50), LIGHT)
+        dd = ImageDraw.Draw(fr)
+        for x in range(0, 420, 14):
+            for r in range(3):
+                dd.point((x + (x * 7) % 5, r * 50 + 42), fill=(86, 112, 56, 255))
+        for r, (dname, vx) in enumerate([('w', 98), ('sw', 69.3), ('e', -98)]):
+            x = 380 - vx * t if vx > 0 else 0 - vx * t
+            fr.alpha_composite(frames[('walk', dname)][int(t * 12) % 6], (int(x) % 420 - 24, r * 50))
+        seq.append(big(fr, 2))
+        t += 0.04
+    save_gif(seq, os.path.join(doc, 'igel_v4_lauf_spielgeschwindigkeit.gif'), 40)
+    print('Review-Material v4 erzeugt')
+
+
+def main(review: bool):
+    full_pal, hog_colors = load_full_and_hog_palette()
+    kf = load_keyframes(hog_colors)
+    frames = build_all_frames(kf)
+
+    flat = [(f'{a}_{d}_{i}', im) for a, _, _ in ANIMS for d in DIRS for i, im in enumerate(frames[(a, d)])]
+    issues = check_frames(flat, full_pal)
+    if issues:
+        print('PRÜFUNG FEHLGESCHLAGEN:', *issues[:20], sep='\n  ')
+        sys.exit(1)
+
+    # ---- Runtime sheet (16 columns, 8 rows = 768x384, 128 frames)
+    cols = 16
+    sheet = Image.new('RGBA', (cols * FRAME, ((len(flat) + cols - 1) // cols) * FRAME), (0, 0, 0, 0))
+    json_frames, tags, i = {}, [], 0
+    for anim, n, ms in ANIMS:
+        for d in DIRS:
+            tags.append({'name': f'{anim}_{d}', 'from': i, 'to': i + n - 1, 'direction': 'forward', 'color': '#000000ff'})
+            for im in frames[(anim, d)]:
+                x, y = (i % cols) * FRAME, (i // cols) * FRAME
+                sheet.alpha_composite(im, (x, y))
+                json_frames[str(i)] = {
+                    'frame': {'x': x, 'y': y, 'w': FRAME, 'h': FRAME},
+                    'rotated': False,
+                    'trimmed': False,
+                    'spriteSourceSize': {'x': 0, 'y': 0, 'w': FRAME, 'h': FRAME},
+                    'sourceSize': {'w': FRAME, 'h': FRAME},
+                    'duration': ms,
+                }
+                i += 1
+
+    out = os.path.join(ROOT, 'assets/art/characters')
+    sheet.save(os.path.join(out, 'hedgehog_juvenile.png'), optimize=True)
+    with open(os.path.join(out, 'hedgehog_juvenile.json'), 'w') as f:
+        json.dump({
+            'frames': json_frames,
+            'meta': {
+                'app': 'art-src/characters/v4/build_hedgehog_v4.py',
+                'version': '4',
+                'image': 'hedgehog_juvenile.png',
+                'format': 'RGBA8888',
+                'size': {'w': sheet.width, 'h': sheet.height},
+                'scale': '1',
+                'frameTags': tags,
+                'layers': [{'name': 'hedgehog', 'opacity': 255, 'blendMode': 'normal'}],
+                'slices': [],
+            },
+        }, f, indent=1)
+        f.write('\n')
+
+    # ---- Per-animation transparent strips (one row per direction)
+    for anim, n, _ in ANIMS:
+        strip = Image.new('RGBA', (n * FRAME, len(DIRS) * FRAME), (0, 0, 0, 0))
+        for r, d in enumerate(DIRS):
+            for c, im in enumerate(frames[(anim, d)]):
+                strip.alpha_composite(im, (c * FRAME, r * FRAME))
+        strip.save(os.path.join(HERE, f'hedgehog_juvenile_v4_{anim}_s-sw-w-nw-n-ne-e-se.png'))
+
+    print(f'v4 exportiert: {len(flat)} Frames, Sheet {sheet.width}x{sheet.height} – alle Prüfungen bestanden!')
+    if review:
+        make_review(frames)
+
+
+if __name__ == '__main__':
+    main('--review' in sys.argv)

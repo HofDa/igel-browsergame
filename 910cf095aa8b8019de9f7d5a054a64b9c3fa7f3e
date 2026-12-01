@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { HEDGEHOG_OPT_SHEET } from '../src/game/art/artManifest';
+import { BARRIER_GARDEN_BOUNDS, BARRIER_GARDEN_SPAWN, GARDEN_BARRIERS } from '../src/game/config/barrierGarden';
+import type { WorldPoint, WorldRect } from '../src/game/config/worldData';
+import { BarrierGarden } from '../src/game/systems/BarrierGarden';
+import { BarrierSystem, type BarrierDefinition } from '../src/game/systems/BarrierSystem';
+
+const footprint = HEDGEHOG_OPT_SHEET.footprint;
+const bounds = { x: 0, y: 0, width: 220, height: 144 };
+const west = { x: 48, y: 72 };
+const east = { x: 175, y: 72 };
+const headingEast = { x: 1, y: 0 };
+const edge = { x: 91, y: 72 };
+
+function ledge(changes: Partial<BarrierDefinition> = {}): BarrierDefinition {
+  return {
+    id: 'ledge', type: 'step', position: { x: 104, y: 72 },
+    geometry: { x: 100, y: 0, width: 8, height: 144 }, axis: 'x',
+    heightCm: 8, surfaceGrip: 0.85, slope: 72, hasIntermediateSteps: false,
+    hasPassage: false, passageGeometry: null, passability: 'by-properties',
+    riskType: 'none', interactionType: 'interact', ...changes
+  };
+}
+
+function fence(changes: Partial<NonNullable<BarrierDefinition['passageGeometry']>> = {}): BarrierDefinition {
+  return ledge({ id: 'fence', type: 'fence', passability: 'blocked', heightCm: 60,
+    hasPassage: true, passageGeometry: {
+      geometry: { x: 100, y: 57, width: 8, height: 30 }, widthCm: 13, clearanceCm: 13,
+      sillCm: 0, surfaceGrip: 0.6, ...changes
+    }
+  });
+}
+
+function system(defs: BarrierDefinition[], solids: WorldRect[] = []): BarrierSystem {
+  return new BarrierSystem(defs, footprint, bounds, solids);
+}
+
+describe('juvenile barrier assessment', () => {
+  it.each([0, 4, 5])('allows a %s cm edge automatically', heightCm => {
+    const low = ledge({ heightCm, type: 'bed-edge', interactionType: 'automatic' });
+    const barriers = system([low]);
+    expect(barriers.contact(edge, headingEast)).toMatchObject({
+      assessment: { passability: 'free', interaction: 'walk' },
+      plan: { outcome: 'crossed' }
+    });
+    expect(barriers.reachableFrom(west, { allowClimb: false }).canReach(east)).toBe(true);
+  });
+
+  it('requires interaction on a suitable medium ledge and allows thresholds to be configured', () => {
+    const step = ledge({ heightCm: 10 });
+    expect(system([step]).assess(step, 'right')).toMatchObject({ passability: 'climb', interaction: 'interact' });
+    const adjusted = new BarrierSystem([step], footprint, bounds, [], { walkHeightCm: 10 });
+    expect(adjusted.assess(step, 'right').passability).toBe('free');
+  });
+
+  it('uses grip, slope and height together and treats traps as their own category', () => {
+    const rough = ledge({ heightCm: 13, slope: 62, surfaceGrip: 0.68 });
+    const steep = { ...rough, slope: 78 };
+    const high = { ...rough, heightCm: 16 };
+    const ramp = { ...high, type: 'ramp' as const, slope: 14 };
+    const trap = { ...rough, riskType: 'entrapment' as const };
+    const barriers = system([rough]);
+    expect(barriers.assess(rough, 'right').passability).toBe('climb');
+    expect(barriers.assess(steep, 'right').reason).toBe('grip');
+    expect(barriers.assess({ ...steep, surfaceGrip: 0.91 }, 'right').passability).toBe('climb');
+    expect(barriers.assess(high, 'right').reason).toBe('height');
+    expect(system([ramp]).canWalk(west, east)).toBe(true);
+    expect(system([trap]).contact(edge, headingEast)).toMatchObject({
+      assessment: { passability: 'trap' }, plan: null
+    });
+  });
+
+  it('supports one-way climbing using either face properties or an unsafe exit', () => {
+    const asymmetric = ledge({ faces: { left: { heightCm: 24 }, right: { heightCm: 8 } } });
+    const barriers = system([asymmetric]);
+    expect(barriers.reachableFrom(west).canReach(east)).toBe(true);
+    expect(barriers.reachableFrom(east).canReach(west)).toBe(false);
+    expect(barriers.assess({ ...asymmetric, faces: { right: { exitAllowed: false } } }, 'right').reason).toBe('exit');
+  });
+
+  it('rejects unsuitable approaches, corners, tangents and landings obstructed by other fixtures', () => {
+    const barriers = system([ledge({ geometry: { x: 100, y: 35, width: 8, height: 75 } })]);
+    expect(barriers.contact({ x: 88, y: 72 }, headingEast)).toBeNull();
+    expect(barriers.contact(edge, { x: 0.2, y: 1 })).toBeNull();
+    expect(barriers.contact(edge, { x: 0, y: 1 })).toBeNull();
+    expect(barriers.contact({ x: 91, y: 36 }, headingEast)).toBeNull();
+    expect(barriers.contact({ x: 104, y: 29 }, { x: 0, y: 1 })).toBeNull();
+    expect(barriers.contact(edge, headingEast)?.plan?.outcome).toBe('crossed');
+    const landingBlocked = system([ledge()], [{ x: 124, y: 61, width: 10, height: 23 }]);
+    expect(landingBlocked.contact(edge, headingEast)).toMatchObject({
+      assessment: { reason: 'exit' }, plan: null
+    });
+  });
+
+  it('sweeps the whole footprint for long movement and through a neighboring narrow gap', () => {
+    const obstacle = ledge({ geometry: { x: 100, y: 30, width: 3, height: 90 } });
+    const barriers = system([obstacle]);
+    expect(barriers.canWalk(west, east)).toBe(false);
+    expect(barriers.canWalk({ x: 20, y: 25 }, { x: 200, y: 25 })).toBe(false);
+    expect(barriers.canWalk({ x: 91, y: 38 }, { x: 91, y: 114 })).toBe(true);
+    expect(barriers.canWalk({ x: 20, y: 22 }, { x: 200, y: 22 })).toBe(true);
+  });
+});
+
+describe('garden permeability', () => {
+  it('distinguishes geometric connection, direct passage, and a walkable alternative', () => {
+    const high = ledge({ heightCm: 29, geometry: { x: 100, y: 0, width: 8, height: 110 } });
+    const barriers = system([high]);
+    expect(barriers.geometricBarriersBetween(west, east)).toEqual([high]);
+    expect(barriers.canWalk(west, east)).toBe(false);
+    expect(barriers.contact(edge, headingEast)?.plan?.outcome).toBe('failed');
+    expect(barriers.hasAlternativeRoute(west, east, [high.id])).toBe(true);
+    const sealed = system([ledge({ heightCm: 29 })]);
+    const reach = sealed.reachableFrom(west);
+    expect(reach.canReach(east)).toBe(false);
+    expect(reach.blockedBy).toEqual(['ledge']);
+  });
+
+  it('connects two sealed regions only when the opening fits the body and has usable floor', () => {
+    const barriers = system([fence()]);
+    expect(barriers.getCollisionRects('fence')).toHaveLength(2);
+    expect(barriers.canWalk(west, east)).toBe(true);
+    expect(barriers.canWalk({ x: 48, y: 54 }, { x: 175, y: 54 })).toBe(false);
+    expect(barriers.reachableFrom({ x: 48, y: 40 }).canReach({ x: 175, y: 40 })).toBe(true);
+    barriers.setOverride('fence', 'blocked');
+    expect(barriers.getCollisionRects('fence')).toHaveLength(1);
+    expect(barriers.reachableFrom(west).canReach(east)).toBe(false);
+    barriers.clearOverrides();
+    expect(barriers.crossedPassage(west, east)?.id).toBe('fence');
+    for (const opening of [
+      { widthCm: 11 }, { clearanceCm: 11 }, { sillCm: 8 }, { surfaceGrip: 0.1 },
+      { geometry: { x: 100, y: 68, width: 8, height: 10 } },
+      { geometry: { x: 100, y: 58, width: 4, height: 26 } }
+    ]) {
+      expect(system([fence(opening)]).reachableFrom(west).canReach(east)).toBe(false);
+    }
+  });
+
+  it('uses actual landable intermediate steps to reach a previously inaccessible area', () => {
+    const high = ledge({ heightCm: 20, hasIntermediateSteps: true });
+    expect(system([high]).reachableFrom(west).canReach(east)).toBe(false);
+
+    const twoSteps = [
+      ledge({ id: 'tread-one', heightCm: 8, stepRouteId: 'terrace', hasIntermediateSteps: true }),
+      ledge({ id: 'tread-two', heightCm: 12, stepRouteId: 'terrace', hasIntermediateSteps: true,
+        geometry: { x: 136, y: 0, width: 8, height: 144 } })
+    ];
+    const barriers = system(twoSteps);
+    expect(barriers.reachableFrom(west, { allowClimb: false }).canReach(east)).toBe(false);
+    expect(barriers.reachableFrom(west).canReach(east)).toBe(true);
+    expect(barriers.hasAlternativeRoute(west, east, ['tread-two'])).toBe(false);
+    const crowded = { ...twoSteps[1]!, geometry: { x: 119, y: 0, width: 8, height: 144 } };
+    expect(system([twoSteps[0]!, crowded]).reachableFrom(west).canReach(east)).toBe(false);
+  });
+
+  it('gates the upper test garden on both the dry-stone route and the opening', () => {
+    const garden = new BarrierSystem(GARDEN_BARRIERS, footprint, BARRIER_GARDEN_BOUNDS);
+    const north: WorldPoint = { x: 300, y: 83 };
+    expect(garden.reachableFrom(BARRIER_GARDEN_SPAWN, { allowClimb: false }).canReach(north)).toBe(false);
+    expect(garden.reachableFrom(BARRIER_GARDEN_SPAWN).canReach(north)).toBe(true);
+    garden.setOverride('garden-fence', 'blocked');
+    expect(garden.reachableFrom(BARRIER_GARDEN_SPAWN).canReach(north)).toBe(false);
+  });
+
+  it('shows the fence hint only after the entire body has passed to the other side', () => {
+    const garden = new BarrierGarden(footprint);
+    garden.trackWalk({ x: 300, y: 134 }, { x: 300, y: 116 });
+    expect(garden.hint).toBeNull();
+    garden.trackWalk({ x: 300, y: 116 }, { x: 300, y: 134 });
+    expect(garden.hint).toBeNull();
+    garden.trackWalk({ x: 300, y: 134 }, { x: 300, y: 109 });
+    expect(garden.hint).toContain('verbindet');
+  });
+});

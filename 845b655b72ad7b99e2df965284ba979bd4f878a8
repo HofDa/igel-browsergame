@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { createGardenWorldDefinition } from '../src/game/config/worldData';
+import { FoodSystem } from '../src/game/systems/FoodSystem';
+import { ShelterSystem } from '../src/game/systems/ShelterSystem';
+
+describe('FoodSystem & ShelterSystem', () => {
+  it('collects food items once, removes them from sniff queries, and restores on new night', () => {
+    const world = createGardenWorldDefinition();
+    const foodSys = new FoodSystem(world.foodSpawns);
+    const first = world.foodSpawns[0]!;
+
+    const nearBefore = foodSys.findNearestInteractable(first.x + 10, first.y, 40);
+    expect(nearBefore?.spawn.id).toBe(first.id);
+
+    const collected = foodSys.collect(first.id);
+    expect(collected?.id).toBe(first.id);
+    expect(foodSys.collect(first.id)).toBeNull();
+    expect(foodSys.isCollected(first.id)).toBe(true);
+
+    const sniffed = foodSys.findInSniffRadius(first.x, first.y, 60);
+    expect(sniffed.some((m) => m.spawn.id === first.id)).toBe(false);
+
+    foodSys.resetForNewNight();
+    expect(foodSys.isCollected(first.id)).toBe(false);
+    expect(foodSys.getActiveSpawns().length).toBe(world.foodSpawns.length);
+  });
+
+  it('finds nearby shelters and tracks shelter discovery', () => {
+    const world = createGardenWorldDefinition();
+    const shelterSys = new ShelterSystem(world.shelters, ['shelter_birth_nest']);
+
+    expect(shelterSys.isDiscovered('shelter_birth_nest')).toBe(true);
+    expect(shelterSys.isDiscovered('shelter_deadwood_pile')).toBe(false);
+
+    const target = shelterSys.getShelterById('shelter_deadwood_pile');
+    const match = shelterSys.findNearestInteractable(target.x, target.y + 12);
+    expect(match?.shelter.id).toBe('shelter_deadwood_pile');
+
+    expect(shelterSys.markDiscovered('shelter_deadwood_pile')).toBe(true);
+    expect(shelterSys.markDiscovered('shelter_deadwood_pile')).toBe(false);
+  });
+});
