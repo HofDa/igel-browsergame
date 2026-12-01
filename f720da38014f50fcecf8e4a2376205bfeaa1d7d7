@@ -1,0 +1,353 @@
+import { describe, expect, it } from 'vitest';
+import atlas from '../assets/art/characters/fox_vulpes_v8_1.json';
+import blenderAtlas from '../assets/art/characters/fox_vulpes_v8_1_blender.json';
+import { expectedAsepriteTags, FOX_SHEET, FOX_STRIDE_PX, HEDGEHOG_OPT_SHEET } from '../src/game/art/artManifest';
+import { selectFoxFrame } from '../src/game/art/foxAnimation';
+import { FOX_BARRIERS, FOX_GARDEN_GOAL, FOX_GARDEN_START, FOX_PROFILE, FOX_ROUTE } from '../src/game/config/foxGarden';
+import type { WorldPoint } from '../src/game/config/worldData';
+import { createFoxGardenWorld, createHedgehogBarriers, FOX_JUMP_WALLS } from '../src/game/systems/FoxGardenWorld';
+import type { GroundPredatorOutcome, GroundPredatorSnapshot } from '../src/game/systems/GroundPredatorController';
+import { PredatorPerceptionSystem, type AnimalNoise, type PredatorTarget } from '../src/game/systems/PredatorPerceptionSystem';
+
+const DIRS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'] as const;
+const WEST = Math.PI;
+const EAST = 0;
+
+interface Prey {
+  position: WorldPoint;
+  velocity?: WorldPoint;
+  noises?: AnimalNoise[];
+  curled?: boolean;
+}
+
+const target = (prey: Prey): PredatorTarget => ({
+  position: prey.position, velocity: prey.velocity ?? { x: 0, y: 0 }, noises: prey.noises ?? [], scent: 1, curled: prey.curled
+});
+
+/** Runs the fox for `seconds` while the hedgehog follows `move` (called every step). */
+function run(world: ReturnType<typeof createFoxGardenWorld>, prey: Prey, seconds: number,
+  move?: (prey: Prey, dt: number, fox: GroundPredatorSnapshot) => void, dt = 1 / 60) {
+  const outcomes: GroundPredatorOutcome[] = [];
+  const states = new Set<string>();
+  const steps = Math.round(seconds / dt);
+  for (let i = 0; i < steps; i++) {
+    move?.(prey, dt, world.fox.snapshot());
+    const outcome = world.fox.update(dt, target(prey));
+    if (outcome) outcomes.push(outcome);
+    states.add(world.fox.snapshot().state);
+  }
+  return { outcomes, states, data: world.fox.snapshot() };
+}
+
+function staged(at: WorldPoint, heading: number) {
+  const world = createFoxGardenWorld();
+  world.fox.place(at, heading);
+  world.fox.force('patrol');
+  return world;
+}
+
+describe('fox atlas and animation selection', () => {
+  it('exports every clip in all eight directions with the manifest frame counts and unique tags', () => {
+    const tags = atlas.meta.frameTags;
+    expect(new Set(tags.map(tag => tag.name)).size).toBe(tags.length);
+    expect(tags.map(tag => tag.name).sort()).toEqual(expectedAsepriteTags(FOX_SHEET).sort());
+    for (const animation of FOX_SHEET.animations) for (const dir of DIRS) {
+      const tag = tags.find(row => row.name === `${animation.name}_${dir}`)!;
+      expect(tag.to - tag.from + 1).toBe(animation.frames);
+    }
+    const first = (atlas.frames as Record<string, { frame: { w: number; h: number } }>)['0']!;
+    expect(first.frame).toMatchObject({ w: FOX_SHEET.frame.width, h: FOX_SHEET.frame.height });
+    expect(atlas.meta.strides).toEqual(FOX_STRIDE_PX);
+  });
+
+  it('is clearly larger than the juvenile hedgehog', () => {
+    expect(FOX_SHEET.frame.width * FOX_SHEET.frame.height).toBeGreaterThan(
+      2.5 * HEDGEHOG_OPT_SHEET.frame.width * HEDGEHOG_OPT_SHEET.frame.height);
+    expect(FOX_SHEET.footprint.width).toBeGreaterThan(HEDGEHOG_OPT_SHEET.footprint.width);
+  });
+
+  const view = (over: Partial<GroundPredatorSnapshot>): GroundPredatorSnapshot => ({
+    ...createFoxGardenWorld().fox.snapshot(), ...over
+  });
+
+  it('couples walk and run frames to distance travelled, not to elapsed time', () => {
+    const walk = (travelled: number, elapsed: number) =>
+      selectFoxFrame(view({ state: 'patrol', speed: 55, travelled, elapsed }), .42);
+    expect(walk(0, 0).frame).toBe(0);
+    expect(walk(FOX_STRIDE_PX.fox_walk / 8, 0).frame).toBe(1);
+    expect(walk(FOX_STRIDE_PX.fox_walk / 8, 9.3).frame).toBe(1);
+    expect(walk(FOX_STRIDE_PX.fox_walk * 3 + 1, 0).frame).toBe(0);
+    const run = selectFoxFrame(view({ state: 'chasing', speed: 165, travelled: FOX_STRIDE_PX.fox_run / 2 }), .42);
+    expect(run).toMatchObject({ clip: 'fox_run', frame: 4 });
+    expect(selectFoxFrame(view({ state: 'approaching', speed: 60, travelled: 0 }), .42).clip).toBe('fox_approach');
+  });
+
+  it('chooses sitting, resting, sniffing, alert and attack poses and all eight directions', () => {
+    expect(selectFoxFrame(view({ state: 'idle', speed: 0 }), .42).clip).toBe('fox_idle');
+    expect(selectFoxFrame(view({ state: 'resting', speed: 0 }), .42).clip).toBe('fox_rest');
+    expect(selectFoxFrame(view({ state: 'sniffing', speed: 0 }), .42).clip).toBe('fox_sniff');
+    expect(selectFoxFrame(view({ state: 'alert', speed: 0, stateSeconds: 5 }), .42)).toMatchObject({ clip: 'fox_alert', frame: 3 });
+    expect(selectFoxFrame(view({ state: 'attacking', speed: 150, stateSeconds: .21 }), .42)).toMatchObject({ clip: 'fox_attack', frame: 4 });
+    expect(selectFoxFrame(view({ state: 'patrol', speed: 0, turning: 1 }), .42).clip).toBe('fox_turn');
+    const seen = DIRS.map((_, i) => selectFoxFrame(view({ state: 'patrol', speed: 55, heading: i * Math.PI / 4 }), .42).direction);
+    expect(seen).toEqual([...DIRS]);
+  });
+});
+
+describe('fox perception', () => {
+  const world = createFoxGardenWorld();
+  const senses = new PredatorPerceptionSystem(world.habitat);
+  const eye = (at: WorldPoint, heading: number, prey: Prey) => senses.sample(at, FOX_PROFILE.eyeHeight, heading, target(prey), FOX_PROFILE);
+
+  it('sees an exposed hedgehog inside the cone and range, not behind it or beyond range', () => {
+    expect(eye({ x: 300, y: 180 }, WEST, { position: { x: 220, y: 180 } })).toMatchObject({ visible: true, inCone: true });
+    expect(eye({ x: 300, y: 180 }, EAST, { position: { x: 220, y: 180 } })).toMatchObject({ visible: false, inCone: false });
+    expect(eye({ x: 300, y: 180 }, WEST, { position: { x: 300 - FOX_PROFILE.sightRange - 10, y: 180 } }).visible).toBe(false);
+  });
+
+  it('loses sight through dense hedge and the low wall but keeps it across the open lawn', () => {
+    const behindHedge = eye({ x: 300, y: 110 }, -Math.PI / 2, { position: { x: 300, y: 56 } });
+    expect(behindHedge.visible).toBe(false);
+    expect(behindHedge.line.hits.some(hit => hit.cover.id === 'hedge')).toBe(true);
+    expect(eye({ x: 470, y: 290 }, EAST, { position: { x: 540, y: 290 } }).visible).toBe(false);
+    world.habitat.setEnabled('hedge', false);
+    expect(eye({ x: 300, y: 110 }, -Math.PI / 2, { position: { x: 300, y: 56 } }).visible).toBe(true);
+    world.habitat.reset();
+  });
+
+  it('hears rustling leaves behind it and only learns a coarse area', () => {
+    const at = { x: 300, y: 180 };
+    const prey = { position: { x: 340, y: 186 }, noises: [{ point: { x: 340, y: 186 }, intensity: .94, kind: 'leaves' as const }] };
+    const reading = eye(at, WEST, prey);
+    expect(reading.visible).toBe(false);
+    expect(reading.heard).toBe(true);
+    expect(reading.heardArea).not.toEqual(prey.position);
+  });
+
+  it('smells a close hedgehog without seeing it, weaker through dense structure, never beyond range', () => {
+    const near = eye({ x: 300, y: 180 }, WEST, { position: { x: 335, y: 180 } });
+    expect(near.inCone).toBe(false);
+    expect(near.smelled).toBe(true);
+    expect(near.smellArea).not.toEqual({ x: 335, y: 180 });
+    const throughHedge = eye({ x: 300, y: 100 }, WEST, { position: { x: 300, y: 60 } });
+    const open = eye({ x: 300, y: 200 }, WEST, { position: { x: 300, y: 160 } });
+    expect(throughHedge.smell).toBeLessThan(open.smell);
+    expect(eye({ x: 300, y: 180 }, WEST, { position: { x: 300 + FOX_PROFILE.smellRange + 2, y: 180 } }).smell).toBe(0);
+  });
+});
+
+describe('fox behaviour', () => {
+  it('patrols on its own, pauses to sniff or listen and is reproducible with the same seed', () => {
+    const a = createFoxGardenWorld();
+    const b = createFoxGardenWorld();
+    const far = { position: { x: 70, y: 232 } };
+    const ra = run(a, far, 40);
+    run(b, { position: { x: 70, y: 232 } }, 40);
+    expect(a.fox.snapshot()).toEqual(b.fox.snapshot());
+    expect(ra.states.has('patrol')).toBe(true);
+    expect(ra.states.has('sniffing') || ra.states.has('listening')).toBe(true);
+    expect(ra.data.travelled).toBeGreaterThan(300);
+  });
+
+  it('produces the same simulation at 30, 60 and 144 frames per second', () => {
+    const final = (dt: number) => {
+      const world = createFoxGardenWorld();
+      run(world, { position: { x: 70, y: 232 } }, 12, undefined, dt);
+      return world.fox.snapshot();
+    };
+    const reference = final(1 / 60);
+    for (const dt of [1 / 30, 1 / 144]) {
+      const other = final(dt);
+      expect(other.state).toBe(reference.state);
+      expect(other.position.x).toBeCloseTo(reference.position.x, 0);
+      expect(other.position.y).toBeCloseTo(reference.position.y, 0);
+    }
+  });
+
+  it('rests at its resting place and wakes up to listen when it hears something', () => {
+    const world = createFoxGardenWorld();
+    world.fox.place(FOX_ROUTE.rest, WEST);
+    world.fox.force('resting');
+    expect(run(world, { position: { x: 70, y: 232 } }, 2).data.state).toBe('resting');
+    const near = { x: FOX_ROUTE.rest.x - 60, y: FOX_ROUTE.rest.y - 30 };
+    const woke = run(world, { position: near, noises: [{ point: near, intensity: .9, kind: 'leaves' }] }, .1);
+    expect(woke.data.state).toBe('listening');
+    expect(woke.data.reading?.visual).toBeGreaterThan(0);
+  });
+
+  it('reacts to a seen hedgehog with a short alert and a slow, careful approach', () => {
+    const world = staged({ x: 360, y: 160 }, WEST);
+    const prey = { position: { x: 250, y: 160 } };
+    const seen = run(world, prey, .5);
+    expect(seen.states.has('alert')).toBe(true);
+    const approach = run(world, prey, 1.0);
+    expect(approach.data.state).toBe('approaching');
+    expect(approach.data.speed).toBeLessThanOrEqual(FOX_PROFILE.approachSpeed + .01);
+    expect(approach.data.lastKnown).toEqual(prey.position);
+  });
+
+  it('chases a fleeing hedgehog, attacks at close range and reports a hit on an exposed hedgehog', () => {
+    const world = staged({ x: 330, y: 236 }, WEST);
+    const prey: Prey = { position: { x: 260, y: 236 } };
+    let top = 0;
+    const result = run(world, prey, 6, (p, dt, fox) => {
+      top = Math.max(top, fox.speed);
+      if (fox.state === 'approaching' || fox.state === 'chasing') {
+        p.velocity = { x: -98, y: 0 };
+        p.position = { x: Math.max(130, p.position.x - 98 * dt), y: p.position.y };
+      } else p.velocity = { x: 0, y: 0 };
+    });
+    expect(result.states.has('chasing')).toBe(true);
+    expect(top).toBeGreaterThan(FOX_PROFILE.chaseSpeed - 1);
+    expect(top).toBeLessThanOrEqual(FOX_PROFILE.attackSpeed + .01);
+    expect(result.data.attackStarts).toBeGreaterThanOrEqual(1);
+    expect(result.outcomes).toContain('hit');
+  });
+
+  it('a short attack on a standing hedgehog in reach is a single lunge', () => {
+    const world = staged({ x: 300, y: 170 }, WEST);
+    world.fox.force('attacking', { x: 280, y: 170 });
+    const result = run(world, { position: { x: 280, y: 170 } }, .6);
+    expect(result.outcomes).toEqual(['hit']);
+    expect(result.data.attackStarts).toBe(1);
+  });
+
+  it('gives up a long chase after its time or distance budget', () => {
+    const world = createFoxGardenWorld({ ...FOX_PROFILE, chaseMaxSeconds: 1.1 });
+    world.fox.place({ x: 200, y: 236 }, EAST);
+    world.fox.force('chasing', { x: 290, y: 236 });
+    const prey: Prey = { position: { x: 290, y: 236 } };
+    const result = run(world, prey, 4, (p, dt, fox) => {
+      const fleeing = fox.state === 'chasing';
+      p.velocity = { x: fleeing ? 140 : 0, y: 0 };
+      p.position = { x: Math.min(470, p.position.x + p.velocity.x * dt), y: p.position.y };
+    });
+    expect(result.outcomes).toContain('gave-up');
+    expect(result.outcomes).not.toContain('hit');
+    // After giving up the fox disengages and returns to calm patrol behaviour (walking, sniffing, …).
+    expect(['disengaging', 'patrol', 'sniffing', 'listening', 'idle']).toContain(result.data.state);
+  });
+
+  it('loses a hedgehog that slips into the hedge, searches the last known place and never learns the hidden position', () => {
+    const world = staged({ x: 300, y: 190 }, -Math.PI / 2);
+    const prey: Prey = { position: { x: 300, y: 92 } };
+    const approach = run(world, prey, 1.4);
+    expect(approach.data.state).toBe('approaching');
+    const hidden = { x: 236, y: 58 };
+    prey.position = hidden;
+    const result = run(world, prey, 6);
+    expect(result.states.has('searching')).toBe(true);
+    expect(result.data.lastKnown === null || Math.hypot(result.data.lastKnown.x - hidden.x, result.data.lastKnown.y - hidden.y) > 20)
+      .toBe(true);
+    expect(result.outcomes).not.toContain('hit');
+    expect(world.habitat.predatorBlockedAt(hidden)).toBe(true);
+  });
+
+  it('investigates a noise without knowing where the hedgehog is', () => {
+    const world = staged({ x: 300, y: 304 }, WEST);
+    const leaves = { x: 236, y: 290 };
+    const pause = run(world, { position: leaves, noises: [{ point: leaves, intensity: .94, kind: 'leaves' }] }, .05);
+    expect(pause.data.state).toBe('listening');
+    const result = run(world, { position: leaves }, 1.2);
+    expect(result.states.has('investigating')).toBe(true);
+    expect(result.data.suspect).not.toEqual(leaves);
+    expect(result.data.lastKnown).toBeNull();
+  });
+
+  it('treats a rolled-up hedgehog (QA) as a failed attempt: nose contact, loss of interest, no hit', () => {
+    const world = staged({ x: 320, y: 170 }, WEST);
+    const prey: Prey = { position: { x: 270, y: 170 }, curled: true };
+    world.fox.force('inspecting', prey.position);
+    const result = run(world, prey, 5);
+    expect(result.outcomes).toEqual(['deterred']);
+    expect(result.states.has('disengaging')).toBe(true);
+    const attack = staged({ x: 300, y: 170 }, WEST);
+    attack.fox.force('attacking', { x: 280, y: 170 });
+    const poke = run(attack, { position: { x: 280, y: 170 }, curled: true }, 5);
+    expect(poke.outcomes).toEqual(['deterred']);
+  });
+
+  it('can be stopped mid-hunt from QA and returns to its patrol', () => {
+    const world = staged({ x: 300, y: 170 }, WEST);
+    world.fox.force('chasing', { x: 240, y: 170 });
+    world.fox.abortHunt();
+    expect(world.fox.snapshot().state).toBe('disengaging');
+    expect(run(world, { position: { x: 70, y: 232 } }, 7).states.has('patrol')).toBe(true);
+  });
+
+  it('resets to the seeded start for a full garden reset', () => {
+    const world = createFoxGardenWorld();
+    const start = world.fox.snapshot();
+    run(world, { position: { x: 70, y: 232 } }, 9);
+    world.fox.reset();
+    expect(world.fox.snapshot()).toEqual(start);
+  });
+});
+
+describe('fox navigation, barriers and passages', () => {
+  const world = createFoxGardenWorld();
+  const hedgehog = createHedgehogBarriers(HEDGEHOG_OPT_SHEET.footprint);
+  const stays = (path: WorldPoint[], from: WorldPoint) => {
+    let last = from;
+    for (const point of path) {
+      expect(world.navigator.canTravel(last, point)).toBe(true);
+      last = point;
+    }
+  };
+
+  it('plans around the deadwood pile instead of through it', () => {
+    const from = { x: 362, y: 170 };
+    const to = { x: 362, y: 252 };
+    expect(world.navigator.canTravel(from, to)).toBe(false);
+    const result = world.navigator.find(from, to)!;
+    expect(result.reachesGoal).toBe(true);
+    stays(result.path, from);
+  });
+
+  it('cannot use the 13 cm fence gap that the hedgehog uses, but jumps the low wall', () => {
+    const gap = FOX_BARRIERS[0]!.passageGeometry!.geometry;
+    const west = { x: gap.x - 14, y: gap.y + gap.height / 2 };
+    const east = { x: gap.x + 22, y: gap.y + gap.height / 2 };
+    expect(hedgehog.canWalk(west, east)).toBe(true);
+    expect(world.navigator.canTravel(west, east)).toBe(false);
+    const wall = FOX_JUMP_WALLS[0]!;
+    const a = { x: wall.x - 16, y: wall.y + 50 };
+    const b = { x: wall.x + wall.width + 16, y: wall.y + 50 };
+    expect(world.navigator.canTravel(a, b)).toBe(true);
+    expect(hedgehog.canWalk(a, b)).toBe(false);
+  });
+
+  it('never enters the shelter, hedge or deadwood cores, so the goal and start stay unreachable for the fox', () => {
+    const goal = { x: FOX_GARDEN_GOAL.x + 30, y: FOX_GARDEN_GOAL.y + 26 };
+    expect(world.navigator.canStand(goal)).toBe(false);
+    expect(world.navigator.canStand(FOX_GARDEN_START)).toBe(false);
+    const result = world.navigator.find({ x: 300, y: 150 }, { x: 300, y: 56 });
+    expect(result?.reachesGoal).toBe(false);
+    expect(hedgehog.reachableFrom(FOX_GARDEN_START).canReach(goal)).toBe(true);
+  });
+
+  it('switching off a cover in QA opens its core for the fox', () => {
+    const local = createFoxGardenWorld();
+    const core = { x: 362, y: 210 };
+    expect(local.habitat.predatorBlockedAt(core)).toBe(true);
+    local.habitat.setEnabled('wood', false);
+    expect(local.habitat.predatorBlockedAt(core)).toBe(false);
+  });
+});
+
+describe('fox sprites from the Blender source (game default)', () => {
+  const meta = blenderAtlas.meta as unknown as {
+    frameTags: { name: string; from: number; to: number }[]; strides: Record<string, number>; source: string;
+  };
+
+  it('has exactly the tags, frame counts and strides of the procedural atlas', () => {
+    expect(meta.frameTags.map(tag => [tag.name, tag.to - tag.from]))
+      .toEqual(atlas.meta.frameTags.map(tag => [tag.name, tag.to - tag.from]));
+    expect(meta.strides).toEqual(FOX_STRIDE_PX);
+    expect(meta.source).toMatch(/fuchs_sprite\.blend$/);
+  });
+
+  it('is the atlas the game loads unless the procedural rig is requested', () => {
+    expect(FOX_SHEET.files.png).toBe('characters/fox_vulpes_v8_1_blender.png');
+  });
+});

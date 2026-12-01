@@ -1,0 +1,58 @@
+# 1 · Technische Analyse der bisherigen Grafikpipeline
+
+Stand: Prototyp v0.1, vor dem Strategiewechsel. Vergleichsbilder: `screenshots/before_*.png`.
+
+## 1.1 Ist-Zustand
+
+| Baustein | Datei | Was er tut |
+| --- | --- | --- |
+| Asset-Registry | `src/game/assets/AssetRegistry.ts` | Konstanten für Atlas-Keys, Frame-Namen und Spritesheet-Layouts (Igel 48×48, 4×8; Fuchs 64×48; Futter 24×24). |
+| Prozeduraler Generator | `src/game/assets/ProceduralAssetGenerator.ts` (≈1 190 Zeilen) | Zeichnet beim Start per Canvas2D alle Grafiken: Requisiten-Atlas 512×256, UI-Icons, Igel-/Fuchs-/Futter-Spritesheets, FX. Registriert die Animationen. |
+| Terrain-Renderer | `src/game/world/OrganicTerrainRenderer.ts` | Backt die komplette Bodenfläche (1 536×1 024 px) in **eine** CanvasTexture: Value-Noise je 2×2-Makropixel, darüber 1-px-Mikrodetails, Schlagschatten als Ellipsen. |
+| Weltaufbau | `src/game/world/GardenWorldBuilder.ts` | Backt Randhecken in Boden bzw. Vordergrundstreifen, fasst Kollider zusammen, setzt Innen-Requisiten mit **pro Objektart fest codierten Origins**. |
+| Boot | `src/game/scenes/BootScene.ts` | Ruft Generator + Animationsregistrierung auf, startet das Menü. |
+| Entitäten | `entities/*.ts` | Igel: Origin 0,5/0,5 + `FOOT_OFFSET_Y = 13`; Fuchs: `FOOT_OFFSET_Y = 14`; Futter: Origin (0,5/0,65); Unterschlupf: (0,5/0,88). |
+| Kollision & Tiefe | `GameScene`, `gameConfig.ts` | Arcade-Körper an der Bodenfläche (Igel 18×12, Offset im 48er-Rahmen), `depth = footY`. |
+| Karte | `config/worldData.ts` (≈680 Zeilen) | Layout, Requisiten, Kollider, Zonen als TypeScript-Code. |
+
+## 1.2 Warum die Grafik geometrisch und künstlich wirkt – Ursachen
+
+1. **Gemischte Pixelgranularität.** Der Boden besteht aus 2×2-Makropixeln, Details und Sprites aus 1-px-Pixeln, der Igel sitzt in einem 48er-Rahmen bei 32er-Kacheln. Im Bild entstehen dadurch unterschiedlich große „Pixel“ nebeneinander – das stärkste Signal für „nicht handgemacht“.
+2. **Formen aus Grundkörpern.** Hecken, Büsche, Kronen und Steine sind aus Ellipsen und Rechtecken zusammengesetzt. Silhouetten werden dadurch rund und regelmäßig; die drei Heckenvarianten wiederholen sich sichtbar im 32-px-Raster (`before_dusk_moved.png`, linker Rand).
+3. **Rasterherkunft der Bodenflächen.** Laubbett- und Moosflächen entstehen aus 32-px-Rechtecken in `worldData.ts`; das bilineare Überblenden mit Rauschen verschiebt nur die Kanten, die Grundform bleibt rechteckig (Moosfläche im Vorher-Bild).
+4. **Keine Palettendisziplin.** Generator und Terrain-Renderer enthalten 425 verschiedene Farbliterale, teils mit Alphawerten; es gibt keine Rampen, kein Hue-Shifting und keine gemeinsame Lichtrichtung über alle Objekte.
+5. **Ankerwissen verstreut.** Bodenpunkt und Kollisionsfläche des Igels stehen an drei Stellen (Entity-Konstante, `gameConfig`-Offsets im 48er-Rahmen, Origin). Wer den Igel neu zeichnet, muss Code an mehreren Stellen ändern; die Aussage „Assets unter denselben Keys laden genügt“ trifft daher nur eingeschränkt zu.
+6. **Kein Level-Editor.** Layoutänderungen sind Codeänderungen. Grafiker und Leveldesigner können nicht unabhängig iterieren.
+7. **Nicht ganzzahlige Skalierung.** `Phaser.Scale.FIT` skaliert z. B. bei 844×390 (Smartphone quer) um 1,08×. Pixel werden ungleich breit dargestellt (`screenshots/ref_phone_landscape_start.png`). Für Pixel-Art sind ganzzahlige Faktoren Pflicht (siehe Art-Direction §2).
+
+Fazit: Die Ursache ist nicht mangelnde Feinarbeit am Generator, sondern dass Form, Farbe und Granularität algorithmisch entstehen. Das lässt sich nicht weg-polieren.
+
+## 1.3 Was wiederverwendbar ist
+
+| Wiederverwenden | Begründung |
+| --- | --- |
+| Alle Spielsysteme (`systems/*`, `state/*`, `input/*`) | Bereits rendering-unabhängig und getestet. Die Referenzszene nutzt `MovementSystem`, `InputController` und `TimeSystem` unverändert. |
+| Konzept „Bodenfläche kollidiert, Sprite ragt nach oben“ | Kernidee bleibt; im Manifest jetzt als `anchor` + `footprint` je Asset statt verteilt im Code. |
+| `depth = Welt-Y des Bodenpunkts` | Unverändert die Y-Sortierregel. |
+| Kollider-Zusammenfassung (`mergeSolidColliders`) | Für große Karten weiter sinnvoll; die Referenzszene braucht sie noch nicht. |
+| Sichtlinienprüfung (`FoxAI.hasLineOfSight`) | Arbeitet auf Weltrechtecken und passt direkt zu Manifest-Bodenflächen (in Tests genutzt). |
+| `AtmosphereRenderer` | MULTIPLY-Grading arbeitet mit beliebigen Grafiken; in der Referenzszene mit vier Lichtvoreinstellungen eingebunden. |
+| Deterministischer Positions-Hash | Übernommen für die Variantenwahl im Autotiler. |
+
+| Ersetzen (schrittweise, sobald Assets vorliegen) | Durch |
+| --- | --- |
+| `ProceduralAssetGenerator` | Aseprite-Exporte und Requisiten-Atlas aus dem Manifest. FX-Texturen (Lichthöfe, Partikel) dürfen prozedural bleiben – sie sind keine Pixel-Art. |
+| `OrganicTerrainRenderer` + Rand-Backen | Dual-Grid-Autotiling auf ein handgezeichnetes 16-px-Tileset + handplatzierte Detailebene. |
+| Feste Origins/Offsets in Entitäten und `GardenWorldBuilder` | `AnchoredVisual` + Manifest-Anker. |
+| `worldData.ts` als Layoutquelle | Tiled-Karten (`assets/maps/*.tmj`). |
+
+## 1.4 Messwerte
+
+| | Vorher | Nachher (dieser Stand) |
+| --- | --- | --- |
+| JS-Bundle (Spielcode, ohne Phaser) | 120,8 kB | 146,7 kB (+26 kB für Pipeline, Validierung + Referenzszene) |
+| Referenzkarte | – | 32 kB separat, nur bei `?scene=reference` geladen |
+| Gebackene Bodentextur im Hauptspiel | 1 536×1 024 RGBA ≈ 6,3 MB GPU | unverändert (Hauptspiel nicht umgestellt) |
+| Boden-Tileset der neuen Pipeline | – | 256×160 RGBA ≈ 160 kB GPU, beliebig große Karten |
+
+Die Hauptspiel-Pipeline ist bewusst **nicht** verändert worden: Erst nach visueller Freigabe der Referenzszene lohnt die Migration (siehe `02-asset-architektur.md` §8).

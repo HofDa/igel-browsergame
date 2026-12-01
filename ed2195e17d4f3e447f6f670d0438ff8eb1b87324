@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import type { Direction8 } from '../src/game/config/gameConfig';
+import { HedgehogBehaviorController } from '../src/game/systems/HedgehogBehavior';
+import {
+  ScentDetectionSystem,
+  createForagingTestGardenSources,
+  getSnoutWorldPoint
+} from '../src/game/systems/ScentDetectionSystem';
+
+describe('ScentDetectionSystem (v7)', () => {
+  it('detects sources inside 120px radius and rejects sources outside radius', () => {
+    const sys = new ScentDetectionSystem([
+      {
+        id: 'test_leaf',
+        x: 200,
+        y: 100,
+        foodType: 'beetle_larva',
+        foodLabel: 'Käferlarve',
+        hideoutType: 'leaf_litter',
+        hideoutLabel: 'Laubstreu',
+        detectionRadius: 120,
+        inspectRadius: 34,
+        bioNote: 'Test'
+      }
+    ]);
+
+    const outside = sys.performActiveSniff(78, 100, 'e'); // dist = 122px > 120px
+    expect(outside.detected).toBe(false);
+    expect(outside.hits).toHaveLength(0);
+    expect(sys.getStatus('test_leaf')).toBe('hidden');
+
+    const inside = sys.performActiveSniff(86, 100, 'e'); // dist = 114px <= 120px
+    expect(inside.detected).toBe(true);
+    expect(inside.strongest?.band).toBe('weak');
+    expect(sys.getStatus('test_leaf')).toBe('localized');
+  });
+
+  it('scales signal strength monotonically across distance bands (120 / 70 / 30 px)', () => {
+    const sys = new ScentDetectionSystem([
+      {
+        id: 'src',
+        x: 300,
+        y: 200,
+        foodType: 'earthworm',
+        foodLabel: 'Regenwurm',
+        hideoutType: 'moist_soil',
+        hideoutLabel: 'Feuchter Boden',
+        detectionRadius: 120,
+        inspectRadius: 34,
+        bioNote: 'Test'
+      }
+    ]);
+
+    const at130 = sys.evaluateAll(170, 200, 'e')[0]!;
+    const at95 = sys.evaluateAll(205, 200, 'e')[0]!;
+    const at50 = sys.evaluateAll(250, 200, 'e')[0]!;
+    const at20 = sys.evaluateAll(280, 200, 'e')[0]!;
+
+    expect(at130.band).toBe('none');
+    expect(at130.signalStrength).toBe(0);
+    expect(at95.band).toBe('weak');
+    expect(at50.band).toBe('clear');
+    expect(at20.band).toBe('precise');
+
+    expect(at20.signalStrength).toBeGreaterThan(at50.signalStrength);
+    expect(at50.signalStrength).toBeGreaterThan(at95.signalStrength);
+    expect(at95.signalStrength).toBeGreaterThan(at130.signalStrength);
+  });
+
+  it('applies continuous directional weighting without a hard 45-deg cutoff and still senses rear sources weakly', () => {
+    const sys = new ScentDetectionSystem([
+      {
+        id: 'north_src',
+        x: 200,
+        y: 150, // directly north of (200, 200), distance = 50px
+        foodType: 'woodlouse',
+        foodLabel: 'Assel',
+        hideoutType: 'deadwood',
+        hideoutLabel: 'Totholz',
+        detectionRadius: 120,
+        inspectRadius: 36,
+        bioNote: 'Test'
+      }
+    ]);
+
+    const facingAngles: Array<[Direction8, number]> = [
+      ['n', 0],
+      ['ne', 45],
+      ['e', 90],
+      ['se', 135],
+      ['s', 180]
+    ];
+
+    const strengths = facingAngles.map(([dir, deg]) => {
+      const ev = sys.evaluateAll(200, 200, dir)[0]!;
+      expect(ev.angleDeg).toBeCloseTo(deg, 1);
+      return ev.signalStrength;
+    });
+
+    for (let i = 1; i < strengths.length; i++) {
+      expect(strengths[i - 1]!).toBeGreaterThan(strengths[i]!);
+    }
+    // Rear source at 50px must remain weakly perceptible (> 0.15)
+    expect(strengths[4]!).toBeGreaterThan(0.15);
+
+    // Turning at intermediate non-45° angle still yields smooth directional response
+    const at60Px = sys.evaluateAll(200, 210, 'ne')[0]!;
+    expect(at60Px.band).toBe('clear');
+  });
+
+  it('prioritizes stronger signal across multiple sources and caps active cues', () => {
+    const sources = createForagingTestGardenSources();
+    const sys = new ScentDetectionSystem(sources);
+
+    // Stand between forage_leaf_larva (286,268) and forage_wood_isopod (374,152) facing northwest
+    const outcome = sys.performActiveSniff(310, 232, 'nw');
+    expect(outcome.detected).toBe(true);
+    expect(outcome.hits.length).toBeGreaterThanOrEqual(2);
+    expect(outcome.strongest?.sourceId).toBe('forage_leaf_larva');
+    expect(outcome.emittedCues.length).toBeLessThanOrEqual(2);
+    expect(outcome.hits[0]!.signalStrength).toBeGreaterThanOrEqual(outcome.hits[1]!.signalStrength);
+  });
+
+  it('returns no hits when sniffing far away from all hidden food', () => {
+    const sys = new ScentDetectionSystem();
+    const outcome = sys.performActiveSniff(120, 380, 'w');
+    expect(outcome.detected).toBe(false);
+    expect(outcome.strongest).toBeNull();
+    expect(outcome.hits).toHaveLength(0);
+    expect(outcome.emittedCues).toHaveLength(0);
+    for (const src of sys.getSources()) {
+      expect(sys.getStatus(src.id)).toBe('hidden');
+    }
+  });
+
+  it('allows immediate walk interruption of active sniff and keeps ambient sniff strictly cosmetic', () => {
+    const behavior = new HedgehogBehaviorController({
+      initialFacing8: 'n',
+      autonomousBehaviorsEnabled: true
+    });
+    const sys = new ScentDetectionSystem();
+
+    // Active sniff updates scentSystem, while moving input immediately cancels sniff -> walk
+    behavior.triggerManualSniff(1.8);
+    const snout = getSnoutWorldPoint(286, 320, 'n');
+    const out = sys.performActiveSniff(286, 320, 'n', snout.x, snout.y);
+    expect(out.detected).toBe(true);
+    expect(behavior.getSnapshot().state).toBe('sniff');
+    expect(sys.getActiveCues().length).toBe(1);
+
+    // Move in very first tick -> walk immediately takes over
+    const interrupted = behavior.update({
+      dtSeconds: 0.016,
+      isMovingInput: true,
+      inputFacing8: 'nw',
+      distanceMovedPx: 1.6,
+      targetSpeedPxPerSec: 98
+    });
+    expect(interrupted.state).toBe('walk');
+
+    // Scent cue fades naturally over cueLifetimeSeconds (2.2s)
+    sys.update(1.0);
+    expect(sys.getActiveCues().length).toBe(1);
+    sys.update(1.5);
+    expect(sys.getActiveCues().length).toBe(0);
+
+    // Ambient animal sniff never alters scent detection state
+    behavior.reset('n');
+    behavior.triggerAmbientSniff();
+    expect(behavior.getSnapshot().state).toBe('sniff');
+    expect(behavior.getSnapshot().sniffSource).toBe('ambient');
+    expect(sys.getStatus('forage_soil_worm')).toBe('hidden');
+    expect(sys.getActiveCues()).toHaveLength(0);
+  });
+
+  it('strictly separates localization (sniff) from discovery (inspect) and enforces single collection', () => {
+    const sys = new ScentDetectionSystem();
+    const leaf = sys.getSources().find((s) => s.id === 'forage_leaf_larva')!;
+
+    // Sniffing nearby only sets 'localized', never 'discovered'
+    const sniffOutcome = sys.performActiveSniff(leaf.x + 18, leaf.y, 'w');
+    expect(sniffOutcome.detected).toBe(true);
+    expect(sys.getStatus(leaf.id)).toBe('localized');
+
+    // Cannot collect before inspecting hideout
+    expect(sys.collectDiscoveredFood(leaf.id, leaf.x, leaf.y)).toBeNull();
+
+    // Cannot inspect outside inspectRadius
+    expect(sys.inspectHideout(leaf.id, leaf.x + 55, leaf.y)).toBeNull();
+    expect(sys.getStatus(leaf.id)).toBe('localized');
+
+    // Inspect within inspectRadius reveals prey ('discovered')
+    const discovered = sys.inspectHideout(leaf.id, leaf.x + 18, leaf.y);
+    expect(discovered?.id).toBe(leaf.id);
+    expect(sys.getStatus(leaf.id)).toBe('discovered');
+
+    // Collecting succeeds once, second collect returns null
+    const firstCollect = sys.interactNearest(leaf.x + 12, leaf.y);
+    expect(firstCollect?.kind).toBe('collect');
+    expect(firstCollect?.source.id).toBe(leaf.id);
+    expect(sys.getStatus(leaf.id)).toBe('collected');
+
+    expect(sys.collectDiscoveredFood(leaf.id, leaf.x, leaf.y)).toBeNull();
+    expect(sys.interactNearest(leaf.x, leaf.y)).toBeNull();
+
+    // Future sniffs ignore already collected source
+    const afterCollectSniff = sys.performActiveSniff(leaf.x + 10, leaf.y, 'w');
+    expect(afterCollectSniff.hits.some((h) => h.sourceId === leaf.id)).toBe(false);
+  });
+
+  it('resets the entire test garden cleanly without recreating state', () => {
+    const sys = new ScentDetectionSystem();
+    for (const src of sys.getSources()) {
+      sys.performActiveSniff(src.x + 10, src.y, 'w');
+      sys.inspectHideout(src.id, src.x, src.y);
+      sys.collectDiscoveredFood(src.id, src.x, src.y);
+    }
+    expect(sys.getProgress()).toEqual({ discovered: 3, collected: 3, total: 3 });
+
+    sys.reset();
+    expect(sys.getProgress()).toEqual({ discovered: 0, collected: 0, total: 3 });
+    expect(sys.getActiveCues()).toHaveLength(0);
+    for (const src of sys.getSources()) {
+      expect(sys.getStatus(src.id)).toBe('hidden');
+    }
+
+    // Search works freshly after reset
+    const first = sys.getSources()[0]!;
+    expect(sys.performActiveSniff(first.x + 25, first.y, 'w').detected).toBe(true);
+    expect(sys.getStatus(first.id)).toBe('localized');
+  });
+
+  it('produces identical outcomes for identical inputs (reproducibility)', () => {
+    const runSequence = () => {
+      const s = new ScentDetectionSystem();
+      const s1 = s.performActiveSniff(330, 295, 'nw');
+      s.update(0.8);
+      const s2 = s.performActiveSniff(302, 272, 'w');
+      const inspectRes = s.interactNearest(292, 270);
+      const collectRes = s.interactNearest(290, 268);
+      return {
+        s1Strongest: s1.strongest?.signalStrength,
+        s1Angle: s1.strongest?.angleDeg,
+        s2Band: s2.strongest?.band,
+        inspectKind: inspectRes?.kind,
+        collectKind: collectRes?.kind,
+        progress: s.getProgress()
+      };
+    };
+
+    expect(runSequence()).toEqual(runSequence());
+  });
+});

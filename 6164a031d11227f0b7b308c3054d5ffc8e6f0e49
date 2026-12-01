@@ -1,0 +1,182 @@
+{
+  "id": "garden_snail",
+  "species": "Stylized garden snail",
+  "category": "creature",
+  "reference": "art-src/sprites/references/garden_snail.svg",
+  "source": "art-src/sprites/blender/garden_snail_sprite.blend",
+  "generator": "art-src/sprites/blender/realistic/snail.py",
+  "physical_length_m": 0.06,
+  "model_length_units": 3.24,
+  "visible_length_px": 18,
+  "minimum_visible_length_px": 18,
+  "ingame_display_scale": 1,
+  "ground_contact": [
+    0,
+    0,
+    0
+  ],
+  "rig": "Rig",
+  "camera_elevation_deg": 30,
+  "directions": [
+    "e",
+    "se",
+    "s",
+    "sw",
+    "w",
+    "nw",
+    "n",
+    "ne"
+  ],
+  "mirror": {},
+  "sprite": {
+    "size": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      22
+    ],
+    "footprint": {
+      "x": -8,
+      "y": -2,
+      "width": 17,
+      "height": 4
+    },
+    "ground_tolerance": 5,
+    "supersample": 8,
+    "cycles_samples": 14,
+    "cycles_denoise": true,
+    "connected_silhouette": true,
+    "format": "aseprite-png",
+    "output": "assets/art/creatures",
+    "default_profile": "soft",
+    "shadow_frame": "shadow_tiny",
+    "toon": {
+      "outline": "hog_eye",
+      "separation": 0.08,
+      "shade": 0.8,
+      "ramps": {
+        "shell": [
+          "snail_shell_0",
+          "snail_shell_1",
+          "snail_shell_2",
+          "snail_shell_3",
+          "snail_shell_4",
+          "snail_shell_5",
+          "snail_shell_6"
+        ],
+        "body": [
+          "wood_0",
+          "wood_1",
+          "wood_2",
+          "wood_3",
+          "wood_4"
+        ],
+        "lip": [
+          "wood_4",
+          "hog_fur_3",
+          "hog_fur_4"
+        ],
+        "eye": [
+          "hog_eye",
+          "hog_eye",
+          "hog_eye_light"
+        ]
+      },
+      "materials": {
+        "Shell · banded periostracum": [
+          "shell"
+        ],
+        "Shell lip": [
+          "lip"
+        ],
+        "Shell interior": [
+          "shell"
+        ],
+        "Eye spot": [
+          "eye"
+        ],
+        "*": [
+          "body"
+        ]
+      },
+      "no_separation": [
+        "eye"
+      ],
+      "highlight": [
+        "eye"
+      ],
+      "highlight_min_px": 3,
+      "ramp_smooth": 2,
+      "tone_smooth": 1
+    }
+  },
+  "palette": "art-src/palette/igel_garden.gpl",
+  "profiles": {
+    "soft": [
+      "hog_eye",
+      "wood_0",
+      "wood_1",
+      "wood_2",
+      "wood_3",
+      "wood_4",
+      "stone_1",
+      "stone_2",
+      "earth_1",
+      "earth_2",
+      "earth_3",
+      "earth_4",
+      "earth_5",
+      "litter_3",
+      "litter_4",
+      "snail_shell_1",
+      "snail_shell_3",
+      "snail_shell_5",
+      "hog_tip_2"
+    ],
+    "crisp": [
+      "hog_eye",
+      "wood_0",
+      "wood_2",
+      "wood_4",
+      "stone_2",
+      "earth_2",
+      "earth_3",
+      "earth_4",
+      "litter_3",
+      "snail_shell_1",
+      "snail_shell_3",
+      "hog_tip_2"
+    ]
+  },
+  "animations": {
+    "idle": {
+      "action": "idle",
+      "durations_ms": [
+        170,
+        170,
+        170,
+        170,
+        170,
+        170
+      ],
+      "loop": true
+    },
+    "crawl": {
+      "action": "crawl",
+      "durations_ms": [
+        110,
+        110,
+        110,
+        110,
+        110,
+        110,
+        110,
+        110
+      ],
+      "loop": true
+    }
+  },
+  "proportions": "cute"
+}

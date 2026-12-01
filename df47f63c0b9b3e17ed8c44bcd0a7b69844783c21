@@ -1,0 +1,109 @@
+# 11 · Igel v6 – Natürliches Bewegungsverhalten & Gameplay-QA
+
+Stand: 21.11.2026 · **Phase v6: Biologisch glaubwürdiges Bewegungsverhalten auf Basis der unveränderten v5-Sprites (`160` Frames, `0` neue Sprite-Frames), streckenbasierte Gangsteuerung (`HedgehogBehaviorController`), dezente Tierverhalten (`idle`, `walk`, `sniff`, `look_around`, `startled`) und interaktiver Gameplay-QA-Modus in `?scene=reference&mode=gameplay-qa`.**
+
+Sämtliche v4- und v5-Assets (`assets/art/characters/hedgehog_juvenile.*`, `assets/art/characters/hedgehog_juvenile_opt.*`, `art-src/characters/v4/*`, `art-src/characters/v5/*` sowie `docs/art-pipeline/character/igel_v4_*.gif`) wurden vollständig unverändert bewahrt. Der bestehende `AnimationQaViewer` (`Q` / `?qa=1`) blieb ebenfalls vollständig erhalten.
+
+---
+
+## 1. Analyse der tatsächlichen Gameplay-Probleme (Ist-Stand v5)
+
+Die Überprüfung von `Hedgehog.ts`, `ReferenceGardenScene.ts`, `MovementSystem.ts` und der Frame-Daten von `hedgehog_juvenile_opt.png/.json` ergab folgende konkrete Schwachstellen im laufenden Spielbetrieb:
+
+1. **Entkoppelter Gangzyklus & Foot-Sliding:**
+   - Die Standpfoten auf Zeile `y = 40` verschieben sich in `walk_w` / `walk_e` um ca. `2 px/Frame` (`~12 px` pro 6-Frame-Zyklus).
+   - Bei `GAME_CONFIG.player.moveSpeed = 98 px/s` und festem Aseprite-Zyklus `510 ms` (`6 × 85 ms`) bewegte sich die Spielfigur ca. `50 px/Zyklus` – bei gleichzeitiger Klemmung von `anims.timeScale` auf `[0.25, 1.8]`.
+   - Durch die Untergrenze `0.25` lief die Walk-Animation auch bei `actualSpeed = 0` weiter (Auf-der-Stelle-Treten gegen Hindernisse/Hecken) und glitt bei sehr langsamer Bewegung zu schnell über den Boden.
+   - Richtungswechsel über `startFrame = currentFrame.index - 1` verwarfen die Sub-Frame-Phase und führten zu ungleichmäßigen Schrittübergängen.
+2. **Duplizierte Steuerlogik & Bewegungsblockade:**
+   - `Hedgehog.ts` und `ReferenceGardenScene.ts` führten getrennte Kopien von `idleElapsedSeconds`, `twitchActive`, `facingSmoother` und `timeScale`.
+   - In `ReferenceGardenScene.ts` verhinderte `moving = movement.isMoving && this.sniffRemaining <= 0` jede Fortbewegung während einer Schnüffelphase (`Sniff → Walk` war blockiert).
+3. **Mechanische Periodizität & fehlende Tier-Signale:**
+   - `idle_twitch` feuerte exakt alle `6,0 s` wie ein Metronom.
+   - Im längeren Stand fehlte ein unaufdringliches Umsehen (`±45°`), nach längeren Erkundungsstrecken ein spontanes kurzes Schnüffeln und bei plötzlicher Gefahr (z. B. Fuchs-Alarm) ein zurückhaltendes kurzes Innehalten (`startled`).
+4. **Mobile & Tab-Wechsel:**
+   - `InputController` setzte gehaltene Tasten/virtuelle Achsen bei `window.blur` bzw. `document.hidden` nicht zurück; nach längeren Frame-Pausen sprang `deltaSeconds` bis `0,1 s`, und die erste Distanzmessung nach Rückkehr konnte einen falschen Schrittimpuls auslösen.
+
+---
+
+## 2. Implementierte Verbesserungen (Phase v6)
+
+### A. Gemeinsame reine Verhaltenssteuerung (`src/game/systems/HedgehogBehavior.ts`)
+
+Eine einzige engine-unabhängige Steuerung (`HedgehogBehaviorController`, kombiniert mit [spriteFrameHelper.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/art/spriteFrameHelper.ts)) bedient sowohl [Hedgehog.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/entities/Hedgehog.ts) (Hauptspiel) als auch [ReferenceGardenScene.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/scenes/ReferenceGardenScene.ts):
+
+- **Streckenbasierter Walk-Zyklus (`stridePxPerCycle = 34 px`):**
+  - Die Gangphase `stridePhase ∈ [0, 1)` schreitet ausschließlich über die tatsächlich zurückgelegte Weltstrecke `distanceMovedPx / 34` fort (~1 Körperlänge pro 6-Frame-Zyklus; auch bei `30 FPS` ohne Frame-Aliasing).
+  - Bei sehr langsamer (`48 px/s`), normaler (`98 px/s`) und schneller (`140 px/s`) Bewegung bleibt das Verhältnis von Schrittfrequenz zu Weltverschiebung exakt konstant.
+  - **Null Nachlaufen & kein Wand-Trippeln:** Beim Loslassen der Tasten wechselt `Walk → Idle` sofort auf Frame `0` (geerdet auf `y = 40`). Gegen ein Hindernis gedrückt (`distanceMovedPx < 0,15 px` länger als `0,08 s`), friert `stridePhase` ein und der Zustand wechselt sauber zu `idle (Blockade)`.
+  - Bei Richtungswechseln bleibt `stridePhase` exakt erhalten; die `120 ms` Diagonalfreigabe-Glättung (`VisualFacing`) läuft konsistent innerhalb des Controllers.
+- **Biologisch plausible Verhaltenszustände ohne neue Sprite-Frames:**
+  - `idle`: Ruhiges `2000 ms`-Atmen (`[580, 420, 560, 440] ms`) plus seltenes `idle_twitch` (`860 ms`) in nicht-periodischen Abständen (`4,8–8,6 s`).
+  - `sniff`: Manuell (`E` / `Space`) oder selten spontan (`0,55–1,35 s` Pause nach mind. `32 px` Erkundungsweg, mit `6,5–11,5 s` Abklingzeit). Jederzeit durch Spielerbewegung im ersten Tick unterbrechbar (`Sniff → Walk`).
+  - `look_around`: Seltenes neugieriges Umsehen im ruhigen Stand (`6,2–11,2 s`) um höchstens `±45°` (Oktant-Delta `±1`, niemals `180°`-Drehungen), optional gefolgt von einem kurzen Gegenblick, bevor der Igel zur Ausgangsrichtung zurückkehrt. Jederzeit unterbrechbar.
+  - `startled`: Ereignisgesteuert (z. B. beim Übergang des Fuchses in den Alarmzustand in [GameScene.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/scenes/GameScene.ts)). Dreht höchstens `±2` Oktanten (`±90°`) Richtung Bedrohung, hält für `0,65 s` ruhig mit kontrollierter Ohren-/Kopfspannung inne (`idle_twitch`-Frames) und kehrt ohne Weglaufzwang oder Comic-Hüpfen in `idle` zurück; blockiert laufende Spielereingaben niemals (`false`, falls in Bewegung, und sofort abbrechbar).
+
+### B. Tab-Wechsel, Frametimes & Mobile-Härtung
+
+- [InputController.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/input/InputController.ts): `resetHeldInputs()` setzt bei `window.blur` und `document.hidden` gehaltene Tasten, virtuelle Touch-Achsen und latchende Aktionen sauber zurück.
+- [GameScene.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/scenes/GameScene.ts) & [ReferenceGardenScene.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/scenes/ReferenceGardenScene.ts): Begrenzung auf `dt ≤ 0,05 s` sowie Synchronisation der letzten Fußposition (`handleVisibilityResume()`) bei Sichtbarkeitswechsel.
+
+---
+
+## 3. Vergleich: v5 vorher vs. v6 nachher
+
+| Bereich | v5 (vorher) | v6 (nachher) |
+| --- | --- | --- |
+| Gang-Synchronisation | `timeScale = clamp(speed / 98, 0.25, 1.8)` | **Streckenbasiert (`distanceMovedPx / 34 px`)**, linear über alle Geschwindigkeiten |
+| Langsames Gehen / Wandkontakt | `timeScale >= 0.25` -> Trippeln gegen Wände & leichtes Gleiten | `stridePhase` friert bei `< 0,15 px` ein (`Blockade → idle`), exakt `48 px/s` synchron |
+| Richtungswechsel | `startFrame = currentFrame - 1` verwirft Sub-Frame-Phase | Kontinuierliche `stridePhase` über alle 8 Richtungen + `120 ms`-Diagonalglättung |
+| `Sniff → Walk` in Referenzszene | `moving = isMoving && sniffRemaining <= 0` (`2,4 s` Blockade) | **Sofortige Unterbrechung (`Sniff → Walk`) im ersten Eingabe-Tick** |
+| Idle-Mikroanimationen | Fixes `6,0 s`-Metronom nur für `idle_twitch` | Variierende Pausen (`4,8–8,6 s` Twitch, `6,2–11,2 s` `look_around ±45°`, Erkundungs-Sniff) |
+| Gefahr-Reaktion (`FoxAlert`) | Keine visuelle Reaktion des Igels | Zurückhaltendes `startled` (`0,65 s`, max. `±90°`), unterbrechbar durch Bewegung |
+| Architektur | Getrennte Zustandsfelder in `Hedgehog.ts` & `ReferenceGardenScene.ts` | Eine gemeinsame reine Logik (`HedgehogBehaviorController` + `applyBehaviorFrameToSprite`) |
+| Tab-Wechsel & Mobile | Gehaltene Tasten möglich, `dt ≤ 0,1 s` | `blur` / `visibilitychange`-Reset + Fuß-Resync, `dt ≤ 0,05 s`, Touch-8-Wege-Pad im QA |
+
+---
+
+## 4. Interaktiver Gameplay-QA-Modus
+
+Aufruf über `npm run dev`:
+- `http://localhost:8080/?scene=reference&mode=gameplay-qa` (oder Taste **`G`** bzw. Button **`Gameplay-QA (G)`** in der Referenzszene).
+- Der bestehende Frame-für-Frame-**`AnimationQaViewer`** bleibt separat über Taste **`Q`** / `?scene=reference&qa=1` erreichbar.
+
+Funktionen ([GameplayQaPanel.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/art/GameplayQaPanel.ts) & [ReferenceGardenScene.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/src/game/scenes/ReferenceGardenScene.ts)):
+- **Geschwindigkeit (`1` / `2` / `3`):** `Langsam (48 px/s)`, `Normal (98 px/s)`, `Schnell (140 px/s)`.
+- **Zeitlupe (`T`):** `1×`, `0.5×`, `0.25×` (kopplungserhaltend über skalierte Geschwindigkeit und `simDt`).
+- **8-Richtungen-Steuerung:** `WASD` / Pfeiltasten oder Touch-/Maus-8-Wege-Pad direkt im Panel.
+- **Verhaltensauslösung:** `Idle`, `Sniff (E)`, `Spontan-Sniff`, `Umsehen`, `Erschrecken`, `Twitch` sowie Umschalter `Auto-Verh.` und `Sprite: v5 Opt / v4 Orig`.
+- **Prüfhilfen (`A`):** Einblendbarer `48×48`-Sprite-Rahmen, weißer Sprite-Anker `(24, 34)`, cyan Bodenkontakt-Linie `y = 40`, Kollisionsbox `18×12`, goldene Schrittmarken (Halbschritte) und statisches **Gras-/Erde-/Stein-Testfeld** (`3 × 96×96 px`) mit `16-px`-Gitter.
+
+---
+
+## 5. Automatisierte Tests, Live-Browser-, Mobile- & Framerate-Prüfung
+
+- **Unit-Tests ([hedgehogBehavior.test.ts](file:///home/davidhofer/orca/projects/igel%20browsergame/tests/hedgehogBehavior.test.ts)):** `6` neue Tests für streckenbasierte Geschwindigkeiten (`48`/`98`/`140 px/s`), Stillstand/Hindernisblockade, 8-Richtungs-Übergänge + Diagonal-Grace, alle Zustandsübergänge (`sniff`, `look_around` max. `±45°`, `startled` max. `±90°` inkl. Input-Vorrang), deterministischen nicht-periodischen Scheduler sowie exakt identische `stridePhase` bei `30 FPS`, `60 FPS` und schwankenden Frametimes (`dt ∈ [0.008, 0.05]`).
+- **Live-Playwright-Abnahme (`1280×720`, `844×390`, `390×844`):**
+  - Geschwindigkeitsmessung auf Gras/Erde/Stein: `slow = 48.1 px/s`, `normal = 98.1 px/s`, `fast = 140.1 px/s`, jeweils sofortiges `idle` beim Loslassen.
+  - Alle `8` Richtungen (`N, NE, E, SE, S, SW, W, NW`), `Sniff → Walk`, `LookAround (e → ne)`, `Startled → Walk`, `window.blur`-Reset sowie `QA-Viewer (Q)` erfolgreich mit **`0` Console-/Page-Errors** und **`0` Asset-Warnungen** verifiziert.
+  - Mobile Querformat (`844×390`, `~53–59 FPS`, `~16,6 ms dt`) und Hochformat (`390×844`): Sprite ohne Zoom scharf lesbar; Panel kompakt einklappbar (`–`) bzw. im Hochformat oberhalb des `640×360`-Spielfelds ohne Überdeckung.
+
+### Screenshots & Gameplay-Aufnahmen
+
+| Medium | Ansicht |
+| --- | --- |
+| ![Gameplay QA Desktop](character/v6/gameplay_qa_desktop.png) | Gameplay-QA (`1280×720`) auf Gras/Erde/Stein mit Schrittmarken, Anker-Fadenkreuz, `y=40`-Bodenlinie und Live-Telemetrie |
+| ![Zeitlupe Anker](character/v6/gameplay_qa_slowmo_anchor.png) | Zeitlupe (`0.25×`) auf Stein mit sichtbarem `48×48`-Rahmen und Bodenkontakt-Referenz |
+| ![Walk Tempi GIF](character/v6/v6_walk_speeds_and_surfaces.gif) | Aufnahme: `Langsam → Normal → Schnell` über Gras, Erde und Stein |
+| ![Verhalten GIF](character/v6/v6_behaviors_sequence.gif) | Aufnahme: `idle → look_around → Spontan-Sniff → startled → walk` |
+| ![Mobile Quer](character/v6/mobile_landscape_844x390.png) | Mobile Landscape (`844×390`, `deviceScaleFactor=2`): Lesbarkeit ohne Zoom & kompaktes QA-Panel |
+| ![Mobile Hoch](character/v6/mobile_portrait_390x844.png) | Mobile Portrait (`390×844`, `deviceScaleFactor=2`): QA-Panel über dem Spielfeld ohne Sprite-Verdeckung |
+
+---
+
+## 6. Bewusst dokumentierte verbleibende visuelle Grenzen
+
+- **Gespiegelte Ost-Beleuchtung (`v5`):** In `E`, `SE` und `NE` nutzt `hedgehog_juvenile_opt.png` weiterhin exakt horizontal gespiegelte West-Frames (`mirrorWestFromEast`-Charakteristik im Sheet), sodass das Glanzlicht bei Rechtsbewegung gespiegelt erscheint.
+- **Keine neuen Sprite-Frames in v6:** `look_around` und `startled` nutzen vereinbarungsgemäß ausschließlich die vorhandenen v5-Clips (`idle`, `idle_twitch`), sodass `startled` bewusst sehr dezent wirkt und in der Rückansicht (`N`, Gesicht verdeckt) naturgemäß subtiler ausfällt als frontal oder seitlich.
+- **Pixel-Quantisierung bei niedrigem Tempo:** Bei `48 px/s` bzw. in `0.25×`-Zeitlupe schreitet das logische `48×48`-Sprite konstruktionsbedingt in ganzen Pixeln (`1 px`-Stufen) fort, während `stridePhase` kontinuierlich mitläuft.
+- **Greybox-Umgebung der Referenzszene:** Alle umgebenden Objekte der Referenzkarte (Hecke, Apfelbaum, Futtertiere) stehen weiterhin als technische Greyboxen, bis spätere Phasen deren finale Sprites liefern.

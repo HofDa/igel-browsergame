@@ -1,0 +1,9 @@
+{
+  "source": "Gezeichnete Frames des v4-Igels (assets/art/characters/hedgehog_juvenile_opt.png)",
+  "directions": ["s", "sw", "w", "nw", "n"],
+  "keys": {"neutral": {"from": ["idle", 0]}, "idle1": {}, "idle2": {}, "idle3": {}, "sniff0": {}, "sniff1": {}, "sniff2": {}, "sniff3": {}, "sniff4": {}, "sniff5": {}},
+  "outline_colours": ["hog_eye", "hog_nose"],
+  "seam": {"s": 37, "sw": 36, "w": 36, "nw": 36, "n": 37},
+  "search": [2, 3],
+  "clips": {"idle": {"lock": ["neutral", "neutral", "idle1", "idle1", "idle2", "idle2", "idle3", "idle3"]}, "walk": {"lock": "neutral"}, "sniff": {"lock": ["sniff0", "sniff1", "sniff2", "sniff2", "sniff3", "sniff4", "sniff4", "sniff5"]}}
+}

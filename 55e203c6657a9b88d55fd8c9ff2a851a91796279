@@ -1,0 +1,166 @@
+# 2 · Neue Asset-Architektur
+
+Ziel: Echte, handgezeichnete Pixel-Art einfach austauschbar machen – ohne Codeänderung pro Asset, ohne neue Abhängigkeiten, bei unveränderter orthogonaler Kollision und 3/4-Darstellung.
+
+## 2.1 Überblick
+
+```text
+ Aseprite (.aseprite)          Tiled (.tmj)
+ art-src/…                     assets/maps/…
+     │ Export (CLI)                 │ semantisches Terrain + Objekte
+     ▼                              ▼
+ assets/art/…  PNG + JSON      TiledSceneParser ──► ParsedScene
+     │                              │
+     ▼                              ▼
+ artFiles (Vite-Glob)          TerrainAutotiler ──► Phaser-Tilemap-Ebenen
+     │                              │
+     ▼                              ▼
+ ArtLibrary ── Validierung    AnchoredVisual (Sprite | Greybox)
+     ▲                              │  depth = Welt-Y des Ankers
+     │                              ▼
+ artManifest.ts  ◄──────── Quelle der Wahrheit: Rahmen, Anker, Bodenflächen, Tags
+```
+
+| Modul | Datei | Aufgabe |
+| --- | --- | --- |
+| Art-Direction als Code | `src/game/art/artDirection.ts` | Raster, Palette, Lichtrichtung, Größenreferenzen. |
+| Asset-Manifest | `src/game/art/artManifest.ts` | Jede Datei, jeder Frame, Anker, Bodenfläche, Überhangzone, Animation. |
+| Dateiindex | `src/game/art/artFiles.ts` | Vite-`import.meta.glob` über `/assets/art`: vorhandene Dateien bekommen gehashte URLs, fehlende erzeugen keine 404-Anfragen. |
+| Loader | `src/game/art/ArtLibrary.ts` | Lädt vorhandene Pakete (`load.image` / `load.aseprite` / `load.atlas`), führt Status, ruft Validierung auf. |
+| Validierung | `src/game/art/assetValidation.ts` | Meldet falsche Rahmengrößen, fehlende Pflicht-Tags, falsches Frame-Namensschema, falsche Tileset-Maße. |
+| Kartenparser | `src/game/art/TiledSceneParser.ts` | Liest `.tmj`: Terrain-Ebene, Detail-Ebene, Objekte (Props, Futter, Spawn). Prüft Klassen gegen das Manifest. |
+| Autotiler | `src/game/art/TerrainAutotiler.ts` | Dual-Grid-Eckmasken → Kachelindizes, deterministische Variantenwahl. |
+| Darstellung | `src/game/art/AnchoredVisual.ts` | Ein Objekt = ein Bodenanker. Mit Textur: Sprite/Image mit Origin am Anker. Ohne: beschriftete Greybox gleicher Maße. |
+| Referenzszene | `src/game/scenes/ReferenceGardenScene.ts` | Setzt alles zusammen; aufrufbar über `?scene=reference`. |
+
+Alle reinen Module (Manifest, Parser, Autotiler, Validierung) sind Phaser-frei und in `tests/artPipeline.test.ts` abgedeckt.
+
+## 2.2 Verzeichnisse
+
+```text
+art-src/                      # Arbeitsdateien der Grafiker (nicht ausgeliefert)
+  palette/igel_garden.gpl     # verbindliche Palette für Aseprite
+  characters/ creatures/ props/ tilesets/   # *.aseprite
+assets/
+  art/                        # NUR exportierte Laufzeitdateien
+    tilesets/ground_16.png
+    tilesets/ground_detail_16.png
+    characters/hedgehog_juvenile.png + .json
+    creatures/earthworm.png + .json, ground_beetle.png + .json
+    props/garden_props.png + .json
+  maps/
+    reference_garden.tmj
+    tilesets/terrain_semantic.tsj + .png   # Editor-Hilfstileset (Farbflächen), keine Spielgrafik
+    tilesets/ground_detail.tsj             # verweist auf assets/art/tilesets/ground_detail_16.png
+```
+
+## 2.3 Dateiformate und Export
+
+### Charaktere und Kreaturen – Aseprite → PNG + JSON
+
+Eine `.aseprite`-Datei pro Figur, alle Animationen als **Tags** in einer Zeitleiste. Export:
+
+```bash
+aseprite -b art-src/characters/hedgehog_juvenile.aseprite \
+  --sheet assets/art/characters/hedgehog_juvenile.png \
+  --data  assets/art/characters/hedgehog_juvenile.json \
+  --format json-hash --filename-format "{frame}" \
+  --list-tags --sheet-type packed
+```
+
+**Wichtig:** `--filename-format "{frame}"` ist Pflicht. Phasers `createFromAseprite` sucht Frames unter den Schlüsseln `"0"`, `"1"`, …; mit dem Aseprite-Standard (`"hedgehog 0.aseprite"`) entstehen still **keine** Animationen. Die Validierung meldet diesen Fehler beim Laden.
+
+Kein Trimmen bei Figuren (stabile Anker über alle Frames).
+
+### Statische Requisiten – Texture-Atlas (Phaser JSON Hash)
+
+Alle Requisiten und Schatten in **einem** Atlas `props/garden_props.png/.json`, Frame-Name = Prop-ID aus dem Manifest. Erzeugbar mit Aseprite (`--split-slices` oder je Prop eine Ebene + `--split-layers`), TexturePacker oder free-tex-packer. **Trimmen ist erlaubt**: Phaser rechnet `spriteSourceSize`/`sourceSize` ein; im Pipeline-Test wurden getrimmte Frames pixelgenau am Anker platziert (`screenshots/pipeline_test_messmuster.png`). Bei TexturePacker kein „Pivot“ setzen – Anker kommen aus dem Manifest.
+
+### Tilesets – PNG im 16-px-Raster
+
+Ohne Abstand und Rand (`margin 0`, `spacing 0`), Layout exakt wie in `03-asset-manifest.md` §2.
+
+### Karten – Tiled ≥ 1.10, Format `.tmj`
+
+## 2.4 Level-Editor: Tiled (Empfehlung) statt LDtk
+
+| Kriterium | Tiled | LDtk |
+| --- | --- | --- |
+| Phaser-Unterstützung | nativ (Tilemaps, Objektebenen) | nur über eigenen Parser |
+| Semantisches Terrain malen | Kachelebene mit Hilfstileset | IntGrid (sehr komfortabel) |
+| Autotiling im Editor | Wang-Sets (aufwendig einzurichten) | Auto-Layer-Regeln (stark) |
+| Freie Objekte mit Eigenschaften | sehr gut | gut (Entities) |
+| Verbreitung / Werkzeugkette | sehr hoch | hoch |
+
+Entscheidung: **Tiled**, aber das Autotiling passiert **im Spiel** (Dual-Grid), nicht im Editor. Leveldesigner malen nur die Bedeutung (Gras, Erde, Pfad, Moos, Laubstreu); die Optik ergibt sich deterministisch aus dem Tileset. Vorteil: keine Wang-Set-Pflege, kein Neu-Malen der Karte bei Tileset-Änderungen. Da der Parser isoliert ist (`TiledSceneParser.ts`, ~200 Zeilen), wäre ein späterer LDtk-Wechsel lokal: LDtk-IntGrid entspricht 1:1 der Terrain-Ebene.
+
+### Kartenkonventionen
+
+| Ebene | Typ | Inhalt |
+| --- | --- | --- |
+| `terrain` | Kachelebene | Tileset `terrain_semantic`: 0 Gras · 1 Erde · 2 Pfad · 3 Moos · 4 Laubstreu |
+| `ground_detail` | Kachelebene | Handplatzierte, flache Details aus `ground_detail_16.png` (Kiesel, Einzelblätter, Klee, Zweige). Optional. |
+| `objects` | Objektebene, **Punktobjekte** | Punkt = Bodenanker in Weltpixeln. Klasse = Prop-ID (`hedge_mid_a`, `tree_apple`, …) oder `player_spawn`, `food` (Eigenschaft `foodType`), `shelter` (Eigenschaft `asset`). Optional `flipX: bool`. |
+
+Kollisionsflächen werden **nie** in der Karte gezeichnet – sie kommen aus dem Manifest. Dadurch kann eine Hecke grafisch überarbeitet werden, ohne dass jemand die Karte anfassen muss.
+
+## 2.5 Rendering, Ebenen und Y-Sortierung
+
+| Tiefe | Inhalt |
+| --- | --- |
+| −1000 | Gras-Basisebene (Tilemap) |
+| −990 … −987 | Überlagerungen Erde, Pfad, Moos, Laubstreu (je eine Tilemap-Ebene) |
+| −980 | Bodendetails (Tilemap) |
+| −900 | Kontaktschatten (eigene Schattensprites, nicht ins Objekt gebacken) |
+| **0 … Weltbreite** | **Alle stehenden Objekte, Figuren und Futter: depth = Welt-Y des Bodenankers** |
+| 2500 | Igel-Silhouette (nur sichtbar, wenn er verdeckt ist) |
+| 2900 | Debug-Ansicht |
+| 3000+ | Lichtstimmung (`AtmosphereRenderer`) |
+| 5000 | Szenen-Overlay |
+
+Regeln:
+
+1. Origin jedes Sprites = Manifest-Anker ÷ Rahmengröße. Beim Spiegeln wird der Origin gespiegelt, damit der Anker an Ort und Stelle bleibt.
+2. Position wird auf ganze Pixel gerundet; Kamera mit `roundPixels`.
+3. Überdeckung entsteht ausschließlich durch die Y-Sortierung. Steht der Igel nördlich einer Hecke (kleineres Y), wird er von ihr verdeckt.
+4. Überhängende Kronen haben eine `occlusionZone`; steht der Igel darin, blendet der Baum auf 55 % aus.
+5. Ist der Igel von einem Objekt mit größerer Tiefe überlappt, erscheint eine helle Silhouette – der Spieler verliert ihn nie aus den Augen.
+
+## 2.6 Kollision
+
+Unverändert orthogonal mit Arcade Physics. Jeder Prop mit `footprint` erzeugt einen statischen Körper; der Igel ist ein unsichtbarer Körper exakt in Größe seiner Bodenfläche, das Sprite folgt ihm über den Anker. Die Igel-Bodenfläche im Manifest entspricht exakt der bestehenden Spielkollision (18×12, per Test abgesichert) – ein späterer Umstieg des Hauptspiels verändert die Bewegung nicht.
+
+## 2.7 Animationen
+
+- Tags heißen `<animation>_<richtung>` für richtungsabhängige Animationen (`walk_se`), sonst `<animation>` (`curl`).
+- Gezeichnet werden 5 Richtungen (`s, se, e, ne, n`); `sw, w, nw` entstehen durch Spiegeln (`resolveDirectionalTag`). Für asymmetrische Figuren kann das Manifest später auf 8 gezeichnete Richtungen umgestellt werden (`mirrorWestFromEast: false`), ohne Szenencode zu ändern.
+- Animationen werden pro Sprite lokal angelegt (`sprite.anims.createFromAseprite`), damit gleichnamige Tags verschiedener Figuren (`idle`) nicht kollidieren.
+- Austausch einer Animation = neuer Export derselben Datei. Bildanzahl und Timing kommen aus der Aseprite-Datei; die Validierung warnt, wenn die Frame-Anzahl vom Manifest abweicht.
+
+## 2.8 Fehlende Assets
+
+Fehlende Pakete werden **nicht** durch Ersatzzeichnungen kaschiert. Stattdessen:
+
+- Die Szene zeigt eine neutrale, beschriftete **Greybox** mit exakten Maßen: Rahmen (grau), Bodenfläche (rot), Überhangzone (blau), Bodenanker (weißes Kreuz).
+- Das Overlay meldet `Assets n/6 · GREYBOX – keine finale Grafik`; `F3` listet jedes Paket.
+- Die Konsole nennt fehlende Dateien und alle Validierungsfehler gelieferter Dateien.
+
+So lassen sich Größenverhältnisse, Kollision, Y-Sortierung und Wegführung beurteilen, bevor eine einzige Grafik existiert.
+
+## 2.9 Migrationspfad ins Hauptspiel (nach visueller Freigabe)
+
+1. **Referenzszene abnehmen** – Assets liefern, Szene unter allen vier Lichtstimmungen beurteilen.
+2. **Igel-Entity umstellen:** `Hedgehog` nutzt `AnchoredVisual` + `HEDGEHOG_SHEET`; `FOOT_OFFSET_Y` und die 48er-Offsets entfallen. Bodenfläche bleibt identisch.
+3. **Futter, Unterschlupf, Fuchs** ebenso (Fuchs-Spritesheet ist noch zu spezifizieren).
+4. **Gartenkarte nach Tiled überführen:** einmaliges Exportskript aus `worldData.ts` (Kacheln 32 → 2×2 Zellen à 16 px, Props → Punktobjekte). Danach ist die `.tmj` die Quelle; `worldData.ts` liefert nur noch Zonen/Fuchsroute oder wird ebenfalls zur Objektebene.
+5. **Generator und Terrain-Renderer entfernen**, sobald alle Keys durch Manifest-Assets ersetzt sind. FX-Texturen dürfen prozedural bleiben.
+6. **Ganzzahlige Skalierung** einführen (siehe Art-Direction §2) – gemeinsam mit einer HUD-Überprüfung, weil sich die sichtbare Fläche je Bildschirmformat ändert.
+
+Jeder Schritt ist einzeln testbar und lässt die Spielsysteme unberührt.
+
+## 2.10 Performance
+
+- Ein Atlas für alle Requisiten → ein Texturwechsel für die gesamte Objektebene.
+- Tilemap-Ebenen werden von Phaser gebatcht und auf den sichtbaren Ausschnitt begrenzt; 5 Bodenebenen à 49×31 Kacheln sind unkritisch.
+- Kein Backen großer Canvas-Texturen beim Start mehr nötig.
+- Bundle: +26 kB JS; Karten werden als eigene Dateien nachgeladen statt ins Bundle eingebettet.

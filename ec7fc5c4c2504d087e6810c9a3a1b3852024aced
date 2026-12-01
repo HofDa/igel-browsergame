@@ -1,0 +1,366 @@
+"""Creates `fuchs_sprite.blend`: a red fox with IK rig and all ten game clips, for the toon sprites.
+
+    flatpak run org.blender.Blender -b --factory-startup \\
+        -P art-src/characters/v8_1/blender/create_fox_blend.py
+
+Same approach as the badger (`v8_2/blender/create_badger_blend.py`, whose material, pose and
+matrix helpers are reused): the anatomy is modelled around the joints of the procedural fox rig
+(`build_fox.build`), and every clip is solved from the same pose data, so timing, gait and
+strides match the procedural sprites. Colour regions are materials; the pass renderer
+(`v8_2/blender/render_badger_passes.py`) reads the rig name and clip prefix from the scene.
+"""
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+sys.path[:0] = [os.path.join(HERE, '..', '..', 'rig'), os.path.join(HERE, '..'),
+                os.path.join(HERE, '..', '..', 'v8_2', 'blender'), os.path.join(HERE, '..', '..', 'v8_2'),
+                os.path.join(ROOT, 'art-src', 'sprites', 'blender', 'realistic'),
+                os.path.join(ROOT, 'tools', 'sprites')]
+import build_fox as F  # noqa: E402
+import creature as C  # noqa: E402
+import create_badger_blend as Badger  # noqa: E402  (helpers only; its main() is guarded)
+
+BLEND = os.path.join(HERE, 'fuchs_sprite.blend')
+RIG_NAME = 'Fuchs-Rig'
+UP = np.array([0, 0, 1.0])
+SIDES = ((1, 'L'), (-1, 'R'))
+LEGS = ('lf', 'rf', 'lh', 'rh')
+# Ankle above the paw and the two upper segments; the hind hock sits high (digitigrade).
+ANKLE = {'f': np.array((-.2, 0, 1.5)), 'h': np.array((-1.2, 0, 2.6))}
+TOE = {'f': np.array((2.4, 0, .5)), 'h': np.array((2.2, 0, .5))}
+SEGMENTS = {'f': (F.L1_FRONT, 8.0), 'h': (F.L1_HIND, 7.4)}
+TAIL = [f'tail.{i}' for i in range(5)]
+TAIL_RADII = (2.5, 3.4, 4.0, 4.1, 3.8, 2.2)
+
+REGIONS = {
+    1: ('Fell rot', .75),
+    2: ('Fell dunkel', .72),
+    3: ('Fell weiß', .75),
+    4: ('Unbenutzt', .72),
+    5: ('Nase', .38),
+    6: ('Krallen', .34),
+    7: ('Augen', .05),
+}
+
+unit = Badger.unit
+
+
+# --- rest joints -----------------------------------------------------------------------------
+def rest_joints():
+    _, features = F.build({})
+    return features['joints']
+
+
+def leg_rest(joints, name):
+    kind = name[1]
+    hip, _, foot = joints['legs'][name]
+    ankle = foot + ANKLE[kind]
+    bend = (-1, 0, .1) if kind == 'f' else (1, 0, .2)
+    knee, _ = F.ik(hip, ankle, *SEGMENTS[kind], np.array(bend, float))
+    return hip, knee, ankle, foot + TOE[kind]
+
+
+def ear_frame(joints, side):
+    base, frame = joints['ears'][side]
+    return base, frame[:, 0], frame[:, 1], frame[:, 2]   # base, along the ear, across, normal
+
+
+def trunk_segments(joints):
+    """(head, tail, up) of every body bone for one pose's joints."""
+    hip, sh, Rs = joints['hip'], joints['shoulder'], joints['spine']
+    ax, up = Rs[:, 0], Rs[:, 2]
+    mid = (hip + sh) / 2
+    hc, Rh = joints['head'], joints['head_frame']
+    out = {
+        'hips': (mid, hip - ax * 3, up),
+        'spine': (mid, sh, up),
+        'chest': (sh, sh + ax * 4, up),
+        'neck': (sh + ax * 2.5, hc - Rh @ np.array([2.2, 0, .3]), up),
+        'head': (hc, hc + Rh @ np.array([6.0, 0, -1.0]), Rh @ UP),
+    }
+    tail = joints['tail']
+    for i, name in enumerate(TAIL):
+        out[name] = (tail[i], tail[i + 1], up)
+    for side, s in SIDES:
+        base, along, _, normal = ear_frame(joints, side)
+        out[f'ear.{s}'] = (base, base + along * 7.6, normal)
+    return out
+
+
+def make_rig(joints):
+    segments = trunk_segments(joints)
+    rig = C.Rig()
+    mid = segments['spine'][0]
+    rig.control('torso', mid, mid + UP * 6, 'root')
+    parents = {'hips': 'torso', 'spine': 'torso', 'chest': 'spine', 'neck': 'chest', 'head': 'neck',
+               'ear.L': 'head', 'ear.R': 'head', 'tail.0': 'hips'}
+    parents.update({TAIL[i]: TAIL[i - 1] for i in range(1, len(TAIL))})
+    for name in ('hips', 'spine', 'chest', 'neck', 'head', 'ear.L', 'ear.R', *TAIL):
+        rig.bone(name, segments[name][0], segments[name][1], parents[name])
+    for name in LEGS:
+        parent = 'chest' if name[1] == 'f' else 'hips'
+        rig.leg(name, [f'thigh.{name}', f'shin.{name}', f'paw.{name}'], list(leg_rest(joints, name)), parent,
+                pole_parent='root')
+    return rig
+
+
+# --- anatomy ---------------------------------------------------------------------------------
+def body_skin(joints):
+    hip, sh, Rs = joints['hip'], joints['shoulder'], joints['spine']
+    ax = Rs[:, 0]
+    hc, Rh = joints['head'], joints['head_frame']
+    half = np.linalg.norm(sh - hip) / 2
+    skin = C.Skin(voxel=.3, blend=1.5)
+    skin.ball('hips', hip + ax * .5 + UP * .2, (7.0, 5.7, 6.1), Rs, blend=2.6)
+    skin.ball('spine', (hip + sh) / 2, (half + 2.2, 5.6, 5.7), Rs, blend=2.6)
+    skin.ball('chest', sh + ax * .6 - UP * .4, (6.3, 5.9, 6.9), Rs, blend=2.4)
+    skin.cone('neck', sh + ax * 2.5 + UP * 2.0, hc - Rh @ np.array([2.0, 0, 1.0]), 4.5, 3.7, blend=2.0)
+    # Head: round skull, cheek ruff and a long, slim muzzle.
+    skin.ball('head', hc, (4.9, 4.5, 4.3), Rh, blend=1.4)
+    for side, _ in SIDES:
+        skin.ball('head', hc + Rh @ np.array([-.4, side * 2.9, -1.7]), (3.3, 2.3, 2.7), Rh, blend=1.2)
+    skin.cone('head', hc + Rh @ np.array([2.4, 0, -.9]), hc + Rh @ np.array([10.4, 0, -2.1]), 2.6, .85,
+              blend=1.0)
+    skin.cone('head', hc + Rh @ np.array([3.0, 0, -2.5]), hc + Rh @ np.array([9.4, 0, -2.9]), 1.8, .55,
+              blend=.8)
+    for name in LEGS:
+        front = name[1] == 'f'
+        hip_j, knee, ankle, toe = leg_rest(joints, name)
+        skin.cone(f'thigh.{name}', hip_j + UP * .6, knee, 2.6 if front else 3.3, 1.6, blend=1.5)
+        skin.cone(f'shin.{name}', knee, ankle, 1.45, 1.05, blend=.7)
+        paw = joints['legs'][name][2] + np.array((.9, 0, .9))
+        skin.cone(f'paw.{name}', ankle, paw, 1.05, 1.0, blend=.6)
+        skin.ball(f'paw.{name}', paw, (1.9, 1.35, .95), blend=.5)
+    tail = joints['tail']
+    skin.chain(TAIL + [TAIL[-1]], list(tail), TAIL_RADII, blend=1.6)
+    return skin
+
+
+def masks(body):
+    """Fox colour masks on the rest pose: white bib, belly, cheeks and tail tip; dark stockings."""
+    p, n = body.verts, body.normals
+    x, z = p[:, 0], p[:, 2]
+    wobble = .8 * (C.fbm(p, .5, seed=3) - .5)
+    legs = np.clip(body.influence('shin', 'paw') + body.influence('thigh') * C.ramp(11.5, 9.5, z), 0, 1)
+    # bib: front-and-down facing skin of chest and throat
+    facing = n[:, 0] * .75 - n[:, 2] * .66
+    bib = C.ramp(.12, .35, facing + wobble * .2) * C.ramp(5.5, 8.5, x) * C.ramp(25, 22.5, z)
+    belly = C.ramp(-.45, -.7, n[:, 2] + wobble * .2) * C.ramp(-11, -8, x) * C.ramp(11, 8, x)
+    # muzzle: white upper lip, cheeks and chin below a line from the eye to the nose tip
+    lip = 25.3 - .16 * np.maximum(x - 18, 0) + wobble * .5
+    cheek = C.ramp(.3, -.4, z - lip) * C.ramp(14.5, 16.5, x)
+    tip = body.influence('tail.3', 'tail.4') * C.ramp(-31.6, -33.0, x + wobble)
+    white = np.clip(np.maximum.reduce([bib, belly, cheek, tip]), 0, 1) * (1 - legs)
+    return white, legs
+
+
+def face_regions(body):
+    white, dark = masks(body)
+    centre = lambda v: v[body.faces].mean(axis=1)
+    white, dark = centre(white), centre(dark)
+    region = np.ones(len(body.faces), int)
+    region[white > .5] = 3
+    region[dark > .5] = 2
+    owner = body.owner[body.faces[:, 0]].astype(str)
+    part = np.ones(len(body.faces), int)
+    part[owner == 'head'] = 2
+    part[np.char.startswith(owner, 'tail')] = 8
+    for index, name in enumerate(LEGS):
+        part[np.char.endswith(owner, name)] = 4 + index
+    return region, part
+
+
+def paint(body):
+    white, dark = masks(body)
+    n = len(body.verts)
+    color = np.tile(C.rgb('#b85a2a'), (n, 1))
+    color = C.mix(color, C.rgb('#ece2cf'), white)
+    color = C.mix(color, C.rgb('#1e1412'), dark)
+    return np.clip(color, 0, 1)
+
+
+def build_body(master, joints, materials):
+    bones = ['hips', 'spine', 'chest', 'neck', 'head', *TAIL]
+    bones += [f'{part}.{name}' for name in LEGS for part in ('thigh', 'shin', 'paw')]
+    body = C.Body(body_skin(joints), bones, sharpness=.5, rounds=9)
+    region, part = face_regions(body)
+    ordered = [materials[i] for i in sorted(REGIONS)]
+    obj = body.create(master, 'Fuchs', ordered, paint(body), face_materials=region - 1)
+    attr = obj.data.attributes.new('part', 'INT', 'FACE')
+    attr.data.foreach_set('value', part.astype(np.int32))
+    return body
+
+
+def build_ears(master, joints, materials):
+    """Tall pointed ears: a thin, cupped triangle; black back, light inner fur."""
+    for side, s in SIDES:
+        base, along, across, normal = ear_frame(joints, side)
+        steps, ring = 7, 10
+        verts, faces, inner = [], [], []
+        for i in range(steps + 1):
+            t = i / steps
+            width = 2.9 * (1 - t) ** .9 + .08
+            thick = .55 * (1 - t) + .08
+            centre = base + along * 7.6 * t
+            for j in range(ring):
+                a = math.tau * j / ring
+                # cupped: the front face bows inward
+                cup = -.35 * (1 - t) * max(0.0, math.sin(a))
+                verts.append(centre + across * width * math.cos(a) + normal * (thick * math.sin(a) + cup))
+                inner.append(math.sin(a) > .2 and abs(math.cos(a)) < .8 and t < .8)
+        for i in range(steps):
+            for j in range(ring):
+                a, b = i * ring + j, i * ring + (j + 1) % ring
+                faces.append((a, b, b + ring, a + ring))
+        verts.append(base + along * 7.9)
+        tip = len(verts) - 1
+        faces += [(steps * ring + j, steps * ring + (j + 1) % ring, tip) for j in range(ring)]
+        faces.append(tuple(range(ring))[::-1])
+        inner.append(False)
+        face_inner = np.array([all(inner[v] for v in f) for f in faces])
+        colours = np.where(np.array(inner)[:, None], C.rgb('#e2c9a8'), C.rgb('#1e1412'))
+        obj = C.make_mesh(master, f'Ohr.{s}', np.array(verts), faces, [materials[2], materials[3]],
+                          colors=colours, bone=f'ear.{s}', face_materials=face_inner.astype(int))
+        Badger.tag_part(obj, 3)
+
+
+def build_face(master, body, joints, materials):
+    hc, Rh = joints['head'], joints['head_frame']
+    for side, s in SIDES:
+        point, normal = body.snap(hc + Rh @ np.array([3.2, side * 2.5, 1.0]))
+        Badger.tag_part(C.ellipsoid(master, 'head', f'Auge.{s}', point - normal * .25, (.62, .62, .55),
+                                    materials[7], colors=C.rgb('#140c08')), 2)
+    tip = hc + Rh @ np.array([10.9, 0, -2.0])
+    Badger.tag_part(C.ellipsoid(master, 'head', 'Nase', tip, (.75, .85, .7), materials[5],
+                                colors=C.rgb('#100c0c')), 2)
+
+
+# --- animation -----------------------------------------------------------------------------
+def solve_pose(anim, joints, pose):
+    """Translate one procedural fox pose into bone and control specs (as for the badger)."""
+    pose = dict(pose)
+    turn = pose.pop('turn', 0)
+    _, features = F.build(pose)
+    now = features['joints']
+    targets = Badger.posed_matrices(trunk_segments(joints), trunk_segments(now), anim.rest)
+    specs = {}
+    spine_shift = trunk_segments(now)['spine'][0] - trunk_segments(joints)['spine'][0]
+    specs['torso'] = {'move': tuple(spine_shift)}
+    for name, target in targets.items():
+        specs[name] = {'pose': target}
+    P = {**F.DEFAULT, **pose}
+    wanted = {**F.standing_feet(P), **(P.get('legs') or {})}
+    for name in LEGS:
+        kind = name[1]
+        hip_rest, knee_rest, ankle_rest, _ = leg_rest(joints, name)
+        parent = 'chest' if kind == 'f' else 'hips'
+        hip = np.array(targets[parent] @ anim.rest[parent].inverted() @ Vector(hip_rest))
+        foot = np.array(wanted[name], float)
+        ankle = foot + ANKLE[kind]
+        lifted = max(0.0, foot[2])
+        limit = (np.linalg.norm(knee_rest - hip_rest) + np.linalg.norm(ankle_rest - knee_rest)) * .985
+        offset = ankle - hip
+        if np.linalg.norm(offset) > limit:
+            flat = np.array((offset[0], offset[1], 0))
+            room = math.sqrt(max(limit ** 2 - offset[2] ** 2, 0))
+            if abs(offset[2]) < limit * .97 and np.linalg.norm(flat) > 1e-6:
+                ankle = hip + np.array((0, 0, offset[2])) + flat / np.linalg.norm(flat) * room
+            else:
+                ankle = hip + offset / np.linalg.norm(offset) * limit
+        foot = ankle - ANKLE[kind]
+        move = foot - joints['legs'][name][2]
+        pitch = min(lifted * .16, .6)
+        pivot = Vector(ankle_rest + move)
+        change = (Matrix.Translation(pivot) @ Matrix.Rotation(pitch, 4, 'Y') @ Matrix.Translation(-pivot)
+                  @ Matrix.Translation(Vector(move)))
+        specs[f'foot_ik.{name}'] = {'pose': change @ anim.rest[f'foot_ik.{name}']}
+        bend = np.array((wanted.get(name + '_bend') or ((-1, 0, .1) if kind == 'f' else (1, 0, .2))), float)
+        axis = unit(ankle - hip)
+        side = bend - axis * (bend @ axis)
+        if np.linalg.norm(side) < .2:
+            side = np.array((-1.0 if kind == 'f' else 1.0, 0, 0))
+            side = side - axis * (side @ axis)
+        pole = (hip + ankle) / 2 + unit(side) * 12
+        specs[f'pole.{name}'] = {'move': tuple(pole - np.array(anim.head(f'pole.{name}')))}
+    if turn:
+        angle = math.radians(-turn)
+        spin = Matrix.Rotation(angle, 4, 'Z')
+        specs['root'] = {'rot': (0, 0, angle)}
+        for name in targets:
+            specs[name] = {'pose': spin @ specs[name]['pose']}
+        specs['torso'] = {'move': tuple(spine_shift)}
+        for name in LEGS:
+            specs[f'foot_ik.{name}'] = {'pose': spin @ specs[f'foot_ik.{name}']['pose']}
+    return specs
+
+
+ONE_SHOT = ('fox_alert', 'fox_attack', 'fox_turn', 'fox_listen')
+
+
+def keyframe_clips(master, joints):
+    anim = C.Animator(master)
+    controls = ['root', 'torso', *trunk_segments(joints)]
+    controls += [f'{kind}.{name}' for name in LEGS for kind in ('foot_ik', 'pole')]
+    for clip, times in F.CLIPS.items():
+        count = len(times)
+        loop = clip not in ONE_SHOT
+
+        def pose(phase, clip=clip, count=count, loop=loop):
+            index = int(round(phase * count))
+            index = index % count if loop else min(index, count - 1)
+            return solve_pose(anim, joints, F.pose_for(clip, index))
+
+        action = anim.write(clip, count, pose, keyed=controls, linear=True)
+        action['durations_ms'] = list(times)
+    master.rig.animation_data.action = bpy.data.actions['fox_idle']
+
+
+def add_camera():
+    """The game's 3/4 camera: orthographic, 30° elevation, sprite anchor at the origin."""
+    cam = bpy.data.cameras.new('Pixel-Kamera')
+    cam.type, cam.ortho_scale = 'ORTHO', F.W_PX / F.SCALE
+    cam.shift_y = (F.ANCHOR[1] - F.H_PX / 2) / F.W_PX
+    cam.shift_x = (F.W_PX / 2 - F.ANCHOR[0]) / F.W_PX
+    cam.clip_start, cam.clip_end = 1, 1000
+    obj = bpy.data.objects.new('Pixel-Kamera', cam)
+    bpy.context.scene.collection.objects.link(obj)
+    phi = math.radians(F.ELEVATION)
+    obj.location = (0, -200 * math.cos(phi), 200 * math.sin(phi))
+    obj.rotation_euler = (math.pi / 2 - phi, 0, 0)
+    scene = bpy.context.scene
+    scene.camera = obj
+    scene.render.resolution_x, scene.render.resolution_y = F.W_PX, F.H_PX
+
+
+def main():
+    out = sys.argv[sys.argv.index('--output') + 1] if '--output' in sys.argv else BLEND
+    joints = rest_joints()
+    master = make_rig(joints).build({'rig': RIG_NAME})
+    materials = {rid: Badger.make_material(label, rough, rid) for rid, (label, rough) in REGIONS.items()}
+    body = build_body(master, joints, materials)
+    build_ears(master, joints, materials)
+    build_face(master, body, joints, materials)
+    keyframe_clips(master, joints)
+    add_camera()
+    scene = bpy.context.scene
+    scene['sprite_rig'] = RIG_NAME
+    scene['clip_prefix'] = 'fox_'
+    scene['pixel_rig'] = {'px_per_unit': F.SCALE, 'elevation': F.ELEVATION,
+                          'canvas': [F.W_PX, F.H_PX], 'anchor': list(F.ANCHOR)}
+    scene.render.fps = 10
+    scene.frame_end = 8
+    scene.frame_set(1)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
+    print('BLEND_SAVED', out, len(body.verts), 'skin verts')
+
+
+if __name__ == '__main__':
+    main()
