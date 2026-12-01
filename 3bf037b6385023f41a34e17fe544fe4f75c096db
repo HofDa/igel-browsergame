@@ -1,0 +1,287 @@
+"""Realistic garden snail (Cornu aspersum): coiled banded shell, wet skin, jointed tentacles."""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import creature as C  # noqa: E402
+from blender_rig import arguments  # noqa: E402
+
+SIDES = ((1, "L"), (-1, "R"))
+UPPER = ((1.10, 0.150, 0.600), (1.225, 0.245, 0.900), (1.345, 0.340, 1.165), (1.485, 0.440, 1.420))
+LOWER = ((1.40, 0.165, 0.395), (1.545, 0.255, 0.385), (1.665, 0.335, 0.400))
+# Shell: whorls grow geometrically around an axis whose spire points back, up and right.
+WHORLS, GROWTH, APERTURE_RADIUS = 3.6, 2.15, 0.520
+SHELL_ORIGIN = np.array((-0.590, 0.115, 0.885))
+SHELL_AXIS = np.array((-0.30, -0.93, 0.21)) / np.linalg.norm((-0.30, -0.93, 0.21))
+END_ANGLE = math.radians(-18)
+
+
+def mirrored(point, side):
+    return np.array((point[0], point[1] * side, point[2]))
+
+
+def shell_frame(back):
+    """Tube centre, radial direction and radius `back` radians before the aperture."""
+    radius = APERTURE_RADIUS * GROWTH ** (-back / math.tau)
+    e1 = np.array((1.0, 0, 0)) - SHELL_AXIS * SHELL_AXIS[0]
+    e1 /= np.linalg.norm(e1)
+    e2 = np.array((0, 0, 1.0)) - SHELL_AXIS * SHELL_AXIS[2] - e1 * e1[2]
+    e2 /= np.linalg.norm(e2)
+    angle = END_ANGLE + back
+    radial = e1 * math.cos(angle) + e2 * math.sin(angle)
+    rise = 0.50 * (1 - radius / APERTURE_RADIUS)
+    center = SHELL_ORIGIN + radial * radius * 0.86 + SHELL_AXIS * rise
+    return center, radial, radius
+
+
+def shell_surface():
+    along, around = 760, 112
+    verts, params = [], []
+    for i in range(along + 1):
+        back = WHORLS * math.tau * (1 - i / along)
+        center, radial, radius = shell_frame(back)
+        # The last half whorl turns down toward the foot and flares into the lip.
+        near = max(0.0, 1 - back / 0.5)
+        flare = 1 + 0.030 * near ** 3
+        ridge = 1 + 0.0065 * math.sin(back * 78) + 0.004 * math.sin(back * 31 + 1.3)
+        for j in range(around):
+            phi = math.tau * j / around
+            offset = radial * math.cos(phi) + SHELL_AXIS * math.sin(phi) * 1.03
+            verts.append(center + offset * radius * flare * ridge)
+            params.append((back, phi))
+    faces = []
+    for i in range(along):
+        for j in range(around):
+            a, b = i * around + j, i * around + (j + 1) % around
+            faces.append((a, b, b + around, a + around))
+    faces.append(tuple(reversed(range(around))))
+    return np.array(verts), faces, np.array(params)
+
+
+def shell_paint(verts, params):
+    back, phi = params[:, 0], np.mod(params[:, 1], math.tau)
+    n = len(verts)
+    signed = np.angle(np.exp(1j * phi))          # 0 = outer periphery, +ve toward the spire
+    color = np.tile(C.rgb("#a9762f"), (n, 1))
+    color = C.mix(color, C.rgb("#c99b52"), C.ramp(0.38, 0.72, C.fbm(verts, 5.5, seed=3)))
+    streak = C.fbm(np.stack([back * 9.0, signed * 1.6, back * 0], axis=1), 1.0, seed=9)
+    color = C.mix(color, C.rgb("#e0c188"), C.ramp(0.60, 0.78, streak) * 0.65)
+    # Spiral bands, broken into flecks by the pale zig-zag streaks of "aspersum".
+    breakup = C.ramp(0.34, 0.52, C.fbm(np.stack([back * 6.5, signed * 7.0, back * 0], axis=1), 1.0, seed=17,
+                                       octaves=2))
+    for where, width, strength in ((0.98, 0.13, 0.92), (0.56, 0.11, 0.95), (0.06, 0.17, 1.0),
+                                   (-0.50, 0.12, 0.9), (-1.00, 0.17, 0.78)):
+        band = C.ramp(width * 1.25, width * 0.7, np.abs(signed - where))
+        color = C.mix(color, C.rgb("#3d200d"), band * strength * (0.30 + 0.70 * breakup))
+    flecks = C.ramp(0.63, 0.72, C.fbm(verts, 24, seed=29, octaves=2))
+    color = C.mix(color, C.rgb("#ead7a8"), flecks * 0.55)
+    growth = np.clip(np.sin(back * 46 + 2.2 * np.sin(back * 7)), 0, 1) ** 10
+    color *= (1 - 0.22 * growth)[:, None]
+    # Older whorls near the apex are bleached; the lip is pale.
+    color = C.mix(color, C.rgb("#9d8264"), C.ramp(3.6 * math.pi, 6.4 * math.pi, back))
+    color = C.mix(color, C.rgb("#d9cbae"), C.ramp(0.16, 0.03, back))
+    return np.clip(color, 0, 1)
+
+
+def build_shell(master, material, lip_material, inside):
+    verts, faces, params = shell_surface()
+    C.make_mesh(master, "Spiral shell", verts, faces, material, colors=shell_paint(verts, params), bone="shell")
+    center, radial, radius = shell_frame(0.0)
+    ring = [center + (radial * math.cos(a) + SHELL_AXIS * math.sin(a) * 1.03) * radius * 1.022
+            for a in np.linspace(0, math.tau, 97)]
+    points, tube_faces = C.sweep(ring, np.full(97, 0.019), sides=12, cap=False)
+    C.make_mesh(master, "Shell aperture lip", points, tube_faces, lip_material, colors=C.rgb("#ded0b2"),
+                bone="shell")
+    ahead, _, _ = shell_frame(0.14)
+    rim = [ahead * 0.35 + center * 0.65 + (radial * math.cos(a) + SHELL_AXIS * math.sin(a) * 1.03) * radius * 0.985
+           for a in np.linspace(0, math.tau, 65)[:-1]]
+    fan = np.array([*rim, ahead * 0.5 + center * 0.5])
+    C.make_mesh(master, "Aperture shadow", fan, [(i, (i + 1) % 64, 64) for i in range(64)], inside,
+                colors=C.rgb("#2b1c12"), bone="shell")
+
+
+# --- soft body ---------------------------------------------------------------------------------
+def body_skin():
+    skin = C.Skin(voxel=0.024, blend=0.13)
+    flat = (1.0, 1.75, 0.60)
+    for bone, a, b, ra, rb in (("tail.02", (-1.52, 0, 0.060), (-1.12, 0, 0.085), 0.050, 0.120),
+                               ("tail.01", (-1.12, 0, 0.085), (-0.45, 0, 0.115), 0.120, 0.190),
+                               ("body", (-0.45, 0, 0.115), (0.35, 0, 0.130), 0.190, 0.215),
+                               ("neck", (0.35, 0, 0.130), (0.95, 0, 0.140), 0.215, 0.200),
+                               ("head", (0.95, 0, 0.140), (1.38, 0, 0.170), 0.200, 0.140)):
+        skin.cone(bone, a, b, ra, rb, scale=flat, blend=0.09)
+    skin.cone("body", (-0.28, 0, 0.23), (0.34, 0, 0.30), 0.230, 0.245)
+    skin.cone("neck", (0.34, 0, 0.31), (0.88, 0, 0.47), 0.255, 0.255)
+    skin.cone("head", (0.88, 0, 0.47), (1.24, 0, 0.495), 0.255, 0.245)
+    skin.ball("head", (1.34, 0, 0.425), (0.245, 0.255, 0.215))
+    # The visceral mass rises into the shell aperture.
+    center, _, _ = shell_frame(0.10)
+    skin.cone("visceral", (-0.18, 0, 0.27), center - (0, center[1], 0.05), 0.235, 0.270, blend=0.16)
+    # Mantle collar: fills the mouth of the shell so no gap shows under the lip.
+    skin.ball("visceral", (center[0], center[1] * 0.75, center[2] - 0.085), (0.43, 0.37, 0.175), blend=0.09)
+    skin.ball("visceral", (center[0] + 0.17, center[1] * 0.5, center[2] - 0.215), (0.35, 0.31, 0.19), blend=0.12)
+    skin.ball("visceral", (center[0] - 0.12, center[1] * 0.9, center[2] - 0.035), (0.30, 0.31, 0.17), blend=0.10)
+    for side, _ in SIDES:
+        skin.ball("head", mirrored(UPPER[0], side) - (0, 0, 0.02), (0.125, 0.115, 0.115), blend=0.07)
+        skin.ball("head", mirrored((1.45, 0.135, 0.255), side), (0.13, 0.115, 0.085), blend=0.045)  # lips
+        # Wrinkle running along the flank above the foot.
+        skin.carve_line([mirrored(p, side) for p in ((-1.15, 0.185, 0.155), (-0.45, 0.325, 0.175),
+                                                     (0.35, 0.365, 0.190), (0.95, 0.320, 0.205))], 0.020,
+                        blend=0.030)
+    skin.carve_line([(1.585, -0.085, 0.262), (1.600, 0, 0.250), (1.585, 0.085, 0.262)], 0.018, blend=0.022)
+    return skin
+
+
+def skin_paint(body):
+    p, normal = body.verts, body.normals
+    x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    n = len(p)
+    color = np.tile(C.rgb("#6f6447"), (n, 1))
+    color = C.mix(color, C.rgb("#8f8260"), C.ramp(0.40, 0.70, C.fbm(p, 6, seed=2)))
+    # Dark dorsal stripes continue from the tentacles down the neck.
+    line = np.interp(x, (0.4, 0.9, 1.2, 1.55), (0.07, 0.11, 0.15, 0.10))
+    stripes = np.exp(-((y - line) / 0.045) ** 2) * C.ramp(0.45, 0.65, z) * C.ramp(0.25, 0.55, x)
+    color = C.mix(color, C.rgb("#36291a"), stripes * 0.85)
+    ridge = np.exp(-(y / 0.030) ** 2) * C.ramp(0.45, 0.68, z)
+    color = C.mix(color, C.rgb("#b3a67f"), ridge * 0.6)
+    sole = C.ramp(0.17, 0.07, z)
+    color = C.mix(color, C.rgb("#b09e78"), sole)
+    tubercles = C.ramp(0.56, 0.74, C.fbm(p, 21, seed=13, octaves=2)) * (1 - sole)
+    color = C.mix(color, C.rgb("#ac9e77"), tubercles * 0.55)
+    collar = np.clip(body.influence("visceral"), 0, 1) * C.ramp(0.42, 0.6, z)
+    color = C.mix(color, C.rgb("#a1875a"), collar * 0.6)
+    color *= (1 + 0.25 * (C.fbm(p, 40, seed=4) - 0.5))[:, None]
+    return np.clip(color, 0, 1)
+
+
+def skinned_tube(master, name, points, radii, bones, material, paint, ripple=0.045):
+    """A tentacle weighted smoothly across its bone chain."""
+    path, r = C.spline(points, radii, steps=26)
+    verts, faces = C.sweep(path, r, sides=28, ripple=lambda i, a: 1 + ripple * math.sin(i * 1.9) * (0.5 + 0.5 * math.sin(5 * a + i * 0.7)))
+    length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    cuts = length[[26 * i for i in range(len(points))]]
+    along = np.repeat(length, 28)
+    weights = np.zeros((len(verts), len(bones)))
+    soft = 0.055
+    for i in range(len(bones)):
+        lower = C.ramp(-soft, soft, along - cuts[i]) if i else np.ones(len(verts))
+        upper = C.ramp(-soft, soft, along - cuts[i + 1]) if i + 1 < len(bones) else np.zeros(len(verts))
+        weights[:, i] = np.clip(lower - upper, 0, 1)
+    weights /= weights.sum(axis=1, keepdims=True)
+    t = along / length[-1]
+    C.make_mesh(master, name, verts, faces, material, colors=paint(np.array(verts), t), weights=weights,
+                bones=bones)
+
+
+def tentacles(master, skin_material, eye):
+    def tint(verts, t):
+        color = np.tile(C.rgb("#776b4c"), (len(verts), 1))
+        color = C.mix(color, C.rgb("#4c3d27"), C.ramp(0.55, 0.9, C.fbm(verts, 17, seed=7)) * 0.6)
+        color = C.mix(color, C.rgb("#a89c78"), C.ramp(0.45, 1.0, t) * 0.75)
+        return color
+
+    for side, s in SIDES:
+        upper = [mirrored(p, side) for p in UPPER]
+        axis = (upper[-1] - upper[-2]) / np.linalg.norm(upper[-1] - upper[-2])
+        points = [*upper]
+        skinned_tube(master, f"Upper tentacle.{s}", points, (0.100, 0.062, 0.047, 0.040),
+                     [f"eyestalk.{s}.{i}" for i in (1, 2, 3)], skin_material, tint)
+        bone = f"eyestalk.{s}.3"
+        C.ellipsoid(master, bone, f"Tentacle bulb.{s}", upper[-1], (0.060, 0.060, 0.060), skin_material,
+                    colors=C.rgb("#9d916f"))
+        C.ellipsoid(master, bone, f"Eye.{s}", upper[-1] + axis * 0.046 + (0.006, side * 0.012, 0.006),
+                    (0.027, 0.027, 0.027), eye)
+        lower = [mirrored(p, side) for p in LOWER]
+        skinned_tube(master, f"Lower tentacle.{s}", lower, (0.062, 0.040, 0.027),
+                     [f"feeler.{s}.{i}" for i in (1, 2)], skin_material, tint)
+        C.ellipsoid(master, f"feeler.{s}.2", f"Feeler tip.{s}", lower[-1], (0.032,) * 3, skin_material,
+                    colors=C.rgb("#9d916f"))
+
+
+def rig_snail():
+    rig = C.Rig()
+    rig.bone("body", (0.0, 0, 0.22), (0.50, 0, 0.30), "root")
+    rig.bone("neck", (0.50, 0, 0.30), (1.00, 0, 0.46), "body")
+    rig.bone("head", (1.00, 0, 0.46), (1.56, 0, 0.42), "neck")
+    rig.bone("tail.01", (0.0, 0, 0.22), (-0.80, 0, 0.12), "body")
+    rig.bone("tail.02", (-0.80, 0, 0.12), (-1.54, 0, 0.06), "tail.01")
+    rig.bone("visceral", (-0.10, 0, 0.30), (-0.16, 0, 0.66), "body")
+    rig.bone("shell", (-0.16, 0, 0.66), (-0.62, 0, 1.12), "visceral")
+    for side, s in SIDES:
+        rig.chain([f"eyestalk.{s}.{i}" for i in (1, 2, 3)], [mirrored(p, side) for p in UPPER], "head")
+        rig.chain([f"feeler.{s}.{i}" for i in (1, 2)], [mirrored(p, side) for p in LOWER], "head")
+    return rig
+
+
+def animate(master):
+    anim = C.Animator(master)
+
+    def pose(phase, crawl):
+        t = math.tau * (phase % 1)
+        wave, pulse = math.sin(t), math.cos(t)
+        # A contraction travels from the tail to the head while the shell lags behind.
+        reach = 1.0 if crawl else 0.0
+        specs = {
+            "neck": {"move": (0.072 * wave * reach, 0, 0.010 * pulse),
+                     "rot": (0, -0.025 * wave * reach, 0.030 * pulse)},
+            "head": {"move": (0.064 * math.sin(t + 0.5) * reach, 0, 0.008 * pulse),
+                     "rot": (0, -0.030 * wave * reach + 0.018 * wave, 0.035 * pulse * (1 if crawl else 0.5))},
+            "tail.01": {"move": (0.050 * pulse * reach, 0, 0), "rot": (0, 0, 0.030 * wave * reach)},
+            "tail.02": {"move": (0.062 * math.cos(t + 0.9) * reach, 0, 0), "rot": (0, 0, 0.055 * wave * reach)},
+            "visceral": {"rot": (0.010 * wave, 0.018 * math.sin(t - 0.8) * reach, 0)},
+            "shell": {"move": (0.030 * math.sin(t - 0.8) * reach, 0, 0.006 * pulse),
+                      "rot": (0.020 * wave, (0.040 if crawl else 0.012) * math.cos(t - 0.5), 0)},
+        }
+        for side, s in SIDES:
+            offset = t + 0.95 * side
+            for i in (1, 2, 3):
+                bend = math.sin(offset - 0.55 * i)
+                specs[f"eyestalk.{s}.{i}"] = {"rot": (side * 0.030 * bend, 0.055 * bend,
+                                                      side * 0.040 * math.cos(offset - 0.4 * i))}
+            # One stalk briefly pulls in its eye while the snail rests.
+            retract = 0.0 if crawl or side < 0 else math.exp(-((phase % 1 - 0.5) / 0.14) ** 2)
+            short = 1 - 0.26 * retract
+            specs[f"eyestalk.{s}.1"]["scale"] = (short, short, short)
+            for i in (1, 2):
+                specs[f"feeler.{s}.{i}"] = {"rot": (0, 0.11 * math.sin(offset * 1.0 - i),
+                                                    side * 0.09 * math.sin(offset + i))}
+        return specs
+
+    keyed = [name for name in master.rig.data.bones.keys() if name != "root"]
+    for clip, spec in master.data["animations"].items():
+        anim.write(spec["action"], len(spec["durations_ms"]), lambda ph, clip=clip: pose(ph, clip == "crawl"),
+                   samples=4, keyed=keyed, linear=True)
+
+
+def main():
+    data, output = arguments()
+    master = rig_snail().build(data)
+    shell = C.surface("Shell · banded periostracum", None, roughness=0.30, specular=0.45, coat=0.45,
+                      coat_roughness=0.18, bump=0.16, bump_scale=26, bump_distance=0.012,
+                      rough_variation=0.1)
+    lip = C.surface("Shell lip", None, roughness=0.42, specular=0.4)
+    inside = C.surface("Shell interior", None, roughness=0.6, specular=0.2)
+    skin = C.surface("Snail skin · wet", None, roughness=0.31, specular=0.5, coat=0.4, coat_roughness=0.12,
+                     bump=0.62, bump_scale=21, bump_distance=0.024, cells=True)
+    eye = C.surface("Eye spot", C.rgb("#080605"), roughness=0.08, specular=0.7, coat=1.0)
+    build_shell(master, shell, lip, inside)
+    bones = ["body", "neck", "head", "tail.01", "tail.02", "visceral"]
+    body = C.Body(body_skin(), bones, sharpness=0.075, rounds=10)
+    body.create(master, "Mantle, head and foot", skin, skin_paint(body))
+    tentacles(master, skin, eye)
+    if data.get("proportions") == "cute":
+        # Sprite variant: bigger head and eyes; legs and gait stay exactly as authored.
+        C.warp_master(master, C.region_warp(
+            ((1.05, 0, 0.42), (1.35, 1.35, 1.35), lambda p: C.ramp(0.75, 1.05, p[:, 0]) * C.ramp(0.15, 0.30, p[:, 2])),
+            ((-0.55, 0, 0.90), (1.12, 1.12, 1.12), lambda p: C.ramp(0.2, -0.1, p[:, 0]) * C.ramp(0.45, 0.65, p[:, 2])),
+        ), scale_objects=(("Eye.", 2.2), ("Tentacle bulb", 1.6)))
+    animate(master)
+    C.finish(master, output, view=(-3, 6, -2.6), target=(0, 0, 0.75), distance=4.9, fps=10)
+
+
+if __name__ == "__main__":
+    main()

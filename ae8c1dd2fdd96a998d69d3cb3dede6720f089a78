@@ -1,0 +1,862 @@
+"""Erstellt die optimierten Igel-Animationen (v5 / opt) separat von den Originalen.
+
+Ausgangsmaterial (wird ausschließlich gelesen, nie verändert):
+    art-src/characters/v4/hedgehog_juvenile_v4_idle_s-sw-w-nw-n-ne-e-se.png (Frame 0 = verbindliche Neutralposen)
+    art-src/palette/igel_garden.gpl (20 Igel-Farben, 100 % unverändert)
+
+Optimierte Animationen (alle 8 Richtungen: s, sw, w, nw, n, ne, e, se):
+    idle        (4 Frames, 2000 ms = 2,0 s Zyklus) – ruhiges Atmen, max. 1 px Kronenhebung, kein Nasenzucken
+    idle_twitch (4 Frames,  860 ms, loop: false)   – seltene Mikroanimation (Ohrspitzen + 1x Nasenzucken)
+    walk        (6 Frames,  510 ms = ~11,76 fps)   – geerdete kompakte Schritte (y=40), max. 1 px Kronenreaktion
+    sniff       (6 Frames,  640 ms)                – kopf-/schnauzenbetont, Rumpf/Füße ruhig, Rückansicht N ohne Beinbewegung
+
+Export (separat versioniert):
+    assets/art/characters/hedgehog_juvenile_opt.png / .json  (160 Frames, 32 Tags)
+    art-src/characters/v5/hedgehog_v5_{idle,idle_twitch,walk,sniff}_8dir.png
+    art-src/characters/v5/review_v5_vs_v4.png
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+
+FRAME = 48
+ANCHOR = (24, 34)
+GROUND_Y = 40
+BASE_DIRS = ['s', 'sw', 'w', 'nw', 'n']
+DIRS = ['s', 'sw', 'w', 'nw', 'n', 'ne', 'e', 'se']
+MIRROR_SRC = {'ne': 'nw', 'e': 'w', 'se': 'sw'}
+
+ANIM_SPECS = [
+    {
+        'name': 'idle',
+        'durations': [580, 420, 560, 440],  # 2000 ms (2,0 s ruhiges Atmen)
+        'loop': True,
+    },
+    {
+        'name': 'walk',
+        'durations': [85, 85, 85, 85, 85, 85],  # 510 ms (~11,76 fps), skaliert dynamisch mit Laufgeschwindigkeit
+        'loop': True,
+    },
+    {
+        'name': 'sniff',
+        'durations': [115, 95, 85, 135, 90, 120],  # 640 ms, leicht unregelmäßiger Suchrhythmus
+        'loop': True,
+    },
+    {
+        'name': 'idle_twitch',
+        'durations': [200, 180, 260, 220],  # 860 ms, ereignisgesteuert / selten (loop: false)
+        'loop': False,
+    },
+]
+
+
+def load_palette():
+    full_pal = set()
+    hog = {}
+    with open(os.path.join(ROOT, 'art-src/palette/igel_garden.gpl')) as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 4 and all(x.isdigit() for x in p[:3]):
+                rgb = (int(p[0]), int(p[1]), int(p[2]))
+                full_pal.add(rgb)
+                if p[3].startswith('hog_'):
+                    hog[p[3]] = np.array([rgb[0], rgb[1], rgb[2], 255], dtype=np.uint8)
+    return full_pal, hog
+
+
+def load_v4_neutrals():
+    """Liest ausschließlich Frame 0 der 5 Basisrichtungen aus dem unveränderten v4-Idle-Streifen."""
+    v4_path = os.path.join(ROOT, 'art-src/characters/v4/hedgehog_juvenile_v4_idle_s-sw-w-nw-n-ne-e-se.png')
+    im_idle = np.array(Image.open(v4_path).convert('RGBA'))
+    neutrals = {}
+    for r, d in enumerate(BASE_DIRS):
+        neutrals[d] = im_idle[r * FRAME:(r + 1) * FRAME, 0:FRAME].copy()
+    return neutrals
+
+
+# ---------------------------------------------------------------------------
+# Minimalinvasive Pixel-Art-Operationen (1 px, Nearest-Neighbor, 0 AA)
+# ---------------------------------------------------------------------------
+def lift_crown_rim(fr: np.ndarray, x0: int, x1: int, max_top_y: int = 9, rim_depth: int = 2) -> np.ndarray:
+    """Hebt ausschließlich den äußersten 2-px-Scheitelrand (y <= max_top_y) um 1 px an.
+
+    Das gesamte innere Stachelkleid (y >= top_y + rim_depth) bleibt 100 % unverändert,
+    sodass beim Atmen oder Trippeln keinerlei Stachel-Flimmern entsteht.
+    """
+    out = fr.copy()
+    for x in range(max(1, x0), min(FRAME - 1, x1) + 1):
+        ys = np.where(fr[:, x, 3] > 0)[0]
+        if len(ys) == 0:
+            continue
+        ty = int(ys[0])
+        if ty > max_top_y or ty <= 1:
+            continue
+        for k in range(rim_depth):
+            if ty + k < FRAME - 1:
+                out[ty + k - 1, x] = fr[ty + k, x]
+        # Die Brücke am Rand bleibt die darunterliegende Farbe (nahtlose 1-px-Streckung)
+    return out
+
+
+def bow_crown_rim(fr: np.ndarray, x0: int, x1: int, max_top_y: int = 8) -> np.ndarray:
+    """Senkt ausschließlich die oberste Stirn-/Scheitelkontur um 1 px ab (für Kopfneigung nach unten)."""
+    out = fr.copy()
+    for x in range(max(1, x0), min(FRAME - 1, x1) + 1):
+        ys = np.where(fr[:, x, 3] > 0)[0]
+        if len(ys) == 0:
+            continue
+        ty = int(ys[0])
+        if ty > max_top_y:
+            continue
+        out[ty + 1, x] = fr[ty, x]
+        out[ty, x] = 0
+    return out
+
+
+def shift_patch_masked(
+    base: np.ndarray,
+    x0: int, y0: int, x1: int, y1: int,
+    dx: int, dy: int,
+    fill_from_dir: str = 'opposite',
+    outline_color: np.ndarray | None = None,
+) -> np.ndarray:
+    """Verschiebt ein definiertes Gesicht-/Schnauzen-/Ohr-Rechteck um (dx, dy) Pixel
+    und schließt die freiwerdende Seite sauber ohne Löcher oder Doppelkonturen."""
+    out = base.copy()
+    patch = base[y0:y1 + 1, x0:x1 + 1].copy()
+
+    # Freiwerdende Kantenzeilen/-spalten sauber behandeln
+    if dy > 0:
+        # Nach unten geschoben -> obere Kante y0..y0+dy-1 schließen
+        for y in range(y0, min(y1 + 1, y0 + dy)):
+            for x in range(x0, x1 + 1):
+                if base[y, x, 3] == 0:
+                    continue
+                above_empty = y == 0 or base[y - 1, x, 3] == 0
+                if above_empty:
+                    out[y, x] = 0
+                elif fill_from_dir == 'above':
+                    out[y, x] = base[max(0, y - 1), x]
+                else:
+                    out[y, x] = outline_color if outline_color is not None else base[y, x]
+    elif dy < 0:
+        # Nach oben geschoben -> untere Kante y1+dy+1..y1 schließen
+        for y in range(max(y0, y1 + dy + 1), y1 + 1):
+            for x in range(x0, x1 + 1):
+                if base[y, x, 3] == 0:
+                    continue
+                below_empty = y + 1 >= FRAME or base[y + 1, x, 3] == 0
+                if below_empty:
+                    out[y, x] = 0
+                else:
+                    out[y, x] = base[min(FRAME - 1, y + 1), x]
+
+    if dx > 0:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, min(x1 + 1, x0 + dx)):
+                if base[y, x, 3] == 0:
+                    continue
+                left_empty = x == 0 or base[y, x - 1, 3] == 0
+                out[y, x] = 0 if left_empty else base[y, max(0, x - 1)]
+    elif dx < 0:
+        for y in range(y0, y1 + 1):
+            for x in range(max(x0, x1 + dx + 1), x1 + 1):
+                if base[y, x, 3] == 0:
+                    continue
+                right_empty = x + 1 >= FRAME or base[y, x + 1, 3] == 0
+                out[y, x] = 0 if right_empty else base[y, min(FRAME - 1, x + 1)]
+
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px = patch[y - y0, x - x0]
+            if px[3] == 0:
+                continue
+            nx, ny = x + dx, y + dy
+            if 1 <= nx < FRAME - 1 and 1 <= ny < FRAME - 1:
+                out[ny, nx] = px
+    return out
+
+
+def perk_ear_up(fr: np.ndarray, box: tuple, base_ref: np.ndarray) -> np.ndarray:
+    """Hebt ein Ohr sauber um 1 px an ohne Konturverdopplung."""
+    x0, y0, x1, y1 = box
+    out = fr.copy()
+    patch = base_ref[y0:y1 + 1, x0:x1 + 1].copy()
+    for x in range(x0, x1 + 1):
+        if y1 + 1 < FRAME and base_ref[y1 + 1, x, 3] == 0:
+            out[y1, x] = 0
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px = patch[y - y0, x - x0]
+            if px[3] > 0 and y - 1 >= 1:
+                out[y - 1, x] = px
+    return out
+
+
+def dip_ear_down(fr: np.ndarray, box: tuple, dy: int, dx: int = 0) -> np.ndarray:
+    """Neigt ein Ohr sauber um (dx, dy) Pixel nach unten (Kopf senken beim Schnüffeln)."""
+    x0, y0, x1, y1 = box
+    out = fr.copy()
+    patch = fr[y0:y1 + 1, x0:x1 + 1].copy()
+    # Obere Ohrpixel, die über dem Rücken frei stehen, entfernen
+    for y in range(y0, min(y1 + 1, y0 + dy)):
+        for x in range(x0, x1 + 1):
+            if patch[y - y0, x - x0, 3] > 0:
+                if y == 0 or fr[y - 1, x, 3] == 0 or y <= y0 + 1:
+                    out[y, x] = 0
+    # Auch äußere linke/rechte Kante bereinigen falls geschoben
+    if dx != 0:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if patch[y - y0, x - x0, 3] > 0 and (x == x0 or x == x1):
+                    if fr[y, x - (1 if dx > 0 else -1), 3] == 0:
+                        out[y, x] = 0
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px = patch[y - y0, x - x0]
+            if px[3] == 0:
+                continue
+            nx, ny = x + dx, y + dy
+            if 1 <= nx < FRAME - 1 and 1 <= ny < FRAME - 1:
+                out[ny, nx] = px
+    return out
+
+
+def stamp_paw(canvas: np.ndarray, cx: int, bottom_y: int, style: str, hog: dict,
+              facing: str = 'left', lifted: bool = False):
+    """Zeichnet eine kompakte, palettenreine Igel-Pfote (exakter v4-Stil) auf bottom_y."""
+    O = hog['hog_coat_0']
+    D = hog['hog_nose']
+    if style == 'near':
+        A, B, C = hog['hog_skin_2'], hog['hog_skin_1'], hog['hog_fur_1']
+    else:
+        A, B, C = hog['hog_skin_0'], hog['hog_coat_2'], hog['hog_fur_0']
+
+    if not lifted:
+        grid_left = [
+            ' .CBB.',
+            '.OABBO',
+            'OABBC.',
+            '.ODDD.',
+        ]
+    else:
+        grid_left = [
+            '.OCBB.',
+            'OABBO.',
+            '.ODD..',
+        ]
+    palette_map = {'O': O, 'D': D, 'A': A, 'B': B, 'C': C}
+    h, w = len(grid_left), len(grid_left[0])
+    top_y = bottom_y - h + 1
+    left_x = cx - w // 2
+    for ry, row in enumerate(grid_left):
+        rstr = row if facing == 'left' else row[::-1]
+        for rx, ch in enumerate(rstr):
+            if ch in palette_map:
+                px, py = left_x + rx, top_y + ry
+                if 1 <= px < FRAME - 1 and 1 <= py < FRAME - 1:
+                    canvas[py, px] = palette_map[ch]
+
+
+def clean_belly_base(neutral: np.ndarray, d: str, hog: dict) -> np.ndarray:
+    """Erstellt aus Neutral eine saubere Bauchkontur ohne statische Standpfoten für saubere Gangphasen."""
+    out = neutral.copy()
+    O = hog['hog_coat_0']
+    F1, F2, F3 = hog['hog_fur_1'], hog['hog_fur_2'], hog['hog_fur_3']
+    if d == 'w':
+        out[38:, :] = 0
+        out[37, 15:24] = 0
+        for x in range(17, 36):
+            if out[36, x, 3] > 0:
+                out[37, x] = O
+        for x in range(17, 22):
+            out[36, x] = F1 if x < 19 else F2
+        out[36, 16] = O
+        out[37, 36] = O
+        out[36, 36] = F1
+    elif d == 'sw':
+        out[38:, :] = 0
+        out[37, 11:18] = 0
+        out[37, 20:27] = 0
+        out[37, 30:37] = 0
+        for x in range(14, 34):
+            if out[36, x, 3] > 0:
+                out[37, x] = O
+        for x in range(15, 22):
+            if out[35, x, 3] > 0:
+                out[36, x] = F2
+        for x in range(22, 31):
+            if out[35, x, 3] > 0:
+                out[36, x] = F3 if x < 27 else F2
+    elif d == 'nw':
+        out[38:, :] = 0
+        out[37, 10:16] = 0
+        out[37, 32:38] = 0
+        out[36, 11:15] = 0
+        for x in range(16, 33):
+            if out[37, x, 3] > 0:
+                out[38, x] = O
+            elif out[36, x, 3] > 0:
+                out[37, x] = O
+    return out
+
+
+def mirror_lower_symmetric(neutral: np.ndarray, pose: np.ndarray, seam_y: int) -> np.ndarray:
+    al = neutral[..., 3] > 0
+    xs = np.where(al.any(axis=0))[0]
+    x_min, x_max = int(xs[0]), int(xs[-1])
+    out = pose.copy()
+    for y in range(seam_y, FRAME):
+        for x in range(FRAME):
+            mx = x_min + x_max - x
+            out[y, x] = pose[y, mx] if 0 <= mx < FRAME else 0
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 1. IDLE (4 Frames, 2000 ms) & IDLE_TWITCH (4 Frames, 860 ms, ereignisgesteuert)
+# ---------------------------------------------------------------------------
+def build_idle_and_twitch(neutrals: dict):
+    """Ruhiges Atmen (2,0 s Zyklus, max. 1 px Kronenrand, ohne regelmäßiges Nasenzucken)
+    plus separate ereignisgesteuerte Mikroanimation idle_twitch."""
+    idle = {}
+    twitch = {}
+
+    CROWN = {
+        's':  (23, 4, 10),
+        'sw': (24, 5, 11),
+        'w':  (26, 5, 11),
+        'nw': (24, 5, 11),
+        'n':  (23, 4, 10),
+    }
+    EAR_BOXES = {
+        's':  [(8, 12, 13, 17), (33, 12, 38, 17)],
+        'sw': [(4, 13, 9, 18), (23, 14, 29, 18)],
+        'w':  [(17, 13, 22, 18)],
+        'nw': [(6, 12, 12, 17)],
+        'n':  [(9, 6, 15, 11), (33, 6, 39, 11)],
+    }
+    NOSE_BOX = {
+        's':  (21, 26, 25, 29),
+        'sw': (5, 29, 8, 31),
+        'w':  (1, 24, 3, 27),
+        'nw': (3, 25, 5, 27),
+    }
+
+    for d in BASE_DIRS:
+        n0 = neutrals[d]
+        cx, r_in, r_out = CROWN[d]
+
+        # ---- Base IDLE (2000 ms ruhiger Atemzyklus, nur 2-px-Scheitelrand max. +1 px)
+        f0 = n0.copy()
+        f1 = lift_crown_rim(n0, cx - r_in, cx + r_in, max_top_y=7, rim_depth=2)
+        f2 = lift_crown_rim(n0, cx - r_out, cx + r_out, max_top_y=9, rim_depth=2)
+        # F3: weiches Ausatem-Absetzen (Mitte entspannt, nur äußere Schulterkanten setzen 1 Takt nach)
+        f3 = lift_crown_rim(n0, cx - r_out, cx - r_in - 1, max_top_y=9, rim_depth=2)
+        f3 = lift_crown_rim(f3, cx + r_in + 1, cx + r_out, max_top_y=9, rim_depth=2)
+        idle[d] = [f0, f1, f2, f3]
+
+        # ---- Separate ereignisgesteuerte Mikroanimation: idle_twitch
+        t0 = n0.copy()
+        t1 = n0.copy()
+        for box in EAR_BOXES[d]:
+            t1 = perk_ear_up(t1, box, n0)
+        if d == 'n':
+            # Nur linkes Ohr oben (y=5..7) dezent lauschend anheben/kippen ohne Schulterwand (y>=8) zu zerreissen
+            t2 = perk_ear_up(t1, (10, 5, 15, 7), t1)
+            t3 = lift_crown_rim(n0, cx - 3, cx + 3, max_top_y=6, rim_depth=2)
+        else:
+            nx0, ny0, nx1, ny1 = NOSE_BOX[d]
+            t2 = shift_patch_masked(t1, nx0, ny0, nx1, ny1, 0, -1)
+            for x in range(nx0, nx1 + 1):
+                if ny1 + 1 < FRAME and n0[ny1 + 1, x, 3] == 0:
+                    t2[ny1, x] = 0
+            # t3: Ohren entspannen zurück, Nase gleitet 1 Takt später (Overlapping Action -> idle F0)
+            t3 = shift_patch_masked(n0, nx0, ny0, nx1, ny1, 0, -1)
+            for x in range(nx0, nx1 + 1):
+                if ny1 + 1 < FRAME and n0[ny1 + 1, x, 3] == 0:
+                    t3[ny1, x] = 0
+        twitch[d] = [t0, t1, t2, t3]
+
+    return idle, twitch
+
+
+# ---------------------------------------------------------------------------
+# 2. SNIFF (6 Frames, 640 ms) – strikt kopf-/schnauzenbetont auf Basis von neutral
+# ---------------------------------------------------------------------------
+def build_sniff(neutrals: dict, hog: dict):
+    """Aktives Schnüffeln direkt auf den ruhigen Neutralposen aufgebaut:
+    - Rumpf, hintere Stacheln und alle Füße bleiben 100 % ruhig auf y=40.
+    - Kopf/Schnauze neigen sich gezielt um 1-2 px Richtung Boden; unregelmäßige Schnüffelschläge.
+    - Rückansicht N: ausschließlich Ohren & Stirnkrone reagieren leicht – KEINE Beinbewegung!
+    """
+    sniff = {}
+    O = hog['hog_coat_0']
+
+    # ---- W (Westprofil): Rücken x>=17 & alle 4 Füße 100 % fest!
+    w0 = neutrals['w']
+    # Snout/Gesichtsfront: x=1..14, y=20..32 (dip 1 px down), Ohr: x=16..22, y=13..19
+    w_head1 = shift_patch_masked(w0, 1, 20, 14, 32, 0, 1, fill_from_dir='above', outline_color=O)
+    # Nasenspitze x=1..4, y=25..29 noch 1 px tiefer (= 2 px total!), obere Brücke x=3..4 sauber geschlossen
+    w_probe2 = shift_patch_masked(w_head1, 1, 25, 4, 29, 0, 1, fill_from_dir='above', outline_color=O)
+    w_probe2[25, 1:3] = 0
+    w_probe2[25, 3] = O
+    w_probe2[26, 2] = O
+    # Nasenspitze zuckt 1 px zurück nach oben (zwischen head1 und probe2) + Ohr spitz
+    w_up_ear = perk_ear_up(w_head1, (16, 13, 22, 18), w0)
+    # F3: tiefe Probe + winzige 3-px-Stirn-/Schulterhebung (1 px)
+    w_deep_inhale = lift_crown_rim(w_probe2, 18, 28, max_top_y=8, rim_depth=2)
+    # F4: schnelles zweites Nasenzucken nach oben (Ohr wieder entspannt -> klar anders als F2)
+    w_up_relax = shift_patch_masked(w_head1, 1, 25, 5, 29, 0, -1)
+    for x in range(1, 6):
+        if w_head1[30, x, 3] == 0:
+            w_up_relax[29, x] = 0
+    # F5: sanftes Rückführen (nur Nasenspitze 1 px gesenkt -> fließend zu F0 oder idle F0)
+    w_recover = shift_patch_masked(w0, 1, 24, 4, 28, 0, 1)
+    w_recover[24, 1:3] = 0
+    w_recover[24, 3] = O
+    sniff['w'] = [w_head1, w_probe2, w_up_ear, w_deep_inhale, w_up_relax, w_recover]
+
+    # ---- SW (3/4 vorn-links): Rücken x>=20 & Pfoten fest!
+    sw0 = neutrals['sw']
+    sw_head1 = shift_patch_masked(sw0, 4, 21, 17, 32, 0, 1, fill_from_dir='above', outline_color=O)
+    sw_probe2 = shift_patch_masked(sw_head1, 5, 29, 9, 33, 0, 1, fill_from_dir='above', outline_color=O)
+    sw_probe2[29, 5] = 0
+    sw_probe2[29, 6:8] = [O, sw_head1[28, 7]]
+    sw_probe2[29, 8] = sw_head1[28, 8]
+    sw_probe2[34, 9] = 0  # saubere Kinnkontur ohne 1-px-Zacken below nose bridge
+    sw_up_ear = perk_ear_up(sw_head1, (23, 14, 29, 18), sw0)
+    sw_deep_inhale = lift_crown_rim(sw_probe2, 19, 29, max_top_y=8, rim_depth=2)
+    sw_up_relax = shift_patch_masked(sw_head1, 5, 29, 9, 33, 0, -1)
+    for x in range(5, 10):
+        if sw_head1[34, x, 3] == 0:
+            sw_up_relax[33, x] = 0
+    sw_recover = shift_patch_masked(sw0, 5, 28, 9, 32, 0, 1)
+    sw_recover[28, 5:7] = 0
+    sw_recover[28, 7] = O
+    sniff['sw'] = [sw_head1, sw_probe2, sw_up_ear, sw_deep_inhale, sw_up_relax, sw_recover]
+
+    # ---- S (Frontansicht): äußere Stachelkuppel, Wangen & Füße fest; inneres Gesicht/Schnauze schnüffelt!
+    s0 = neutrals['s']
+    # Innere Gesichts-/Schnauzenzone: x=15..31, y=20..32 (dip 1 px down; Augen/Schnauze neigen leicht vor)
+    s_head1 = shift_patch_masked(s0, 15, 20, 31, 32, 0, 1, fill_from_dir='above', outline_color=s0[19, 23])
+    # Nasen-/Schnauzenspitze x=20..26, y=27..32 noch 1 px tiefer (= 2 px total Richtung Boden!)
+    s_probe2 = shift_patch_masked(s_head1, 20, 27, 26, 32, 0, 1, fill_from_dir='above', outline_color=hog['hog_fur_2'])
+    # Seitliches Schnuppern links / rechts (x=20..26, y=27..33)
+    s_left = shift_patch_masked(s_head1, 20, 27, 26, 33, -1, 0)
+    s_left[27:33, 26] = s_head1[27:33, 25]
+    s_right = shift_patch_masked(s_head1, 20, 27, 26, 33, +1, 0)
+    s_right[27:33, 20] = s_head1[27:33, 21]
+    s_deep_inhale = lift_crown_rim(s_probe2, 17, 29, max_top_y=7, rim_depth=2)
+    s_recover = shift_patch_masked(s0, 20, 26, 26, 31, 0, 1, fill_from_dir='above', outline_color=hog['hog_fur_2'])
+    sniff['s'] = [s_head1, s_probe2, s_left, s_deep_inhale, s_right, s_recover]
+
+    # ---- NW (3/4 hinten-links): Rücken x>=14 & Pfoten fest! Nur linke Schnauze/Wange/Ohr bewegt sich
+    nw0 = neutrals['nw']
+    nw_head1 = shift_patch_masked(nw0, 3, 20, 12, 30, 0, 1, fill_from_dir='above', outline_color=O)
+    # Nasenspitze x=3..7, y=25..29 noch 1 px tiefer (= 2 px total), untere Kontur ab y=30 nahtlos geschlossen
+    nw_probe2 = shift_patch_masked(nw_head1, 3, 25, 7, 29, 0, 1, fill_from_dir='above', outline_color=O)
+    nw_probe2[25, 3] = 0
+    nw_probe2[25, 4:7] = [O, nw_head1[24, 5], nw_head1[24, 6]]
+    nw_up_ear = perk_ear_up(nw_head1, (6, 12, 12, 17), nw0)
+    nw_deep_inhale = lift_crown_rim(nw_probe2, 18, 29, max_top_y=8, rim_depth=2)
+    nw_up_relax = shift_patch_masked(nw_head1, 3, 25, 7, 29, 0, -1)
+    for x in range(3, 8):
+        if nw_head1[30, x, 3] == 0:
+            nw_up_relax[29, x] = 0
+    nw_recover = shift_patch_masked(nw0, 3, 24, 7, 28, 0, 1)
+    nw_recover[24, 3] = 0
+    nw_recover[24, 4] = O
+    sniff['nw'] = [nw_head1, nw_probe2, nw_up_ear, nw_deep_inhale, nw_up_relax, nw_recover]
+
+    # ---- N (Rückansicht): 100 % KEINE Beinbewegung, 100 % ruhiger Rumpf (y >= 11 fest)!
+    # Vermittlung rein über die abstehenden Ohren (y=6..8) + minimale Stirn-/Scheitelneigung (y=3..9).
+    n0 = neutrals['n']
+    def make_n_sniff(ear_dy: int, ear_dx: int, crown_mode: str) -> np.ndarray:
+        fr = n0.copy()
+        # Nur die oberen abstehenden Ohrspitzen (y=6..7) extrahieren, unterhalb y>=8 bleibt die Schulter ruhig!
+        l_ear_top = n0[6:8, 10:15].copy()
+        r_ear_top = n0[6:8, 33:38].copy()
+        # Ursprüngliche abstehende Ohrspitzen oben sauber räumen
+        fr[6, 11:15] = 0
+        fr[7, 10:15] = 0
+        fr[6, 33:37] = 0
+        fr[7, 33:38] = 0
+        if crown_mode == 'bow':
+            fr = bow_crown_rim(fr, 18, 29, max_top_y=7)
+        elif crown_mode == 'left':
+            fr = bow_crown_rim(fr, 17, 25, max_top_y=7)
+        elif crown_mode == 'right':
+            fr = bow_crown_rim(fr, 22, 30, max_top_y=7)
+        elif crown_mode == 'inhale':
+            fr = lift_crown_rim(fr, 18, 29, max_top_y=6, rim_depth=2)
+        # Abgesenkte Ohren (1..2 px tiefer, optional 1 px seitlich an der Schulterkontur) einsetzen,
+        # nur dort wo sie über transparenten Hintergrund ragen oder direkt auf Zeile 7..9 sitzen
+        for ear_patch, ex0 in ((l_ear_top, 10), (r_ear_top, 33)):
+            for ry in range(2):
+                for rx in range(5):
+                    px = ear_patch[ry, rx]
+                    if px[3] == 0:
+                        continue
+                    nx = ex0 + rx + ear_dx
+                    ny = 6 + ry + ear_dy
+                    if 1 <= nx < FRAME - 1 and 1 <= ny < FRAME - 1:
+                        if fr[ny, nx, 3] == 0 or ny <= 8:
+                            fr[ny, nx] = px
+        # Unterer Rücken & beide Füße (y >= 11) strikt 100 % fest!
+        fr[11:, :] = n0[11:, :]
+        return fr
+
+    sniff['n'] = [
+        make_n_sniff(ear_dy=1, ear_dx=0,  crown_mode='none'),    # F0: Ohren & Kopf beginnen abzusinken
+        make_n_sniff(ear_dy=2, ear_dx=0,  crown_mode='bow'),     # F1: Kopf tief geneigt
+        make_n_sniff(ear_dy=2, ear_dx=-1, crown_mode='left'),    # F2: leichtes Suchneigen links
+        make_n_sniff(ear_dy=2, ear_dx=0,  crown_mode='inhale'),  # F3: tiefes Einatmen am Scheitel
+        make_n_sniff(ear_dy=2, ear_dx=+1, crown_mode='right'),   # F4: leichtes Suchneigen rechts
+        make_n_sniff(ear_dy=1, ear_dx=0,  crown_mode='inhale'),  # F5: sanftes Aufrichten -> idle F0
+    ]
+
+    return sniff
+
+
+# ---------------------------------------------------------------------------
+# 3. WALK / EXPLORE (6 Frames, 510 ms) – geerdet auf y=40, ruhiger Rücken, kurze Schritte
+# ---------------------------------------------------------------------------
+def build_walk(neutrals: dict, hog: dict):
+    """Geerdete, kompakte Erkundungs-Gangart:
+    - Jeder Frame hat mindestens eine Stützpfote exakt auf Zeile y=40 (kein Schweben, kein Einsinken).
+    - Stützpfoten ziehen während ihrer Standphase gleichmäßig rückwärts (kein Hin-und-Her-Rutschen).
+    - Rücken & Stachelmuster bleiben ruhig (nur 2-px-Scheitelrand reagiert um max. 1 px).
+    - Alle 6 Frames sind eindeutig (0 Duplikate, F2 != F5).
+    """
+    walk = {}
+
+    # ---- W (Westprofil): 4 kompakte Pfoten (Schrittspanne ±2 px unter dem Bauch)
+    w_base = clean_belly_base(neutrals['w'], 'w', hog)
+    # (FN_x,FN_y,FN_l,  FF_x,FF_y,FF_l,  BN_x,BN_y,BN_l,  BF_x,BF_y,BF_l,  crest, nose_dip)
+    w_gait = [
+        # F0: Kontakt A (FN setzt vorn auf y=40 auf, BF stützt hinten y=40)
+        (17, 40, False,  21, 39, True,   32, 39, True,   35, 40, False, 'none',  True),
+        # F1: Mittelstütze A (FN wandert rückwärts 17->19 auf y=40, BF ->36; FF & BN schwingen vor)
+        (19, 40, False,  19, 38, True,   31, 38, True,   36, 40, False, 'full',  False),
+        # F2: Abdruck A->B (FN->21 auf y=40; FF & BN setzen vorn/hinten kompakt an)
+        (21, 40, False,  17, 39, False,  32, 39, False,  36, 39, True,  'trail', False),
+        # F3: Kontakt B (FF setzt vorn auf y=40 auf, BN hinten y=40)
+        (21, 39, True,   17, 40, False,  33, 40, False,  34, 38, True,  'none',  True),
+        # F4: Mittelstütze B (FF 17->19, BN 33->35 auf y=40; FN & BF schwingen vor)
+        (19, 38, True,   19, 40, False,  35, 40, False,  33, 38, True,  'full',  False),
+        # F5: Abdruck B->A (FF->21, BN->36 auf y=40; FN senkt sich kompakt vorn ab)
+        (17, 39, False,  21, 40, False,  36, 40, False,  34, 39, False, 'trail', False),
+    ]
+    w_frames = []
+    for fnx, fny, fnl, ffx, ffy, ffl, bnx, bny, bnl, bfx, bfy, bfl, crest, ndip in w_gait:
+        fr = w_base.copy()
+        if crest == 'full':
+            fr = lift_crown_rim(fr, 19, 34, max_top_y=9, rim_depth=2)
+        elif crest == 'trail':
+            fr = lift_crown_rim(fr, 25, 34, max_top_y=9, rim_depth=2)
+        if ndip:
+            fr = shift_patch_masked(fr, 1, 24, 3, 27, 0, 1)
+            fr[24, 1:3] = 0
+        stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        stamp_paw(fr, bfx, bfy, 'far', hog, 'left', bfl)
+        stamp_paw(fr, fnx, fny, 'near', hog, 'left', fnl)
+        stamp_paw(fr, bnx, bny, 'near', hog, 'left', bnl)
+        w_frames.append(fr)
+    walk['w'] = w_frames
+
+    # ---- SW (3/4 vorn-links): 3 sichtbare Pfoten, gleichmäßige Rückwärtsbewegung in Stützphase
+    sw_base = clean_belly_base(neutrals['sw'], 'sw', hog)
+    sw_gait = [
+        # (ffx,ffy,ffl,  nfx,nfy,nfl,  bnx,bny,bnl,  crest)
+        (15, 38, True,   22, 40, False,  34, 39, False, 'none'),   # F0: NF stützt y=40
+        (14, 38, True,   23, 40, False,  32, 38, True,  'full'),   # F1: NF 22->23, FF schwingt vor
+        (13, 39, False,  24, 40, False,  31, 39, False, 'trail'),  # F2: NF 23->24 Abdruck, FF & BN setzen an
+        (13, 40, False,  24, 38, True,   31, 40, False, 'none'),   # F3: FF & BN fest auf y=40
+        (14, 40, False,  22, 38, True,   33, 40, False, 'full'),   # F4: FF 13->14, BN 31->33, NF schwingt vor
+        (15, 39, False,  21, 39, False,  34, 40, False, 'trail'),  # F5: BN 33->34 Abdruck, NF senkt ab
+    ]
+    sw_frames = []
+    for ffx, ffy, ffl, nfx, nfy, nfl, bnx, bny, bnl, crest in sw_gait:
+        fr = sw_base.copy()
+        if crest == 'full':
+            fr = lift_crown_rim(fr, 18, 32, max_top_y=9, rim_depth=2)
+        elif crest == 'trail':
+            fr = lift_crown_rim(fr, 23, 32, max_top_y=9, rim_depth=2)
+        stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        stamp_paw(fr, bnx, bny, 'near', hog, 'left', bnl)
+        stamp_paw(fr, nfx, nfy, 'near', hog, 'left', nfl)
+        sw_frames.append(fr)
+    walk['sw'] = sw_frames
+
+    # ---- NW (3/4 hinten-links): 3 sichtbare Pfoten, gleichmäßige Traktion auf y=40
+    nw_base = clean_belly_base(neutrals['nw'], 'nw', hog)
+    nw_gait = [
+        (12, 39, False,  25, 39, True,   34, 40, False, 'none'),   # F0: BF y=40, FF setzt an
+        (13, 39, False,  23, 38, True,   35, 40, False, 'full'),   # F1: BF 34->35, FF 12->13, BN schwingt vor
+        (14, 39, False,  22, 40, False,  35, 39, True,  'trail'),  # F2: BN setzt vorn auf y=40 auf
+        (14, 38, True,   23, 40, False,  34, 38, True,  'none'),   # F3: BN stützt auf y=40
+        (13, 38, True,   24, 40, False,  32, 38, True,  'full'),   # F4: BN 23->24, FF & BF schwingen vor
+        (12, 39, False,  25, 40, False,  33, 39, False, 'trail'),  # F5: BN 24->25 Abdruck, FF & BF setzen an
+    ]
+    nw_frames = []
+    for ffx, ffy, ffl, bnx, bny, bnl, bfx, bfy, bfl, crest in nw_gait:
+        fr = nw_base.copy()
+        if crest == 'full':
+            fr = lift_crown_rim(fr, 18, 32, max_top_y=9, rim_depth=2)
+        elif crest == 'trail':
+            fr = lift_crown_rim(fr, 23, 32, max_top_y=9, rim_depth=2)
+        stamp_paw(fr, ffx, ffy, 'far', hog, 'left', ffl)
+        stamp_paw(fr, bfx, bfy, 'far', hog, 'left', bfl)
+        stamp_paw(fr, bnx, bny, 'near', hog, 'left', bnl)
+        nw_frames.append(fr)
+    walk['nw'] = nw_frames
+
+    # ---- S (Frontansicht): kompaktes Watscheln – Stützfuß IMMER fest auf y=40!
+    s0 = neutrals['s']
+    def s_lift_right(lift_px: int):
+        fr = s0.copy()
+        paw = s0[36:41, 27:33].copy()
+        fr[37:41, 27:33] = 0
+        for ry in range(5):
+            for rx in range(6):
+                if paw[ry, rx, 3] > 0:
+                    ny = 36 + ry - lift_px
+                    if ny >= 34:
+                        fr[ny, 27 + rx] = paw[ry, rx]
+        if lift_px >= 2:
+            fr[38, 28:32] = hog['hog_coat_0']
+        return fr
+
+    s_r1 = s_lift_right(1)
+    s_r2 = s_lift_right(2)
+    s_l1 = mirror_lower_symmetric(s0, s_r1, 34)
+    s_l2 = mirror_lower_symmetric(s0, s_r2, 34)
+    walk['s'] = [
+        s_r1,                                                        # F0: links y=40, rechts +1
+        lift_crown_rim(s_r2, 16, 30, max_top_y=8, rim_depth=2),      # F1: links y=40, rechts +2, Krone +1
+        lift_crown_rim(s_r1, 14, 21, max_top_y=9, rim_depth=2),      # F2: Übergang A->B (Schulter links)
+        s_l1,                                                        # F3: rechts y=40, links +1
+        lift_crown_rim(s_l2, 16, 30, max_top_y=8, rim_depth=2),      # F4: rechts y=40, links +2, Krone +1
+        lift_crown_rim(s_l1, 25, 32, max_top_y=9, rim_depth=2),      # F5: Übergang B->A (Schulter rechts)
+    ]
+
+    # ---- N (Rückansicht): kompaktes Trippeln – Stützfuß IMMER fest auf y=40!
+    n0 = neutrals['n']
+    def n_lift_right(lift_px: int):
+        fr = n0.copy()
+        paw = n0[37:41, 28:35].copy()
+        fr[38:41, 28:35] = 0
+        for ry in range(4):
+            for rx in range(7):
+                if paw[ry, rx, 3] > 0:
+                    ny = 37 + ry - lift_px
+                    fr[ny, 28 + rx] = paw[ry, rx]
+        if lift_px >= 2:
+            fr[36, 30:33] = hog['hog_skin_1']
+            fr[37, 30:33] = hog['hog_skin_2']
+            fr[38, 30:33] = hog['hog_coat_0']
+        return fr
+
+    n_r1 = n_lift_right(1)
+    n_r2 = n_lift_right(2)
+    n_l1 = mirror_lower_symmetric(n0, n_r1, 35)
+    n_l2 = mirror_lower_symmetric(n0, n_r2, 35)
+    walk['n'] = [
+        n_r1,
+        lift_crown_rim(n_r2, 17, 29, max_top_y=8, rim_depth=2),
+        lift_crown_rim(n_r1, 15, 22, max_top_y=9, rim_depth=2),
+        n_l1,
+        lift_crown_rim(n_l2, 17, 29, max_top_y=8, rim_depth=2),
+        lift_crown_rim(n_l1, 24, 31, max_top_y=9, rim_depth=2),
+    ]
+
+    return walk
+
+
+def complete_8_dirs(anim_dict: dict) -> dict:
+    out = {d: anim_dict[d] for d in BASE_DIRS}
+    for dst, src in MIRROR_SRC.items():
+        out[dst] = [fr[:, ::-1, :].copy() for fr in anim_dict[src]]
+    return out
+
+
+def validate_all(all_anims: dict, full_pal: set):
+    issues = []
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        for d in DIRS:
+            seq = all_anims[name][d]
+            for i in range(len(seq)):
+                nxt = (i + 1) % len(seq)
+                if np.array_equal(seq[i], seq[nxt]):
+                    issues.append(f'{name}_{d}: Duplikat F{i}==F{nxt}')
+            for i, fr in enumerate(seq):
+                al = fr[..., 3]
+                if set(np.unique(al)) - {0, 255}:
+                    issues.append(f'{name}_{d}_F{i}: Halbtransparenz')
+                cols = {tuple(int(v) for v in c) for c in fr[al > 0][:, :3]}
+                if cols - full_pal:
+                    issues.append(f'{name}_{d}_F{i}: Fremdfarbe')
+                if al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any():
+                    issues.append(f'{name}_{d}_F{i}: Rahmenrand berührt')
+                low = int(np.nonzero(al.any(1))[0].max())
+                if low != GROUND_Y:
+                    issues.append(f'{name}_{d}_F{i}: Bodenzeile {low} != {GROUND_Y}')
+    return issues
+
+
+def export_runtime_and_review(all_anims: dict):
+    os.makedirs(HERE, exist_ok=True)
+    # 1. Per-Animation transparente Streifen in art-src/characters/v5/
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        n = len(spec['durations'])
+        strip = Image.new('RGBA', (n * FRAME, len(DIRS) * FRAME), (0, 0, 0, 0))
+        for r, d in enumerate(DIRS):
+            for c, fr in enumerate(all_anims[name][d]):
+                strip.alpha_composite(Image.fromarray(fr, 'RGBA'), (c * FRAME, r * FRAME))
+        strip.save(os.path.join(HERE, f'hedgehog_v5_{name}_8dir.png'), optimize=True)
+
+    # 2. Separates Laufzeit-Sheet (Original bleibt 100 % unverändert!)
+    total_frames = sum(len(s['durations']) * len(DIRS) for s in ANIM_SPECS)
+    cols = 16
+    rows = (total_frames + cols - 1) // cols
+    sheet = Image.new('RGBA', (cols * FRAME, rows * FRAME), (0, 0, 0, 0))
+    json_frames, tags, idx = {}, [], 0
+    for spec in ANIM_SPECS:
+        name = spec['name']
+        durs = spec['durations']
+        for d in DIRS:
+            tags.append({
+                'name': f'{name}_{d}',
+                'from': idx,
+                'to': idx + len(durs) - 1,
+                'direction': 'forward',
+                'color': '#000000ff',
+            })
+            for fr, ms in zip(all_anims[name][d], durs):
+                x, y = (idx % cols) * FRAME, (idx // cols) * FRAME
+                sheet.alpha_composite(Image.fromarray(fr, 'RGBA'), (x, y))
+                json_frames[str(idx)] = {
+                    'frame': {'x': x, 'y': y, 'w': FRAME, 'h': FRAME},
+                    'rotated': False,
+                    'trimmed': False,
+                    'spriteSourceSize': {'x': 0, 'y': 0, 'w': FRAME, 'h': FRAME},
+                    'sourceSize': {'w': FRAME, 'h': FRAME},
+                    'duration': ms,
+                }
+                idx += 1
+
+    out_dir = os.path.join(ROOT, 'assets/art/characters')
+    sheet.save(os.path.join(out_dir, 'hedgehog_juvenile_opt.png'), optimize=True)
+    with open(os.path.join(out_dir, 'hedgehog_juvenile_opt.json'), 'w') as f:
+        json.dump({
+            'frames': json_frames,
+            'meta': {
+                'app': 'art-src/characters/v5/build_hedgehog_v5.py',
+                'version': '5-opt',
+                'image': 'hedgehog_juvenile_opt.png',
+                'format': 'RGBA8888',
+                'size': {'w': sheet.width, 'h': sheet.height},
+                'scale': '1',
+                'frameTags': tags,
+                'layers': [{'name': 'hedgehog', 'opacity': 255, 'blendMode': 'normal'}],
+                'slices': [],
+            }
+        }, f, indent=1)
+        f.write('\n')
+
+    # 3. Visuelles Review-Sheet Original v4 vs. Optimiert v5 (3x Nearest-Neighbor, rote Bodenlinie y=40)
+    orig_png = np.array(Image.open(os.path.join(out_dir, 'hedgehog_juvenile.png')).convert('RGBA'))
+    with open(os.path.join(out_dir, 'hedgehog_juvenile.json')) as f:
+        orig_json = json.load(f)
+    orig_tags = {t['name']: t for t in orig_json['meta']['frameTags']}
+
+    def get_orig(tag_name):
+        t = orig_tags[tag_name]
+        seq = []
+        for fi in range(t['from'], t['to'] + 1):
+            r = orig_json['frames'][str(fi)]['frame']
+            seq.append(Image.fromarray(orig_png[r['y']:r['y'] + r['h'], r['x']:r['x'] + r['w']], 'RGBA'))
+        return seq
+
+    BG = (112, 140, 74, 255)
+    PAPER = (236, 230, 214, 255)
+    INK = (25, 25, 25, 255)
+    S = 3
+    cell = FRAME * S
+
+    rows_cmp = [
+        ('Idle W   Orig v4 (800ms, Nasenzucken)',     get_orig('idle_w')),
+        ('Idle W   Opt v5  (2000ms, ruhiger Scheitel)', [Image.fromarray(x, 'RGBA') for x in all_anims['idle']['w']]),
+        ('Twitch W Opt v5  (selten, Ohr + Nase)',       [Image.fromarray(x, 'RGBA') for x in all_anims['idle_twitch']['w']]),
+        ('Sniff W  Orig v4 (F0==F5, Ruecken wackelt)',  get_orig('sniff_w')),
+        ('Sniff W  Opt v5  (nur Kopf/Schnauze, 640ms)', [Image.fromarray(x, 'RGBA') for x in all_anims['sniff']['w']]),
+        ('Sniff N  Orig v4 (hebt Hinterteil & Beine!)', get_orig('sniff_n')),
+        ('Sniff N  Opt v5  (nur Ohren/Stirn, Fuesse fest)', [Image.fromarray(x, 'RGBA') for x in all_anims['sniff']['n']]),
+        ('Sniff S  Opt v5  (Nase tief + Suchen L/R)',   [Image.fromarray(x, 'RGBA') for x in all_anims['sniff']['s']]),
+        ('Walk W   Orig v4 (F1/F4 schwebt, F2==F5)',    get_orig('walk_w')),
+        ('Walk W   Opt v5  (kompakt, geerdet y=40)',    [Image.fromarray(x, 'RGBA') for x in all_anims['walk']['w']]),
+        ('Walk S   Opt v5  (geerdet y=40)',             [Image.fromarray(x, 'RGBA') for x in all_anims['walk']['s']]),
+        ('Walk N   Opt v5  (geerdet y=40)',             [Image.fromarray(x, 'RGBA') for x in all_anims['walk']['n']]),
+    ]
+
+    canvas_w = 278 + 6 * (cell + 6) + 12
+    canvas_h = 34 + len(rows_cmp) * (cell + 6) + 12
+    rev = Image.new('RGBA', (canvas_w, canvas_h), PAPER)
+    dr = ImageDraw.Draw(rev)
+    dr.text((10, 8), 'IGEL v5 (opt) vs Original v4 - 3x Nearest Neighbor, rote Linie = Bodenkontakt y=40', fill=INK)
+    for r_idx, (title, seq) in enumerate(rows_cmp):
+        y = 32 + r_idx * (cell + 6)
+        dr.text((10, y + cell // 2 - 6), title, fill=INK)
+        for c_idx, im_f in enumerate(seq):
+            x = 278 + c_idx * (cell + 6)
+            dr.rectangle([x, y, x + cell - 1, y + cell - 1], fill=BG)
+            rev.alpha_composite(im_f.resize((cell, cell), Image.NEAREST), (x, y))
+            gy = y + (GROUND_Y + 1) * S - 1
+            dr.line([(x, gy), (x + cell - 1, gy)], fill=(230, 75, 65, 190))
+    rev.save(os.path.join(HERE, 'review_v5_vs_v4.png'))
+
+
+def main():
+    full_pal, hog = load_palette()
+    neutrals = load_v4_neutrals()
+
+    idle_b, twitch_b = build_idle_and_twitch(neutrals)
+    walk_b = build_walk(neutrals, hog)
+    sniff_b = build_sniff(neutrals, hog)
+
+    all_anims = {
+        'idle': complete_8_dirs(idle_b),
+        'idle_twitch': complete_8_dirs(twitch_b),
+        'walk': complete_8_dirs(walk_b),
+        'sniff': complete_8_dirs(sniff_b),
+    }
+
+    issues = validate_all(all_anims, full_pal)
+    if issues:
+        print('VALIDIERUNG FEHLGESCHLAGEN:', *issues[:25], sep='\n  ')
+        sys.exit(1)
+
+    export_runtime_and_review(all_anims)
+
+    for spec in ANIM_SPECS:
+        nm = spec['name']
+        durs = spec['durations']
+        for d in ('w', 's', 'n'):
+            seq = all_anims[nm][d]
+            diffs = [int(((seq[i] != seq[(i + 1) % len(seq)]).any(axis=2)).sum()) for i in range(len(seq))]
+            udiffs = [int(((seq[i][4:24] != seq[(i + 1) % len(seq)][4:24]).any(axis=2)).sum()) for i in range(len(seq))]
+            print(f'{nm:11s} {d}: {len(seq)}F ({sum(durs):4d}ms) | diff={diffs} | upperDiff={udiffs}')
+    print('v5_opt erfolgreich exportiert – alle Pixel- & Bodenprüfungen bestanden!')
+
+
+if __name__ == '__main__':
+    main()

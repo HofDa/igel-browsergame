@@ -1,0 +1,428 @@
+"""Creates `uhu_sprite.blend`: the eagle owl with one bone per rig part and all seven game clips.
+
+    flatpak run org.blender.Blender -b --factory-startup \\
+        -P art-src/characters/v8/blender/create_owl_blend.py
+
+Same process as fox and badger: the model is built around the procedural owl rig
+(`build_owl.build`, whose parts carry their frames), and every clip is posed from the same
+pose data. Body, chest and head are one smooth skin (no seams between the balls); ear tufts,
+beak, folded wings, open arm and hand wings, two tail variants (perched and in flight), feet
+and dangling legs are rigid meshes on their own bones. Parts a pose does not use (open wings
+while perched, feet in flight) shrink to a point.
+
+The plumage pattern of the procedural painters is evaluated once per face and stored as the
+face attribute `region` = ramp × 16 + base tone; the pass renderer writes it to the `ids` AOV.
+Each action also stores its per-frame camera elevation (`cams`): perched 30°, in flight up to 54°.
+"""
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+sys.path[:0] = [os.path.join(HERE, '..', '..', 'rig'), os.path.join(HERE, '..'),
+                os.path.join(HERE, '..', '..', 'v8_2', 'blender'), os.path.join(HERE, '..', '..', 'v8_2'),
+                os.path.join(ROOT, 'art-src', 'sprites', 'blender', 'realistic'),
+                os.path.join(ROOT, 'tools', 'sprites')]
+import build_owl as O  # noqa: E402
+import creature as C  # noqa: E402
+import create_badger_blend as Badger  # noqa: E402  (material helpers; its main() is guarded)
+from pixelrig import hash2  # noqa: E402
+
+BLEND = os.path.join(HERE, 'uhu_sprite.blend')
+RIG_NAME = 'Uhu-Rig'
+B, T, G = O.B, O.T, O.G
+SIDE = {1: 'L', -1: 'R'}
+# Part id per bone for separation lines: body, head, wings, tail, feet.
+PART = {'belly': 1, 'chest': 1, 'head': 2, 'tuft': 2, 'fold': 1, 'arm': 3, 'hand': 3, 'tail': 5, 'foot': 6, 'leg': 6}
+ONE_SHOT = ('owl_target', 'owl_takeoff', 'owl_land')
+
+
+def code(ramp, base):
+    return ramp * 16 + np.clip(base, 0, 15)
+
+
+def unit_rows(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def matrix(origin, axes):
+    """4×4 part frame; plate frames from frame_lerp are re-orthonormalised (span and normal kept)."""
+    axes = np.asarray(axes, float).copy()
+    u = axes[:, 0] / np.linalg.norm(axes[:, 0])
+    n = axes[:, 2] - u * (axes[:, 2] @ u)
+    n /= np.linalg.norm(n)
+    m = np.eye(4)
+    m[:3, :3] = np.stack([u, np.cross(n, u), n], axis=1)
+    m[:3, 3] = origin
+    return m
+
+
+def frame_of(part):
+    return matrix(part.center, part.axes) if hasattr(part, 'center') else matrix(part.origin, part.frame)
+
+
+# --- reference poses ---------------------------------------------------------------------------
+def reference_parts():
+    """Rest frame of every part: perched for body, head, folded wings, feet and the short tail,
+    a level flight pose for the open wings and the long tail, the strike pose for the legs."""
+    _, rest = O.build({})
+    _, fly = O.build(O.flap_pose(0, 0, 0))
+    _, strike = O.build(O.pose_for('dive', 0))
+    parts = dict(rest['parts'])
+    for side in (1, -1):
+        parts[f'arm{side}'], parts[f'hand{side}'] = fly['parts'][f'arm{side}'], fly['parts'][f'hand{side}']
+        parts[f'leg{side}'] = strike['parts'][f'leg{side}']
+    parts['tail.fly'] = fly['parts']['tail']
+    parts['tail.perch'] = parts.pop('tail')
+    return parts, rest
+
+
+def bone_of(name, flying=False):
+    if name == 'tail':
+        return 'tail.fly' if flying else 'tail.perch'
+    if name == 'beak':
+        return 'head'
+    for key in ('tuft', 'wing', 'arm', 'hand', 'foot', 'leg'):
+        if name.startswith(key):
+            side = int(name[len(key):])
+            return f"{'fold' if key == 'wing' else key}.{SIDE[side]}"
+    return name
+
+
+# --- plumage patterns (the procedural painters, evaluated per face) ------------------------------
+def body_pattern(c, n, H, axes):
+    f, l, a = axes
+    d = c - H
+    yl, za = d @ l, d @ a
+    front = n @ f > .2
+    col, row = np.floor(yl).astype(int), np.floor(za).astype(int)
+    ramp = np.where(front, T, B)
+    base = np.where(front, np.where(za < 7, 5, 4), 3)
+    cell = np.floor((za + (col // 3) * 1.7) / 3.4).astype(int)
+    inner = (za + (col // 3) * 1.7) % 3.4
+    streak = front & (za >= 7) & (col % 3 == 1) & (inner < 2.2) & (hash2(col // 3, cell) > .2)
+    bar = front & (za < 7) & ((row + (col // 2) % 2) % 2 == 0) & (col % 4 != 0)
+    ramp = np.where(streak, B, ramp)
+    base = np.where(streak, 2, np.where(bar, base - 1, base))
+    return code(ramp, base)
+
+
+def head_pattern(c, part):
+    q = (c - part.center) @ part.axes / part.radii
+    q = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6)
+    az, el = np.arctan2(q[:, 1], q[:, 0]), np.arcsin(np.clip(q[:, 2], -1, 1))
+    aaz = np.abs(az)
+    ramp = np.full(len(c), B)
+    base = np.full(len(c), 2)
+    dd = np.array([math.cos(.05), 0, -math.sin(.05)])
+    ang = np.arccos(np.clip(q @ dd, -1, 1))
+    disc = (ang < .98) & (el < .42)
+    ramp, base = np.where(disc, T, ramp), np.where(disc, np.where(ang < .62, 5, 4), base)
+    rim = (ang >= .9) & (ang < 1.1) & (el < .36)
+    ramp, base = np.where(rim, B, ramp), np.where(rim, 1, base)
+    brow = (aaz > .07) & (aaz < .72) & (el > .3 + .16 * aaz) & (el < .43 + .16 * aaz)
+    ramp, base = np.where(brow, B, ramp), np.where(brow, 7, base)
+    stripe = (aaz < .09) & (el > -.1) & (el < .6)
+    ramp, base = np.where(stripe, B, ramp), np.where(stripe, 2, base)
+    lore = (aaz < .3) & (aaz >= .09) & (el < -.12) & (el > -.42)
+    ramp, base = np.where(lore, B, ramp), np.where(lore, 6, base)
+    throat = (el < -.42) & (aaz < .8)
+    ramp, base = np.where(throat, B, ramp), np.where(throat, 8, base)
+    for side in (1, -1):
+        socket = np.hypot(az - side * O.EYE_AZ, el - O.EYE_EL) < .3
+        ramp, base = np.where(socket, B, ramp), np.where(socket, 1, base)
+    return code(ramp, base)
+
+
+def folded_pattern(q):
+    """q: unit-sphere coordinates (forward, outward, along the body) as in `folded_painter`."""
+    along = np.round((1 - q[:, 2]) * 5).astype(int)
+    ramp = np.full(len(q), B)
+    base = np.full(len(q), 2)
+    coverts = q[:, 2] > -.05
+    bars = ~coverts & (along % 2 == 0) & (q[:, 0] > -.3)
+    base = np.where(bars, 3, base)
+    base = np.where(~coverts & ~bars, 1, base)
+    edge = (q[:, 0] > .62) & coverts
+    ramp, base = np.where(edge, T, ramp), np.where(edge, 4, base)
+    return code(ramp, base)
+
+
+def plate_pattern(kind, u, v, top):
+    """`wing_painter` without the random speck spots (they read as noise at sprite size)."""
+    ramp = np.where(top, B, T)
+    base = np.where(top, 3, 5)
+    if kind == 'hand':
+        bars_under = (u > 4) & (np.floor(u / 1.8).astype(int) % 2 == 0)
+        carpal = (u < 2.6) & (v < 2.2)
+        bars = (u > 2.5) & (np.floor((u + .35 * v) / 2.2).astype(int) % 2 == 0)
+        tip = u > 10
+        top_ramp = np.where(tip, B, np.where(bars, T, B))
+        top_base = np.where(tip, 2, 3)
+        under_ramp = np.where(carpal, B, T)
+        under_base = np.where(carpal, 1, np.where(bars_under, 3, 5))
+    elif kind == 'arm':
+        coverts = v < 3.2
+        bars = ~coverts & (np.floor((v + .3 * u) / 2.2).astype(int) % 2 == 0)
+        edge = v < -.3
+        top_ramp = np.where(bars, T, B)
+        top_base = np.where(edge, 5, 3)
+        bars_under = (v > 3.8) & (np.floor(v / 1.6).astype(int) % 2 == 0)
+        under_ramp = np.full(len(u), T)
+        under_base = np.where(bars_under, 4, 5)
+    else:  # tail
+        bars = np.floor(u / 1.6).astype(int) % 2 == 0
+        top_ramp = np.where(bars, T, B)
+        top_base = np.where(bars, 3, 2)
+        under_ramp, under_base = np.full(len(u), T), np.full(len(u), 5)
+    ramp = np.where(top, top_ramp, under_ramp)
+    base = np.where(top, top_base, under_base)
+    return code(ramp, base)
+
+
+# --- meshes -----------------------------------------------------------------------------------
+def face_centres(verts, faces):
+    return np.array([verts[list(f)].mean(axis=0) for f in faces])
+
+
+def face_normals(verts, faces):
+    out = []
+    for f in faces:
+        p = verts[list(f)]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        out.append(n)
+    return unit_rows(np.array(out))
+
+
+def tag(obj, region, part):
+    for name, values in (('region', region), ('part', part)):
+        attr = obj.data.attributes.new(name, 'INT', 'FACE')
+        attr.data.foreach_set('value', np.broadcast_to(np.asarray(values, np.int32), (len(obj.data.polygons),)).copy())
+    return obj
+
+
+def ellipsoid_part(master, part, bone, material, pattern, segments=28, rings=16):
+    unit_verts, faces = C.ellipsoid_mesh((0, 0, 0), (1, 1, 1), None, segments, rings)
+    verts = unit_verts * part.radii @ part.axes.T + part.center
+    centres = face_centres(unit_verts, faces)
+    region = pattern(centres, verts, faces)
+    obj = C.make_mesh(master, part.name, verts, faces, material, bone=bone)
+    return tag(obj, region, PART[bone.split('.')[0]])
+
+
+def plate_part(master, part, bone, material, kind, step=.25):
+    """Thin slab following the plate's 2D silhouette (shape(u, v)), top and bottom painted apart."""
+    us = np.arange(-2, 17, step)
+    vs = np.arange(-8, 16, step)
+    cu, cv = np.meshgrid(us + step / 2, vs + step / 2, indexing='ij')
+    inside = part.shape(cu, cv)
+    U, V, N = part.frame.T
+    half = part.half
+    index = {}
+    verts = []
+
+    def vertex(i, j, side):
+        key = (i, j, side)
+        if key not in index:
+            index[key] = len(verts)
+            verts.append(part.origin + U * us[0] + U * i * step + V * vs[0] + V * j * step + N * half * side)
+        return index[key]
+
+    faces, info = [], []
+    ni, nj = inside.shape
+    for i in range(ni):
+        for j in range(nj):
+            if not inside[i, j]:
+                continue
+            uc, vc = cu[i, j], cv[i, j]
+            a, b, c, d = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)
+            faces.append(tuple(vertex(*p, 1) for p in (a, b, c, d)))
+            info.append((uc, vc, True))
+            faces.append(tuple(vertex(*p, -1) for p in (d, c, b, a)))
+            info.append((uc, vc, False))
+            for (di, dj), (p, q) in (((-1, 0), (d, a)), ((1, 0), (b, c)), ((0, -1), (a, b)), ((0, 1), (c, d))):
+                ii, jj = i + di, j + dj
+                if 0 <= ii < ni and 0 <= jj < nj and inside[ii, jj]:
+                    continue
+                faces.append((vertex(*p, 1), vertex(*p, -1), vertex(*q, -1), vertex(*q, 1)))
+                info.append((uc, vc, True))
+    info = np.array(info, dtype=object)
+    region = plate_pattern(kind, info[:, 0].astype(float), info[:, 1].astype(float), info[:, 2].astype(bool))
+    obj = C.make_mesh(master, part.name if bone != 'tail.fly' else 'tail.fly', np.array(verts), faces, material,
+                      bone=bone, smooth=False)
+    return tag(obj, region, PART[bone.split('.')[0]])
+
+
+def body_skin(parts):
+    skin = C.Skin(voxel=.3, blend=1.6)
+    for name in ('belly', 'chest', 'head'):
+        p = parts[name]
+        skin.ball(name, p.center, p.radii, p.axes, blend=2.4 if name != 'head' else 1.6)
+    return skin
+
+
+def build_model(master, parts, rest, material):
+    body = C.Body(body_skin(parts), ['belly', 'chest', 'head'], sharpness=.6, rounds=9)
+    faces = body.faces
+    centres = body.verts[faces].mean(axis=1)
+    normals = unit_rows(body.normals[faces].mean(axis=1))
+    owner = body.owner[faces[:, 0]].astype(str)
+    f, l, a = rest['body_axes']
+    region = np.where(owner == 'head', head_pattern(centres, parts['head']),
+                      body_pattern(centres, normals, rest['hip'], (f, l, a)))
+    part = np.where(owner == 'head', PART['head'], PART['belly'])
+    obj = body.create(master, 'Uhu', material, None)
+    tag(obj, region, 1)
+    obj.data.attributes['part'].data.foreach_set('value', part.astype(np.int32))
+
+    head = parts['head']
+    beak = parts['beak']
+    ellipsoid_part(master, beak, 'head', material, lambda c, v, fs: np.full(len(fs), code(G, 2)))
+    for side in (1, -1):
+        tuft = parts[f'tuft{side}']
+        tc = tuft.center
+
+        def tuft_pattern(c, v, fs, tc=tc):
+            world = face_centres(v, fs)
+            front = (world - tc) @ head.axes[:, 0] > .5
+            return np.where(front, code(T, 3), code(B, 1))
+        ellipsoid_part(master, tuft, f'tuft.{SIDE[side]}', material, tuft_pattern)
+        ellipsoid_part(master, parts[f'wing{side}'], f'fold.{SIDE[side]}', material,
+                       lambda c, v, fs: folded_pattern(unit_rows(c)))
+        foot = parts[f'foot{side}']
+
+        def foot_pattern(c, v, fs, fc=foot.center):
+            talon = (face_centres(v, fs) - fc) @ np.array([1.0, 0, 0]) > 1.2
+            return np.where(talon, code(G, 1), code(B, 7))
+        ellipsoid_part(master, foot, f'foot.{SIDE[side]}', material, foot_pattern)
+        leg = parts[f'leg{side}']
+
+        def leg_pattern(c, v, fs, lc=leg.center, down=leg.axes[:, 2]):
+            talon = (face_centres(v, fs) - lc) @ down > 2.2
+            return np.where(talon, code(G, 1), code(B, 7))
+        ellipsoid_part(master, leg, f'leg.{SIDE[side]}', material, leg_pattern)
+        plate_part(master, parts[f'arm{side}'], f'arm.{SIDE[side]}', material, 'arm')
+        plate_part(master, parts[f'hand{side}'], f'hand.{SIDE[side]}', material, 'hand')
+    plate_part(master, parts['tail.perch'], 'tail.perch', material, 'tail')
+    plate_part(master, parts['tail.fly'], 'tail.fly', material, 'tail')
+    return body
+
+
+def make_material():
+    """The badger's pass material, with the colour region read from the face attribute."""
+    mat = Badger.make_material('Gefieder', .7, 1)
+    nt = mat.node_tree
+    combine = next(n for n in nt.nodes if n.bl_idname == 'ShaderNodeCombineColor')
+    attr = nt.nodes.new('ShaderNodeAttribute')
+    attr.attribute_type, attr.attribute_name = 'GEOMETRY', 'region'
+    div = nt.nodes.new('ShaderNodeMath')
+    div.operation = 'DIVIDE'
+    div.inputs[1].default_value = 255
+    nt.links.new(attr.outputs['Fac'], div.inputs[0])
+    nt.links.new(div.outputs[0], combine.inputs[0])
+    return mat
+
+
+# --- rig and animation --------------------------------------------------------------------------
+BONES = ['belly', 'chest', 'head', 'tuft.L', 'tuft.R', 'fold.L', 'fold.R', 'arm.L', 'arm.R', 'hand.L', 'hand.R',
+         'tail.perch', 'tail.fly', 'foot.L', 'foot.R', 'leg.L', 'leg.R']
+
+
+def rest_frames(parts):
+    frames = {}
+    for name, part in parts.items():
+        if name == 'beak':
+            continue
+        bone = name if name.startswith('tail.') else bone_of(name)
+        frames[bone] = frame_of(part)
+    return frames
+
+
+def make_rig(frames):
+    rig = C.Rig()
+    for name in BONES:
+        m = frames[name]
+        rig.bone(name, m[:3, 3], m[:3, 3] + m[:3, 2] * 2.0, 'root')
+    return rig
+
+
+def pose_specs(anim, rest, pose):
+    _, features = O.build(pose)
+    present = {}
+    for name, part in features['parts'].items():
+        if name == 'beak':
+            continue
+        present[bone_of(name, features['flying'])] = frame_of(part)
+    specs = {}
+    for name in BONES:
+        r = rest[name]
+        if name in present:
+            change = present[name] @ np.linalg.inv(r)
+        else:  # not used in this pose: shrink to a point at its rest place
+            change = r @ np.diag([1e-3, 1e-3, 1e-3, 1]) @ np.linalg.inv(r)
+        specs[name] = {'pose': Matrix(change.tolist()) @ anim.rest[name]}
+    return specs
+
+
+def keyframe_clips(master, rest):
+    anim = C.Animator(master)
+    for tag_name, times in O.CLIPS.items():
+        clip = f'owl_{tag_name}'
+        count = len(times)
+        loop = clip not in ONE_SHOT
+
+        def pose(phase, tag_name=tag_name, count=count, loop=loop):
+            index = int(round(phase * count))
+            index = index % count if loop else min(index, count - 1)
+            return pose_specs(anim, rest, O.pose_for(tag_name, index))
+
+        action = anim.write(clip, count, pose, keyed=BONES, linear=True)
+        action['durations_ms'] = list(times)
+        action['cams'] = [float(O.pose_for(tag_name, i).get('cam', O.DEFAULT['cam'])) for i in range(count)]
+    master.rig.animation_data.action = bpy.data.actions['owl_perch']
+
+
+def add_camera():
+    cam = bpy.data.cameras.new('Pixel-Kamera')
+    scale = O.CANVAS.scale
+    cam.type, cam.ortho_scale = 'ORTHO', O.SIZE / scale
+    cam.shift_y = (O.ANCHOR[1] - O.SIZE / 2) / O.SIZE
+    cam.shift_x = (O.SIZE / 2 - O.ANCHOR[0]) / O.SIZE
+    cam.clip_start, cam.clip_end = 1, 1000
+    obj = bpy.data.objects.new('Pixel-Kamera', cam)
+    bpy.context.scene.collection.objects.link(obj)
+    phi = math.radians(O.DEFAULT['cam'])
+    obj.location = (0, -200 * math.cos(phi), 200 * math.sin(phi))
+    obj.rotation_euler = (math.pi / 2 - phi, 0, 0)
+    scene = bpy.context.scene
+    scene.camera = obj
+    scene.render.resolution_x = scene.render.resolution_y = O.SIZE
+
+
+def main():
+    out = sys.argv[sys.argv.index('--output') + 1] if '--output' in sys.argv else BLEND
+    parts, rest = reference_parts()
+    frames = rest_frames(parts)
+    master = make_rig(frames).build({'rig': RIG_NAME})
+    material = make_material()
+    body = build_model(master, parts, rest, material)
+    keyframe_clips(master, frames)
+    add_camera()
+    scene = bpy.context.scene
+    scene['sprite_rig'] = RIG_NAME
+    scene['clip_prefix'] = 'owl_'
+    scene.render.fps = 10
+    scene.frame_end = 6
+    scene.frame_set(1)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
+    print('BLEND_SAVED', out, len(body.verts), 'skin verts')
+
+
+if __name__ == '__main__':
+    main()

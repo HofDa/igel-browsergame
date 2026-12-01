@@ -1,0 +1,161 @@
+# IGEL – Mein erstes Jahr (Prototyp v0.1)
+
+Ein 2D-Pixel-Art-Exploration-, Survival- und Umweltbildungsspiel im Browser, in dem du einen jungen Europäischen Igel (*Erinaceus europaeus*) in seinen ersten Nächten nach dem Verlassen des Geburtsnests begleitest.
+
+## Inhalte von Prototyp v0.1
+
+- **Zusammenhängende 3/4-Gartenwelt (48 × 32 Kacheln, 1536 × 1024 px):**
+  - **Bereich A – Geburtsnest:** Geschütztes Startversteck unter dichter Hecke und Laub.
+  - **Bereich B – Wilder Garten:** Wiesen, Wildblumen, Totholz, begehbare Deckungsbüsche und versteckte Nahrung.
+  - **Bereich C – Heckenkorridor:** Sichtbare Gartenmauer und dichte Hecken mit einem schmalen Durchlass sowie einem alternativen nördlichen Weg.
+  - **Bereich D – Neuer Tagesunterschlupf:** Ruhige Garten-Ecke mit Totholz- und Laubhaufen als Ziel der ersten Nacht.
+- **8-Wege-Bewegung & Schnüffeln:** Normalisierte Diagonalbewegung, Arcade-Physics-Kollisionen an Objekt-Grundflächen, Y-basierte Tiefensortierung und aktiver Schnüffelmodus zum Aufspüren von Nahrung.
+- **Nahrung, Energie & Fettreserven:** Regenwürmer und Laufkäfer mit unterschiedlichen Nährwerten, kontinuierlicher Energieverbrauch und langfristige Fettreserven über mehrere Nächte.
+- **Tag-Nacht-System (20:00 – 06:00 Uhr):** Konfigurierbare Nachtlänge (Standard: 5 Minuten Echtzeit), fließende Lichtstimmung (Abenddämmerung → Nacht → Morgengrauen → Sonnenaufgangswarnung), Überleitung in Nacht 2 beim Schlafen und nachvollziehbare Konsequenz bei Tagesanbruch.
+- **Fuchs-KI:** State Machine `PATROL → ALERT → CHASE → SEARCH → PATROL` mit Sichtlinienprüfung und Deckungsmechanik in Büschen.
+- **HUD, Menüs, Natur-Notizen & Speichern:** Minimalistisches Pixel-HUD, Start- und Pausenmenü, pausierbare optionale Natur-Notizen (`N`), versioniertes `localStorage`-Savegame mit Reset-Funktion sowie ein zuschaltbarer Debugmodus (`F3`).
+
+## Art-Pipeline (in Arbeit)
+
+Die prozedural erzeugten Grafiken werden schrittweise durch handgezeichnete Pixel-Art ersetzt.
+Spezifikation, Asset-Manifest und Architektur: [`docs/art-pipeline/`](docs/art-pipeline/README.md).
+Die visuelle Referenzszene startet mit `?scene=reference` (z. B. `http://localhost:8080/?scene=reference`);
+fehlende Assets erscheinen dort als beschriftete Greybox.
+
+### Gehör im Nahrungssuche-Garten (v7.3)
+
+Öffne `?scene=forage`. Folge dem Rascheln nach Nordwesten und schnüffle in der Nähe des Laubs. Am südöstlichen Gartenrand lässt sich der Hund zunächst hören, bevor er nah genug zum Auslösen der Verteidigung ist. **H** oder **Hören (H)** im Gameplay-QA zeigt Reichweiten, Signalstärken und Gefahrenschwellen. [Spielparameter und Gameplay-Aufnahme](docs/art-pipeline/14-igel-v7_3-gehoer.md)
+
+### Einrollen im Gameplay-QA-Modus (v7.2)
+
+Öffne `?scene=reference&mode=gameplay-qa`, wähle die Ausgangsrichtung und drücke **Einrollen & halten**. **Ausrollen** gibt das QA-Gefahrensignal frei. Mit **Pause (P)**, den beiden Frame-Tasten und der Zeitlupe lässt sich der Übergang bis zum Bodenkontakt jeder Pose verfolgen. Der Dreiervergleich zeigt dieselbe Blickrichtung auf Gras, Erde oder Stein.
+
+Gefahrenquellen melden sich über `setDangerActive(true, quelle)` an der Spielszene und geben ihr Signal mit `setDangerActive(false, quelle)` frei. Der bestehende Fuchsalarm verwendet weiterhin das kurze Erschrecken. Das Skript `python3 art-src/characters/v7_2/build_curl.py` erzeugt mit Pillow und NumPy das 48×48-Sheet, die GIFs und das Vergleichsbild aus der v5-Grundpose.
+
+[Einrollen in acht Richtungen](docs/art-pipeline/character/v7_2/curl_in.gif) · [Ausrollen in acht Richtungen](docs/art-pipeline/character/v7_2/curl_out.gif) · [Posenvergleich](docs/art-pipeline/character/v7_2/vergleich.png)
+
+## v7.4 · Barrierengarten
+
+Öffne **Barrierengarten** im Menü oder rufe `?scene=barriers` auf. Kleine Kanten übersteigt der Jungigel automatisch. **F** beziehungsweise der Touch-Kontextbutton löst einen Kletterversuch oder eine Untersuchung aus. **G** öffnet die Gameplay-QA mit Kollision, Einzelbildern und Erreichbarkeit.
+
+[Spielroute, QA und Aufnahmen](docs/art-pipeline/15-igel-v7_4-barrieren.md)
+
+## v7.5 · Wassergarten
+
+Öffne **Wassergarten** im Menü oder rufe `?scene=water` auf. Flache Ufer und Rampen erlauben den Wechsel zwischen Wasser und Land. Mit **G** prüfst du Schwimmposen, Ufer und sichere Ausstiege.
+
+[Spielroute, QA und Aufnahmen](docs/art-pipeline/16-igel-v7_5-wasser.md)
+
+## v8 · Die offene Wiese
+
+Öffne **Uhu** im Menü oder rufe `?scene=predator-owl` auf. Finde Beute und erreiche das Zielversteck über die Wiese oder den strukturreichen Gartenrand. **G** öffnet die Diagnose für Sicht, Gehör und Deckung.
+
+[Spielroute, Technik, QA und Aufnahmen](docs/art-pipeline/17-igel-v8-uhu.md)
+
+## v8.1 · Der Fuchs im Garten
+
+Öffne **Fuchs** im Menü oder rufe `?scene=predator-fox` auf. Ein Fuchs streift selbstständig durch den Garten, schnüffelt, lauscht und ruht. Er bemerkt den Igel über Sicht, Gehör und Geruch, nähert sich vorsichtig und verfolgt ihn nur kurz. Finde Nahrung und erreiche das Zielversteck: über den offenen Rasen oder geschützt unter der Hecke und durch die Igellücke im Zaun. **G** öffnet die KI- und Wahrnehmungsdiagnose.
+
+[Fuchs-Sprites, KI, QA und Aufnahmen](docs/art-pipeline/18-igel-v8_1-fuchs.md)
+
+## v8.2 · Der Dachs am Gehölzrand
+
+Öffne **Dachs** im Menü oder rufe `?scene=predator-badger` auf. Ein Dachs zieht vom Bau am Gehölzrand über den Rasen, gräbt, schnüffelt und ruht. Er verlässt sich vor allem auf Nase und Ohren. Einrollen schützt vor ihm nicht: Halte Abstand, achte auf Geräusche und nutze den geschützten Weg im Süden. Ins Ziel führt eine Mauerlücke, die für den Dachs zu eng ist. **G** öffnet die Diagnose mit Animationsvorschau, Richtungs- und Größenvergleich.
+
+[Dachs-Modell, Sprites, KI, QA und Aufnahmen](docs/art-pipeline/19-igel-v8_2-dachs.md)
+
+Blender-Pilot: Der Dachs liegt auch als `art-src/characters/v8_2/blender/dachs.blend` vor (Modell, Rig, Actions). `python3 art-src/characters/v8_2/build_badger_blender.py` rendert daraus einen eigenen Atlas. Im Spiel zeigt `?scene=predator-badger&art=blender` diese Version.
+
+## Setup & Entwicklungsbefehle
+
+Voraussetzungen: Node.js (empfohlen >= 20) und npm.
+
+```bash
+# Abhängigkeiten installieren
+npm install
+
+# Entwicklungsserver starten (http://localhost:8080)
+npm run dev
+
+# Produktionsbuild inkl. TypeScript-Prüfung erstellen
+npm run build
+
+# Produktionsbuild lokal testen
+npm run preview
+
+# Unit-Tests (Vitest) ausführen
+npm test
+
+# TypeScript-Typprüfung
+npm run typecheck
+
+# Linting (ESLint)
+npm run lint
+```
+
+## Steuerung
+
+| Taste | Aktion |
+| --- | --- |
+| `W A S D` / `Pfeiltasten` | In 8 Richtungen bewegen |
+| `E` / `Leertaste` | Schnüffeln (hebt Nahrung & Verstecke in der Nähe hervor) |
+| `F` | Interagieren (Nahrung fressen, Unterschlupf untersuchen & schlafen) |
+| `N` | Natur-Notizen öffnen/schließen (pausiert die Spieluhr) |
+| `Esc` / `P` | Pausenmenü öffnen/schließen (pausiert die Spieluhr) |
+| `F3` / `^` | Debugmodus ein-/ausschalten |
+
+### Debugmodus (`F3`)
+
+Bei aktiviertem Debugmodus stehen zusätzliche Tasten (und anklickbare Schaltflächen im Debug-Panel) zur Verfügung:
+
+- `1`: Zeitbeschleunigung umschalten (`1×`, `5×`, `15×`, `30×`)
+- `2`: Aktuelle Nacht auf `20:00 Uhr` zurücksetzen
+- `3`: Alle aktiven Futterstellen auf der Karte markieren
+- `4`: Kollisionsboxen, Deckungszonen und Fuchs-Sichtkreise ein-/ausblenden
+
+## Projektstruktur & Architekturentscheidungen
+
+```text
+src/
+├── main.ts                              # Browser-Einstiegspunkt
+└── game/
+    ├── main.ts                          # Phaser-4-Initialisierung (Pixel-Art, FIT-Skalierung, Arcade Physics)
+    ├── config/
+    │   ├── gameConfig.ts                # Zentrale Spielparameter ohne Magic Numbers
+    │   └── worldData.ts                 # Gartenkarte (Bereiche A–D), Props, Futter, Verstecke, Fuchs-Route
+    ├── i18n/                            # Spracharchitektur (aktuell Deutsch, vorbereitet für weitere Sprachen)
+    ├── assets/
+    │   ├── AssetRegistry.ts             # Zentrale Asset-Registry (Atlanten, Spritesheets, FX)
+    │   └── ProceduralAssetGenerator.ts  # Gepackte 3/4-Pixel-Art-Atlanten & 8-Wege-Spritesheet
+    ├── state/
+    │   └── GameState.ts                 # Eigenständige Spielzustands- und Missionsverwaltung
+    ├── input/
+    │   └── InputController.ts           # Vom Spieler entkoppelte Tastatur- & Touch-Eingabeabstraktion
+    ├── systems/                         # Rendering-unabhängige, deterministisch testbare Spiellogik
+    │   ├── MovementSystem.ts            # 8-Wege-Normalisierung & 4-/8-Richtungs-Ausrichtung
+    │   ├── TimeSystem.ts                # Nachtuhr, Phasen, Lichtstimmung & Pause
+    │   ├── EnergySystem.ts              # Energieverbrauch, Nahrung & Fettreserven
+    │   ├── FoodSystem.ts                # Nahrungsstatus, Einsammeln & Schnüffel-Abfragen
+    │   ├── ShelterSystem.ts             # Verstecke, Entdeckung & Interaktion
+    │   ├── FoxAI.ts                     # Fuchs-State-Machine & Sichtlinienprüfung
+    │   └── SaveSystem.ts                # Versioniertes localStorage-Format (v1) inkl. Migration
+    ├── entities/                        # Phaser-Spielobjekte (Hedgehog, Fox, FoodItem, Shelter)
+    ├── art/                             # Neue Art-Pipeline: Manifest, Art-Direction, Loader, Tiled-Parser, Autotiler
+    ├── world/
+    │   ├── OrganicTerrainRenderer.ts    # Deterministisches organisches Terrain, Autotiling & Schlagschatten
+    │   ├── AtmosphereRenderer.ts        # MULTIPLY-Lichtstimmung & lokale Gartenlichtquellen
+    │   └── GardenWorldBuilder.ts        # Zusammenhängende 3/4-Hecken, Bäume, Kollisionen & Glühwürmchen
+    └── scenes/                          # BootScene, MenuScene, GameScene, UIScene
+assets/art/ · assets/maps/               # Exportierte Grafikassets (Manifest-Pfade) · Tiled-Karten
+art-src/                                 # Aseprite-Quellen & Palette (nicht ausgeliefert)
+docs/art-pipeline/                       # Analyse, Architektur, Asset-Manifest, Art-Direction, Screenshots
+tests/                                   # Vitest-Testsuite für Spiellogik, Speichern & Kartenintegrität
+vite/                                    # Vite Dev- & Prod-Konfiguration (angelehnt an phaserjs/template-vite-ts)
+```
+
+### Wichtige technische Entscheidungen
+
+1. **Phaser 4.2.1 mit echtem Pixel-Art-Setup:** Da `roundPixels` in Phaser 4 standardmäßig `false` ist, werden `pixelArt: true`, `antialias: false`, `roundPixels: true` sowie CSS `image-rendering: pixelated` explizit gesetzt. Die interne Basisauflösung von `640 × 360` skaliert per `Phaser.Scale.FIT` sauber auf Desktop- und Mobilbildschirme.
+2. **Trennung von Weltkoordinate und 3/4-Darstellung:** Jede Entität und jedes Hindernis besitzt eine klar definierte Boden-Grundfläche (Kollisionsbox & `footY`), während die 3/4-Sprites nach oben gezeichnet und per `depth = footY` korrekt vor und hinter Objekten einsortiert werden.
+3. **Austauschbare Assets:** Alle Platzhaltergrafiken werden in `BootScene` über semantische `TEXTURE_KEYS` per `CanvasTexture` erzeugt. Finale Pixel-Art-Spritesheets können später direkt in `BootScene.preload()` unter denselben Keys geladen werden, ohne die Spiellogik anzupassen.
+4. **Entkoppelte, deterministische Spiellogik:** Zeit, Energie, Bewegung, Nahrung, Verstecke, Fuchs-KI und Savegame sind vollständig unabhängig von Phaser implementiert und über Vitest abgesichert.

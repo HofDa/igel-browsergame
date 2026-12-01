@@ -1,0 +1,137 @@
+"""Refine the authored hedgehog meshes, preserving the rig, Actions and node graph."""
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/sprites"))
+from blender_rig import arguments
+
+
+def srgb(hex_rgb):
+    levels = [int(hex_rgb[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in levels)
+
+
+def refine_coat(scene):
+    blade = bpy.data.objects["Broad spine template"].data
+    for vertex in blade.vertices:
+        x, y, t = vertex.co
+        # Narrow the flanks early and retain a long, raised ridge toward the point.
+        vertex.co.x = x * (0.93 - 0.18 * t) + 0.085 * t ** 2
+        vertex.co.y = y * (0.88 if y < 0 else 0.96) + 0.13 * math.sin(math.pi * t)
+    blade.update()
+
+    points = scene.objects["Spine distribution"].data
+    rotation = points.attributes["Spine rotation"].data
+    size = points.attributes["Spine size"].data
+    shell = scene.objects["Spine coat underlayer"].data
+    center = Vector((-3.4, 0, 8.45))
+    radii = Vector((7.51, 6.59, 7.5))
+
+    for vertex, rotation_value, scale_value in zip(points.vertices, rotation, size):
+        p = vertex.co.copy()
+        side = p.y / radii.y
+        height = (p.z - center.z) / radii.z
+        # Nearby quills share a small drift so staggered bands read as groups.
+        band = math.sin(1.05 * p.x + 2.4 * height + side * 1.1)
+        sweep = math.sin(3.7 * side + 2.2 * height)
+        basis = Euler(rotation_value.vector).to_matrix()
+        tangent, outward = basis.col[2].copy(), basis.col[1].copy()
+        vertex.co = p + tangent * (0.18 * band) + basis.col[0] * (0.13 * sweep)
+        vertex.co.z *= 0.971
+        lean = (tangent + outward * (0.037 + 0.046 * band) + basis.col[0] * (0.06 * sweep)).normalized()
+        across = outward.cross(lean).normalized()
+        normal = lean.cross(across)
+        rotation_value.vector = Matrix((across, normal, lean)).transposed().to_euler()
+        width, depth, length = scale_value.vector
+        length *= 1.08 + 0.075 * band
+        if lean.z < -0.05:
+            length = min(length, (vertex.co.z - 0.95) / -lean.z)
+        scale_value.vector = (width * (0.94 + 0.055 * sweep), depth * 0.94, length)
+
+    for v in shell.vertices:
+        v.co.z *= 0.971
+    points.update()
+    shell.update()
+
+    highlight = bpy.data.materials["Highlight Spines"].node_tree
+    ramp = next(node for node in highlight.nodes if node.type == "VALTORGB")
+    for element, (position, hue) in zip(ramp.color_ramp.elements, (
+        (0.0, "603322"), (0.27, "794328"), (0.55, "9f562f"), (0.83, "d08246"), (1.0, "efb478")
+    )):
+        element.position = position
+        element.color = (*srgb(hue), 1)
+    shader = highlight.nodes["Principled BSDF"]
+    shader.inputs["Roughness"].default_value = 0.84
+    shader.inputs["Specular IOR Level"].default_value = 0.22
+    shader.inputs["Emission Strength"].default_value = 0.07
+    highlight.links.new(ramp.outputs["Color"], shader.inputs["Emission Color"])
+
+
+def reshape(obj, center, stretch=(1, 1, 1), offset=(0, 0, 0)):
+    pivot, translation = Vector(center), Vector(offset)
+    for v in obj.data.vertices:
+        delta = v.co - pivot
+        v.co = pivot + Vector((delta.x * stretch[0], delta.y * stretch[1], delta.z * stretch[2])) + translation
+    obj.data.update()
+
+
+def refine_face_and_paws(scene):
+    rig = scene.objects["Rig"]
+    for label, side in (("L", 1), ("R", -1)):
+        eye = scene.objects[f"Eye.{label}"]
+        center = sum((v.co for v in eye.data.vertices), Vector()) / len(eye.data.vertices)
+        offset = (0.17, 0.19 * side, 0.04)
+        reshape(eye, center, (1.05, 1.08, 1.04), offset)
+        reshape(scene.objects[f"Eye rim.{label}"], center, (0.98, 0.98, 0.98), offset)
+        glint = scene.objects[f"Eye catchlight.{label}"]
+        center = sum((v.co for v in glint.data.vertices), Vector()) / len(glint.data.vertices)
+        reshape(glint, center, (0.91, 0.91, 0.93), offset)
+        reshape(scene.objects[f"Ear.{label} cup"], rig.data.bones[f"Ear.{label}"].head_local, (1, 1, 0.92))
+
+    for name in ("Nose", "Nose gleam"):
+        reshape(scene.objects[name], (10.78, 0, 7.76), (1, 0.96, 0.99), (0.12, 0, 0))
+
+    for name, roughness, specular in (
+        ("Cream Fur", 0.87, 0.22), ("Light Brown Fur", 0.88, 0.24),
+        ("Eyes", 0.37, 0.24), ("Nose", 0.44, 0.25)
+    ):
+        shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
+        shader.inputs["Roughness"].default_value = roughness
+        shader.inputs["Specular IOR Level"].default_value = specular
+    bpy.data.materials["Cream Fur"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.20
+
+    reshape(scene.objects["Cream belly"], (-1.23, 0, 4.58), (1, 1.03, 1.02), (0, 0, -0.30))
+    for obj in scene.objects:
+        if obj.name.startswith("Belly fringe "):
+            center = sum((v.co for v in obj.data.vertices), Vector()) / len(obj.data.vertices)
+            reshape(obj, center, (1.04, 0.88, 0.96), (0, -0.12 * math.copysign(1, center.y), -0.24))
+        elif obj.name.startswith(("Pad ", "Toe ")):
+            leg = obj.name.split(" ", 1 if obj.name.startswith("Pad ") else 2)[-1]
+            paw = rig.data.bones[f"Paw {leg}"].head_local
+            reshape(obj, paw, (0.92, 0.94, 1))
+        elif obj.name.startswith("Ankle "):
+            hip = rig.data.bones[obj.name.removeprefix("Ankle ")].head_local
+            reshape(obj, hip, (0.92, 0.90, 0.97))
+
+
+def refine(scene):
+    if scene.get("Hedgehog appearance revision") == 2:
+        raise ValueError("Dieses Mastermodell enthält bereits die V2-Netzkorrekturen")
+    refine_coat(scene)
+    refine_face_and_paws(scene)
+    scene["Hedgehog appearance revision"] = 2
+
+
+def main():
+    _, output = arguments()
+    refine(bpy.context.scene)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(output))
+
+
+if __name__ == "__main__":
+    main()
