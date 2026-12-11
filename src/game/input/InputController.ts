@@ -1,0 +1,203 @@
+import * as Phaser from 'phaser';
+
+export interface InputSnapshot {
+  moveX: number;
+  moveY: number;
+  sniffPressed: boolean;
+  interactPressed: boolean;
+  pausePressed: boolean;
+  notesPressed: boolean;
+  debugTogglePressed: boolean;
+  debugSpeedPressed: boolean;
+  debugResetNightPressed: boolean;
+  debugFoodMarkersPressed: boolean;
+  debugCollidersPressed: boolean;
+}
+
+interface MovementKeys {
+  up: Phaser.Input.Keyboard.Key;
+  down: Phaser.Input.Keyboard.Key;
+  left: Phaser.Input.Keyboard.Key;
+  right: Phaser.Input.Keyboard.Key;
+  w: Phaser.Input.Keyboard.Key;
+  a: Phaser.Input.Keyboard.Key;
+  s: Phaser.Input.Keyboard.Key;
+  d: Phaser.Input.Keyboard.Key;
+}
+
+interface ActionQueue {
+  sniff: boolean;
+  interact: boolean;
+  pause: boolean;
+  notes: boolean;
+  debugToggle: boolean;
+  debugSpeed: boolean;
+  debugResetNight: boolean;
+  debugFoodMarkers: boolean;
+  debugColliders: boolean;
+}
+
+/**
+ * Decoupled input layer supporting keyboard and future virtual touch controls.
+ * One-shot actions are latched on keydown events so rapid taps are never dropped
+ * between animation frames.
+ */
+export class InputController {
+  private readonly scene: Phaser.Scene;
+  private readonly moveKeys: MovementKeys | null;
+  private readonly queued: ActionQueue = {
+    sniff: false,
+    interact: false,
+    pause: false,
+    notes: false,
+    debugToggle: false,
+    debugSpeed: false,
+    debugResetNight: false,
+    debugFoodMarkers: false,
+    debugColliders: false
+  };
+  private virtualMoveX = 0;
+  private virtualMoveY = 0;
+
+  private readonly onWindowBlur = (): void => {
+    this.resetHeldInputs();
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.resetHeldInputs();
+    }
+  };
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('blur', this.onWindowBlur);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', this.onWindowBlur);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      }
+    });
+
+    const kb = scene.input.keyboard;
+    if (!kb) {
+      this.moveKeys = null;
+      return;
+    }
+
+    const KC = Phaser.Input.Keyboard.KeyCodes;
+    this.moveKeys = {
+      up: kb.addKey(KC.UP, true),
+      down: kb.addKey(KC.DOWN, true),
+      left: kb.addKey(KC.LEFT, true),
+      right: kb.addKey(KC.RIGHT, true),
+      w: kb.addKey(KC.W, true),
+      a: kb.addKey(KC.A, true),
+      s: kb.addKey(KC.S, true),
+      d: kb.addKey(KC.D, true)
+    };
+
+    const bindAction = (
+      keyCode: number,
+      action: keyof ActionQueue,
+      enableCapture = true
+    ): void => {
+      const key = kb.addKey(keyCode, enableCapture);
+      key.on('down', () => {
+        this.queued[action] = true;
+      });
+    };
+
+    bindAction(KC.E, 'sniff', true);
+    bindAction(KC.SPACE, 'sniff', true);
+    bindAction(KC.F, 'interact', true);
+    bindAction(KC.ESC, 'pause', true);
+    bindAction(KC.P, 'pause', true);
+    bindAction(KC.N, 'notes', true);
+    bindAction(KC.F3, 'debugToggle', true);
+    bindAction(KC.BACKTICK, 'debugToggle', false);
+    bindAction(KC.ONE, 'debugSpeed', false);
+    bindAction(KC.TWO, 'debugResetNight', false);
+    bindAction(KC.THREE, 'debugFoodMarkers', false);
+    bindAction(KC.FOUR, 'debugColliders', false);
+  }
+
+  /** Hook for future PWA touch joystick / buttons */
+  public setVirtualAxis(x: number, y: number): void {
+    this.virtualMoveX = Math.max(-1, Math.min(1, x));
+    this.virtualMoveY = Math.max(-1, Math.min(1, y));
+  }
+
+  public queueVirtualSniff(): void {
+    this.queued.sniff = true;
+  }
+
+  public queueVirtualInteract(): void {
+    this.queued.interact = true;
+  }
+
+  public queueVirtualPause(): void {
+    this.queued.pause = true;
+  }
+
+  /** Setzt gehaltene Tasten/Achsen zurück (z. B. bei Tab-Wechsel oder Fokusverlust). */
+  public resetHeldInputs(): void {
+    this.virtualMoveX = 0;
+    this.virtualMoveY = 0;
+    this.queued.sniff = false;
+    this.queued.interact = false;
+    this.queued.pause = false;
+    this.queued.notes = false;
+    this.queued.debugToggle = false;
+    this.queued.debugSpeed = false;
+    this.queued.debugResetNight = false;
+    this.queued.debugFoodMarkers = false;
+    this.queued.debugColliders = false;
+    this.scene.input.keyboard?.resetKeys();
+  }
+
+  public sample(): InputSnapshot {
+    let kbX = 0;
+    let kbY = 0;
+
+    if (this.moveKeys) {
+      if (this.moveKeys.left.isDown || this.moveKeys.a.isDown) kbX -= 1;
+      if (this.moveKeys.right.isDown || this.moveKeys.d.isDown) kbX += 1;
+      if (this.moveKeys.up.isDown || this.moveKeys.w.isDown) kbY -= 1;
+      if (this.moveKeys.down.isDown || this.moveKeys.s.isDown) kbY += 1;
+    }
+
+    const snapshot: InputSnapshot = {
+      moveX: kbX !== 0 ? kbX : this.virtualMoveX,
+      moveY: kbY !== 0 ? kbY : this.virtualMoveY,
+      sniffPressed: this.queued.sniff,
+      interactPressed: this.queued.interact,
+      pausePressed: this.queued.pause,
+      notesPressed: this.queued.notes,
+      debugTogglePressed: this.queued.debugToggle,
+      debugSpeedPressed: this.queued.debugSpeed,
+      debugResetNightPressed: this.queued.debugResetNight,
+      debugFoodMarkersPressed: this.queued.debugFoodMarkers,
+      debugCollidersPressed: this.queued.debugColliders
+    };
+
+    this.queued.sniff = false;
+    this.queued.interact = false;
+    this.queued.pause = false;
+    this.queued.notes = false;
+    this.queued.debugToggle = false;
+    this.queued.debugSpeed = false;
+    this.queued.debugResetNight = false;
+    this.queued.debugFoodMarkers = false;
+    this.queued.debugColliders = false;
+
+    return snapshot;
+  }
+}

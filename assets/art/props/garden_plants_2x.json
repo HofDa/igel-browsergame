@@ -1,0 +1,112 @@
+{
+ "frames": {
+  "shrub_a": {
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 336,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 336,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 336,
+    "h": 176
+   },
+   "anchor": {
+    "x": 168,
+    "y": 164
+   }
+  },
+  "shrub_b": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 224
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 272,
+    "h": 224
+   },
+   "sourceSize": {
+    "w": 272,
+    "h": 224
+   },
+   "anchor": {
+    "x": 136,
+    "y": 210
+   }
+  },
+  "grass_tuft_a": {
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 96,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 80
+   },
+   "anchor": {
+    "x": 48,
+    "y": 74
+   }
+  },
+  "grass_tuft_b": {
+   "frame": {
+    "x": 704,
+    "y": 0,
+    "w": 96,
+    "h": 64
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 64
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 64
+   },
+   "anchor": {
+    "x": 48,
+    "y": 58
+   }
+  }
+ },
+ "meta": {
+  "image": "garden_plants_2x.png",
+  "size": {
+   "w": 800,
+   "h": 224
+  },
+  "scale": "2",
+  "generator": "tools/sprites/build_plants.py",
+  "spriteProduction": {
+   "resolutionScale": 2
+  }
+ }
+}

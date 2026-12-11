@@ -1,0 +1,20 @@
+{
+  "name": "igel-mein-erstes-jahr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IGEL – Mein erstes Jahr: 2D Pixel-Art Exploration-, Survival- und Umweltbildungsspiel",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config vite/config.dev.mjs",
+    "build": "tsc --noEmit && vite build --config vite/config.prod.mjs",
+    "preview": "vite preview --config vite/config.prod.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "^4.2.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8"
+  }
+}

@@ -1,0 +1,15 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "tiledversion": "1.11.2",
+ "name": "ground_detail",
+ "image": "../../art/tilesets/ground_detail_16.png",
+ "imagewidth": 256,
+ "imageheight": 64,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "tilecount": 64,
+ "columns": 16,
+ "margin": 0,
+ "spacing": 0
+}
