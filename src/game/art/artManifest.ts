@@ -390,18 +390,18 @@ export const HEDGEHOG_CLIMB_SHEET: SpriteSheetSpec = {
 export const OWL_SHEET: SpriteSheetSpec = {
   key: 'art_owl_v9',
   files: { png: 'characters/owl_v9.png', json: 'characters/owl_v9.json' },
-  priority: 'optional', frame: { width: 96, height: 112 }, anchor: { x: 48, y: 100 },
+  priority: 'optional', frame: { width: 144, height: 128 }, anchor: { x: 72, y: 112 },
   footprint: { x: -20, y: -10, width: 40, height: 20 }, mirrorWestFromEast: false,
   groundTolerance: 16, shadowFrame: 'shadow_small',
   animations: [
-    { name: 'owl_perch', frames: 6, fps: 3.5, loop: true, priority: 'required' as AssetPriority, description: 'Sitzender Uhu mit ruhigem Atmen und Blinzeln' },
-    { name: 'owl_scan', frames: 5, fps: 6, loop: true, priority: 'optional' as AssetPriority, description: 'Kopfwendung auf dem Ansitz' },
-    { name: 'owl_target', frames: 5, fps: 5, loop: false, priority: 'optional' as AssetPriority, description: 'Geduckte Fixierung' },
-    { name: 'owl_takeoff', frames: 5, fps: 12, loop: false, priority: 'optional' as AssetPriority, description: 'Abstoß und Flügelöffnung' },
-    { name: 'owl_dive', frames: 6, fps: 10, loop: false, priority: 'optional' as AssetPriority, description: 'Gerichteter Anflug' },
-    { name: 'owl_return', frames: 6, fps: 10, loop: true, priority: 'optional' as AssetPriority, description: 'Rückflug und Abheben' },
-    { name: 'owl_land', frames: 5, fps: 11, loop: false, priority: 'optional' as AssetPriority, description: 'Abbremsen und Aufsitzen' }
-  ].map(animation => ({ ...animation, perDirection: true }))
+    { name: 'owl_perch', frames: 6, fps: 3.5, loop: true, description: 'Sitzender Uhu mit ruhigem Atmen und Blinzeln' },
+    { name: 'owl_scan', frames: 5, fps: 4.8, loop: true, description: 'Kopfwendung auf dem Ansitz' },
+    { name: 'owl_target', frames: 5, fps: 5, loop: false, description: 'Geduckte Fixierung' },
+    { name: 'owl_takeoff', frames: 5, fps: 12, loop: false, description: 'Abstoß und Flügelöffnung' },
+    { name: 'owl_dive', frames: 6, fps: 10.5, loop: false, description: 'Gerichteter Anflug' },
+    { name: 'owl_return', frames: 6, fps: 10.5, loop: true, description: 'Rückflug und Abheben' },
+    { name: 'owl_land', frames: 5, fps: 10, loop: false, description: 'Abbremsen und Aufsitzen' }
+  ].map(animation => ({ ...animation, priority: 'required' as AssetPriority, perDirection: true }))
 };
 
 /**
@@ -440,18 +440,18 @@ export const BADGER_SHEET: SpriteSheetSpec = {
   footprint: { x: -24, y: -13, width: 48, height: 26 }, mirrorWestFromEast: false,
   groundTolerance: 14, shadowFrame: 'shadow_small',
   animations: [
-    { name: 'badger_idle', frames: 6, fps: 3.3, loop: true, priority: 'required' as AssetPriority, description: 'Ruhiges Stehen und Atmen' },
-    { name: 'badger_walk', frames: 6, fps: 8.3, loop: true, priority: 'required' as AssetPriority, description: 'Kurzer, kräftiger Gang, an die Wegstrecke gekoppelt' },
-    { name: 'badger_run', frames: 8, fps: 14, loop: true, priority: 'optional' as AssetPriority, description: 'Bodennaher Trab, an die Wegstrecke gekoppelt' },
-    { name: 'badger_sniff', frames: 6, fps: 7, loop: true, priority: 'optional' as AssetPriority, description: 'Intensives Schnüffeln am Boden' },
-    { name: 'badger_dig', frames: 8, fps: 11.5, loop: true, priority: 'optional' as AssetPriority, description: 'Graben mit abwechselnden Vorderpfoten' },
-    { name: 'badger_listen', frames: 4, fps: 4, loop: false, priority: 'optional' as AssetPriority, description: 'Vorderkörper heben, lauschen' },
-    { name: 'badger_alert', frames: 4, fps: 7, loop: false, priority: 'optional' as AssetPriority, description: 'Aufrichten und orientieren' },
-    { name: 'badger_approach', frames: 6, fps: 10, loop: true, priority: 'optional' as AssetPriority, description: 'Zielgerichtetes Annähern, Kopf tief' },
-    { name: 'badger_attack', frames: 6, fps: 9, loop: false, priority: 'optional' as AssetPriority, description: 'Kurzer Vorstoß mit Biss' },
-    { name: 'badger_rest', frames: 6, fps: 1.8, loop: true, priority: 'optional' as AssetPriority, description: 'Liegen und Atmen' },
-    { name: 'badger_turn', frames: 6, fps: 12, loop: false, priority: 'optional' as AssetPriority, description: 'Auf der Stelle wenden (bis 70°)' }
-  ].map(animation => ({ ...animation, perDirection: true }))
+    { name: 'badger_idle', frames: 6, fps: 3.3, loop: true, description: 'Ruhiges Stehen und Atmen' },
+    { name: 'badger_walk', frames: 6, fps: 8.3, loop: true, description: 'Kurzer, kräftiger Gang, an die Wegstrecke gekoppelt' },
+    { name: 'badger_run', frames: 8, fps: 14, loop: true, description: 'Bodennaher Trab, an die Wegstrecke gekoppelt' },
+    { name: 'badger_sniff', frames: 6, fps: 7, loop: true, description: 'Intensives Schnüffeln am Boden' },
+    { name: 'badger_dig', frames: 8, fps: 11.5, loop: true, description: 'Graben mit abwechselnden Vorderpfoten' },
+    { name: 'badger_listen', frames: 4, fps: 4, loop: false, description: 'Vorderkörper heben, lauschen' },
+    { name: 'badger_alert', frames: 4, fps: 7, loop: false, description: 'Aufrichten und orientieren' },
+    { name: 'badger_approach', frames: 6, fps: 10, loop: true, description: 'Zielgerichtetes Annähern, Kopf tief' },
+    { name: 'badger_attack', frames: 6, fps: 9, loop: false, description: 'Kurzer Vorstoß mit Biss' },
+    { name: 'badger_rest', frames: 6, fps: 1.8, loop: true, description: 'Liegen und Atmen' },
+    { name: 'badger_turn', frames: 6, fps: 12, loop: false, description: 'Auf der Stelle wenden (bis 70°)' }
+  ].map(animation => ({ ...animation, priority: 'required' as AssetPriority, perDirection: true }))
 };
 
 /** Gait distance per animation cycle in px (`badger_v9`). */
@@ -520,9 +520,9 @@ export const EARTHWORM_SHEET: SpriteSheetSpec = {
     {
       name: 'burrow',
       frames: 6,
-      fps: 12,
+      fps: 9,
       loop: false,
-      perDirection: false,
+      perDirection: true,
       priority: 'optional',
       description: 'Zieht sich in ein Erdloch zurück (Einsammel-Feedback)'
     }
@@ -542,7 +542,7 @@ export const GROUND_BEETLE_SOFT_SHEET: SpriteSheetSpec = {
   animations: [
     { name: 'idle', frames: 4, fps: 4.2, loop: true, perDirection: true, priority: 'required', description: 'Fühler tasten' },
     { name: 'walk', frames: 6, fps: 11, loop: true, perDirection: true, priority: 'required', description: 'Alternierender Tripod-Gang' },
-    { name: 'run', frames: 6, fps: 16, loop: true, perDirection: true, priority: 'optional', description: 'Schneller Tripod-Lauf' }
+    { name: 'run', frames: 6, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Schneller Tripod-Lauf' }
   ]
 };
 

@@ -27,7 +27,7 @@ const SHEETS = {
   dog: { key: 'show_dog', path: 'characters/dog_v9', frame: [112, 88], anchor: [56, 74], prefix: '' },
   fox: { key: 'show_fox', path: 'characters/fox_v9', frame: [128, 96], anchor: [64, 82], prefix: 'fox_' },
   badger: { key: 'show_badger', path: 'characters/badger_v9', frame: [136, 88], anchor: [68, 74], prefix: 'badger_' },
-  owl: { key: 'show_owl', path: 'characters/owl_v9', frame: [96, 112], anchor: [48, 100], prefix: 'owl_' },
+  owl: { key: 'show_owl', path: 'characters/owl_v9', frame: [144, 128], anchor: [72, 112], prefix: 'owl_' },
   frog: { key: 'show_frog', path: 'creatures/garden_frog_v9', frame: [64, 64], anchor: [32, 50], prefix: '' },
   snail: { key: 'show_snail', path: 'creatures/garden_snail_v9', frame: [64, 64], anchor: [32, 50], prefix: '' },
   beetle: { key: 'show_beetle', path: 'creatures/ground_beetle_v9', frame: [64, 64], anchor: [32, 42], prefix: '' },
@@ -78,21 +78,73 @@ interface StageActor {
 
 interface StageActionPreset {
   label: string;
-  fox: string;
-  dog: string;
-  otherIdle: boolean;
+  clips: Record<SheetName, string>;
 }
 
 const STAGE_ACTION_PRESETS: readonly StageActionPreset[] = [
-  { label: 'MOVE', fox: 'walk', dog: 'trot', otherIdle: false },
-  { label: 'IDLE', fox: 'idle', dog: 'idle', otherIdle: true },
-  { label: 'SNIFF+BARK', fox: 'sniff', dog: 'bark', otherIdle: true },
-  { label: 'ALERT+BARK', fox: 'alert', dog: 'bark', otherIdle: true },
-  { label: 'APPROACH', fox: 'approach', dog: 'trot', otherIdle: false },
-  { label: 'RUN', fox: 'run', dog: 'trot', otherIdle: false },
-  { label: 'ATTACK', fox: 'attack', dog: 'bark', otherIdle: false },
-  { label: 'LISTEN', fox: 'listen', dog: 'idle', otherIdle: true },
-  { label: 'REST', fox: 'rest', dog: 'idle', otherIdle: true }
+  {
+    label: 'MOVE',
+    clips: {
+      hedgehog: 'walk', fox: 'walk', badger: 'walk', dog: 'trot', owl: 'scan',
+      frog: 'hop', snail: 'crawl', beetle: 'walk', woodlouse: 'scuttle', worm: 'crawl'
+    }
+  },
+  {
+    label: 'SIGNATURE',
+    clips: {
+      hedgehog: 'sniff', fox: 'sniff', badger: 'dig', dog: 'bark', owl: 'return',
+      frog: 'croak', snail: 'retract', beetle: 'run', woodlouse: 'curl', worm: 'burrow'
+    }
+  },
+  {
+    label: 'HUNT+DIVE',
+    clips: {
+      hedgehog: 'walk', fox: 'approach', badger: 'approach', dog: 'trot', owl: 'dive',
+      frog: 'hop', snail: 'retract', beetle: 'run', woodlouse: 'curl', worm: 'burrow'
+    }
+  },
+  {
+    label: 'RUN+TAKEOFF',
+    clips: {
+      hedgehog: 'walk', fox: 'run', badger: 'run', dog: 'trot', owl: 'takeoff',
+      frog: 'hop', snail: 'crawl', beetle: 'run', woodlouse: 'scuttle', worm: 'crawl'
+    }
+  },
+  {
+    label: 'ATTACK',
+    clips: {
+      hedgehog: 'sniff', fox: 'attack', badger: 'attack', dog: 'bark', owl: 'target',
+      frog: 'croak', snail: 'retract', beetle: 'run', woodlouse: 'curl', worm: 'burrow'
+    }
+  },
+  {
+    label: 'ALERT+LAND',
+    clips: {
+      hedgehog: 'idle', fox: 'alert', badger: 'alert', dog: 'bark', owl: 'land',
+      frog: 'croak', snail: 'idle', beetle: 'idle', woodlouse: 'idle', worm: 'idle'
+    }
+  },
+  {
+    label: 'LISTEN+SCAN',
+    clips: {
+      hedgehog: 'sniff', fox: 'listen', badger: 'listen', dog: 'idle', owl: 'scan',
+      frog: 'idle', snail: 'idle', beetle: 'idle', woodlouse: 'idle', worm: 'idle'
+    }
+  },
+  {
+    label: 'REST+HIDE',
+    clips: {
+      hedgehog: 'idle', fox: 'rest', badger: 'rest', dog: 'idle', owl: 'perch',
+      frog: 'idle', snail: 'retract', beetle: 'idle', woodlouse: 'curl', worm: 'burrow'
+    }
+  },
+  {
+    label: 'IDLE',
+    clips: {
+      hedgehog: 'idle', fox: 'idle', badger: 'idle', dog: 'idle', owl: 'perch',
+      frog: 'idle', snail: 'idle', beetle: 'idle', woodlouse: 'idle', worm: 'idle'
+    }
+  }
 ];
 
 interface Obstacle { x: number; y: number; rx: number; ry: number }
@@ -182,7 +234,8 @@ export class ShowcaseScene extends Phaser.Scene {
         this.updateHud();
       });
       keyboard.on('keydown-I', () => {
-        this.stageActionIndex = this.stageActionIndex === 1 ? 0 : 1;
+        const idleIdx = STAGE_ACTION_PRESETS.length - 1;
+        this.stageActionIndex = this.stageActionIndex === idleIdx ? 0 : idleIdx;
         this.applyStageClips();
         this.updateHud();
       });
@@ -289,9 +342,7 @@ export class ShowcaseScene extends Phaser.Scene {
     const dir = DIRS[this.stageDirIndex]!;
     const preset = STAGE_ACTION_PRESETS[this.stageActionIndex]!;
     for (const actor of this.stageActors) {
-      let clip = preset.otherIdle ? actor.idleClip : actor.moveClip;
-      if (actor.name === 'fox') clip = preset.fox;
-      else if (actor.name === 'dog') clip = preset.dog;
+      const clip = preset.clips[actor.name] ?? actor.idleClip;
       this.play(actor.sprite, `${actor.prefix}${clip}_${dir}`);
     }
     this.facing = dir;
@@ -384,7 +435,7 @@ export class ShowcaseScene extends Phaser.Scene {
       this.shadow(x, y, 16, 0.24);
       this.animal(name, x, y, clip, title);
     }
-    const owl = this.animal('owl', 820, 380, 'owl_perch_s', 'Uhu');
+    const owl = this.animal('owl', 820, 380, 'owl_scan_s', 'Uhu');
     this.shadow(owl.x, owl.y, 40);
   }
 
@@ -464,7 +515,7 @@ export class ShowcaseScene extends Phaser.Scene {
       this.play(this.hedgehog, `walk_${this.facing}`);
     } else if (this.allView) {
       const preset = STAGE_ACTION_PRESETS[this.stageActionIndex]!;
-      const hogClip = preset.label === 'SNIFF+BARK' ? 'sniff' : preset.otherIdle ? 'idle' : 'walk';
+      const hogClip = preset.clips.hedgehog;
       this.play(this.hedgehog, `${hogClip}_${this.facing}`);
     } else {
       this.play(this.hedgehog, `idle_${this.facing}`);
