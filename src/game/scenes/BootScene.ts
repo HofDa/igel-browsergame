@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueScenerySprites } from '../art/scenerySprites';
 import {
   HEDGEHOG_CURL_SHEET,
   HEDGEHOG_FORAGE_SHEET,
@@ -27,6 +28,7 @@ export class BootScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       console.error(`[ART] Fehler beim Laden von "${file.key}" (${file.url})`);
     });
+    queueScenerySprites(this);
     this.queueSheet(HEDGEHOG_OPT_SHEET);
     this.queueSheet(HEDGEHOG_CURL_SHEET);
     this.queueSheet(HEDGEHOG_REACTION_SHEET);

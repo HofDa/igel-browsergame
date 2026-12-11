@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 import { ATLAS_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { WorldPoint, WorldRect } from '../config/worldData';
 import type { BarrierDefinition } from '../systems/BarrierSystem';
+import { drawSceneryRun, SCENERY_SPRITES } from './scenerySprites';
 
 export const HEDGE_FRAMES = [PROP_FRAMES.HEDGE_FRONT_0, PROP_FRAMES.HEDGE_FRONT_1, PROP_FRAMES.HEDGE_FRONT_2] as const;
 export const jitter = (x: number, y: number): number => (Math.imul(x + 91, 27143) ^ Math.imul(y + 17, 59743)) >>> 0;
@@ -44,6 +45,11 @@ export class SceneryKit implements GardenScenery {
   }
 
   public border(): void {
+    if (this.scene.textures.exists(SCENERY_SPRITES.hedgerow)) {
+      drawSceneryRun(this.scene, SCENERY_SPRITES.hedgerow, 0, 640, 26, 34);
+      drawSceneryRun(this.scene, SCENERY_SPRITES.hedgerow, 0, 640, 358, 34);
+      return;
+    }
     for (let x = 15; x < 640; x += 29) {
       this.prop(x, 26, HEDGE_FRAMES[Math.floor(x / 29) % 3]!);
       this.prop(x, 358, HEDGE_FRAMES[Math.floor(x / 29) % 3]!);

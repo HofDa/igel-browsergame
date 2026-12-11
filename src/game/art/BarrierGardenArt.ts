@@ -3,6 +3,7 @@ import { BARRIER_GARDEN_BOUNDS, GARDEN_BARRIERS } from '../config/barrierGarden'
 import type { WorldRect } from '../config/worldData';
 import { ATLAS_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { BarrierSystem } from '../systems/BarrierSystem';
+import { drawSceneryRun, SCENERY_SPRITES } from './scenerySprites';
 
 const GROUND_TEXTURE = 'barrier-garden-ground-v7-4';
 
@@ -110,10 +111,15 @@ export function drawBarrierGarden(scene: Phaser.Scene, barriers: BarrierSystem):
   let redrawOpening = (_opening: WorldRect | null): void => {};
   const b = BARRIER_GARDEN_BOUNDS;
   const hedgeFrames = [PROP_FRAMES.HEDGE_FRONT_0, PROP_FRAMES.HEDGE_FRONT_1, PROP_FRAMES.HEDGE_FRONT_2];
-  for (let x = b.x + 12; x < b.x + b.width; x += 28) {
-    const frame = hedgeFrames[Math.floor(x / 28) % hedgeFrames.length]!;
-    scene.add.image(x, 21, ATLAS_KEYS.PROPS, frame).setOrigin(0.5, 0.89).setDepth(20);
-    scene.add.image(x, 359, ATLAS_KEYS.PROPS, frame).setOrigin(0.5, 0.89).setDepth(359);
+  if (scene.textures.exists(SCENERY_SPRITES.hedgerow)) {
+    drawSceneryRun(scene, SCENERY_SPRITES.hedgerow, 0, 640, 21, 33);
+    drawSceneryRun(scene, SCENERY_SPRITES.hedgerow, 0, 640, 359, 33);
+  } else {
+    for (let x = b.x + 12; x < b.x + b.width; x += 28) {
+      const frame = hedgeFrames[Math.floor(x / 28) % hedgeFrames.length]!;
+      scene.add.image(x, 21, ATLAS_KEYS.PROPS, frame).setOrigin(0.5, 0.89).setDepth(20);
+      scene.add.image(x, 359, ATLAS_KEYS.PROPS, frame).setOrigin(0.5, 0.89).setDepth(359);
+    }
   }
   for (let y = b.y + 22; y < b.y + b.height; y += 25) {
     const frame = hedgeFrames[Math.floor(y / 25) % hedgeFrames.length]!;
@@ -147,13 +153,30 @@ export function drawBarrierGarden(scene: Phaser.Scene, barriers: BarrierSystem):
           stone(g, { ...r, y, height: h }, barrier.heightCm > 10 ? 6 : 4, true, true);
         }
       }
+    } else if (type === 'concrete' && scene.textures.exists(SCENERY_SPRITES.concreteWall)) {
+      drawSceneryRun(scene, SCENERY_SPRITES.concreteWall, r.x, r.x + r.width, r.y + r.height, r.height + 17);
     } else {
       const g = scene.add.graphics().setDepth(r.y + r.height);
       if (type === 'concrete' || type === 'step') stone(g, r, type === 'concrete' ? 17 : 5, type === 'step', false);
       if (type === 'fence') {
+        let segments: Phaser.GameObjects.Image[] = [];
         redrawOpening = opening => {
           g.clear();
-          drawFence(g, r, opening);
+          if (!scene.textures.exists(SCENERY_SPRITES.woodenFence)) {
+            drawFence(g, r, opening);
+            return;
+          }
+          segments.forEach(segment => segment.destroy());
+          const groundY = r.y + r.height;
+          segments = drawSceneryRun(scene, SCENERY_SPRITES.woodenFence, r.x, opening?.x ?? r.x + r.width,
+            groundY, r.height + 20);
+          if (opening) {
+            segments.push(...drawSceneryRun(scene, SCENERY_SPRITES.woodenFence, opening.x + opening.width,
+              r.x + r.width, groundY, r.height + 20));
+            fill(g, 0x503a2b, opening.x - 2, r.y - 11, opening.width + 4, 5);
+            fill(g, 0x9a7950, opening.x - 2, r.y - 11, opening.width + 4, 1);
+            drawFenceOpening(g, r, opening);
+          }
         };
         redrawOpening(barriers.getPassage(barrier.id));
       }
@@ -193,7 +216,13 @@ function drawFence(g: Phaser.GameObjects.Graphics, r: WorldRect, opening: WorldR
   }
   fill(g, 0x503a2b, r.x, top + 10, r.width, 2);
   fill(g, 0x9a7950, r.x, top + 9, r.width, 1);
-  if (!opening) return;
+  if (opening) drawFenceOpening(g, r, opening);
+}
+
+function drawFenceOpening(g: Phaser.GameObjects.Graphics, r: WorldRect, opening: WorldRect): void {
+  const { x: a, width } = opening;
+  const b = a + width;
+  const bottom = r.y + r.height;
   fill(g, 0xc19861, a - 2, r.y - 6, b - a + 4, 2);
   fill(g, 0x5e422d, a - 3, r.y - 5, 3, 14);
   fill(g, 0x5e422d, b, r.y - 5, 3, 14);

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { SCENERY_SPRITES, type ScenerySprite } from '../art/scenerySprites';
 import type { Direction8 } from '../config/gameConfig';
 import {
   ATLAS_KEYS,
@@ -122,6 +123,16 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       render(x, y);
       ctx.restore();
       tex.add(name, 0, x, y, w, h);
+    };
+
+    const drawSceneryProp = (key: ScenerySprite, centerX: number, groundY: number, width: number): boolean => {
+      if (!scene.textures.exists(key)) return false;
+      const source = scene.textures.get(key).getSourceImage();
+      if (!(source instanceof HTMLImageElement)) return false;
+      const height = Math.round(width * (source.height - 2) / (source.width - 2));
+      ctx.drawImage(source, 1, 1, source.width - 2, source.height - 2,
+        centerX - width / 2, groundY - height, width, height);
+      return true;
     };
 
     // --- CONNECTED 3/4 LIVING HEDGES (42x60) ---
@@ -372,7 +383,9 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
     };
 
     defineFrame(PROP_FRAMES.TREE_ELDER, 0, 66, 96, 110, (ox, oy) => drawTree(ox, oy, 0));
-    defineFrame(PROP_FRAMES.TREE_APPLE, 100, 66, 96, 110, (ox, oy) => drawTree(ox, oy, 1));
+    defineFrame(PROP_FRAMES.TREE_APPLE, 100, 66, 96, 110, (ox, oy) => {
+      if (!drawSceneryProp(SCENERY_SPRITES.appleTree, ox + 48, oy + 103, 90)) drawTree(ox, oy, 1);
+    });
 
     // --- NEUER TAGESUNTERSCHLUPF: TOTHOLZ- & LAUBHAUFEN (104x80) ---
     defineFrame(PROP_FRAMES.SHELTER_DEADWOOD_PILE, 200, 66, 104, 80, (ox, oy) => {
@@ -521,6 +534,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
 
     // Species 2: Flowering Wild Bramble / Dog-Rose Bush
     defineFrame(PROP_FRAMES.COVER_BRAMBLE, 52, 182, 48, 48, (ox, oy) => {
+      if (drawSceneryProp(SCENERY_SPRITES.brambleBush, ox + 24, oy + 43, 46)) return;
       px(ctx, ox + 14, oy + 36, 20, 7, '#1c3322');
       drawLeafCluster(ctx, ox + 14, oy + 31, 11, 9, '#22472b', '#33693b', '#4d884b');
       drawLeafCluster(ctx, ox + 34, oy + 31, 11, 9, '#204329', '#306338', '#498248');

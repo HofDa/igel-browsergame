@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles, resolveArtFile } from '../art/artFiles';
+import { SCENERY_SPRITES, type ScenerySprite } from '../art/scenerySprites';
 import { setSpriteWorldScale } from '../art/spriteFrameHelper';
 import type { Direction8 } from '../config/gameConfig';
 import { configureLogicalCamera, fixedScreenOffset } from '../config/renderResolution';
@@ -342,12 +343,34 @@ export class ShowcaseScene extends Phaser.Scene {
     this.label('grass_tuft_b', 668, 470);
     this.plant('grass_tuft_a', 600, 462, false, false);
     this.plant('grass_tuft_b', 668, 462, false, false);
+
+    const scenery: ReadonlyArray<readonly [ScenerySprite, number, number, string]> = [
+      [SCENERY_SPRITES.appleTree, 385, 375, 'Apfelbaum'],
+      [SCENERY_SPRITES.brambleBush, 504, 327, 'Brombeerbusch'],
+      [SCENERY_SPRITES.hedgerow, 640, 289, 'Hecke'],
+      [SCENERY_SPRITES.woodenFence, 899, 272, 'Holzzaun'],
+      [SCENERY_SPRITES.concreteWall, 440, 532, 'Betonmauer'],
+      [SCENERY_SPRITES.brickWall, 632, 532, 'Ziegelmauer'],
+      [SCENERY_SPRITES.stoneWall, 824, 532, 'Natursteinmauer']
+    ];
+    const sceneryImages: Phaser.GameObjects.Image[] = [];
+    for (const [key, x, y, title] of scenery) {
+      if (!this.textures.exists(key)) continue;
+      const image = this.add.image(x, y, key);
+      image.setOrigin(0.5, (image.height - 1) / image.height).setDepth(y);
+      sceneryImages.push(image);
+      this.label(title, x, y + 6);
+    }
+
     const rnd = random(21);
     for (let i = 0; i < 90; i++) {
       const x = 20 + rnd() * (WORLD.width - 40);
       const y = 40 + rnd() * (WORLD.height - 60);
       if (this.obstacles.some(o => ((x - o.x) / (o.rx + 20)) ** 2 + ((y - o.y) / (o.ry + 30)) ** 2 < 1)) continue;
-      this.plant(rnd() < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b', Math.round(x), Math.round(y), rnd() < 0.5, false);
+      const tuft = rnd() < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b';
+      const flip = rnd() < 0.5;
+      if (sceneryImages.some(image => Math.abs(x - image.x) < image.width / 2 + 12 && Math.abs(y - image.y) < 25)) continue;
+      this.plant(tuft, Math.round(x), Math.round(y), flip, false);
     }
   }
 
