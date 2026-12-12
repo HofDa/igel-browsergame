@@ -23,6 +23,9 @@ export function startGame(parent: string): Phaser.Game {
       antialias: false,
       roundPixels: true
     },
+    audio: {
+      noAudio: true
+    },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

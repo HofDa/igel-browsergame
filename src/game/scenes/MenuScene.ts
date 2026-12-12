@@ -55,6 +55,7 @@ export class MenuScene extends Phaser.Scene {
         button('Abbrechen', home);
       });
       nav.append(narrationPicker(() => {
+        StoryEventAudio.enablePlaybackSession();
         preview ??= new StoryEventAudio(StoryEventAudio.startContext(), false);
         return preview.narration;
       }));

@@ -15,7 +15,16 @@ type AnySpatialSoundEvent = StorySoundEvent | MicroSoundEvent;
  *
  * Gracefully no-ops in headless test environments or when muted / locked by browser autoplay policy.
  */
+// Minimal 1-sample silent PCM WAV data URI used once on user gesture to move iOS Safari
+// out of the muted-by-ringer-switch "ambient" audio session on iOS versions without navigator.audioSession.
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } };
+const UNLOCK_EVENTS = ['touchstart', 'pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
 export class StoryEventAudio {
+  private static playbackSessionUnlocked = false;
   private context: AudioContext | null = null;
   private readonly buffers = new Map<MicroSoundKind, AudioBuffer>();
   private readonly lastPlayedAt = new Map<string, number>();
@@ -32,21 +41,65 @@ export class StoryEventAudio {
     else this.unlock();
   };
 
+  /**
+   * Switches iOS Safari into the "playback" audio session so Web Audio and voice narration
+   * remain audible even when the iPhone hardware Ring/Silent switch is on.
+   */
+  static enablePlaybackSession(): void {
+    if (typeof navigator !== 'undefined') {
+      const session = (navigator as NavigatorWithAudioSession).audioSession;
+      if (session && session.type !== 'playback') {
+        try { session.type = 'playback'; } catch { /* Unsupported value or read-only. */ }
+      }
+    }
+    if (StoryEventAudio.playbackSessionUnlocked || typeof Audio === 'undefined') return;
+    StoryEventAudio.playbackSessionUnlocked = true;
+    try {
+      const probe = new Audio(SILENT_WAV_DATA_URI);
+      probe.setAttribute('playsinline', '');
+      probe.volume = 0.01;
+      const playPromise = probe.play();
+      if (playPromise) {
+        void playPromise.catch(() => {
+          StoryEventAudio.playbackSessionUnlocked = false;
+        });
+      }
+    } catch {
+      StoryEventAudio.playbackSessionUnlocked = false;
+    }
+  }
+
+  private static primeContext(ctx: AudioContext): void {
+    try {
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch { /* Ignore if context cannot prime yet. */ }
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
+    }
+  }
+
   static startContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    StoryEventAudio.enablePlaybackSession();
     const AudioCtor = window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return null;
     try {
       const ctx = new AudioCtor();
-      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      StoryEventAudio.primeContext(ctx);
       return ctx;
     } catch { return null; }
   }
 
   private readonly unlock = () => {
     if (this.muted || typeof window === 'undefined') return;
+    StoryEventAudio.enablePlaybackSession();
     if (!this.context) this.context = StoryEventAudio.startContext();
-    else if (this.context.state !== 'running') void this.context.resume().catch(() => {});
+    else if (this.context.state !== 'running') StoryEventAudio.primeContext(this.context);
     const ctx = this.context;
     if (ctx && !this.mix) {
       this.mix = new Soundscape(ctx, kind => this.buffer(ctx, kind), this.ambient);
@@ -64,7 +117,7 @@ export class StoryEventAudio {
       this.context = context;
       this.unlock();
     }
-    for (const ev of ['pointerup', 'touchend', 'keydown']) {
+    for (const ev of UNLOCK_EVENTS) {
       window.addEventListener(ev, this.unlock, { capture: true, passive: true });
     }
     document.addEventListener('visibilitychange', this.visibility);
@@ -184,7 +237,7 @@ export class StoryEventAudio {
   public destroy(): void {
     this.narration.stop();
     if (typeof window !== 'undefined') {
-      for (const ev of ['pointerup', 'touchend', 'keydown']) {
+      for (const ev of UNLOCK_EVENTS) {
         window.removeEventListener(ev, this.unlock, true);
       }
     }

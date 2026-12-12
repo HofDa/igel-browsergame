@@ -79,6 +79,7 @@ export function narrationPicker(getPlayer: () => Narration) {
 export class Narration {
   private request?: AbortController;
   private source?: AudioBufferSourceNode;
+  private element?: HTMLAudioElement;
   private caption?: HTMLElement;
 
   constructor(private readonly output: () => GainNode | undefined) {}
@@ -90,40 +91,97 @@ export class Narration {
   stop() {
     this.request?.abort();
     this.request = undefined;
-    this.source?.stop();
+    try { this.source?.stop(); } catch { /* Already stopped. */ }
     this.source = undefined;
+    if (this.element) {
+      this.element.pause();
+      this.element.removeAttribute('src');
+      this.element.load();
+      this.element = undefined;
+    }
     this.caption?.classList.remove('voiced');
     this.caption = undefined;
+  }
+
+  private playViaElement(url: string, volume: number, signal: AbortSignal, caption?: HTMLElement): Promise<boolean> {
+    if (typeof Audio === 'undefined' || signal.aborted) return Promise.resolve(false);
+    return new Promise<boolean>(resolve => {
+      const audio = this.element = new Audio(url);
+      audio.setAttribute('playsinline', '');
+      audio.volume = Math.max(0, Math.min(1, volume));
+      const cleanup = (ok: boolean) => {
+        signal.removeEventListener('abort', onAbort);
+        audio.onended = null;
+        audio.onerror = null;
+        if (this.element === audio) this.element = undefined;
+        resolve(ok);
+      };
+      const onAbort = () => {
+        audio.pause();
+        cleanup(false);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      audio.onended = () => cleanup(!signal.aborted);
+      audio.onerror = () => cleanup(false);
+      const started = audio.play();
+      if (started) {
+        started.then(() => {
+          if (!signal.aborted) caption?.classList.toggle('voiced', mode === 'voice');
+        }).catch(() => cleanup(false));
+      } else {
+        caption?.classList.toggle('voiced', mode === 'voice');
+      }
+    });
   }
 
   async read(lines: string | string[], caption?: HTMLElement): Promise<boolean> {
     this.stop();
     const bus = this.output();
     if (mode === 'text' || !bus) return false;
+    // Kick AudioContext synchronously while still inside any user gesture (critical on iOS Safari).
+    if (bus.context.state !== 'running') {
+      void (bus.context as AudioContext).resume?.().catch(() => {});
+    }
     const directory = narrator === 'kerstin' ? './voice/de/kerstin/' : './voice/de/';
+    const urls = (typeof lines === 'string' ? [lines] : lines).map(line => directory + narrationFile(line));
     const controller = this.request = new AbortController();
     const { signal } = controller;
     this.caption = caption;
-    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
     try {
-      const clips = await Promise.all((typeof lines === 'string' ? [lines] : lines).map(async line => {
-        const response = await fetch(directory + narrationFile(line), { signal });
+      const entries = await Promise.all(urls.map(async url => {
+        const response = await fetch(url, { signal });
         if (!response.ok) throw Error('Missing recording');
-        return bus.context.decodeAudioData(await response.arrayBuffer());
+        const bytes = await response.arrayBuffer();
+        let buffer: AudioBuffer | null = null;
+        try {
+          buffer = await bus.context.decodeAudioData(bytes.slice(0));
+        } catch {
+          buffer = null;
+        }
+        return { url, buffer };
       }));
       window.clearTimeout(timeout);
-      for (const clip of clips) {
+      if (bus.context.state !== 'running') {
+        await (bus.context as AudioContext).resume?.().catch(() => {});
+      }
+      for (const { url, buffer } of entries) {
         if (signal.aborted) return false;
-        if (bus.context.state !== 'running') throw Error('Audio paused');
-        const source = this.source = bus.context.createBufferSource();
-        source.buffer = clip;
-        source.connect(bus);
-        const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });
-        source.start();
-        // Keep the text until playback really starts. An unavailable clip never hides the story.
-        caption?.classList.toggle('voiced', mode === 'voice');
-        await ended;
-        source.disconnect();
+        if (buffer && bus.context.state === 'running') {
+          const source = this.source = bus.context.createBufferSource();
+          source.buffer = buffer;
+          source.connect(bus);
+          const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });
+          source.start();
+          // Keep the text until playback really starts. An unavailable clip never hides the story.
+          caption?.classList.toggle('voiced', mode === 'voice');
+          await ended;
+          source.disconnect();
+        } else {
+          // Fallback to native HTMLAudioElement when Web Audio decode fails or iOS keeps AudioContext suspended.
+          const ok = await this.playViaElement(url, bus.gain.value, signal, caption);
+          if (!ok) throw Error('Audio paused');
+        }
       }
       return !signal.aborted;
     } catch {
@@ -134,6 +192,7 @@ export class Narration {
       if (this.request === controller) {
         this.request = undefined;
         this.source = undefined;
+        this.element = undefined;
         if (signal.aborted) caption?.classList.remove('voiced');
       }
     }
