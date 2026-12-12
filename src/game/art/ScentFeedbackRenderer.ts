@@ -1,3 +1,5 @@
+import { StoryEventAudio } from '../systems/StoryEventAudio';
+import type { ForageSound } from '../systems/NatureSounds';
 import * as Phaser from 'phaser';
 import type { ForageFxEventKind } from '../systems/ForagingSequenceController';
 import type { ActiveScentCue, HideoutType } from '../systems/ScentDetectionSystem';
@@ -25,11 +27,12 @@ export class ScentFeedbackRenderer {
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly bursts: TransientBurstPixel[] = [];
   private hasDrawnLastFrame = false;
-  private audioCtx: AudioContext | null = null;
+  private readonly audio: StoryEventAudio;
   private destroyed = false;
   private muted = false;
 
-  constructor(scene: Phaser.Scene, depth = 2100) {
+  constructor(scene: Phaser.Scene, depth = 2100, private readonly sharedAudio?: StoryEventAudio) {
+    this.audio = sharedAudio ?? new StoryEventAudio(null, false);
     this.graphics = scene.add.graphics().setDepth(depth);
   }
 
@@ -52,7 +55,7 @@ export class ScentFeedbackRenderer {
     this.playSubtleSound('sniff');
   }
 
-  public emitInspectBurst(x: number, y: number, hideoutType: HideoutType): void {
+  public emitInspectBurst(x: number, y: number, hideoutType: HideoutType, withSound = true): void {
     const colors =
       hideoutType === 'leaf_litter'
         ? [0xa9592a, 0xcd853b, 0xe3b25a]
@@ -74,7 +77,7 @@ export class ScentFeedbackRenderer {
         size: 2
       });
     }
-    this.playSubtleSound('discover');
+    if (withSound) this.playSubtleSound('discover');
   }
 
   public emitCollectBurst(x: number, y: number): void {
@@ -127,7 +130,7 @@ export class ScentFeedbackRenderer {
           size: i === 0 ? 2 : 1
         });
       }
-      this.playForageMicroSound('scratch');
+      this.playSubtleSound('scratch');
       return;
     }
 
@@ -145,7 +148,7 @@ export class ScentFeedbackRenderer {
           size: 1
         });
       }
-      this.playForageMicroSound('pull');
+      this.playSubtleSound('pull');
       return;
     }
 
@@ -165,7 +168,7 @@ export class ScentFeedbackRenderer {
           size: 2
         });
       }
-      this.playForageMicroSound('rummage');
+      this.playSubtleSound('rummage');
       return;
     }
 
@@ -185,7 +188,7 @@ export class ScentFeedbackRenderer {
           size: 1
         });
       }
-      this.playForageMicroSound('wood_rustle');
+      this.playSubtleSound('wood_rustle');
       return;
     }
 
@@ -211,10 +214,6 @@ export class ScentFeedbackRenderer {
       }
       this.playSubtleSound('discover');
     }
-  }
-
-  public playForageMicroSound(kind: 'scratch' | 'rummage' | 'wood_rustle' | 'pull'): void {
-    this.playSubtleSound(kind);
   }
 
   public playScentHitSound(strength: number): void {
@@ -270,6 +269,7 @@ export class ScentFeedbackRenderer {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (!this.sharedAudio) this.audio.setMuted(muted);
   }
 
   public getBurstCount(): number {
@@ -281,10 +281,7 @@ export class ScentFeedbackRenderer {
     this.clear();
     this.destroyed = true;
     this.graphics.destroy();
-    if (this.audioCtx) {
-      void this.audioCtx.close().catch(() => {});
-      this.audioCtx = null;
-    }
+    if (!this.sharedAudio) this.audio.destroy();
   }
 
   private drawScentCue(cue: ActiveScentCue): void {
@@ -362,106 +359,7 @@ export class ScentFeedbackRenderer {
     this.bursts.push(item);
   }
 
-  private playSubtleSound(
-    kind:
-      | 'sniff'
-      | 'scent_hit'
-      | 'discover'
-      | 'collect'
-      | 'scratch'
-      | 'rummage'
-      | 'wood_rustle'
-      | 'pull'
-  ): void {
-    if (this.muted || typeof window === 'undefined') return;
-    const Ctor =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-
-    try {
-      if (!this.audioCtx) {
-        this.audioCtx = new Ctor();
-      }
-      if (this.audioCtx.state === 'suspended') {
-        void this.audioCtx.resume().catch(() => {});
-      }
-      if (this.audioCtx.state !== 'running') return;
-
-      const ctx = this.audioCtx;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      if (kind === 'sniff') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(190, now);
-        osc.frequency.exponentialRampToValueAtTime(125, now + 0.08);
-        gain.gain.setValueAtTime(0.02, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-        osc.start(now);
-        osc.stop(now + 0.1);
-      } else if (kind === 'scratch') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(155, now);
-        osc.frequency.exponentialRampToValueAtTime(92, now + 0.06);
-        gain.gain.setValueAtTime(0.018, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-        osc.start(now);
-        osc.stop(now + 0.075);
-      } else if (kind === 'rummage') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(240, now);
-        osc.frequency.exponentialRampToValueAtTime(160, now + 0.065);
-        gain.gain.setValueAtTime(0.016, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-        osc.start(now);
-        osc.stop(now + 0.075);
-      } else if (kind === 'wood_rustle') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(290, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
-        gain.gain.setValueAtTime(0.015, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        osc.start(now);
-        osc.stop(now + 0.065);
-      } else if (kind === 'pull') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(210, now);
-        osc.frequency.exponentialRampToValueAtTime(320, now + 0.08);
-        gain.gain.setValueAtTime(0.02, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-        osc.start(now);
-        osc.stop(now + 0.095);
-      } else if (kind === 'scent_hit') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(440, now + 0.12);
-        gain.gain.setValueAtTime(0.028, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now);
-        osc.stop(now + 0.15);
-      } else if (kind === 'discover') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
-        gain.gain.setValueAtTime(0.035, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-        osc.start(now);
-        osc.stop(now + 0.17);
-      } else {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(740, now + 0.16);
-        gain.gain.setValueAtTime(0.035, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.start(now);
-        osc.stop(now + 0.19);
-      }
-    } catch {
-      // Stumm-Fallback ohne Fehler
-    }
+  private playSubtleSound(kind: ForageSound): void {
+    if (!this.muted) this.audio.forage(kind);
   }
 }

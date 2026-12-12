@@ -1,0 +1,506 @@
+import { narrationPicker } from '../systems/Narration';
+import { roadQuill, winterDreams, winterThoughts } from '../systems/NarrationLines';
+import { journeyHud } from './JourneyHud';
+import { friends, nestStats, reserves, statRow } from './TravelStats';
+import { landscapes } from '../config/valleyHabitats';
+import { resolveArtFile } from '../art/artFiles';
+import { invasiveMask, valleyFlora } from '../config/valleyFlora';
+import type { StoryEventAudio } from '../systems/StoryEventAudio';
+import { answerText, chapterOpening } from '../systems/AutumnChapters';
+import { LIVED_FLAGS, memories, memoryText, names, springLines } from '../systems/TrailMemories';
+import { stories, completedStories, winterMinimum } from '../systems/GardenStories';
+import { storyChallenge } from './StoryChallenge';
+import { ALL_NOTE_IDS, GAME_CONFIG } from '../config/gameConfig';
+import { OBSERVATIONS } from '../systems/StoryObservations';
+
+// One entry per distinct scene: both toad events share their text, so either one counts for it
+const OBSERVATION_TITLES: ReadonlyArray<readonly [string[], string, string]> = Object.entries(OBSERVATIONS)
+  .filter(([, o], i, all) => all.findIndex(([, other]) => other.text === o.text) === i)
+  .map(([, o]) => [Object.keys(OBSERVATIONS).filter((id) => OBSERVATIONS[id]!.text === o.text), o.title, o.text] as const);
+import { formatText, getDictionary } from '../i18n';
+import { canRequestFullscreen, requestLandscapeFullscreen } from '../input/MobileTouchOverlay';
+import type { HudSnapshot, ModalAction, ModalPayload, ToastPayload } from './SceneEvents';
+
+const plain = (s: string) => s.replace(/\[[^\]]+\]\s*/g, '').replace(/\s*\(\)/g, '').trim();
+
+export class JourneyPanel {
+  private readonly root = document.createElement('div');
+  private readonly coop = document.createElement('aside');
+  private readonly memory = document.createElement('aside');
+  private readonly banner = document.createElement('div');
+  private readonly dialog = document.createElement('section');
+  private readonly hud: ReturnType<typeof journeyHud>;
+  private lastSnapshot?: HudSnapshot;
+  private spokenThought?: string;
+  private readonly hint = document.createElement('div');
+  private readonly toast = document.createElement('div');
+  private toastTimer = 0;
+  private stopChallenge?: () => void;
+  private winterTimer = 0;
+
+  constructor(
+    private readonly send: (action: ModalAction) => void,
+    private readonly mobile: boolean,
+    private readonly audio: StoryEventAudio
+  ) {
+    this.root.className = 'journey-ui' + (mobile ? ' mobile' : '');
+    this.hud = journeyHud(send);
+    this.root.append(this.hud.bar);
+    this.dialog.className = 'journey-dialog';
+    this.dialog.setAttribute('role', 'dialog');
+    this.dialog.hidden = true;
+    if (mobile) {
+      this.hint.className = 'journey-hint';
+      this.toast.className = 'journey-toast';
+      this.toast.setAttribute('aria-live', 'polite');
+      this.root.append(this.hint, this.toast);
+    }
+    this.banner.hidden = true;
+    this.banner.className = 'encounter';
+    this.banner.innerHTML = '<b></b><span></span><i></i>';
+    this.memory.className = 'trail-memory';
+    this.memory.hidden = true;
+    this.memory.setAttribute('aria-live', 'polite');
+    this.memory.innerHTML = '<strong></strong><div></div>';
+    this.coop.className = 'coop-shot';
+    this.coop.hidden = true;
+    this.coop.append(document.createElement('span'));
+    this.root.append(this.banner, this.memory, this.coop, this.dialog);
+    document.body.append(this.root);
+  }
+
+  private button(parent: HTMLElement, label: string, action: ModalAction) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => this.send(action);
+    parent.append(b);
+  }
+
+  discovery(info: HudSnapshot['discovery']) {
+    if (!this.dialog.hidden) return;
+    if (info?.text !== this.spokenThought) {
+      this.spokenThought = info?.text;
+      if (info) void this.audio.narration.read(info.text, this.memory);
+    }
+    this.memory.hidden = !info;
+    if (!info) return;
+    this.memory.classList.toggle('chapter-opening', Boolean(info.chapter));
+    this.memory.classList.toggle('first-chapter', Boolean(info.chapter && this.lastSnapshot?.night === 1));
+    if (this.memory.firstElementChild!.textContent !== info.title || this.memory.lastElementChild!.textContent !== info.text) {
+      this.memory.firstElementChild!.textContent = info.title;
+      this.memory.lastElementChild!.textContent = info.text;
+    }
+  }
+
+  encounter(info: HudSnapshot['encounter']) {
+    this.banner.hidden = !info;
+    if (!info) return;
+    const [name, cue, progress] = Array.from(this.banner.children) as HTMLElement[];
+    if (name!.textContent !== info.name) name!.textContent = info.name;
+    if (cue!.textContent !== info.cue) cue!.textContent = info.cue;
+    progress!.style.transform = 'scaleX(' + info.progress + ')';
+    if (this.banner.dataset.side !== (info.bannerSide ?? '')) this.banner.dataset.side = info.bannerSide ?? '';
+    this.banner.classList.toggle('danger', info.danger);
+    this.banner.classList.toggle('intro', Boolean(info.intro));
+  }
+
+  update(s: HudSnapshot) {
+    const shot = s.coopShot;
+    const prev = this.lastSnapshot?.coopShot;
+    if (shot) {
+      if (shot.caption !== prev?.caption) this.coop.firstElementChild!.textContent = shot.caption;
+      if (!prev || shot.left !== prev.left || shot.top !== prev.top || shot.width !== prev.width || shot.height !== prev.height) {
+        Object.assign(this.coop.style, {left: shot.left + 'px', top: shot.top + 'px',
+          width: shot.width + 'px', height: shot.height + 'px'});
+      }
+    }
+    this.coop.hidden = !shot;
+    this.lastSnapshot = s;
+    this.hud.update(s);
+    this.encounter(s.encounter);
+    this.discovery(s.discovery);
+    if (!this.mobile) return;
+    const hint = plain(s.interactionPrompt || s.goalText);
+    if (this.hint.textContent !== hint) this.hint.textContent = hint;
+    this.hint.classList.toggle('ready', Boolean(s.interaction));
+  }
+
+  notify(payload: ToastPayload) {
+    this.toast.textContent = plain(payload.message);
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toast.textContent = '', payload.durationMs ?? 2500);
+  }
+
+  close() {
+    this.audio.narration.stop();
+    this.stopChallenge?.();
+    this.stopChallenge = undefined;
+    window.clearTimeout(this.winterTimer);
+    this.dialog.hidden = true;
+    this.hud.bar.inert = false;
+    this.dialog.replaceChildren();
+  }
+
+  destroy() {
+    this.close();
+    window.clearTimeout(this.toastTimer);
+    this.root.remove();
+  }
+
+  show(p: ModalPayload) {
+    this.close();
+    this.dialog.hidden = false;
+    this.hud.bar.inert = true;
+    const card = document.createElement('article');
+    this.dialog.append(card);
+    const dict = getDictionary();
+    const line = (value: string, tag = 'p') => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      card.append(node);
+      return node;
+    };
+    const title = (s: string) => line(s, 'h2');
+    const narrate = (text: string | string[], thought = false) => {
+      const content = Array.isArray(text) ? text.join(' ') : text;
+      const caption = line(thought ? '„' + content + '“' : content);
+      if (thought) caption.className = 'night-thought';
+      void this.audio.narration.read(text, caption);
+      return caption;
+    };
+    const action = (label: string, type: Exclude<ModalAction['type'], 'sleep_at_shelter' | 'story_reward' | 'story_later' | 'name'>) =>
+      this.button(card, label, {type});
+    const namePicker = (current: string, hero: string) => {
+      const row = line('', 'div');
+      row.className = 'name-picker';
+      const face = document.createElement('img');
+      face.alt = '';
+      face.src = hero;
+      const label = document.createElement('label');
+      label.textContent = 'Dein Igel';
+      const select = document.createElement('select');
+      for (const name of names) select.add(new Option(name, name, false, name === current));
+      select.onchange = () => this.send({type:'name', index:select.selectedIndex});
+      label.append(select);
+      row.append(face, label);
+    };
+    switch (p.type) {
+      case 'story':
+        this.stopChallenge = storyChallenge(card, p.index, p.portrait, p.trails, p.answered, this.audio.narration,
+          moss => this.send({type:'story_reward', index:p.index, moss}),
+          () => this.send({type:'story_later', index:p.index}));
+        break;
+      case 'pause': {
+        title('Pause');
+        const label = line('', 'label');
+        const level = document.createElement('span');
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.step = '5';
+        slider.value = String(this.audio.volume);
+        slider.setAttribute('aria-label', 'Lautstärke');
+        slider.style.cssText = 'vertical-align:middle;accent-color:#accf84;max-width:48%;min-height:36px';
+        label.append(level, slider);
+        const refresh = () => { level.textContent = this.audio.volume ? 'Ton ' + this.audio.volume + ' %  ' : 'Ton aus  '; };
+        slider.oninput = () => {
+          this.audio.setVolume(slider.valueAsNumber);
+          refresh();
+        };
+        refresh();
+        const picker = narrationPicker(() => this.audio.narration);
+        picker.addEventListener('change', () => { this.spokenThought = undefined; });
+        card.append(picker);
+        action('Weiterspielen', 'resume');
+        if (this.lastSnapshot) card.append(reserves(this.lastSnapshot.weightGrams, this.lastSnapshot.moss));
+        line(plain(p.goalText));
+        line('Folge kleinen Pfotenabdrücken und schnüffle am Ende der Spur. Im Spurenbuch unter Notizen findest du deine Erinnerungen.');
+        line('Goldene Ausrufezeichen markieren fünf Begegnungen. Jedes Abenteuer bringt dir Futter oder Moos.');
+        if (this.mobile) {
+          line('Links ziehen zum Laufen. Rechts die Nase halten zum Schnüffeln und Orientieren. Leuchtet die Aktion auf, tippe zum Fressen, Klettern oder Schlafen. Die Kugel schützt vor dem Fuchs.');
+        } else {
+          line('WASD / Pfeile: Laufen · Shift: Schleichen · E / Leertaste: Schnüffeln & Kompass · F: Fressen, Klettern, Schlafen · C: Einrollen · N: Notizen · Esc: Pause');
+        }
+        action(`Natur-Notizen (${p.discoveredNotes.length}/${ALL_NOTE_IDS.length})`, 'open_notes');
+        if (canRequestFullscreen()) {
+          const fsBtn = document.createElement('button');
+          const syncFs = () => {
+            fsBtn.textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild';
+          };
+          syncFs();
+          fsBtn.onclick = () => {
+            const pFs = document.fullscreenElement
+              ? document.exitFullscreen()
+              : requestLandscapeFullscreen();
+            void Promise.resolve(pFs).finally(syncFs);
+          };
+          card.append(fsBtn);
+        }
+        if (!this.mobile) {
+          let resetArmed = false;
+          const resetBtn = document.createElement('button');
+          resetBtn.textContent = dict.pause.resetSave;
+          resetBtn.onclick = () => {
+            if (!resetArmed) {
+              resetArmed = true;
+              resetBtn.textContent = dict.pause.resetConfirm;
+              return;
+            }
+            this.send({ type: 'reset_save' });
+          };
+          card.append(resetBtn);
+        }
+        action('Zum Hauptmenü', 'return_to_menu');
+        break;
+      }
+      case 'notes':
+        title(`Natur-Notizen · ${p.discoveredNotes.length}/${ALL_NOTE_IDS.length}`);
+        action('Zurück ins Spiel', 'resume');
+        namePicker(p.name, p.hero);
+        const journal = document.createElement('details');
+        journal.className = 'chapter-journal';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Meine Reise · Kapitel ' + (p.stage + 1);
+        journal.append(summary);
+        for (let i = 0; i <= p.stage; i++) {
+          const chapter = chapterOpening(i, {trails: p.trails, stories: p.stories, answeredCalls: p.answered});
+          const heading = document.createElement('h3');
+          heading.textContent = chapter.title;
+          journal.append(heading);
+          const passages = [chapter.text];
+          if (p.answered & (1 << i)) passages.push(answerText(i, p.answered));
+          if (i === 3 && (p.lived & LIVED_FLAGS.ROAD_QUILL)) passages.push(roadQuill);
+          for (const text of passages) {
+            const page = document.createElement('p');
+            page.textContent = text;
+            journal.append(page);
+          }
+          if (this.audio.narration.enabled) {
+            const listen = document.createElement('button');
+            listen.textContent = 'Kapitel ' + (i + 1) + ' anhören';
+            listen.onclick = async () => {
+              if (listen.dataset.playing) return this.audio.narration.stop();
+              listen.dataset.playing = 'true';
+              listen.textContent = 'Anhalten';
+              await this.audio.narration.read(passages);
+              delete listen.dataset.playing;
+              listen.textContent = 'Kapitel ' + (i + 1) + ' anhören';
+            };
+            journal.append(listen);
+          }
+        }
+        journal.ontoggle = () => { if (!journal.open) this.audio.narration.stop(); };
+        card.append(journal);
+        const walk = document.createElement('details');
+        walk.className = 'chapter-journal';
+        const route = document.createElement('summary');
+        route.textContent = 'Durch Südtirol · Meine Lebensräume';
+        walk.append(route);
+        for (const place of Object.values(landscapes)) {
+          if (!(p.landscapes & place.bit)) continue;
+          const name = document.createElement('h3');
+          name.textContent = place.title;
+          const observation = document.createElement('p');
+          observation.textContent = place.story;
+          walk.append(name, observation);
+        }
+        card.append(walk);
+        if (p.flora) {
+          const book = document.createElement('details');
+          book.className = 'chapter-journal';
+          const heading = document.createElement('summary');
+          heading.textContent = 'Pflanzen am Weg · Südtirol';
+          book.append(heading);
+          for (const plant of valleyFlora) {
+            if (!(p.flora & plant.bit)) continue;
+            const entry = document.createElement('div');
+            entry.className = 'valley-plant';
+            const image = document.createElement('img');
+            image.src = resolveArtFile('props/scenery-v9/' + plant.key + '.png')!;
+            image.alt = '';
+            const text = document.createElement('p');
+            const name = document.createElement('strong');
+            name.textContent = plant.name + (plant.bit & invasiveMask ? ' · invasiver Neophyt' : '');
+            text.append(name, document.createElement('br'), plant.note);
+            entry.append(image, text);
+            book.append(entry);
+          }
+          if (p.flora & invasiveMask) {
+            const definition = document.createElement('p');
+            definition.textContent = 'Neophyten sind Pflanzen, die Menschen seit 1492 in neue Gebiete gebracht haben, oft unabsichtlich. Nur ein Teil davon breitet sich so stark aus, dass heimische Arten darunter leiden.';
+            book.append(definition);
+          }
+          card.append(book);
+        }
+        line(`Spurenbuch · ${memories.filter((_, i) => p.trails & (1 << i)).length}/${memories.length}`, 'h3');
+        line('Folge den Pfotenabdrücken und schnüffle am Ende der Spur.');
+        memories.forEach((entry, i) => {
+          if (!(p.trails & (1 << i))) line('◇ ' + entry.clue);
+          else {
+            line('✓ ' + entry.title, 'strong');
+            line(memoryText(i, p.stories));
+          }
+        });
+        {
+          // Watched up close in the garden (StoryObservations); the same scene twice counts once
+          const seen = OBSERVATION_TITLES.filter(([ids]) => ids.some((id) => p.observed?.includes(id)));
+          line(`Beobachtungen · ${seen.length}/${OBSERVATION_TITLES.length}`, 'h3');
+          if (!seen.length) line('Bleib stehen, wenn sich im Garten etwas regt, und schau genau hin.');
+          for (const [, title, text] of seen) {
+            line('✓ ' + title, 'strong');
+            line(text);
+          }
+        }
+        line(`Begegnungen · ${completedStories(p.stories).length}/${stories.length}`, 'h3');
+        stories.forEach((s, i) => {
+          const bit = 1 << i;
+          const reward = p.moss & bit ? 'Moos' : 'Käfer';
+          line(p.stories & bit ? `✓ ${s.title} · ${reward}` : `◇ ${s.place}`);
+        });
+        for (const id of p.discoveredNotes) {
+          line(dict.notes.entries[id].title, 'h3');
+          line(dict.notes.entries[id].body);
+        }
+        break;
+      case 'shelter':
+        title(dict.shelters[p.shelterId]);
+        narrate(dict.shelters[`${p.shelterId}_desc`]);
+        if (p.isTopShelter) line(dict.shelters.topShelterBonus, 'strong');
+        if (p.isNight1BirthNest) line(dict.shelters.birthNestHint);
+        this.button(card, 'Bis zum Abend schlafen', {type:'sleep_at_shelter', shelterId:p.shelterId});
+        action('Weiter erkunden', 'resume');
+        break;
+      case 'night_transition':
+        title(dict.shelters[p.shelterId]);
+        narrate(p.tip, true);
+        card.append(statRow(
+          ['moon', p.completedNight, 'Nacht'],
+          ['meal', p.foodCollectedThisNight, p.foodCollectedThisNight === 1 ? 'Mahlzeit' : 'Mahlzeiten'],
+          ['weight', (p.gramsGainedThisNight > 0 ? '+' : '') + p.gramsGainedThisNight + ' g', 'Gewicht']
+        ), reserves(p.weightGrams, p.moss));
+        if (p.completedNight === 1) namePicker(p.name, p.hero);
+        if (p.nextChapter) line('Am nächsten Abend · ' + p.nextChapter, 'h3');
+        action(`Nacht ${p.nextNight} beginnen`, 'confirm_night_transition');
+        break;
+      case 'daybreak_penalty':
+        title(dict.events.daybreakTitle);
+        line(formatText(dict.events.daybreakBody, { penalty: p.energyPenalty }));
+        action('Erneut versuchen', 'confirm_daybreak_restart');
+        break;
+      case 'hazard_hit':
+      case 'fox_caught': {
+        const heading = p.type === 'fox_caught'
+          ? dict.events.foxCatchTitle
+          : p.source === 'dog'
+            ? dict.events.dogCatchTitle
+            : dict.events.mowerHitTitle;
+        const body = p.type === 'fox_caught'
+          ? dict.events.foxCatchBody
+          : p.source === 'dog'
+            ? dict.events.dogCatchBody
+            : dict.events.mowerHitBody;
+        title(heading);
+        line(formatText(body, { penalty: p.energyPenalty, weightPenalty: p.weightPenaltyGrams }));
+        line(`Zurück ins Versteck · −${p.energyPenalty} Energie · −${p.weightPenaltyGrams} g`, 'strong');
+        action('Weiter', 'confirm_fox_recover');
+        break;
+      }
+      case 'winter': {
+        const possessive = /[sßxz]$/i.test(p.name) ? `${p.name}’` : `${p.name}s`;
+        title(`${possessive} Winternest`);
+        narrate(winterThoughts[p.stories & 16 ? 0 : p.trails & 4 ? 1 : p.answered ? 2 : 3]!, true);
+        card.append(reserves(p.grams, p.moss), nestStats(p.insulation, p.moss));
+        const short = p.grams < winterMinimum(p.moss);
+        if (short) line('Unter Laub und morschem Holz finde ich auch bei Frost noch Futter.');
+        else if (p.grams < GAME_CONFIG.energy.targetWinterWeightGrams) line('Das reicht knapp. Mit 600 g wachst du im Frühling kerngesund auf.');
+        if (p.insulation === 3) line('Ein weiteres Büschel spart im Winter 10 g.');
+        if (short) action('Weiter sammeln', 'resume');
+        action('Winterschlaf beginnen', 'hibernate');
+        if (!short) action('Weiter sammeln', 'resume');
+        break;
+      }
+      case 'spring': {
+        card.classList.add('winter-card');
+        const month = title('November');
+        const dream = line('');
+        dream.className = 'night-thought';
+        const values = line('', 'strong');
+        line('Im Winterschlaf sinken Puls und Körpertemperatur. Jedes Aufwachen kostet wertvolle Reserven.');
+        const minimum = winterMinimum(p.moss);
+        const loss = 145 - p.insulation * 10 - (480 - minimum);
+        let step = 0;
+        const finish = () => {
+          window.clearTimeout(this.winterTimer);
+          this.audio.narration.stop();
+          card.replaceChildren();
+          card.scrollTop = 0;
+          this.audio.winterEnd(p.grams >= minimum);
+          card.classList.remove('winter-card');
+          card.classList.add('winter-summary');
+          title(p.grams >= GAME_CONFIG.energy.targetWinterWeightGrams ? 'Willkommen im Frühling!' : p.grams >= minimum ? 'Knapp durch den Winter!' : 'Zu früh aufgewacht');
+          if (p.grams >= minimum) {
+            const meadow = line('', 'div');
+            meadow.className = 'spring-meadow';
+            for (const src of [p.hero, p.portraits[4]!]) {
+              const img = document.createElement('img');
+              img.alt = '';
+              img.src = src;
+              meadow.append(img);
+            }
+            const caption = narrate(springLines(p.name, p.trails, p.stories, p.answered, {
+              observedCount: p.observedCount,
+              eggsEaten: p.eggsEaten,
+              foxDeterred: p.foxDeterred,
+              usedPassage: p.usedPassage,
+              metToni: p.metToni,
+              lived: p.lived
+            }));
+            const epilogue = line('', 'section');
+            epilogue.className = 'epilogue';
+            epilogue.append(meadow, caption);
+          } else {
+            line('„Ich bin noch so müde.“ ' + p.name + ' braucht mehr Futter. Dein Laub bleibt im Nest.');
+          }
+          card.append(statRow(
+            ['moon', p.night, p.night === 1 ? 'Nacht' : 'Nächte'],
+            ['meal', p.meals, p.meals === 1 ? 'Mahlzeit' : 'Mahlzeiten'],
+            ['book', p.notes + '/' + ALL_NOTE_IDS.length, 'Notizen']
+          ), nestStats(p.insulation, p.moss), friends(p.stories, p.portraits));
+          line(`Herbst ${p.grams} g → Aufwachen ${p.grams - loss} g`).className = 'winter-result';
+          const helped = completedStories(p.stories);
+          if (helped.length || p.trails) {
+            const details = line('', 'details');
+            const head = document.createElement('summary');
+            head.textContent = 'Meine Erinnerungen';
+            details.append(head);
+            const titles = [...helped, ...memories.filter((_, i) => p.trails & (1 << i))];
+            details.append(titles.map(s => s.title).join(' · '));
+          }
+          line('Lass Laub liegen, schaffe Lücken im Zaun, schalte Mähroboter nachts aus und stelle Wasser bereit.');
+          const recap = line('', 'section');
+          recap.append(...card.querySelectorAll(':scope > :is(div, p, details)'));
+          if (p.grams < minimum) action('Ab der Wurzelhöhle versuchen', 'retry_winter');
+          else action('Neue Reise', 'reset_save');
+          action('Hauptmenü', 'return_to_menu');
+          const controls = line('', 'footer');
+          controls.append(...card.querySelectorAll(':scope > button'));
+        };
+        const tick = () => {
+          if (step === winterDreams.length) return finish();
+          const [label, text] = winterDreams[step]!;
+          month.textContent = label;
+          dream.textContent = text;
+          const sleeping = step > 0 && step < 4;
+          values.textContent = `${Math.round(p.grams - loss * step / 4)} g · ${sleeping ? '5 °C · 8' : '36 °C · 200'} Schläge/min`;
+          step++;
+          void this.audio.narration.read(text, dream).then(spoken => {
+            if (dream.isConnected) this.winterTimer = window.setTimeout(tick, spoken ? 350 : 1250);
+          });
+        };
+        tick();
+        const skip = line('Zur Bilanz', 'button');
+        skip.onclick = finish;
+        break;
+      }
+    }
+  }
+}

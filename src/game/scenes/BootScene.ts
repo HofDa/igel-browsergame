@@ -2,11 +2,42 @@ import * as Phaser from 'phaser';
 import { resolveAsepriteFiles } from '../art/artFiles';
 import { queueScenerySprites } from '../art/scenerySprites';
 import {
+  BADGER_SHEET,
+  OWL_SHEET,
+  DOG_SHEET,
+  DORMOUSE_SHEET,
+  EARTHWORM_SHEET,
+  EARWIG_SHEET,
+  BAT_SHEET,
+  BLACK_ANT_SHEET,
+  BOMBARDIER_SHEET,
+  BURYING_BEETLE_SHEET,
+  COMMON_TOAD_SHEET,
+  DUNG_BEETLE_SHEET,
+  LADYBIRD_SHEET,
+  MILLIPEDE_SHEET,
+  BLACKBIRD_SHEET,
+  CATERPILLAR_SHEET,
+  LIZARD_SHEET,
+  SPARROW_SHEET,
+  FOX_SHEET,
+  GARDEN_SNAIL_SHEET,
+  GROUND_BEETLE_SOFT_SHEET,
+  HEDGEHOG_CLIMB_SHEET,
   HEDGEHOG_CURL_SHEET,
   HEDGEHOG_FORAGE_SHEET,
   HEDGEHOG_OPT_SHEET,
   HEDGEHOG_REACTION_SHEET,
   HEDGEHOG_SHEET,
+  HEDGEHOG_WATER_SHEET,
+  HEN_SHEET,
+  MARTEN_SHEET,
+  MOTH_SHEET,
+  WOOD_MOUSE_SHEET,
+  CAT_SHEET,
+  GARDEN_SPIDER_SHEET,
+  ROBOT_MOWER_SHEET,
+  WOODLOUSE_SHEET,
   type SpriteSheetSpec
 } from '../art/artManifest';
 import {
@@ -16,8 +47,8 @@ import {
 import { SCENE_KEYS } from './SceneEvents';
 
 /**
- * Loads delivered external pixel-art spritesheets (optimized v5 + original v4 reference)
- * and initializes remaining procedural assets before transitioning to MenuScene or ReferenceGardenScene.
+ * Loads delivered external pixel-art spritesheets (hedgehog v5/v7 cast, v9 fox & prey creatures)
+ * and initializes remaining procedural assets before transitioning to MenuScene or test gardens.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -33,10 +64,42 @@ export class BootScene extends Phaser.Scene {
     this.queueSheet(HEDGEHOG_CURL_SHEET);
     this.queueSheet(HEDGEHOG_REACTION_SHEET);
     this.queueSheet(HEDGEHOG_FORAGE_SHEET);
+    this.queueSheet(HEDGEHOG_CLIMB_SHEET);
+    this.queueSheet(HEDGEHOG_WATER_SHEET);
     this.queueSheet(HEDGEHOG_SHEET);
+    this.queueSheet(FOX_SHEET);
+    this.queueSheet(DOG_SHEET);
+    this.queueSheet(BADGER_SHEET);
+    this.queueSheet(OWL_SHEET);
+    this.queueSheet(MARTEN_SHEET);
+    this.queueSheet(HEN_SHEET);
+    this.queueSheet(ROBOT_MOWER_SHEET);
+    this.queueSheet(EARTHWORM_SHEET);
+    this.queueSheet(GROUND_BEETLE_SOFT_SHEET);
+    this.queueSheet(WOODLOUSE_SHEET);
+    this.queueSheet(GARDEN_SNAIL_SHEET);
+    this.queueSheet(DORMOUSE_SHEET);
+    this.queueSheet(MOTH_SHEET);
+    this.queueSheet(WOOD_MOUSE_SHEET);
+    this.queueSheet(GARDEN_SPIDER_SHEET);
+    this.queueSheet(CAT_SHEET);
+    this.queueSheet(EARWIG_SHEET);
+    this.queueSheet(BLACKBIRD_SHEET);
+    this.queueSheet(SPARROW_SHEET);
+    this.queueSheet(CATERPILLAR_SHEET);
+    this.queueSheet(LIZARD_SHEET);
+    this.queueSheet(BAT_SHEET);
+    this.queueSheet(COMMON_TOAD_SHEET);
+    this.queueSheet(BOMBARDIER_SHEET);
+    this.queueSheet(LADYBIRD_SHEET);
+    this.queueSheet(BLACK_ANT_SHEET);
+    this.queueSheet(DUNG_BEETLE_SHEET);
+    this.queueSheet(BURYING_BEETLE_SHEET);
+    this.queueSheet(MILLIPEDE_SHEET);
   }
 
   public create(): void {
+    document.getElementById('loading')?.remove();
     generateProceduralAssets(this);
     registerProceduralAnimations(this);
 
@@ -46,10 +109,15 @@ export class BootScene extends Phaser.Scene {
       );
     }
 
-    // Art-Pipeline-Referenzszene (?scene=reference) & Nahrungssuche-Prototyp (?scene=forage)
     const requested = new URLSearchParams(window.location.search).get('scene');
-    if (requested === 'forage' || requested === 'barriers' || requested === 'water' || requested === 'predator-owl' ||
-        requested === 'predator-fox' || requested === 'predator-badger') {
+    if (
+      requested === 'forage' ||
+      requested === 'barriers' ||
+      requested === 'water' ||
+      requested === 'predator-owl' ||
+      requested === 'predator-fox' ||
+      requested === 'predator-badger'
+    ) {
       this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
       return;
     }

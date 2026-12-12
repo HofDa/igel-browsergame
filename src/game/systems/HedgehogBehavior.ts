@@ -156,7 +156,7 @@ export class HedgehogBehaviorController {
     const initialFacing = config.initialFacing8 ?? 's';
     this.baseFacing8 = initialFacing;
     this.visualFacing8 = initialFacing;
-    this.stridePxPerCycle = Math.max(8, config.stridePxPerCycle ?? 34);
+    this.stridePxPerCycle = Math.max(8, config.stridePxPerCycle ?? 32);
     this.walkFrameCount = Math.max(1, config.walkFrameCount ?? 6);
     this.idleDurationsMs = config.idleFrameDurationsMs ?? DEFAULT_IDLE_DURATIONS;
     this.sniffDurationsMs = config.sniffFrameDurationsMs ?? DEFAULT_SNIFF_DURATIONS;

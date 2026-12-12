@@ -1,9 +1,10 @@
 import type * as Phaser from 'phaser';
 import type { Direction8 } from '../config/gameConfig';
+import { snapToScreenPixel } from '../config/renderResolution';
 import type { WorldPoint, WorldRect } from '../config/worldData';
 import type { GroundPredatorSnapshot } from '../systems/GroundPredatorController';
 import {
-  clipFrames, selectGroundPredatorFrame, type GroundSpecies, type PredatorFrame
+  clipFrames, GaitPhase, LIE_DOWN_SECONDS, selectGroundPredatorFrame, type GroundSpecies, type PredatorFrame
 } from './groundPredatorAnimation';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from './spriteFrameHelper';
 
@@ -34,6 +35,11 @@ export class GroundPredatorSprite {
   /** Runtime loader for sheets that are not preloaded (QA size comparison). */
   public loadSheet: ((sheet: GroundSpecies['sheet']) => void) | null = null;
   public lastFrame: PredatorFrame | null = null;
+  private readonly gaitPhase = new GaitPhase();
+  private facing: Direction8 | null = null;
+  /** 0 = standing, 1 = lying down asleep. */
+  private lying = 0;
+  private lastElapsed: number | null = null;
   public readonly preview: PredatorSpritePreview = { clip: null, direction: null, compare: false, sizeCompanion: null };
 
   constructor(private readonly scene: Phaser.Scene, private readonly species: GroundSpecies,
@@ -68,27 +74,43 @@ export class GroundPredatorSprite {
   }
 
   public draw(view: GroundPredatorSnapshot, attackSeconds: number, frameOffset = 0): void {
-    const x = Math.round(view.position.x);
-    const y = Math.round(view.position.y);
+    const x = snapToScreenPixel(view.position.x);
+    const y = snapToScreenPixel(view.position.y);
     const hop = this.hopHeight(view.position);
-    this.shadow.setPosition(x, y + 1).setScale(view.state === 'resting' ? .85 : 1 - hop / 40);
+    this.shadow.setPosition(x, y + 1).setScale(1 - hop / 40 - this.lying * .08);
     if (!this.sprite) {
       this.fallback?.clear().fillStyle(0x828882, 1).fillEllipse(x, y - 12, 40, 16)
         .fillStyle(0xfae7c1, 1).fillRect(x + Math.cos(view.heading) * 18, y - 22, 3, 3);
       this.fallback?.setDepth(y);
       return;
     }
-    const chosen = selectGroundPredatorFrame(view, this.species, attackSeconds, hop > this.hopPx * .4);
-    const clip = this.preview.clip ?? chosen.clip;
+    const chosen = selectGroundPredatorFrame(view, this.species, attackSeconds, hop > this.hopPx * .4,
+      this.gaitPhase, this.facing);
+    this.facing = chosen.direction;
+    const lie = this.lieFrame(view);
+    const clip = this.preview.clip ?? (lie === null ? chosen.clip : `${this.species.prefix}_lie`);
     const direction = this.preview.direction ?? chosen.direction;
     const count = clipFrames(this.species, clip);
-    const base = this.preview.clip ? Math.floor(view.elapsed * 8) : chosen.frame;
+    const base = this.preview.clip ? Math.floor(view.elapsed * 8) : lie ?? chosen.frame;
     const frame = { clip, direction, frame: ((base + frameOffset) % count + count) % count, tag: `${clip}_${direction}` };
     this.lastFrame = frame;
-    this.sprite.setPosition(x, Math.round(y - hop)).setDepth(y);
+    this.sprite.setPosition(x, snapToScreenPixel(y - hop)).setDepth(y);
     applyDirectionalSpriteFrame(this.sprite, this.species.sheet, frame.tag, false, frame.frame);
     this.drawCompare(frame, x, y);
     this.drawCompanion(x, y);
+  }
+
+  /** Frame of lying down or getting up, or null while fully up or fully asleep. Getting up is faster. */
+  private lieFrame(view: GroundPredatorSnapshot): number | null {
+    const seconds = this.lastElapsed === null ? 0 : view.elapsed - this.lastElapsed;
+    this.lastElapsed = view.elapsed;
+    const resting = view.state === 'resting' && view.speed < 6;
+    const frames = clipFrames(this.species, `${this.species.prefix}_lie`);
+    if (frames < 2) return null;
+    if (seconds < 0 || (!resting && view.speed > 6)) this.lying = resting ? 1 : 0;
+    else this.lying = Math.min(1, Math.max(0, this.lying + seconds / (resting ? LIE_DOWN_SECONDS : -0.5)));
+    if (this.lying <= 0 || this.lying >= 1) return null;
+    return Math.min(frames - 1, Math.floor(this.lying * frames));
   }
 
   private drawCompare(frame: PredatorFrame, x: number, y: number): void {

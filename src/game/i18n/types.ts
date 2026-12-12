@@ -1,3 +1,5 @@
+import type { FoodType, NoteId, ShelterId, ZoneId } from '../config/gameConfig';
+
 export type LocaleCode = 'de';
 
 export type TranslationParams = Record<string, string | number>;
@@ -16,7 +18,8 @@ export interface TranslationDictionary {
   };
   hud: {
     energy: string;
-    fatReserves: string;
+    weight: string;
+    winterReady: string;
     nightLabel: string;
     clockSuffix: string;
     sunriseLabel: string;
@@ -25,12 +28,19 @@ export interface TranslationDictionary {
     inCover: string;
     sniffing: string;
     exhausted: string;
+    curled: string;
+    sluggish: string;
+    swimming: string;
+    entangled: string;
+    illuminated: string;
+    windBadge: string;
     notesBadge: string;
     pauseBadge: string;
     tooltips: {
       energy: string;
-      fatReserves: string;
+      weight: string;
       clock: string;
+      wind: string;
       notes: string;
       pause: string;
     };
@@ -43,28 +53,54 @@ export interface TranslationDictionary {
     daybreak: string;
   };
   goals: {
-    firstNight: string;
-    firstNightShelterFound: string;
-    nextNights: string;
+    stage1Start: string;
+    stage1ShelterFound: string;
+    stage2Terrace: string;
+    stage2ShelterFound: string;
+    stage3Suburb: string;
+    stage3ShelterFound: string;
+    winterReadyHint: string;
   };
-  zones: {
-    area_a_nest: string;
-    area_b_wild_garden: string;
-    area_c_hedge_corridor: string;
-    area_d_shelter: string;
-  };
-  food: {
-    earthworm: string;
-    ground_beetle: string;
+  zones: Record<ZoneId, string>;
+  food: Record<FoodType, string> & {
     eatPrompt: string;
+    investigatePrompt: string;
     collectedToast: string;
+    snailSluggishToast: string;
+    fallenApplePrompt: string;
+    fallenAppleToast: string;
+    milkBowlPrompt: string;
+    milkBowlToast: string;
+    waterBowlPrompt: string;
+    waterBowlToast: string;
+    puddlePrompt: string;
+    puddleDrinkToast: string;
+    puddleAlreadyDrunkToast: string;
+    poisonPreyPrompt: string;
+    poisonPreyToast: string;
+    poisonSniffWarn: string;
   };
-  shelters: {
-    shelter_birth_nest: string;
-    shelter_birth_nest_desc: string;
-    shelter_deadwood_pile: string;
-    shelter_deadwood_pile_desc: string;
+  barriers: {
+    climbPrompt: string;
     inspectPrompt: string;
+    climbSuccessToast: string;
+    climbFailToast: string;
+    passageToast: string;
+    windowWellToast: string;
+    roadCurbPrompt: string;
+    roadCurbToast: string;
+    waterRampToast: string;
+    waterSmoothEdgeToast: string;
+  };
+  shelters: Record<ShelterId, string> & {
+    shelter_birth_nest_desc: string;
+    shelter_deadwood_pile_desc: string;
+    shelter_shed_hollow_desc: string;
+    shelter_hedgehog_house_desc: string;
+    shelter_roots_desc: string;
+    topShelterBonus: string;
+    inspectPrompt: string;
+    unsuitableInspectPrompt: string;
     dialogTitle: string;
     sleepAction: string;
     cancelAction: string;
@@ -73,9 +109,26 @@ export interface TranslationDictionary {
   events: {
     sunriseWarningToast: string;
     foxAlertToast: string;
+    foxDeterredToast: string;
+    foxUnreachableToast: string;
     foxCatchTitle: string;
     foxCatchBody: string;
     foxCatchContinue: string;
+    mowerHitTitle: string;
+    mowerHitBody: string;
+    dogCatchTitle: string;
+    dogCatchBody: string;
+    hazardContinue: string;
+    motionLightToast: string;
+    gravelDesertToast: string;
+    netEntangledToast: string;
+    netEscapedToast: string;
+    raisedNetToast: string;
+    dogWokeToast: string;
+    dogSniffsCurledToast: string;
+    dogPawedCurledToast: string;
+    dogPrickedNoseToast: string;
+    dogLostInterestToast: string;
     daybreakTitle: string;
     daybreakBody: string;
     daybreakContinue: string;
@@ -86,6 +139,10 @@ export interface TranslationDictionary {
     newNoteUnlocked: string;
     sniffNoneFound: string;
     sniffFoundCount: string;
+    sniffWindHint: string;
+    weightMilestone400: string;
+    weightMilestone500: string;
+    weightMilestone600: string;
   };
   pause: {
     title: string;
@@ -105,13 +162,7 @@ export interface TranslationDictionary {
     subtitle: string;
     locked: string;
     closeHint: string;
-    entries: {
-      note_birth_nest: { title: string; body: string };
-      note_foraging: { title: string; body: string };
-      note_hedge_corridor: { title: string; body: string };
-      note_fox_danger: { title: string; body: string };
-      note_day_shelter: { title: string; body: string };
-    };
+    entries: Record<NoteId, { title: string; body: string }>;
   };
   debug: {
     title: string;

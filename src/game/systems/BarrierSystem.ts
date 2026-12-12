@@ -501,7 +501,7 @@ export class BarrierSystem {
       }
     }
     // Flat, walkable features are rendered but have no fixture if the entire barrier is freely walkable.
-    if (barrier.type === 'ramp' &&
+    if ((barrier.type === 'ramp' || barrier.type === 'bed-edge') &&
         this.assess(barrier, inwardDirection(axis, 1)).passability === 'free' &&
         this.assess(barrier, inwardDirection(axis, -1)).passability === 'free') pieces = [];
     const parts = pieces.map(geometry => ({ barrier, geometry, expanded: this.expand(geometry) }));

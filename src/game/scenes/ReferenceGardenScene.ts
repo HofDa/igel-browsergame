@@ -198,7 +198,11 @@ function sheetSpec(sheet: SpriteSheetSpec, label: string, tone: VisualSpec['tone
  * keine Ersatzgrafiken erzeugt. Spielmechaniken werden nur wiederverwendet (Bewegung,
  * Kollision an Bodenflächen, Lichtstimmungen), nicht verändert.
  */
+/** Time constant for the hedgehog speeding up and slowing down. */
+const PLAYER_EASE_SECONDS = 0.055;
+
 export class ReferenceGardenScene extends Phaser.Scene {
+  private playerVelocity = { x: 0, y: 0 };
   private art!: ArtLibrary;
   private parsed!: ParsedScene;
   private inputController!: InputController;
@@ -618,6 +622,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
           garden: owlMode ? 'owl' : foxMode ? 'fox' : badgerMode ? 'badger' : waterMode ? 'water' : barriersMode ? 'barriers' : 'forage' }
       );
       this.foragingHud.open();
+      if (barriersMode && this.foragingHud.hasTouchControls) this.configureBarrierTouchViewport();
       if (this.forageMode && !predatorMode) this.showForagingIntroBanner();
     } else if (params.get('beetleQa') === '1') {
       const viewX = Phaser.Math.Clamp(spawnPoint.x, cam.width / 2, worldW - cam.width / 2);
@@ -677,6 +682,50 @@ export class ReferenceGardenScene extends Phaser.Scene {
     if (import.meta.env.DEV) {
       (window as unknown as { __igelReferenceScene?: ReferenceGardenScene }).__igelReferenceScene = this;
     }
+  }
+
+  private configureBarrierTouchViewport(): void {
+    const parent = this.scale.canvas.parentElement;
+    if (!parent) return;
+
+    const camera = this.cameras.main;
+    const { baseWidth, baseHeight } = GAME_CONFIG.display;
+    const backingScale = camera.zoom;
+    const fullWidth = baseWidth * backingScale;
+    const fullHeight = baseHeight * backingScale;
+    const portrait = window.matchMedia('(orientation: portrait)');
+    parent.classList.add('barrier-touch-game');
+
+    const resize = (): void => {
+      if (!parent.clientWidth || !parent.clientHeight) return;
+      this.scale.getParentBounds();
+      const width = portrait.matches
+        ? Math.min(fullWidth, Math.round(fullHeight * parent.clientWidth / parent.clientHeight))
+        : fullWidth;
+      if (this.scale.gameSize.width === width) {
+        this.scale.refresh();
+        return;
+      }
+
+      this.scale.setGameSize(width, fullHeight);
+      this.atmosphere.resizeViewport(camera);
+      const foot = this.getPlayerAnchor();
+      camera.centerOn(foot.x, foot.y);
+    };
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(parent);
+    portrait.addEventListener('change', resize);
+    resize();
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      observer.disconnect();
+      portrait.removeEventListener('change', resize);
+      parent.classList.remove('barrier-touch-game');
+      this.scale.getParentBounds();
+      if (this.scale.gameSize.width !== fullWidth) this.scale.setGameSize(fullWidth, fullHeight);
+      else this.scale.refresh();
+    });
   }
 
   /** Aktiviert/deaktiviert den Gameplay-QA-Testmodus (Phase v6). */
@@ -1466,6 +1515,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
   private placePlayerBody(foot: WorldPoint): void {
     const fp = this.activePlayerSheet.footprint;
     const body = this.playerBody.body as Phaser.Physics.Arcade.Body;
+    this.playerVelocity = { x: 0, y: 0 };
     body.reset(foot.x + fp.x + fp.width / 2, foot.y + fp.y + fp.height / 2);
   }
 
@@ -1478,11 +1528,19 @@ export class ReferenceGardenScene extends Phaser.Scene {
     });
   }
 
-  private setPlayerMovement(movement: MovementResult, slowMo: number): void {
-    const speed = movement.isMoving && !this.qaPaused ? slowMo : 0;
-    (this.playerBody.body as Phaser.Physics.Arcade.Body).setVelocity(movement.vx * speed, movement.vy * speed);
+  /** Starts and stops softly. Returns whether the hedgehog is still walking, including the last steps to a halt. */
+  private setPlayerMovement(movement: MovementResult, slowMo: number, seconds: number): boolean {
+    const held = this.qaPaused || this.behavior.isDefending || (!movement.isMoving && this.foragingController.isActive());
+    const blend = 1 - Math.exp(-seconds / PLAYER_EASE_SECONDS);
+    const velocity = this.playerVelocity;
+    velocity.x = held ? 0 : velocity.x + (movement.vx - velocity.x) * blend;
+    velocity.y = held ? 0 : velocity.y + (movement.vy - velocity.y) * blend;
+    const walking = movement.isMoving || Math.hypot(velocity.x, velocity.y) > 12;
+    if (!walking) velocity.x = velocity.y = 0;
+    (this.playerBody.body as Phaser.Physics.Arcade.Body).setVelocity(velocity.x * slowMo, velocity.y * slowMo);
     this.facing = movement.facing;
     this.facing8 = movement.facing8;
+    return walking;
   }
 
   private updateGroundedPlayer(
@@ -1495,7 +1553,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
     const distanceMovedPx = Math.hypot(foot.x - this.lastPlayerFootX, foot.y - this.lastPlayerFootY);
     this.lastPlayerFootX = foot.x;
     this.lastPlayerFootY = foot.y;
-    this.setPlayerMovement(movement, slowMo);
+    const walking = this.setPlayerMovement(movement, slowMo, seconds);
 
     if (!movement.isMoving && this.foragingController.isActive()) {
       const tick = this.foragingController.update(seconds);
@@ -1504,7 +1562,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
     }
     return this.behavior.update({
       dtSeconds: seconds,
-      isMovingInput: movement.isMoving,
+      isMovingInput: walking,
       inputFacing8: movement.facing8,
       distanceMovedPx,
       targetSpeedPxPerSec: Math.hypot(movement.vx, movement.vy)
@@ -1685,7 +1743,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
     } else if (water.state === 'land') {
       this.updateGroundedPlayer(foot, movement, simDt, slowMo);
     } else {
-      this.setPlayerMovement(movement, slowMo);
+      this.setPlayerMovement(movement, slowMo, simDt);
       this.lastPlayerFootX = foot.x;
       this.lastPlayerFootY = foot.y;
     }

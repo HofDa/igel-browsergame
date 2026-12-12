@@ -86,6 +86,13 @@ function waterBody(
   return { id, type, label, geometry, riskType: type === 'natural-pond' ? 'none' : 'entrapment', shores };
 }
 
+// Offsetting the two banks makes the player read the far shoreline instead of swimming straight across.
+export const GARDEN_POND = waterBody('garden_pond', 'stone-pond', 'Der Seerosenteich',
+  { x: 2976, y: 544, width: 192, height: 320 }, [
+    { id: 'pond-entry', side: 'west', from: 148, to: 224, kind: 'bank' },
+    { id: 'pond-exit', side: 'east', from: 40, to: 104, kind: 'bank' }
+  ]);
+
 export const WATER_BODIES: readonly WaterBody[] = [
   waterBody('natural', 'natural-pond', 'Naturnaher Teich', { x: 131, y: 76, width: 140, height: 84 }, [
     { id: 'natural-west', side: 'west', from: 23, to: 69, kind: 'bank' },

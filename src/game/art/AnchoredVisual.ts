@@ -1,3 +1,4 @@
+import { snapToScreenPixel } from '../config/renderResolution';
 import * as Phaser from 'phaser';
 import type { AnchorPoint, FrameSize, RelativeRect } from './artManifest';
 
@@ -83,7 +84,7 @@ export class AnchoredVisual {
   }
 
   public setAnchorPosition(x: number, y: number): this {
-    this.object.setPosition(Math.round(x), Math.round(y));
+    this.object.setPosition(snapToScreenPixel(x), snapToScreenPixel(y));
     this.object.setDepth(Math.round(y) + this.depthBias);
     return this;
   }

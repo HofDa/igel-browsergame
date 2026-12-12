@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { MowerBoss, gate, refuges } from '../src/game/systems/MowerBoss';
+import { migrateSaveData } from '../src/game/systems/SaveSystem';
+import { GameState } from '../src/game/state/GameState';
+
+const boss = new MowerBoss(122, 28);
+const tick = (p: {x:number, y:number}) => boss.step(1 / 60, p);
+function advance() {
+  const target = boss.target;
+  const before = boss.checkpoint;
+  for (let i = 0; i < 600 && boss.checkpoint === before; i++) tick(target);
+  assert.equal(boss.checkpoint, before + 1);
+}
+assert.equal(tick(refuges[0]!), 'intro');
+for (let i = 0; i < 200; i++) tick({x:3860,y:508});
+assert.equal(boss.checkpoint, 0);
+assert.equal(boss.phase, 'sweep');
+assert.equal(tick({x:boss.x, y:boss.y}), 'hit');
+assert.deepEqual(boss.safe, refuges[0]);
+advance();
+assert.equal(boss.velocity, 157);
+advance();
+assert.equal(boss.velocity, 192);
+while (boss.phase !== 'sweep') tick(boss.safe);
+assert.equal(tick({x:boss.x, y:boss.y}), 'hit');
+assert.deepEqual(boss.safe, refuges[2]);
+advance();
+assert.equal(boss.phase, 'escape');
+for (let i = 0; i < 271; i++) tick(refuges[3]!);
+assert.equal(boss.checkpoint, 2);
+assert.deepEqual(boss.safe, refuges[2]);
+advance();
+assert.equal(tick(gate), 'clear');
+assert.equal(boss.hud, null);
+assert.equal(tick(refuges[1]!), undefined);
+const game = GameState.createFresh();
+game.missions.bosses = 7;
+assert.equal(migrateSaveData(game.toSaveData())?.missions.bosses, 7);
+game.missions.bosses = 3;
+assert.equal(migrateSaveData(game.toSaveData())?.missions.bosses, 3);
+console.log('Mower lanes, collision recovery, timed gate, victory and saved boss flags passed.');

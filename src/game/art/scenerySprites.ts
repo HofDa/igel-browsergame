@@ -1,14 +1,64 @@
+import { valleySprites } from '../config/valleyFlora';
 import type * as Phaser from 'phaser';
 import { resolveArtFile } from './artFiles';
 
 export const SCENERY_SPRITES = {
+  ...valleySprites,
+  hollyhock: 'hollyhock',
+  marigold: 'pot-marigold',
+  sage: 'garden-sage',
+  chives: 'chives',
+  sunflower: 'sunflower',
+  lavender: 'lavender',
+  geranium: 'geranium',
+  cornflower: 'cornflower',
+  daisy: 'daisy',
+  poppy: 'poppy',
+  poleBeans: 'pole-beans',
+  rainbowChard: 'rainbow-chard',
+  kohlrabi: 'kohlrabi',
+  strawberry: 'strawberry',
+  tomato: 'tomato',
+  redCabbage: 'red-cabbage',
+  carrots: 'carrots',
+  zucchini: 'zucchini',
+  beets: 'beets',
+  butterhead: 'salad1',
+  oakleaf: 'salad2',
+  leek: 'leek',
+  onion: 'onion',
+  pumpkinRipe: 'pumpkin-ripe',
+  pumpkinGreen: 'pumpkin-green',
+  pumpkinPair: 'pumpkin-pair',
+  pumpkinBlossom: 'pumpkin-blossom',
+  doghouse: 'doghouse',
+  robotMower: 'robot-mower',
   brambleBush: 'bramble-bush',
   appleTree: 'apple-tree',
+  chestnutGold: 'chestnut-gold',
+  chestnutAmber: 'chestnut-amber',
   hedgerow: 'hedgerow',
   woodenFence: 'wooden-fence',
   concreteWall: 'concrete-wall',
   brickWall: 'brick-wall',
-  stoneWall: 'stone-wall'
+  stoneWall: 'stone-wall',
+  chickenCoop: 'chicken-coop',
+  chickenWire: 'chicken-wire',
+  chickenWireSide: 'chicken-wire-side',
+  // tools/animation/spider.py: an upright orb web, the same torn, a silk-wrapped moth
+  spiderWeb: 'spider-web',
+  spiderWebTorn: 'spider-web-torn',
+  silkParcel: 'silk-parcel',
+  // tools/art/make_props.py: micro-event props drawn at world size
+  flowerPot: 'flower-pot',
+  compostHeap: 'compost-heap',
+  dung: 'dung',
+  mouseCarcass: 'mouse-carcass',
+  fallenBranch: 'fallen-branch',
+  balsam: 'balsam',
+  balsamBurst: 'balsam-burst',
+  cyclistA: 'cyclist-a',
+  cyclistB: 'cyclist-b'
 } as const;
 
 export type ScenerySprite = (typeof SCENERY_SPRITES)[keyof typeof SCENERY_SPRITES];

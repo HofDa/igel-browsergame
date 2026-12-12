@@ -1,3 +1,4 @@
+import { drawLeaf, drawSoil } from './GardenDetails';
 import type * as Phaser from 'phaser';
 import { ATLAS_KEYS, PROP_FRAMES, SPRITESHEET_KEYS } from '../assets/AssetRegistry';
 import type { ForagingSequenceSnapshot } from '../systems/ForagingSequenceController';
@@ -317,18 +318,12 @@ export class ForagingHabitatRenderer {
 
   private createLeafHabitat(src: HiddenFoodSourceDef): LeafHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
-    base.fillStyle(0x4f2419, 0.78);
-    base.fillRect(src.x - 17, src.y - 9, 34, 18);
-    // Äußere stabile Randblätter
-    const outer: ReadonlyArray<[number, number, number]> = [
-      [-14, -7, 0x7f3a20],
-      [9, -6, 0x7f3a20],
-      [-12, 4, 0x4f2419],
-      [8, 4, 0xa9592a]
-    ];
-    for (const [ox, oy, col] of outer) {
-      base.fillStyle(col, 1);
-      base.fillRect(src.x + ox, src.y + oy, 6, 4);
+    drawSoil(base, src.x, src.y);
+    for (let i = 0; i < 15; i++) {
+      const angle = i * Math.PI * 2 / 15;
+      const x = src.x + Math.round((12 + i % 3) * Math.cos(angle));
+      const y = src.y + Math.round((6 + i % 2) * Math.sin(angle));
+      drawLeaf(base, x, y, [0x9b4825, 0xbc6c2d, 0xc98b38][i % 3]!, i % 2 === 0);
     }
 
     const partedLeaves = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth + 1));
@@ -369,18 +364,10 @@ export class ForagingHabitatRenderer {
     }
 
     const shift = Math.round(progress * 6);
-    const leaves: ReadonlyArray<[number, number, number, number]> = [
-      [-5 - shift, -4, 0xcd853b, 6],
-      [-2 - Math.round(shift * 0.7), 1, 0xa9592a, 6],
-      [1 + shift, -3, 0xe3b25a, 6],
-      [1 + Math.round(shift * 0.8), 2, 0xcd853b, 5]
-    ];
-    for (const [ox, oy, col, w] of leaves) {
-      g.fillStyle(0x4f2419, 0.9);
-      g.fillRect(x + ox, y + oy + 1, w, 4);
-      g.fillStyle(col, 1);
-      g.fillRect(x + ox, y + oy, w, 3);
-    }
+    drawLeaf(g, x - 4 - shift, y - 2, 0xcd853b, false);
+    drawLeaf(g, x + 3 + shift, y - 2, 0xe3b25a, true);
+    drawLeaf(g, x - 3 - shift, y + 2, 0xa9592a, true);
+    drawLeaf(g, x + 4 + shift, y + 3, 0xcd853b, false);
   }
 
   private drawLarva(g: Phaser.GameObjects.Graphics, pose: 0 | 1): void {
@@ -399,15 +386,7 @@ export class ForagingHabitatRenderer {
 
   private createSoilHabitat(src: HiddenFoodSourceDef): SoilHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
-    base.fillStyle(0x3b2820, 0.95);
-    base.fillRect(src.x - 16, src.y - 9, 32, 18);
-    base.fillStyle(0x241917, 0.9);
-    base.fillRect(src.x - 12, src.y - 6, 24, 12);
-    base.fillStyle(0x56392a, 0.9);
-    base.fillRect(src.x - 8, src.y - 3, 14, 6);
-    base.fillStyle(0x755235, 0.8);
-    base.fillRect(src.x - 4, src.y - 4, 3, 1);
-    base.fillRect(src.x + 5, src.y + 1, 2, 1);
+    drawSoil(base, src.x, src.y);
 
     const soilOverlay = this.track(this.scene.add.graphics().setDepth(src.y + 3));
     let wormSprite: Phaser.GameObjects.Sprite | null = null;
@@ -484,8 +463,9 @@ export class ForagingHabitatRenderer {
 
   private createDeadwoodHabitat(src: HiddenFoodSourceDef): DeadwoodHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
-    base.fillStyle(0x264a32, 0.85);
-    base.fillRect(src.x - 18, src.y - 8, 36, 16);
+    base.fillStyle(0x18251e, .62).fillEllipse(src.x + 2, src.y - 2, 60, 14);
+    drawLeaf(base, src.x - 19, src.y + 3, 0x9b592d, false);
+    drawLeaf(base, src.x + 14, src.y + 4, 0xae7036, true);
 
     if (this.scene.textures?.exists?.(ATLAS_KEYS.PROPS)) {
       this.track(

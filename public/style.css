@@ -9,17 +9,27 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: #0d1512;
   color: #edf2e6;
   font-family: ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
+  position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 #game-container {
@@ -35,6 +45,32 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   touch-action: none;
+}
+
+:root {
+  --barrier-top: max(8px, env(safe-area-inset-top));
+  --barrier-right: max(8px, env(safe-area-inset-right));
+  --barrier-bottom: max(8px, env(safe-area-inset-bottom));
+  --barrier-left: max(8px, env(safe-area-inset-left));
+  --barrier-pad-size: 44px;
+  --barrier-pad-gap: 4px;
+  --barrier-pad-span: calc(3 * var(--barrier-pad-size) + 2 * var(--barrier-pad-gap));
+}
+
+#game-container.barrier-touch-game {
+  position: fixed;
+  inset: calc(var(--barrier-top) + 48px) var(--barrier-right)
+    calc(var(--barrier-bottom) + var(--barrier-pad-span) + 12px) var(--barrier-left);
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+@media (orientation: landscape) {
+  #game-container.barrier-touch-game {
+    inset: calc(var(--barrier-top) + 48px) calc(var(--barrier-right) + 108px)
+      var(--barrier-bottom) calc(var(--barrier-left) + var(--barrier-pad-span) + 8px);
+  }
 }
 
 .beetle-qa {
@@ -105,3 +141,383 @@ body {
   margin: 3px auto;
   image-rendering: pixelated;
 }
+
+/* --- Native HTML Multi-Touch Landscape Controls --- */
+.igel-touch-layer {
+  --edge-left: max(14px, env(safe-area-inset-left));
+  --edge-right: max(16px, env(safe-area-inset-right));
+  --edge-bottom: max(16px, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  display: none;
+  touch-action: none;
+}
+
+.igel-touch-layer.is-active {
+  display: block;
+}
+
+.igel-touch-layer.is-hidden-modal {
+  visibility: hidden;
+}
+
+/* The thumb may come down anywhere in here; HUD rows and the bottom centre stay free. */
+.igel-joy-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 36%;
+  height: 60%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.is-hidden-modal .igel-joy-zone,
+.is-hidden-modal .igel-touch-btn {
+  pointer-events: none;
+}
+
+.igel-joy-base {
+  position: absolute;
+  left: calc(var(--edge-left) + var(--joy-size) / 2);
+  top: calc(100% - var(--edge-bottom) - var(--joy-size) / 2);
+  width: var(--joy-size);
+  height: var(--joy-size);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(16, 30, 23, 0.34);
+  border: 2px solid rgba(214, 230, 198, 0.5);
+  opacity: 0.45;
+  transition: opacity 0.15s linear;
+}
+
+.igel-joy-base.is-held {
+  opacity: 0.95;
+}
+
+.igel-joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(140, 176, 118, 0.8);
+  border: 2px solid rgba(250, 242, 214, 0.85);
+}
+
+.igel-action-cluster {
+  position: absolute;
+  right: var(--edge-right);
+  bottom: var(--edge-bottom);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--btn-gap);
+  align-items: end;
+  justify-items: center;
+}
+
+.igel-touch-btn {
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  border: 2px solid rgba(214, 230, 198, 0.6);
+  background: rgba(16, 30, 23, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.07s ease, background-color 0.12s ease, opacity 0.15s linear;
+}
+
+.igel-touch-btn-icon {
+  width: 60%;
+  height: 60%;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.igel-touch-btn.is-pressed {
+  transform: scale(0.9);
+  background: rgba(86, 128, 74, 0.9);
+}
+
+.igel-btn-sense {
+  grid-column: 2;
+  grid-row: 1;
+  width: var(--sense-size);
+  height: var(--sense-size);
+}
+
+.igel-btn-interact {
+  grid-column: 1;
+  grid-row: 2;
+  width: var(--interact-size);
+  height: var(--interact-size);
+  opacity: 0.4;
+}
+
+.igel-btn-interact.is-ready {
+  opacity: 1;
+  border-color: #ffe384;
+  background: rgba(58, 92, 50, 0.85);
+}
+
+.igel-btn-curl {
+  grid-column: 2;
+  grid-row: 2;
+  width: var(--curl-size);
+  height: var(--curl-size);
+}
+
+.igel-btn-sense.is-toggled,
+.igel-btn-curl.is-toggled {
+  border-color: #ffe384;
+  background: rgba(112, 86, 36, 0.88);
+}
+
+/* QA view: ?touch=qa */
+.igel-touch-qa {
+  display: none;
+}
+
+.is-qa .igel-touch-qa {
+  display: block;
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left));
+  top: 26%;
+  padding: 4px 8px;
+  background: rgba(8, 14, 18, 0.72);
+  color: #9ff3e4;
+  font: 9px/1.35 ui-monospace, monospace;
+  white-space: pre;
+}
+
+.is-qa .igel-joy-zone {
+  outline: 2px dashed #5ce1ff;
+  outline-offset: -2px;
+}
+
+.is-qa .igel-touch-btn {
+  outline: 1px dashed #ff75d8;
+}
+
+/* Safe area */
+.is-qa::after {
+  content: '';
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border: 1px solid #f2c94c;
+}
+
+
+#loading, .title-screen, .journey-dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 45;
+  background: #071b25;
+  font-family: system-ui, sans-serif;
+}
+.title-screen, #loading {
+  background: url('./rosengarten.png') center / cover;
+  padding: max(12px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));
+  color: #ffedc5;
+  image-rendering: pixelated;
+  text-shadow: 0 3px 4px #071722;
+}
+.title-screen header { text-align:center; position:absolute; top:max(4.5dvh,env(safe-area-inset-top)); }
+.title-screen header span { display:flex; align-items:center; justify-content:center; gap:12px; color:#ffd58b;
+  font:750 clamp(11px,1.65dvh,17px) system-ui,sans-serif; text-transform:uppercase; letter-spacing:.28em; }
+.title-screen header span::before,.title-screen header span::after { content:""; width:30px; height:2px; background:#eeaa61; }
+.title-screen h1 img { display:block; width:min(30dvh,70vw,355px); margin:1.2dvh auto .6dvh; }
+.title-screen header p { font: bold clamp(15px,2.4dvh,25px) Georgia,serif; text-shadow:0 2px #321931,0 0 6px #321931; }
+.title-screen nav { align-self:end; display:grid; gap:8px; width:min(292px,94%); margin-bottom:3dvh; }
+.title-screen nav.labs { grid-template-columns:repeat(2,1fr); }
+.title-screen button, .journey-ui button {
+  font: 650 16px system-ui,sans-serif;
+  color:#fff1cd;
+  background:#16342ff5;
+  padding:10px 14px;
+  min-height:46px;
+  border:1px solid #88a288;
+  border-radius:12px;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.title-screen nav:not(.labs) button:first-child, .journey-dialog button:first-of-type {
+  background:#ffcf77; color:#332514; border-color:#ffe8b5; box-shadow:0 3px 0 #915e2e;
+}
+.title-screen button { background:#312840; border:2px solid #996053; border-radius:5px; font-size:clamp(14px,2dvh,18px); }
+.title-screen nav:not(.labs) button:last-child { background:transparent; color:#e7bc9a; border-color:transparent; font-weight:500; font-size:14px; }
+.title-screen:has(.labs) nav { background:#19192bf5; padding:10px; border-radius:8px; width:min(385px,100%); }
+@media (max-height:650px) and (orientation:portrait) {
+  .title-screen nav { margin-bottom:0; gap:4px; }
+  .title-screen button { padding:5px; min-height:44px; }
+}
+.title-screen button:active, .journey-ui button:active { transform:translateY(2px); }
+@media (orientation:landscape) {
+  .title-screen { grid-template-columns:46% 54%; grid-template-rows:auto auto; align-content:center; gap:5vh 0;
+    background:linear-gradient(90deg,#171931 7%,#171931e8 32%,transparent 57%),url('./rosengarten.png') calc(50% + 19vw) center / auto max(100%,36vw) no-repeat,#171931; }
+  .title-screen header { position:static; }
+  .title-screen h1 img { width:min(32vw,48vh,380px); }
+  .title-screen nav { grid-row:2; margin:0; }
+  .title-screen header p { font-size:clamp(15px,3.8vh,23px); }
+  .title-screen:has(.labs) header { display:none; }
+  .title-screen:has(.labs) nav { grid-row:1 / 3; }
+}
+.journey-ui { position:fixed; z-index:46; inset:0; pointer-events:none; font: 600 14px/1.35 system-ui,sans-serif; }
+.journey-hint, .journey-toast {
+  width:min(96%,540px); margin:auto; background:#0b211ef2; color:#fff4d8;
+  border-radius:12px; padding:6px 10px; text-align:center; text-wrap:balance;
+}
+.journey-hint { width:fit-content; max-width:94%; }
+.journey-hint.ready { color:#ffda80; }
+.journey-toast { width:fit-content; max-width:min(90%,420px); color:#ffdc94; margin-top:6px; }
+.journey-toast:empty,.journey-dialog[hidden] { display:none; }
+.journey-dialog { background:#041512b8; pointer-events:auto; padding: max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+.journey-dialog article { width:min(100%,430px); max-height:100%; min-height:0; overflow:auto; overscroll-behavior:contain;
+  padding:clamp(16px,4vh,30px); background:#112923; border:1px solid #92a77a; border-radius:20px; box-shadow:0 14px 50px #00151080; }
+.journey-dialog { grid-template-rows:minmax(0,1fr); }
+.journey-dialog h2 { font: bold 26px/1.1 Georgia,serif; color:#ffdfa2; }
+.journey-dialog p { margin:12px 0; font: 400 16px/1.45 system-ui,sans-serif; }
+.journey-dialog strong { color:#ffda87; font-size:17px; }
+.journey-dialog button { display:block; width:100%; margin-top:12px; }
+.journey-dialog h3 { margin-top:22px; color:#ffdc94; }
+.journey-dialog .winter-card { background:linear-gradient(#0b2031cd,#0b2031ef),url('./rosengarten.png') center / cover; }
+@media (orientation:portrait) {
+  .igel-joy-zone { width:48%; height:43%; }
+  .igel-touch-layer { background:linear-gradient(0deg,#081b19b8,transparent 31%); }
+  .igel-joy-base { opacity:.85; }
+}
+@media (max-width:350px) {
+  .igel-touch-layer { --edge-left:6px; --edge-right:6px; }
+}
+.story-card img { float:right; width:86px; height:74px; object-fit:contain; image-rendering:pixelated; }
+.story-card h2 { margin:5px 0 16px; }
+.story-card > div { clear:both; }
+.story-board { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-top:12px; }
+.story-board button { margin:0; min-height:50px; padding:6px; touch-action:manipulation; }
+.journey-dialog .story-board button:first-of-type, .story-board button {
+  background:#24443e; color:#fbe7bb; border:1px solid #7d9884; box-shadow:none;
+}
+.journey-dialog .story-board button.lit { background:#ffce72; color:#24192a; border-color:#ffebbe; }
+.story-board button:disabled { opacity:1; }
+.story-card img.small-animal { transform:scale(1.6); transform-origin:55% 65%; }
+.encounter { width:min(94%,400px); margin:0 auto; padding:7px 10px 10px; text-align:center;
+  background:#102924f5; color:#fff5da; border:2px solid #90ce91; border-radius:6px; position:relative; overflow:hidden; }
+.journey-ui:not(.mobile) .encounter { margin-top:1.5vh; }
+.encounter b { display:block; font:bold 18px Georgia,serif; color:#ffda8b; }
+.encounter i { position:absolute; inset:auto 0 0; height:4px; background:#ffce72; transform-origin:left; }
+.encounter.danger { background:#431c2bef; border-color:#ff8061; }
+.encounter.intro { border-color:#ffd179; background:#281d36f7; animation:arrival .4s ease-out; }
+.encounter.intro b { font-size:clamp(20px,5.6vw,28px); }
+.journey-ui:has(.encounter:not([hidden])) .journey-hint:not(.ready) { display:none; }
+.journey-ui:has(.encounter:not([hidden])) .journey-toast { position:absolute; top:calc(100% - 32dvh); left:50%; transform:translateX(-50%); width:max-content; }
+@keyframes arrival { from { opacity:0; transform:translateY(12px) scale(.9); } }
+@media (orientation:landscape) and (max-height:500px) {
+  .encounter { padding:3px 4px 6px; font-size:12px; }
+  .encounter b { font-size:15px; }
+}
+
+@media (orientation:landscape) and (max-height:500px) {
+  .journey-ui:has(.encounter:not([hidden])) .journey-toast { top:auto; bottom:4px; max-width:42%; font-size:12px; }
+  .journey-ui:has(.encounter:not([hidden])) .journey-hint { display:none; }
+}
+.trail-memory { width:min(94%,390px); margin:1vh auto; padding:10px 14px; color:#ffefd6; background:#142a27f5;
+  border:1px solid #d59a50; border-left:5px solid #ffc369; border-radius:8px;
+  font:500 15px/1.35 system-ui,sans-serif; animation:arrival .3s ease-out; }
+.trail-memory strong { display:block; font:bold 18px Georgia,serif; color:#ffda8b; margin-bottom:4px; }
+.journey-ui:not(.mobile) .trail-memory { margin-top:2vh; }
+.journey-ui:has(.trail-memory:not([hidden], .voiced)) .journey-toast,
+.encounter:not([hidden]) + .trail-memory { display:none; }
+.journey-ui:has(.journey-dialog:not([hidden])) > :not(.journey-dialog) { visibility:hidden; }
+.name-picker { display:flex; align-items:center; gap:12px; margin:14px 0; background:#1b3a31; padding:6px; border-radius:10px; }
+.name-picker img { width:60px; image-rendering:pixelated; }
+.name-picker label { display:flex; flex:1; align-items:center; justify-content:space-between; gap:6px; }
+.name-picker select { color:#ffdf9a; font:bold 17px Georgia,serif; background:#112923; padding:8px; min-height:44px; border:1px solid #8a9e77; border-radius:7px; }
+.journey-dialog p.night-thought { font:italic 18px/1.38 Georgia,serif; color:#ffe7bd; }
+.spring-meadow { display:flex; height:108px; justify-content:center; align-items:flex-end; padding-bottom:9px; gap:2px; margin-top:12px;
+  background:linear-gradient(#14233255,transparent 58%,#365532 59%,#63863f 81%,#30482c),url('./rosengarten.png') center 37% / 164% auto;
+  image-rendering:pixelated; border-radius:9px; overflow:hidden; }
+.spring-meadow img { width:64px; animation:reunion 1.6s ease-out both; }
+.spring-meadow img + img { animation-name:answer; }
+@keyframes reunion { from { transform:translateX(-72px); } }
+@keyframes answer { from { transform:translateX(72px); } }
+@media (orientation:landscape) and (max-height:520px) {
+  .trail-memory { width:36%; margin:0 6px; font-size:12px; padding:6px; }
+  .trail-memory strong { font-size:14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .spring-meadow img, .trail-memory { animation:none; }
+}
+
+/* Leave the owl's high branch visible above the player. */
+@media (orientation: landscape) {
+  .encounter[data-side="left"], .encounter[data-side="right"] {
+    position: absolute;
+    top: 24%;
+    width: min(29vw, 320px);
+    margin: 0;
+  }
+  .encounter[data-side="left"] { left: max(8px, env(safe-area-inset-left)); }
+  .encounter[data-side="right"] { right: max(8px, env(safe-area-inset-right)); }
+  .encounter[data-side]:not([data-side=""]) b { font-size: clamp(14px, 2vw, 21px); }
+}
+
+.trail-memory.chapter-opening {
+  width: min(91%, 440px);
+  padding: 12px 17px;
+  background: linear-gradient(110deg, #162e26f7, #091f1bf2);
+  border: 1px solid #aa9158;
+  border-radius: 12px;
+  font: 17px/1.35 Georgia, serif;
+  color: #fff0cf;
+  box-shadow: 0 5px 16px #06120d55;
+}
+.trail-memory.chapter-opening strong { margin-bottom: 5px; font-size: 19px; }
+.chapter-journal { margin-top: 12px; padding: 12px; background: #0c211d; border-radius: 10px; }
+.chapter-journal summary { color: #ffda87; font: bold 18px Georgia, serif; cursor: pointer; }
+.chapter-journal p { color: #f7eaca; font-family: Georgia, serif; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .trail-memory.chapter-opening { width: 35%; padding: 7px 10px; font-size: 13px; }
+  .trail-memory.chapter-opening strong { font-size: 15px; }
+  .journey-ui.mobile .first-chapter {
+    width:min(45%,350px);
+    margin:0 max(7px,env(safe-area-inset-right)) 0 auto;
+  }
+  .journey-ui.mobile:has(.chapter-opening:not([hidden], .voiced)) .journey-hint {
+    position:absolute;
+    bottom:max(6px,env(safe-area-inset-bottom));
+    inset-inline:0;
+    max-width:42%;
+    font-size:12px;
+  }
+}
+@media (orientation:landscape) and (max-height:365px) {
+  .journey-ui.mobile .chapter-opening { font-size:12px; line-height:1.2; padding:6px; }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  .journey-ui.mobile .chapter-opening { font-size:14px; padding:7px; line-height:1.25; }
+  .journey-ui.mobile .journey-hint { font-size:12px; }
+}
+
+.valley-plant { display: grid; grid-template-columns: 19% 1fr; align-items: center; gap: 12px; margin-top: 12px; }
+.valley-plant img { width: 100%; max-height: 84px; object-fit: contain; image-rendering: pixelated; }
+.valley-plant strong { color: #e3cf92; }
+/* "Echt oder erfunden?": separates biology from the story's fantasy after a garden encounter */
+p.story-fact { margin:.6em 0; padding:.55em .75em; border-left:3px solid #9fd67a; background:rgba(159,214,122,.1); border-radius:4px; font-size:.92em; line-height:1.35; color:#e8f5d8; }
+p.story-fact::before { content:'Echt oder erfunden? '; display:block; font-weight:bold; color:#bfe89a; }
+.coop-shot {
+  position:fixed; outline:2px solid #e8c78b; box-shadow:0 3px 14px #06120fb0;
+  text-align:center; color:#ffe8b7; font:650 clamp(11px,1.5dvh,14px)/1.2 system-ui,sans-serif;
+}
+.coop-shot span {
+  position:absolute; bottom:100%; left:-2px; right:-2px; border-radius:7px 7px 0 0;
+  padding:4px; background:#19291e; border:2px solid #e8c78b; text-wrap:balance;
+}
+.journey-ui:has(.coop-shot:not([hidden])) .journey-toast { display:none; }

@@ -9,8 +9,8 @@ export const BEETLE_TIMING = {
   directions: ALL_DIRECTIONS,
   animations: {
     idle: { durations_ms: [240, 240, 240, 240] },
-    walk: { durations_ms: [90, 90, 90, 90, 90, 90], stride_px: 4 },
-    run: { durations_ms: [60, 60, 60, 60, 60, 60], stride_px: 6 }
+    walk: { durations_ms: Array<number>(12).fill(45), stride_px: 6 },
+    run: { durations_ms: Array<number>(12).fill(30), stride_px: 8 }
   }
 } as const;
 

@@ -1,9 +1,18 @@
 import type * as Phaser from 'phaser';
 import { GAME_CONFIG } from './gameConfig';
 
+let resolution: number | null = null;
+
 /** Backing pixels per logical screen pixel. World coordinates stay at 640×360. */
 export function renderResolution(): number {
-  return new URLSearchParams(globalThis.location?.search).get('sprites') === '1x' ? 1 : 2;
+  resolution ??= new URLSearchParams(globalThis.location?.search).get('sprites') === '1x' ? 1 : 2;
+  return resolution;
+}
+
+/** Rounds a world coordinate to the backing-pixel grid: half steps at 2×, so slow movement glides. */
+export function snapToScreenPixel(value: number): number {
+  const scale = renderResolution();
+  return Math.round(value * scale) / scale;
 }
 
 export function configureLogicalCamera(camera: Phaser.Cameras.Scene2D.Camera): void {

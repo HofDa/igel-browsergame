@@ -4,7 +4,10 @@ export interface InputSnapshot {
   moveX: number;
   moveY: number;
   sniffPressed: boolean;
+  /** The senses button is held down. */
+  senseHeld: boolean;
   interactPressed: boolean;
+  curlPressed: boolean;
   pausePressed: boolean;
   notesPressed: boolean;
   debugTogglePressed: boolean;
@@ -15,6 +18,7 @@ export interface InputSnapshot {
 }
 
 interface MovementKeys {
+  shift: Phaser.Input.Keyboard.Key;
   up: Phaser.Input.Keyboard.Key;
   down: Phaser.Input.Keyboard.Key;
   left: Phaser.Input.Keyboard.Key;
@@ -28,6 +32,7 @@ interface MovementKeys {
 interface ActionQueue {
   sniff: boolean;
   interact: boolean;
+  curl: boolean;
   pause: boolean;
   notes: boolean;
   debugToggle: boolean;
@@ -38,7 +43,7 @@ interface ActionQueue {
 }
 
 /**
- * Decoupled input layer supporting keyboard and future virtual touch controls.
+ * Decoupled input layer: keyboard and touch end up in the same snapshot, so the game cannot tell them apart.
  * One-shot actions are latched on keydown events so rapid taps are never dropped
  * between animation frames.
  */
@@ -48,6 +53,7 @@ export class InputController {
   private readonly queued: ActionQueue = {
     sniff: false,
     interact: false,
+    curl: false,
     pause: false,
     notes: false,
     debugToggle: false,
@@ -58,6 +64,7 @@ export class InputController {
   };
   private virtualMoveX = 0;
   private virtualMoveY = 0;
+  private senseHeld = false;
 
   private readonly onWindowBlur = (): void => {
     this.resetHeldInputs();
@@ -94,6 +101,7 @@ export class InputController {
 
     const KC = Phaser.Input.Keyboard.KeyCodes;
     this.moveKeys = {
+      shift: kb.addKey(KC.SHIFT, false),
       up: kb.addKey(KC.UP, true),
       down: kb.addKey(KC.DOWN, true),
       left: kb.addKey(KC.LEFT, true),
@@ -118,6 +126,7 @@ export class InputController {
     bindAction(KC.E, 'sniff', true);
     bindAction(KC.SPACE, 'sniff', true);
     bindAction(KC.F, 'interact', true);
+    bindAction(KC.C, 'curl', true);
     bindAction(KC.ESC, 'pause', true);
     bindAction(KC.P, 'pause', true);
     bindAction(KC.N, 'notes', true);
@@ -129,7 +138,7 @@ export class InputController {
     bindAction(KC.FOUR, 'debugColliders', false);
   }
 
-  /** Hook for future PWA touch joystick / buttons */
+  /** Touch joystick */
   public setVirtualAxis(x: number, y: number): void {
     this.virtualMoveX = Math.max(-1, Math.min(1, x));
     this.virtualMoveY = Math.max(-1, Math.min(1, y));
@@ -139,8 +148,18 @@ export class InputController {
     this.queued.sniff = true;
   }
 
+  /** Pressing the senses button sniffs once; holding it keeps sniffing. */
+  public setVirtualSense(held: boolean): void {
+    if (held && !this.senseHeld) this.queued.sniff = true;
+    this.senseHeld = held;
+  }
+
   public queueVirtualInteract(): void {
     this.queued.interact = true;
+  }
+
+  public queueVirtualCurl(): void {
+    this.queued.curl = true;
   }
 
   public queueVirtualPause(): void {
@@ -151,8 +170,10 @@ export class InputController {
   public resetHeldInputs(): void {
     this.virtualMoveX = 0;
     this.virtualMoveY = 0;
+    this.senseHeld = false;
     this.queued.sniff = false;
     this.queued.interact = false;
+    this.queued.curl = false;
     this.queued.pause = false;
     this.queued.notes = false;
     this.queued.debugToggle = false;
@@ -174,11 +195,18 @@ export class InputController {
       if (this.moveKeys.down.isDown || this.moveKeys.s.isDown) kbY += 1;
     }
 
+    if (this.moveKeys?.shift.isDown) {
+      const gain = 0.25 / Math.max(1, Math.hypot(kbX, kbY));
+      kbX *= gain;
+      kbY *= gain;
+    }
     const snapshot: InputSnapshot = {
       moveX: kbX !== 0 ? kbX : this.virtualMoveX,
       moveY: kbY !== 0 ? kbY : this.virtualMoveY,
       sniffPressed: this.queued.sniff,
+      senseHeld: this.senseHeld,
       interactPressed: this.queued.interact,
+      curlPressed: this.queued.curl,
       pausePressed: this.queued.pause,
       notesPressed: this.queued.notes,
       debugTogglePressed: this.queued.debugToggle,
@@ -190,6 +218,7 @@ export class InputController {
 
     this.queued.sniff = false;
     this.queued.interact = false;
+    this.queued.curl = false;
     this.queued.pause = false;
     this.queued.notes = false;
     this.queued.debugToggle = false;

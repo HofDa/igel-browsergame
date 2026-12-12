@@ -1,3 +1,4 @@
+import { AnimalGallery } from './scenes/AnimalGallery';
 import * as Phaser from 'phaser';
 import { GAME_CONFIG } from './config/gameConfig';
 import { renderResolution } from './config/renderResolution';
@@ -9,7 +10,8 @@ import { ShowcaseScene } from './scenes/ShowcaseScene';
 import { UIScene } from './scenes/UIScene';
 
 export function startGame(parent: string): Phaser.Game {
-  const resolution = renderResolution();
+  const gallery = new URLSearchParams(location.search).get('scene') === 'animals';
+  const resolution = gallery ? 2 : renderResolution();
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     parent,
@@ -23,7 +25,14 @@ export function startGame(parent: string): Phaser.Game {
     },
     scale: {
       mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+      expandParent: true
+    },
+    input: {
+      activePointers: 4,
+      touch: {
+        capture: true
+      }
     },
     physics: {
       default: 'arcade',
@@ -32,7 +41,7 @@ export function startGame(parent: string): Phaser.Game {
         debug: false
       }
     },
-    scene: [BootScene, MenuScene, GameScene, UIScene, ReferenceGardenScene, ShowcaseScene]
+    scene: gallery ? [AnimalGallery] : [BootScene, MenuScene, GameScene, UIScene, ReferenceGardenScene, ShowcaseScene]
   };
 
   return new Phaser.Game(config);

@@ -1,6 +1,8 @@
+import { owlOak } from '../config/owlOak';
 import type * as Phaser from 'phaser';
 import { ATLAS_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import { OWL_BARRIERS, OWL_GARDEN_BOUNDS, OWL_GARDEN_GOAL, OWL_LEAVES, OWL_PERCHES } from '../config/owlGarden';
+import { snapToScreenPixel } from '../config/renderResolution';
 import type { WorldRect } from '../config/worldData';
 import { pointInHabitatRect } from '../systems/HabitatCoverSystem';
 import { resolveFacing8 } from '../systems/MovementSystem';
@@ -89,11 +91,10 @@ export class OwlGardenArt {
     prop(395, 250, PROP_FRAMES.GRASS_TUFT_1);
     for (const perch of OWL_PERCHES) {
       const { x, y } = perch.position;
-      prop(x - 17, y + 5, PROP_FRAMES.TREE_ELDER, .96);
-      const limb = scene.add.graphics().setDepth(y + 1);
-      fill(limb, 0x352b2e, x - 25, y - perch.height - 1, 50, 6);
-      fill(limb, 0x776044, x - 25, y - perch.height - 2, 48, 2);
-      for (let i = 0; i < 43; i += 8) fill(limb, 0x927553, x - 22 + i, y - perch.height, 5, 1);
+      const scale = .62;
+      const side = perch === OWL_PERCHES[0] ? 1 : -1;
+      prop(x - side * owlOak.branchX * scale, y - perch.height + owlOak.branchHeight * scale,
+        PROP_FRAMES.TREE_OAK, scale).setOrigin(.5, owlOak.rootY / owlOak.height).setFlipX(side < 0);
     }
     this.drawObstacles(scene);
     const sign = (x: number, y: number, label: string): void => {
@@ -118,8 +119,8 @@ export class OwlGardenArt {
   public draw(view: PredatorSnapshot): void {
     this.shadow.setPosition(Math.round(view.position.x), Math.round(view.position.y))
       .setAlpha(Math.max(.15, .48 - view.height / 145)).setScale(1 + view.height / 95);
-    const x = Math.round(view.position.x);
-    const y = Math.round(view.position.y - view.height);
+    const x = snapToScreenPixel(view.position.x);
+    const y = snapToScreenPixel(view.position.y - view.height);
     if (!this.bird) {
       this.fallback?.clear().fillStyle(0x6b4d41, 1).fillEllipse(x, y - 12, 23, 28)
         .fillStyle(0xe3ad4c, 1).fillRect(x - 6, y - 21, 3, 3).fillRect(x + 3, y - 21, 3, 3);
@@ -128,20 +129,22 @@ export class OwlGardenArt {
     }
     const direction = resolveFacing8(Math.cos(view.heading), Math.sin(view.heading), 's');
     const left = Math.hypot(view.position.x - view.perch.position.x, view.position.y - view.perch.position.y);
+    // The dive follows the remaining height, so the talons reach out just before the ground.
+    const diveFrame = Math.max(0, Math.min(7, (1 - view.height / view.perch.height) * 8));
     let clip = 'perch';
-    let progress = view.elapsed * 2.6 % 4;
+    let progress = view.elapsed * 3.5 % 6;
     if (view.state === 'scanning' || view.state === 'investigating') {
       clip = 'scan'; progress = view.stateSeconds * 5.6 % 5;
     } else if (view.state === 'targeting') {
       clip = 'target'; progress = Math.min(4, view.stateSeconds * 5);
     } else if (view.state === 'attacking') {
       clip = view.stateSeconds < .15 ? 'takeoff' : 'dive';
-      progress = clip === 'takeoff' ? view.stateSeconds * 33 : (view.stateSeconds - .15) * 15 % 6;
+      progress = clip === 'takeoff' ? view.stateSeconds * 53 : diveFrame;
     } else if (view.perchDeparture && view.stateSeconds < .22) {
-      clip = 'takeoff'; progress = Math.min(4, view.stateSeconds * 23);
+      clip = 'takeoff'; progress = Math.min(7, view.stateSeconds * 36);
     } else if (view.state === 'returning' || view.state === 'disengaging') {
       clip = view.state === 'returning' && left < 26 ? 'land' : 'return';
-      progress = clip === 'land' ? Math.min(4, (26 - left) / 5.2) : view.stateSeconds * 12 % 6;
+      progress = clip === 'land' ? Math.min(7, (26 - left) / 3.4) : view.stateSeconds * 16 % 12;
     }
     this.bird.setPosition(x, y).setDepth(view.state === 'attacking' && view.height < 9 ? view.position.y + 2 : 820);
     applyDirectionalSpriteFrame(this.bird, OWL_SHEET, `owl_${clip}_${direction}`, false, Math.floor(progress));

@@ -1,3 +1,4 @@
+import { owlOak } from '../config/owlOak';
 import * as Phaser from 'phaser';
 import { SCENERY_SPRITES, type ScenerySprite } from '../art/scenerySprites';
 import type { Direction8 } from '../config/gameConfig';
@@ -50,9 +51,131 @@ function drawLeafCluster(
   mid: string,
   light: string
 ): void {
-  drawEllipsePixels(ctx, cx, cy + 1, rx, ry, dark);
-  drawEllipsePixels(ctx, cx - 1, cy - 1, Math.max(2, rx - 1), Math.max(2, ry - 1), mid);
-  drawEllipsePixels(ctx, cx - 2, cy - 2, Math.max(1, rx * 0.55), Math.max(1, ry * 0.5), light);
+  // Paint overlapping sprays from the underside up. Keep the same silhouette on every load.
+  let seed = Math.abs(cx * 127 + cy * 397) || 1;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  drawEllipsePixels(ctx, cx, cy, rx * .9, ry * .88, dark);
+  for (let row = ry - 1; row >= -ry + 1; row -= 3) {
+    const span = rx * Math.sqrt(1 - (row / ry) ** 2);
+    for (let col = -span + rand() * 3; col < span; col += 3 + rand() * 3) {
+      const x = Math.round(cx + col);
+      const y = Math.round(cy + row + rand() * 3 - 1);
+      const lightness = -.65 * row / ry - .32 * col / rx + rand() * .65;
+      const base = lightness < .12 ? '#182521' : lightness < .8 ? dark : mid;
+      const face = lightness < .12 ? dark : lightness < .8 ? mid : light;
+      const tip = lightness < .12 ? mid : lightness < .8 ? light : '#a9bd63';
+      const lean = rand() < .5 ? -1 : 1;
+      px(ctx, x - 2, y, 5, 3, base);
+      px(ctx, x - 1 + lean, y + 2, 3, 2, base);
+      px(ctx, x - 2, y - 1, 4, 2, face);
+      px(ctx, x + lean - 1, y + 1, 3, 1, face);
+      px(ctx, x - 1, y - 2, 2, 1, tip);
+      if (rand() > .5) px(ctx, x - 2, y - 1, 1, 1, tip);
+    }
+  }
+}
+
+// A stepped line keeps fine twigs and grass crisp at native resolution.
+function twig(ctx: DrawContext, x: number, y: number, dx: number, dy: number, color: string): void {
+  const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+  for (let i = 0; i <= steps; i++) px(ctx, x + dx * i / steps, y + dy * i / steps, 1, 1, color);
+}
+
+function drawBark(ctx: DrawContext, x: number, y: number, width: number, height: number, vertical = false): void {
+  for (let i = 0; i < width * height / 23; i++) {
+    const u = x + (i * 43 + i * i * 7) % (width - (vertical ? 2 : 8));
+    const v = y + (i * 19 + Math.floor(i / 3)) % (height - (vertical ? 8 : 2));
+    const run = 3 + i % 5, kink = i % 3 - 1;
+    twig(ctx, u, v, vertical ? kink : run, vertical ? run : kink, 'rgba(255,195,113,.29)');
+    twig(ctx, u + 1, v + 1, vertical ? kink : run, vertical ? run : kink, 'rgba(38,15,21,.58)');
+  }
+}
+
+function weave(ctx: DrawContext, cx: number, cy: number, rx: number, ry: number): void {
+  for (let layer = 0; layer < 9; layer++) {
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12 + layer * 1.7;
+      const r = 1 - layer * .05 + .06 * Math.sin(i * 37 + layer);
+      const x = cx + Math.round(rx * r * Math.cos(a));
+      const y = cy + Math.round(ry * r * Math.sin(a)) - layer;
+      const dx = Math.round(-8 * Math.sin(a)), dy = Math.round(4 * Math.cos(a)) + i % 3 - 1;
+      twig(ctx, x, y + 1, dx, dy, '#49271b');
+      twig(ctx, x, y, dx, dy, ['#93532c', '#ba7539', '#67351e', '#e3ac5b'][(i + layer) % 4]!);
+    }
+  }
+}
+
+// Local coordinates are relative to the root. Tapered ridges follow each bend of
+// the trunk, so the bark runs continuously out onto the old horizontal limb.
+function drawOldOak(ctx: DrawContext): void {
+  type Joint = [number, number, number];
+  const bark = ['#251c22', '#40282a', '#59362c', '#794b32', '#99613b', '#c48b51'];
+  function limb(...joints: Joint[]): void {
+    const horizontal = Math.abs(joints[0]![0] - joints.at(-1)![0]) > Math.abs(joints[0]![1] - joints.at(-1)![1]);
+    let distance = 0;
+    for (let k = 1; k < joints.length; k++) {
+      const [x0, y0, r0] = joints[k - 1]!, [x1, y1, r1] = joints[k]!;
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= steps; i++, distance++) {
+        const t = i / steps, r = Math.round(r0 + (r1 - r0) * t);
+        const x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t);
+        for (let j = -r; j <= r; j++) {
+          const u = j / r;
+          const grain = Math.sin(j * 1.53 + 1.7 * Math.sin(distance * .13 + u * 5)) +
+            .65 * Math.sin(j * .76 - distance * .07);
+          const light = 3.8 - Math.abs(u + .4) * 2.45 + grain;
+          const tone = Math.abs(j) === r ? 0 : Math.max(1, Math.min(5, Math.round(light)));
+          px(ctx, x + (horizontal ? 0 : j), y + (horizontal ? j : 0), 2, 2, bark[tone]!);
+        }
+      }
+    }
+  }
+
+  function crown(x: number, y: number, r: number, bright = false): void {
+    drawLeafCluster(ctx, x, y, r, Math.round(r * .74), '#19251f', '#293d29', '#465832');
+    drawLeafCluster(ctx, x - 3, y - 10, r - 4, Math.round(r * .55),
+      '#283824', bright ? '#556331' : '#40562d', bright ? '#8b923d' : '#647537');
+  }
+
+  drawEllipsePixels(ctx, 10, -1, 59, 13, 'rgba(17,26,21,.48)');
+  crown(-81, -157, 48);
+  crown(-18, -194, 66);
+  crown(62, -183, 57);
+  crown(111, -148, 32);
+  limb([-6,-87,17],[-31,-118,14],[-68,-137,10],[-82,-173,6],[-110,-193,2]);
+  limb([-51,-127,10],[-86,-122,7],[-119,-138,3],[-133,-160,1]);
+  limb([0,-118,17],[19,-163,14],[54,-181,10],[76,-207,5],[109,-225,2]);
+  limb([35,-172,10],[81,-160,6],[110,-173,3],[117,-191,1]);
+  limb([-4,-102,19],[-21,-159,15],[-16,-198,11],[-48,-235,4],[-44,-251,1]);
+  limb([-15,-166,10],[-51,-184,7],[-66,-221,2]);
+  // Buttress roots and a hollow under the fork.
+  limb([-4,-37,16],[-26,-14,9],[-46,-9,5],[-63,1,1]);
+  limb([4,-31,17],[23,-10,11],[43,-6,5],[58,4,1]);
+  limb([0,2,27],[-3,-21,22],[6,-53,18],[1,-74,20],[-6,-98,24],[-6,-126,17],[-12,-155,13]);
+  limb([-10,-27,9],[-16,-6,7],[-35,7,2],[-46,9,1]);
+  limb([2,-28,8],[6,-5,6],[17,9,2],[29,12,1]);
+  drawEllipsePixels(ctx, -2, -64, 10, 17, '#9d6336');
+  drawEllipsePixels(ctx, -1, -65, 9, 16, '#442729');
+  drawEllipsePixels(ctx, 0, -66, 7, 13, '#241a20');
+  drawEllipsePixels(ctx, 0, -72, 4, 10, '#241a20');
+
+  const x = owlOak.branchX, y = -owlOak.branchHeight;
+  limb([0,-75,15],[29,-86,13],[x-24,y+12,10],[x,y+9,8],[x+26,y+8,7],[x+48,y-2,4],[x+61,y-17,1]);
+  limb([x+30,y+7,5],[x+42,y-10,3],[x+40,y-24,1]);
+  drawLeafCluster(ctx, 3, -85, 10, 5, '#263822', '#44572b', '#788334');
+  twig(ctx, x-19, y+1, 41, 0, '#d09c60');
+  twig(ctx, x-13, y+2, 28, 0, '#533321');
+  for (const [u,v] of [[-31,-9],[13,-14],[-18,-38],[21,-87],[39,-99],[105,-106],[-81,-130]] as const) {
+    drawLeafCluster(ctx, u, v, 9, 4, '#243621', '#435d2d', '#758334');
+  }
+  crown(-115, -173, 31);
+  crown(-80, -206, 49, true);
+  crown(-27, -228, 56, true);
+  crown(33, -232, 46, true);
+  crown(87, -213, 41);
+  crown(-47, -169, 34);
+  crown(-110, -124, 26);
+  crown(116, -132, 21);
 }
 
 function createCanvasTexture(
@@ -107,7 +230,7 @@ export function generateProceduralAssets(scene: Phaser.Scene): void {
 }
 
 function generatePropsAtlas(scene: Phaser.Scene): void {
-  createCanvasTexture(scene, ATLAS_KEYS.PROPS, 512, 256, (ctx, tex) => {
+  createCanvasTexture(scene, ATLAS_KEYS.PROPS, 514 + owlOak.width, owlOak.height, (ctx, tex) => {
     const defineFrame = (
       name: PropFrameKey,
       x: number,
@@ -124,6 +247,11 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       ctx.restore();
       tex.add(name, 0, x, y, w, h);
     };
+
+    defineFrame(PROP_FRAMES.TREE_OAK, 514, 0, owlOak.width, owlOak.height, (x, y) => {
+      ctx.translate(x + owlOak.width / 2, y + owlOak.rootY);
+      drawOldOak(ctx);
+    });
 
     const drawSceneryProp = (key: ScenerySprite, centerX: number, groundY: number, width: number): boolean => {
       if (!scene.textures.exists(key)) return false;
@@ -220,26 +348,29 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       const isNorthCap = variant === 2;
       // Right-hand 3/4 vertical shaded masonry wall face
       px(ctx, ox + 29, oy + (isNorthCap ? 10 : 0), 7, isNorthCap ? 48 : 58, '#343c41');
-      // Continuous pale-slate 3/4 wall top coping spine running vertically
-      const topStartY = isNorthCap ? 8 : 0;
-      px(ctx, ox + 4, oy + topStartY, 26, 56 - topStartY, '#6e787d');
-      px(ctx, ox + 6, oy + topStartY, 22, 54 - topStartY, '#8b969b');
-      // Subtle horizontal masonry slab seams along the wall spine
-      for (let sy = topStartY + 6; sy < 52; sy += 12) {
-        px(ctx, ox + 5, oy + sy, 24, 1, '#4c5459');
-        px(ctx, ox + 6, oy + sy + 1, 22, 1, '#a2adb2');
-        // Matching stone mortar lines on the shaded right vertical side
-        px(ctx, ox + 29, oy + sy + 2, 7, 1, '#252b2f');
-        px(ctx, ox + 30, oy + sy + 3, 5, 8, '#4e585d');
-        px(ctx, ox + 30, oy + sy + 3, 5, 1, '#616c72');
+      // Stagger the joints between the coping stones and the two courses below.
+      const top = isNorthCap ? 8 : 0;
+      px(ctx, ox + 4, oy + top, 26, 58 - top, '#383438');
+      for (let sy = top; sy < 46; sy += 12) {
+        const height = Math.min(12, 46 - sy);
+        const split = 9 + (sy + 3 * variant) % 8;
+        for (const [left, width] of [[4, split], [4 + split, 26 - split]] as const) {
+          const x = ox + left, y = oy + sy;
+          px(ctx, x, y + 1, width - 1, height - 2, '#655c55');
+          px(ctx, x + 1, y + 1, width - 3, height - 3, left === 4 ? '#958a79' : '#847e71');
+          px(ctx, x + 2, y, width - 5, 1, '#c6b396');
+          px(ctx, x, y + 2, 1, height - 4, '#a69a87');
+          px(ctx, x + 3, y + 3, 2, 1, '#746d61');
+        }
+        px(ctx, ox + 30, oy + sy + 3, 5, height - 1, '#514946');
+        px(ctx, ox + 30, oy + sy + 3, 4, 1, '#756a5e');
       }
-      // Left-side light bevel edge
-      px(ctx, ox + 4, oy + topStartY, 2, 56 - topStartY, '#9ea9ae');
-      // Exposed bottom front bevel face (visible at southern wall end)
-      px(ctx, ox + 4, oy + 46, 26, 12, '#4b5459');
-      px(ctx, ox + 5, oy + 47, 11, 9, '#667176');
-      px(ctx, ox + 17, oy + 47, 12, 9, '#5e696e');
-      px(ctx, ox + 5, oy + 47, 24, 2, '#7d888d');
+      for (let i = 0; i < 2; i++) {
+        const x = ox + 5 + i * 13;
+        px(ctx, x, oy + 46, 11, 10, '#594f4b');
+        px(ctx, x, oy + 46, 10, 7, '#74685a');
+        px(ctx, x + 1, oy + 46, 9, 1, '#a3937e');
+      }
       // Creeping garden moss & draping ivy accents
       if (variant === 0) {
         drawLeafCluster(ctx, ox + 11, oy + 18, 6, 4, '#2f562c', '#4a7b3f', '#699e53');
@@ -266,6 +397,11 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 13, oy + 22, 6, 30, '#5a3d27');
       px(ctx, ox + 13, oy + 22, 2, 30, '#785437');
       px(ctx, ox + 17, oy + 22, 2, 30, '#3d2819');
+      drawBark(ctx, ox + 13, oy + 25, 6, 25, true);
+      px(ctx, ox + 11, oy + 54, 10, 2, '#343039');
+      px(ctx, ox + 12, oy + 51, 3, 1, '#b0a387');
+      px(ctx, ox + 12, oy + 47, 8, 3, '#302d32');
+      px(ctx, ox + 13, oy + 47, 4, 1, '#a88657');
       // Cross-arm bracket
       px(ctx, ox + 11, oy + 22, 10, 3, '#4d3320');
       // Lantern iron housing & warm glowing glass panes
@@ -279,6 +415,17 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 8, oy + 9, 16, 2, '#2d3338');
       px(ctx, ox + 10, oy + 7, 12, 2, '#424b52');
       px(ctx, ox + 13, oy + 5, 6, 2, '#535e66');
+      px(ctx, ox + 15, oy + 2, 2, 4, '#302831');
+      px(ctx, ox + 15, oy + 2, 1, 2, '#dbad63');
+      px(ctx, ox + 11, oy + 7, 5, 1, '#938572');
+      px(ctx, ox + 9, oy + 10, 14, 1, '#b07839');
+      px(ctx, ox + 10, oy + 12, 1, 8, '#86603f');
+      px(ctx, ox + 12, oy + 12, 8, 1, '#df802e');
+      px(ctx, ox + 16, oy + 15, 2, 4, '#fffcee');
+      px(ctx, ox + 9, oy + 22, 14, 2, '#332934');
+      px(ctx, ox + 10, oy + 22, 9, 1, '#bc814a');
+      twig(ctx, ox + 10, oy + 24, 4, 5, '#32272a');
+      twig(ctx, ox + 21, oy + 24, -4, 5, '#32272a');
     });
 
     // --- COZY COTTAGE GARDEN WINDOW BEHIND NORTHERN HEDGE (56x56) ---
@@ -290,6 +437,20 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 2, oy + 4, 52, 8, '#3b2c25');
       px(ctx, ox + 4, oy + 2, 48, 4, '#543d32');
       px(ctx, ox + 2, oy + 11, 52, 2, '#241a16');
+      for (let i = 0; i < 8; i++) {
+        const x = ox + 4 + i * 6;
+        px(ctx, x, oy + 3, 5, 5, i % 3 ? '#774435' : '#915039');
+        px(ctx, x, oy + 3, 1, 4, '#b6714d');
+        px(ctx, x + 1, oy + 8, 4, 1, '#402927');
+      }
+      for (const dx of [8, 41]) {
+        px(ctx, ox + dx, oy + 17, 7, 22, '#402922');
+        px(ctx, ox + dx + 1, oy + 18, 5, 20, '#875036');
+        for (let i = 0; i < 5; i++) {
+          px(ctx, ox + dx + 1, oy + 19 + i * 4, 5, 1, '#c27b4f');
+          px(ctx, ox + dx + 1, oy + 21 + i * 4, 5, 1, '#542f25');
+        }
+      }
       // Wooden window frame & warm lit panes
       px(ctx, ox + 15, oy + 17, 26, 22, '#3d2a1d');
       px(ctx, ox + 17, oy + 19, 22, 18, '#f5b858');
@@ -312,19 +473,22 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
 
     // --- TALL OVERHANGING 3/4 GARDEN TREES (96x110) ---
     const drawTree = (ox: number, oy: number, variant: number): void => {
-      // Flared 3/4 bark trunk anchored firmly at bottom center (y ~ 96..104)
-      px(ctx, ox + 40, oy + 62, 16, 40, '#4f3422');
-      px(ctx, ox + 41, oy + 62, 5, 39, '#6d4b32');
-      px(ctx, ox + 51, oy + 62, 5, 39, '#372316');
-      // Exposed roots gripping soil
-      px(ctx, ox + 34, oy + 96, 8, 6, '#4f3422');
-      px(ctx, ox + 35, oy + 96, 4, 3, '#6b4930');
-      px(ctx, ox + 54, oy + 96, 8, 6, '#372316');
-      px(ctx, ox + 45, oy + 99, 6, 5, '#462e1e');
-      // Bark crevices & moss on trunk
-      px(ctx, ox + 45, oy + 72, 1, 9, '#332014');
-      px(ctx, ox + 49, oy + 82, 1, 8, '#2b1b11');
-      px(ctx, ox + 40, oy + 84, 4, 6, '#47723d');
+      // Forked elder trunk with flared roots and a shaded side.
+      for (let y = 52; y <= 102; y++) {
+        const fork = Math.max(0, 81 - y);
+        const root = Math.max(0, y - 92);
+        if (root) px(ctx, ox + 40, oy + y, 15, 1, '#372322');
+        for (const side of [-1, 1]) {
+          const x = ox + 47 + Math.round(Math.sin(y / 6) * 2 + side * (.72 * fork + .9 * root));
+          const w = Math.round(6 - fork * .1 + root * .12);
+          px(ctx, x - w, oy + y, w * 2, 1, '#302020');
+          px(ctx, x - w + 1, oy + y, w + 2, 1, '#68412d');
+          px(ctx, x - w + 2, oy + y, 2, 1, '#ae7345');
+          px(ctx, x + 1, oy + y, 1, 1, '#442821');
+        }
+      }
+      drawBark(ctx, ox + 43, oy + 78, 9, 20, true);
+      drawLeafCluster(ctx, ox + 40, oy + 97, 5, 3, '#343423', '#607335', '#879445');
 
       // Deep shaded under-canopy volume (gives strong 3/4 height!)
       const dark = variant === 0 ? '#183322' : '#1d3623';
@@ -332,7 +496,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       const bright = variant === 0 ? '#447a46' : '#538648';
       const hi = variant === 0 ? '#65a057' : '#78ad5a';
 
-      drawEllipsePixels(ctx, ox + 48, oy + 56, 36, 22, dark);
+      drawLeafCluster(ctx, ox + 46, oy + 57, 34, 20, '#19251f', dark, mid);
       drawLeafCluster(ctx, ox + 26, oy + 52, 18, 15, dark, mid, bright);
       drawLeafCluster(ctx, ox + 70, oy + 53, 18, 15, dark, mid, bright);
       drawLeafCluster(ctx, ox + 48, oy + 44, 26, 20, dark, mid, bright);
@@ -393,12 +557,14 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       drawEllipsePixels(ctx, ox + 52, oy + 52, 42, 22, '#5c361c');
       drawEllipsePixels(ctx, ox + 52, oy + 46, 38, 21, '#7d4a25');
       drawEllipsePixels(ctx, ox + 50, oy + 38, 32, 18, '#9e602e');
+      weave(ctx, ox + 52, oy + 53, 40, 20);
       // Layered 3/4 deadwood logs stacked with visible bark & end-grain
       const drawStackedLog = (lx: number, ly: number, lw: number, lh: number): void => {
         px(ctx, ox + lx, oy + ly, lw, lh, '#563925');
         px(ctx, ox + lx, oy + ly, lw, 3, '#7b5539');
         px(ctx, ox + lx, oy + ly, lw, 1, '#946b4b');
         px(ctx, ox + lx, oy + ly + lh - 2, lw, 2, '#382417');
+        drawBark(ctx, ox + lx, oy + ly, lw, lh);
         drawEllipsePixels(ctx, ox + lx + lw, oy + ly + lh / 2, 3, lh / 2, '#b08b61');
         drawEllipsePixels(ctx, ox + lx + lw, oy + ly + lh / 2, 1, Math.max(1, lh / 2 - 2), '#88623f');
       };
@@ -445,6 +611,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       drawEllipsePixels(ctx, ox + 40, oy + 35, 25, 12, '#a46a34');
       // Woven twig highlights around upper rim
       drawEllipsePixels(ctx, ox + 40, oy + 34, 22, 10, '#bd803f');
+      weave(ctx, ox + 40, oy + 42, 30, 16);
       // Deep cozy interior depression
       drawEllipsePixels(ctx, ox + 40, oy + 36, 15, 8, '#2d1c11');
       drawEllipsePixels(ctx, ox + 40, oy + 37, 12, 6, '#40291a');
@@ -477,10 +644,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 6, oy + 12, 58, 6, '#755135');
       px(ctx, ox + 6, oy + 13, 58, 2, '#916948');
       px(ctx, ox + 6, oy + 28, 58, 6, '#342215');
-      for (let x = 11; x < 60; x += 8) {
-        px(ctx, ox + x, oy + 18, 6, 1, '#3d281a');
-        px(ctx, ox + x + 2, oy + 24, 5, 1, '#332014');
-      }
+      drawBark(ctx, ox + 6, oy + 12, 58, 21);
       // Broken hollow left & pale wood cut rings right
       drawEllipsePixels(ctx, ox + 64, oy + 23, 5, 9, '#b08b61');
       drawEllipsePixels(ctx, ox + 64, oy + 23, 3, 6, '#8d6641');
@@ -499,10 +663,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 11, oy + 10, 7, 56, '#755135');
       px(ctx, ox + 12, oy + 10, 3, 56, '#8c6443');
       px(ctx, ox + 24, oy + 10, 6, 56, '#362316');
-      for (let y = 16; y < 60; y += 9) {
-        px(ctx, ox + 16, oy + y, 1, 6, '#3d2719');
-        px(ctx, ox + 21, oy + y + 3, 1, 5, '#332014');
-      }
+      drawBark(ctx, ox + 10, oy + 10, 20, 56, true);
       drawEllipsePixels(ctx, ox + 20, oy + 11, 10, 5, '#b08b61');
       drawEllipsePixels(ctx, ox + 20, oy + 11, 6, 3, '#8d6641');
       drawLeafCluster(ctx, ox + 16, oy + 30, 7, 5, '#325a2f', '#4e8041', '#6ea356');
@@ -513,23 +674,24 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
     // --- 3 BOTANICAL WALKABLE COVER SHRUBS (48x48 each) ---
     // Species 1: Wild Woodland Fern Clump
     defineFrame(PROP_FRAMES.COVER_FERN, 0, 182, 48, 48, (ox, oy) => {
-      drawEllipsePixels(ctx, ox + 24, oy + 37, 17, 7, '#1a3822');
-      // Arching layered fern fronds
-      const fronds: Array<[number, number, number, number]> = [
-        [10, 29, 10, 5],
-        [38, 29, 10, 5],
-        [15, 22, 9, 6],
-        [33, 22, 9, 6],
-        [24, 18, 10, 7],
-        [17, 33, 9, 5],
-        [31, 33, 9, 5]
-      ];
-      for (const [fx, fy, rx, ry] of fronds) {
-        drawLeafCluster(ctx, ox + fx, oy + fy, rx, ry, '#204a2b', '#336e3d', '#549650');
+      drawEllipsePixels(ctx, ox + 24, oy + 39, 10, 3, '#1a3822');
+      for (const reach of [-17, 15, -7, 5, -20, 20, -12, 10, -16, 14, -8, 6]) {
+        const rise = Math.abs(reach) % 2 ? 29 - Math.floor(Math.abs(reach) * .75) : 5 + Math.abs(reach) % 9;
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const x = ox + 24 + Math.round(reach * t);
+          const y = oy + 40 - Math.round(rise * t + 9 * Math.sin(t * Math.PI));
+          px(ctx, x, y, 2, 2, '#1b3523');
+          px(ctx, x, y, 1, 1, '#a0b853');
+          if (i % 3 || i < 6) continue;
+          for (const side of [-1, 1]) {
+            const len = side * Math.round(6 - 4 * t);
+            twig(ctx, x, y + 1, len, -2, '#193d2a');
+            twig(ctx, x, y, len, -2, t < .55 ? '#47743b' : '#80a644');
+            px(ctx, x + len, y - 3, 1, 1, '#afc961');
+          }
+        }
       }
-      px(ctx, ox + 22, oy + 13, 4, 2, '#78ba64');
-      px(ctx, ox + 11, oy + 24, 3, 2, '#78ba64');
-      px(ctx, ox + 35, oy + 24, 3, 2, '#78ba64');
     });
 
     // Species 2: Flowering Wild Bramble / Dog-Rose Bush
@@ -584,6 +746,7 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
       px(ctx, ox + 10, oy + 17, 7, 25, '#785438');
       px(ctx, ox + 25, oy + 17, 6, 25, '#3b2518');
       px(ctx, ox + 18, oy + 23, 1, 14, '#3a2517');
+      drawBark(ctx, ox + 9, oy + 21, 22, 21, true);
       // 3/4 Top pale-wood plane with growth rings
       drawEllipsePixels(ctx, ox + 20, oy + 17, 12, 6, '#bc9568');
       drawEllipsePixels(ctx, ox + 20, oy + 17, 9, 4, '#9b744b');
@@ -598,24 +761,32 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
     });
 
     // --- 2 FACETED 3/4 MOSSY GARDEN ROCKS (40x40 each) ---
+    function rock(cx: number, bottom: number, radius: number, height: number): void {
+      for (let i = 0; i < height; i++) {
+        const t = i / height;
+        const bevel = Math.max(0, .35 - t, (t - .76) * 1.8);
+        const left = cx - radius + Math.floor(radius * bevel * 1.5);
+        const right = cx + radius - Math.floor(radius * bevel * 2);
+        const y = bottom - height + i;
+        px(ctx, left, y, right - left, 1, '#333038');
+        if (i === 0 || i === height - 1) continue;
+        const ridge = Math.floor(radius * (.29 + .32 * t));
+        px(ctx, left + 1, y, right - left - 2, 1, t > .72 ? '#49454a' : '#655e5b');
+        px(ctx, left + 1, y, Math.max(1, right - left - ridge - 2), 1,
+          t < .32 ? '#afa692' : t < .62 ? '#887e71' : '#686364');
+        if (t < .45) px(ctx, left + 1, y, i === 1 ? radius : 2, 1, '#d4c3a2');
+      }
+    }
+
     defineFrame(PROP_FRAMES.MOSS_ROCK_0, 200, 182, 40, 40, (ox, oy) => {
-      // Shaded vertical front rock cliff face
-      drawEllipsePixels(ctx, ox + 20, oy + 25, 15, 11, '#4c5559');
-      // Upper 3/4 angled bevel stone plane
-      drawEllipsePixels(ctx, ox + 18, oy + 20, 13, 8, '#737f84');
-      drawEllipsePixels(ctx, ox + 15, oy + 17, 8, 5, '#95a1a6');
-      px(ctx, ox + 12, oy + 15, 5, 2, '#aeb9be');
-      // Thick velvety moss cap draping over the right crest
+      rock(ox + 20, oy + 35, 15, 23);
       drawLeafCluster(ctx, ox + 25, oy + 16, 7, 4, '#325a2f', '#4e8041', '#6fa456');
       px(ctx, ox + 28, oy + 20, 3, 4, '#416d38');
     });
 
     defineFrame(PROP_FRAMES.MOSS_ROCK_1, 244, 182, 40, 40, (ox, oy) => {
-      // Twin stepped garden boulders
-      drawEllipsePixels(ctx, ox + 15, oy + 26, 11, 9, '#4c5559');
-      drawEllipsePixels(ctx, ox + 14, oy + 22, 9, 6, '#768287');
-      drawEllipsePixels(ctx, ox + 27, oy + 28, 9, 7, '#444c50');
-      drawEllipsePixels(ctx, ox + 26, oy + 25, 7, 5, '#687378');
+      rock(ox + 15, oy + 34, 11, 18);
+      rock(ox + 27, oy + 36, 9, 13);
       drawLeafCluster(ctx, ox + 15, oy + 18, 6, 3, '#335c30', '#518544', '#72a85a');
     });
 
@@ -638,8 +809,13 @@ function generatePropsAtlas(scene: Phaser.Scene): void {
               [21, 12, 12, '#356338']
             ];
       for (const [bx, by, bh, c] of blades) {
-        px(ctx, ox + bx, oy + by, 2, bh, c);
-        px(ctx, ox + bx + (bx < 14 ? -1 : 1), oy + by - 2, 1, 3, '#7cb865');
+        for (let i = 0; i < bh; i++) {
+          const t = i / bh;
+          const x = ox + 14 + (bx - 14) * (.45 + t * t);
+          const y = oy + by + bh - i;
+          px(ctx, x, y, 2, 1, '#203922');
+          px(ctx, x, y, 1, 1, t > .8 ? '#a7be59' : c);
+        }
       }
       if (variant === 1) {
         px(ctx, ox + 13, oy + 11, 2, 2, '#f5efd6');

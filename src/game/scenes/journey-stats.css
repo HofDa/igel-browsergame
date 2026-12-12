@@ -1,0 +1,343 @@
+/* In-game instruments. Keep the centre of the view free, including on short phones. */
+.journey-bar {
+  --ink: #0e1e1b;
+  --gold: #ffda8f;
+  --edge: #bb9861;
+  --control: 50px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(205px, 268px) minmax(170px, 1fr) minmax(130px, 163px) repeat(2, var(--control));
+  align-items: start;
+  gap: 9px;
+  margin: max(14px, env(safe-area-inset-top)) auto 10px;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  max-width: 1540px;
+  color: #fff3d4;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #09110e;
+}
+.journey-bar .game-frame, .journey-bar button {
+  position: relative;
+  border: 2px solid #25312a;
+  border-radius: 9px;
+  background: linear-gradient(175deg, #274940f7, #102720f7 85%);
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 3px #ffffff18, 0 2px #121e16, 0 4px 8px #08130d61;
+}
+.stat-icon { display:block; width:20px; height:20px; flex:none; filter: drop-shadow(0 2px #0e1c1bc2); }
+.journey-bar .vitals {
+  display:grid;
+  grid-template-columns: 52px 1fr;
+  align-items:center;
+  gap: 2px 9px;
+  padding: 6px 12px 6px 5px;
+}
+.hero-coin {
+  grid-row: span 2;
+  width: 52px;
+  height: 52px;
+  overflow:hidden;
+  border:2px solid #e8ba70;
+  border-radius:50%;
+  box-shadow:0 0 0 2px var(--ink), inset 0 0 0 2px #5a392e;
+  background: radial-gradient(ellipse at bottom, #b5924d, #7a483c 50%, #392c36 90%);
+}
+.hero-coin img { width:114%; height:114%; margin:-10% 0 0 -7%; object-fit:contain; image-rendering:pixelated; }
+.gauge {
+  display:grid;
+  grid-template-columns:20px 1fr 47px;
+  align-items:center;
+  gap:6px;
+  text-align:right;
+  font-size:15px;
+  white-space:nowrap;
+}
+.weight { color:var(--gold); }
+.track, .night-track {
+  position:relative;
+  background:#0a1a18;
+  height:13px;
+  border:2px solid #0b1c19;
+  border-radius:4px;
+  box-shadow:0 1px #80927b88;
+}
+.track i, .night-track i {
+  display:block;
+  height:100%;
+  border-radius:2px;
+  background:linear-gradient(#ffe69e 18%, #ffc357 20% 74%, #d48433 76%);
+  transition:width .28s ease-out;
+}
+.energy i, .ready .track i { background:linear-gradient(#d0f59b 18%, #8ad370 20% 74%, #509953 76%); }
+.energy.low i { background:#ff8c56; }
+.energy.empty b, .energy.low b { color:#ffac8b; }
+.energy .track::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), #0c3025a1 calc(10% - 1px) 10%);
+}
+.track em { position:absolute; top:-2px; bottom:-2px; width:2px; transform:translateX(-1px); background:#fff3cb; box-shadow:0 0 0 1px #4e391c; }
+.track em::before { content:""; position:absolute; width:6px; height:6px; transform:rotate(45deg); left:-2px; top:-2px; background:inherit; }
+.safe .track em { background:#b9ff9d; box-shadow:0 0 0 1px #285332; }
+.journey-bar .hedgehog-state {
+  position:absolute;
+  top:calc(100% + 6px);
+  left:0;
+  font-size: 13px;
+  background:#102a24ed;
+  border:1px solid #a4c794;
+  color:#d5fab4;
+  padding:3px 8px;
+  border-radius:6px;
+}
+.hedgehog-state.alert { color:#ffc495; border-color:#ee8e62; }
+.journey-bar .journey-location { width:min(100%, 410px); justify-self:center; padding: 5px 30px 21px; }
+.place { display:flex; align-items:center; justify-content:center; gap:9px; }
+.place strong { color:var(--gold); font: bold 18px/1.3 Georgia,serif; }
+.place::before,.place::after { content:""; width:6px; height:6px; background:#cea96a; transform:rotate(45deg); }
+.route { --position:0%; display:flex; position:relative; justify-content:space-between; align-items:center; margin:9px 0 3px; height:4px; background:#081d1a; }
+.route i { position:absolute; height:2px; background:#9aca7b; width:var(--position); }
+.route span { position:relative; width:8px; height:8px; border-radius:50%; border:1px solid #8a9b79; background:#1b332a; }
+.route .visited { background:#acd980; border-color:#d6e5a5; }
+.route small { position:absolute; top:8px; left:50%; transform:translateX(-50%); color:#d7dfca; font-size:11px; }
+.traveller { position:absolute; left:var(--position); transform:translateX(-50%); filter:drop-shadow(0 0 2px #001c16); }
+.traveller svg { width:16px; height:16px; }
+.journey-bar .sky { display:grid; gap:5px; padding:6px 10px; height:68px; }
+.clock, .weather { display:flex; align-items:center; justify-content:space-between; gap:5px; white-space:nowrap; }
+.clock time { color:var(--gold); font-size:16px; font-weight:800; }
+.clock span svg:first-child, .moonlit span svg:last-child { display:none; }
+.moonlit span svg:first-child { display:block; }
+.weather { color:#c0dece; font-size:12px; justify-content:center; }
+.night-track { height:6px; border-width:1px; }
+.night-track i { background:#9ac8ef; transition:none; }
+.sky.sunrise time { color:#ffac7a; }
+.sky.sunrise i { background:#ff9657; }
+.journey-bar button {
+  height:var(--control);
+  min-height:44px;
+  padding:0;
+  pointer-events:auto;
+  display:grid;
+  place-items:center;
+}
+.journey-bar button .stat-icon { width:26px; height:26px; }
+.journey-bar button:hover { border-color:#ffda8f; }
+.journal-button b { position:absolute; right:-3px; bottom:-4px; min-width:19px; padding:1px 3px; background:#ffdf91; color:#352519; font:bold 12px/1.2 system-ui,sans-serif; border-radius:5px; border:1px solid #442f26; }
+@media (hover:hover) {
+  .journey-bar [data-tip] { pointer-events:auto; }
+  .journey-bar [data-tip]:is(:hover,:focus-visible)::after {
+    content: attr(data-tip);
+    position:absolute;
+    inset:calc(100% + 7px) 0 auto auto;
+    width:min(320px,74vw);
+    padding:9px 12px;
+    background:#0c231efc;
+    color:#fff1d2;
+    border:1px solid #caae75;
+    border-radius:6px;
+    white-space:normal;
+    text-align:left;
+    font:600 14px/1.4 system-ui,sans-serif;
+    z-index:5;
+    pointer-events:none;
+  }
+  .journey-bar .gauge[data-tip]:hover::after { left:0; right:auto; }
+}
+@media (max-width:970px), (max-height:550px) {
+  .journey-bar {
+    --control:44px;
+    grid-template-columns: minmax(155px, 208px) minmax(152px, 1fr) 123px repeat(2,44px);
+    padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));
+    gap:6px;
+    margin-top:max(6px,env(safe-area-inset-top));
+    margin-bottom:6px;
+  }
+  .journey-bar .game-frame { height:49px; }
+  .journey-bar .vitals { grid-template-columns:37px 1fr; gap:1px 6px; padding:4px 8px 4px 5px; }
+  .hero-coin { width:36px; height:36px; }
+  .gauge { grid-template-columns:16px 1fr 40px; gap:4px; font-size:13px; }
+  .gauge .stat-icon,.clock .stat-icon { width:16px; height:16px; }
+  .gauge .track { height:10px; }
+  .journey-bar .journey-location { width:min(100%,285px); padding:4px 15px; }
+  .place strong { font-size:15px; }
+  .route small { display:none; }
+  .journey-bar .sky { gap:2px; padding:3px 6px; }
+  .clock,.clock time { font-size:12px; }
+  .weather { font-size:11px; }
+  .night-track { height:4px; }
+  .journey-bar .hedgehog-state { font-size:11px; padding:2px 5px; }
+  .journey-bar button .stat-icon { width:22px; height:22px; }
+}
+@media (max-width:740px) {
+  .hero-coin, .place::before, .place::after, .journey-bar .hedgehog-state { display:none; }
+  .journey-bar { grid-template-columns: minmax(135px, 165px) minmax(132px, 1fr) 116px repeat(2,44px); }
+  .journey-bar .vitals { grid-template-columns:1fr; }
+  .place strong { font-size:13px; }
+  .place:has(.leaf-slots:not([hidden])) strong { display:none; }
+}
+@media (max-width:560px) {
+  .journey-bar { grid-template-columns: minmax(93px,1fr) minmax(99px, .75fr) 44px 44px; gap:4px; }
+  .journey-bar .journey-location { grid-area:2/1/3/-1; width:100%; height:34px; display:flex; align-items:center; gap:14px; padding:3px 14px; }
+  .place:has(.leaf-slots:not([hidden])) strong { display:block; }
+  .route { flex:1; margin:0; }
+  .journey-bar .vitals { padding:4px; }
+  .journey-bar .sky { padding-inline:4px; }
+  .clock { gap:2px; }
+  .clock .stat-icon { width:14px; height:14px; }
+  .gauge { font-size:12px; grid-template-columns:14px 1fr 36px; gap:3px; }
+}
+@media (max-width:350px) {
+  .clock,.clock time { font-size:11px; }
+}
+
+/* Night ledger and spring keepsakes. */
+.stat-row, .winter-stock, .nest-stats, .story-stamps {
+  font-variant-numeric:tabular-nums;
+  margin:12px 0;
+  color:#fff1cf;
+  border:1px solid #536a50;
+  border-radius:9px;
+  background:linear-gradient(180deg, #1d4035, #122e25);
+}
+.stat-row { display:grid; grid-template-columns:repeat(3,1fr); padding:10px 0; }
+.stat-row > div { display:grid; grid-template-columns:auto auto; align-items:center; justify-content:center; gap:3px 6px; }
+.stat-row > div + div { border-left:1px solid #55725c; }
+.stat-row small { grid-column:1/-1; text-align:center; color:#cee4c8; font-size:12px; }
+.stat-row b { font-size:18px; color:#ffe09b; }
+.winter-stock { padding:10px 12px; }
+.winter-stock > div:not(.track), .nest-stats, .story-stamps, .nest-stats > span, .leaf-slots:not([hidden]) { display:flex; align-items:center; gap:6px; }
+.winter-stock b, .winter-stock small + small, .nest-stats > span { margin-left:auto; }
+.winter-stock small { font-size:12px; color:#f8d895; }
+.winter-stock.safe small { color:#b5ed9c; }
+.winter-stock b { color:#ffdc87; font-size:17px; }
+.winter-stock .track { margin:9px 0 6px; height:15px; }
+.nest-stats, .story-stamps { padding:8px 10px; }
+.leaf-slots:not([hidden]) { gap:1px; }
+.leaf-slots span:not(.stored) { opacity:.28; filter:grayscale(1); }
+.leaf-slots .carried { animation:carrying .95s infinite alternate; }
+@keyframes carrying { to { opacity:1; filter:none; transform:translateY(-3px); } }
+.story-stamps { gap:4px; flex-wrap:wrap; }
+.story-stamps > :first-child { margin-right:auto; }
+.stamp { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; overflow:hidden; background:#0f211d; box-shadow:inset 0 0 0 1px #4c6454; }
+.stamp svg { opacity:.25; width:15px; height:15px; }
+.stamp.earned { background:radial-gradient(#9f7642, #493025); box-shadow:inset 0 0 0 2px #e6bb6f; }
+.stamp img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+.stamp:is(:nth-child(2),:nth-child(3)) img { transform:translateY(-31%) scale(1.55); }
+.stamp:nth-child(4) img { transform:translateY(-20%) scale(1.2); }
+.stamp:nth-child(5) img { transform:scale(1.6); }
+.journey-dialog .winter-summary { width:min(100%,520px); padding:18px 18px 0; }
+.journey-dialog .epilogue p { font:17px/1.35 Georgia,serif; color:#ffe7bd; }
+.winter-summary footer {
+  display:flex;
+  gap:10px;
+  background:#112923;
+  position:sticky;
+  bottom:0;
+  padding:10px 0;
+  box-shadow:0 -4px 8px #112923;
+}
+.journey-dialog footer button { min-width:0; margin:0; padding-inline:6px; }
+.journey-dialog .winter-result { color:#ffda8b; text-align:center; font-weight:650; }
+.journey-dialog summary { cursor:pointer; }
+@media (max-width:400px) {
+  .stat-row b, .winter-stock b { font-size:15px; }
+  .stat-row .stat-icon, .nest-stats .stat-icon { width:16px; height:16px; }
+  .winter-stock, .nest-stats, .story-stamps { font-size:13px; padding:8px; }
+  .stamp { width:26px; height:26px; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .journey-dialog article:has(.stat-row), .journey-dialog article:has(.nest-stats) { width:min(96%,610px); padding:12px 18px; }
+  .journey-dialog article:has(.stat-row) h2, .journey-dialog article:has(.nest-stats) h2 { font-size:21px; }
+  .journey-dialog article:has(.stat-row) p, .journey-dialog article:has(.nest-stats) p { font-size:15px; line-height:1.26; margin:7px 0; }
+  .stat-row, .nest-stats, .story-stamps, .winter-stock { padding-block:5px; margin:6px 0; }
+  .journey-dialog article:has(.stat-row) h3 { margin-top:6px; font-size:14px; }
+  .journey-dialog .name-picker { margin:6px 0; padding:0 6px; }
+  .journey-dialog .name-picker img { width:40px; }
+  .journey-dialog .spring-meadow { height:76px; }
+}
+@media (min-width:760px) {
+  .journey-dialog article.winter-summary:has(.epilogue) {
+    width:min(100%,850px);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    column-gap:22px;
+    padding-bottom:0;
+  }
+  .winter-summary h2, .winter-summary footer { grid-column:1/-1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .leaf-slots .carried { animation:none; opacity:1; filter:none; }
+  .track i { transition:none; }
+}
+
+.narration-controls { display:grid; gap:5px; }
+.narration-picker, .narrator-row label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  color:#ffdf9d;
+  font:600 14px system-ui,sans-serif;
+  text-shadow:0 1px 2px #16122a;
+}
+.narration-controls select {
+  min-height:44px;
+  font:inherit;
+  color:#fff0d3;
+  background:#26283d;
+  border:1px solid #987958;
+  border-radius:6px;
+  padding:4px 8px;
+  cursor:pointer;
+}
+.narrator-row:not([hidden]) {
+  display:grid;
+  grid-template-columns:1fr 90px;
+  align-items:center;
+  gap:0 6px;
+}
+.narrator-row small { grid-column:1/-1; color:#ffe7bd; }
+.narrator-row small:empty { display:none; }
+.title-screen nav:not(.labs) .narrator-row button, .journey-dialog .narrator-row button {
+  padding:4px;
+  margin:0;
+  font:650 14px system-ui,sans-serif;
+  min-height:44px;
+  background:#47334c;
+  color:#ffe8b5;
+  border:1px solid #bf905c;
+  border-radius:6px;
+  box-shadow:none;
+}
+.journey-dialog .narration-controls { margin-top:10px; }
+.journey-dialog .narration-controls select, .journey-dialog .narrator-row button { background:#142823; }
+.narration-controls .narrator-row button:active { transform:translateY(2px); }
+.journey-ui .voiced { display:none; }
+@media (orientation:landscape) and (max-height:440px) {
+  .title-screen header { align-self:center; }
+  .title-screen h1 img { width:min(29vw,36vh); }
+  .title-screen nav:not(.labs) { gap:4px; }
+  .title-screen:has(.narration-picker) { gap:2vh 0; }
+  .title-screen:has(.narration-picker) nav { width:min(94%, 270px); }
+  .title-screen:has(.narration-picker) button { min-height:40px; padding:5px 10px; }
+  .narration-picker, .narrator-row label { font-size:13px; }
+}
+@media (orientation:landscape) and (max-height:360px) {
+  .title-screen:has(.narrator-row:not([hidden])) header span { display:none; }
+  .title-screen:has(.narrator-row:not([hidden])) h1 img { width:82px; margin:0 auto 3px; }
+  .title-screen:has(.narrator-row:not([hidden])) nav { gap:3px; }
+  .title-screen:has(.narrator-row:not([hidden])) { padding-block:6px; gap:4px; }
+}
+@media (orientation:portrait) {
+  /* Keep the hedgehog above the expanded settings even when a save adds a button. */
+  .title-screen:has(.narrator-row:not([hidden])) {
+    --scene-height:clamp(65dvh, 135dvh - 355px, 100dvh);
+    background:linear-gradient(transparent calc(var(--scene-height) - 65px), #171931 var(--scene-height)),
+      url('/rosengarten.png') center top / auto var(--scene-height) no-repeat, #171931;
+  }
+}
+@media (max-width:350px) {
+  .narrator-row:not([hidden]) { grid-template-columns:1fr 78px; }
+  .narration-picker, .narrator-row label { font-size:13px; gap:4px; }
+  .narration-controls select { padding-inline:4px; }
+}

@@ -79,7 +79,11 @@ export class AtmosphereRenderer {
   ): void {
     this.elapsedSeconds += deltaSeconds;
 
-    this.multiplyGrade.setFillStyle(lighting.multiplyColor, 1);
+    if (this.multiplyGrade.scene.game.renderer.type === Phaser.CANVAS) {
+      this.multiplyGrade.setBlendMode(Phaser.BlendModes.NORMAL).setFillStyle(0x10213e, lighting.alpha * 0.6);
+    } else {
+      this.multiplyGrade.setFillStyle(lighting.multiplyColor, 1);
+    }
     this.warmWash.setFillStyle(lighting.warmWashColor, lighting.warmWashAlpha);
 
     this.playerHalo.setPosition(playerFootX, playerFootY - 8);
@@ -92,6 +96,12 @@ export class AtmosphereRenderer {
       const intensity = Math.max(0, (light.def.baseAlpha + flicker) * lighting.lightSourceIntensity);
       light.sprite.setAlpha(intensity);
     }
+  }
+
+  public resizeViewport(camera: Phaser.Cameras.Scene2D.Camera): void {
+    const { x, y } = fixedScreenOffset(camera);
+    this.multiplyGrade.setPosition(x, y).setSize(camera.displayWidth, camera.displayHeight);
+    this.warmWash.setPosition(x, y).setSize(camera.displayWidth, camera.displayHeight);
   }
 
   public destroy(): void {

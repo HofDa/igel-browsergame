@@ -260,8 +260,8 @@ export const HEDGEHOG_OPT_SHEET: SpriteSheetSpec = {
     },
     {
       name: 'walk',
-      frames: 6,
-      fps: 12,
+      frames: 12,
+      fps: 23,
       loop: true,
       perDirection: true,
       priority: 'required',
@@ -294,6 +294,33 @@ export const HEDGEHOG_OPT_SHEET: SpriteSheetSpec = {
       perDirection: false,
       priority: 'optional',
       description: 'Einrollen zur Stachelkugel (Fuchskontakt, spätere Phase)'
+    },
+    {
+      name: 'scratch',
+      frames: 6,
+      fps: 17,
+      loop: true,
+      perDirection: true,
+      priority: 'optional',
+      description: 'Kratzen zwischen den Stacheln mit dem Hinterfuß (ME-043, tools/animation/hedgehog_comfort.py)'
+    },
+    {
+      name: 'chew',
+      frames: 4,
+      fps: 7,
+      loop: true,
+      perDirection: true,
+      priority: 'optional',
+      description: 'Kauen eines neuen Geschmacks, Schaum sammelt sich am Maul (ME-041)'
+    },
+    {
+      name: 'anoint',
+      frames: 6,
+      fps: 9,
+      loop: true,
+      perDirection: true,
+      priority: 'optional',
+      description: 'Einspeicheln: Kopf über die Schulter, Schaum auf die Stacheln lecken (ME-041)'
     }
   ]
 };
@@ -397,10 +424,11 @@ export const OWL_SHEET: SpriteSheetSpec = {
     { name: 'owl_perch', frames: 6, fps: 3.5, loop: true, description: 'Sitzender Uhu mit ruhigem Atmen und Blinzeln' },
     { name: 'owl_scan', frames: 5, fps: 4.8, loop: true, description: 'Kopfwendung auf dem Ansitz' },
     { name: 'owl_target', frames: 5, fps: 5, loop: false, description: 'Geduckte Fixierung' },
-    { name: 'owl_takeoff', frames: 5, fps: 12, loop: false, description: 'Abstoß und Flügelöffnung' },
-    { name: 'owl_dive', frames: 6, fps: 10.5, loop: false, description: 'Gerichteter Anflug' },
-    { name: 'owl_return', frames: 6, fps: 10.5, loop: true, description: 'Rückflug und Abheben' },
-    { name: 'owl_land', frames: 5, fps: 10, loop: false, description: 'Abbremsen und Aufsitzen' }
+    { name: 'owl_takeoff', frames: 8, fps: 17, loop: false, description: 'Abstoß und Flügelöffnung' },
+    { name: 'owl_dive', frames: 8, fps: 14, loop: false, description: 'Gerichteter Anflug' },
+    { name: 'owl_return', frames: 12, fps: 16, loop: true, description: 'Rückflug und Abheben' },
+    { name: 'owl_land', frames: 8, fps: 13.5, loop: false, description: 'Abbremsen und Aufsitzen' },
+    { name: 'owl_sleep', frames: 12, fps: 3.75, loop: true, description: 'Dösen mit geschlossenen Augen und aufgeplustertem Gefieder' }
   ].map(animation => ({ ...animation, priority: 'required' as AssetPriority, perDirection: true }))
 };
 
@@ -415,20 +443,21 @@ export const FOX_SHEET: SpriteSheetSpec = {
   groundTolerance: 14, shadowFrame: 'shadow_small',
   animations: [
     { name: 'fox_idle', frames: 6, fps: 3.6, loop: true, description: 'Stehen, Atmen und Blinzeln' },
-    { name: 'fox_walk', frames: 6, fps: 9.5, loop: true, description: 'Umherstreifen, an die Wegstrecke gekoppelt' },
-    { name: 'fox_run', frames: 8, fps: 15.4, loop: true, description: 'Galopp, an die Wegstrecke gekoppelt' },
+    { name: 'fox_walk', frames: 12, fps: 12.5, loop: true, description: 'Umherstreifen, an die Wegstrecke gekoppelt' },
+    { name: 'fox_run', frames: 12, fps: 21.7, loop: true, description: 'Galopp, an die Wegstrecke gekoppelt' },
     { name: 'fox_sniff', frames: 6, fps: 6.8, loop: true, description: 'Kopf zum Boden, Nase pendelt' },
     { name: 'fox_listen', frames: 4, fps: 4, loop: false, description: 'Kopf schräg, Ohren gespitzt' },
     { name: 'fox_alert', frames: 4, fps: 6.9, loop: false, description: 'Aufrichten, Pfote heben, zur Quelle ausrichten' },
-    { name: 'fox_approach', frames: 6, fps: 7.7, loop: true, description: 'Geduckte, vorsichtige Annäherung' },
+    { name: 'fox_approach', frames: 12, fps: 10, loop: true, description: 'Geduckte, vorsichtige Annäherung' },
     { name: 'fox_attack', frames: 8, fps: 10.5, loop: false, description: 'Kurzer Vorstoß mit gestreckten Vorderpfoten' },
-    { name: 'fox_rest', frames: 6, fps: 2.2, loop: true, description: 'Ruhiges Liegen und Atmen' },
+    { name: 'fox_rest', frames: 12, fps: 3.75, loop: true, description: 'Eingerollt schlafen, ruhiges Atmen' },
+    { name: 'fox_lie', frames: 10, fps: 9.5, loop: false, description: 'Hinlegen und einrollen (rückwärts: Aufstehen)' },
     { name: 'fox_turn', frames: 6, fps: 13.3, loop: false, description: 'Auf der Stelle wenden (bis 70°)' }
   ].map(animation => ({ ...animation, priority: 'required' as AssetPriority, perDirection: true }))
 };
 
 /** Gait distance per animation cycle in px (`fox_v9`). */
-export const FOX_STRIDE_PX = { fox_walk: 48, fox_run: 72, fox_approach: 36 } as const;
+export const FOX_STRIDE_PX = { fox_walk: 38, fox_run: 72, fox_approach: 32 } as const;
 
 /**
  * v9 · Europäischer Dachs im Pixel-Art-Stil des `hedgehog_juvenile_opt`.
@@ -441,21 +470,101 @@ export const BADGER_SHEET: SpriteSheetSpec = {
   groundTolerance: 14, shadowFrame: 'shadow_small',
   animations: [
     { name: 'badger_idle', frames: 6, fps: 3.3, loop: true, description: 'Ruhiges Stehen und Atmen' },
-    { name: 'badger_walk', frames: 6, fps: 8.3, loop: true, description: 'Kurzer, kräftiger Gang, an die Wegstrecke gekoppelt' },
-    { name: 'badger_run', frames: 8, fps: 14, loop: true, description: 'Bodennaher Trab, an die Wegstrecke gekoppelt' },
+    { name: 'badger_walk', frames: 12, fps: 10, loop: true, description: 'Kurzer, kräftiger Gang, an die Wegstrecke gekoppelt' },
+    { name: 'badger_run', frames: 12, fps: 18.5, loop: true, description: 'Bodennaher Trab, an die Wegstrecke gekoppelt' },
     { name: 'badger_sniff', frames: 6, fps: 7, loop: true, description: 'Intensives Schnüffeln am Boden' },
     { name: 'badger_dig', frames: 8, fps: 11.5, loop: true, description: 'Graben mit abwechselnden Vorderpfoten' },
     { name: 'badger_listen', frames: 4, fps: 4, loop: false, description: 'Vorderkörper heben, lauschen' },
     { name: 'badger_alert', frames: 4, fps: 7, loop: false, description: 'Aufrichten und orientieren' },
-    { name: 'badger_approach', frames: 6, fps: 10, loop: true, description: 'Zielgerichtetes Annähern, Kopf tief' },
+    { name: 'badger_approach', frames: 12, fps: 11, loop: true, description: 'Zielgerichtetes Annähern, Kopf tief' },
     { name: 'badger_attack', frames: 6, fps: 9, loop: false, description: 'Kurzer Vorstoß mit Biss' },
-    { name: 'badger_rest', frames: 6, fps: 1.8, loop: true, description: 'Liegen und Atmen' },
+    { name: 'badger_rest', frames: 12, fps: 3.75, loop: true, description: 'Schlafen mit geschlossenen Augen, ruhiges Atmen' },
+    { name: 'badger_lie', frames: 10, fps: 9.5, loop: false, description: 'Hinlegen (rückwärts: Aufstehen)' },
     { name: 'badger_turn', frames: 6, fps: 12, loop: false, description: 'Auf der Stelle wenden (bis 70°)' }
   ].map(animation => ({ ...animation, priority: 'required' as AssetPriority, perDirection: true }))
 };
 
 /** Gait distance per animation cycle in px (`badger_v9`). */
-export const BADGER_STRIDE_PX = { badger_walk: 38, badger_run: 64, badger_approach: 34 } as const;
+export const BADGER_STRIDE_PX = { badger_walk: 30, badger_run: 46, badger_approach: 36 } as const;
+
+export const DOG_SHEET: SpriteSheetSpec = {
+  key: 'art_dog_v9',
+  files: { png: 'characters/dog_v9.png', json: 'characters/dog_v9.json' },
+  priority: 'optional',
+  frame: { width: 112, height: 88 },
+  anchor: { x: 56, y: 74 },
+  footprint: { x: -20, y: -10, width: 40, height: 20 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 12, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Wachsam stehen' },
+    { name: 'trot', frames: 12, fps: 14, loop: true, perDirection: true, priority: 'required', description: 'Schneller Trab' },
+    { name: 'bark', frames: 10, fps: 10, loop: false, perDirection: true, priority: 'required', description: 'Bellen' },
+    { name: 'rest', frames: 12, fps: 3.5, loop: true, perDirection: true, priority: 'required', description: 'An der Hütte schlafen' },
+    { name: 'lie', frames: 10, fps: 9, loop: false, perDirection: true, priority: 'optional', description: 'Hinlegen / Aufstehen' }
+  ]
+};
+
+export const MARTEN_SHEET: SpriteSheetSpec = {
+  key: 'art_marten',
+  files: { png: 'characters/marten.png', json: 'characters/marten.json' },
+  priority: 'optional',
+  frame: { width: 112, height: 88 },
+  anchor: { x: 56, y: 74 },
+  footprint: { x: -16, y: -8, width: 32, height: 16 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 12, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Wachsam sichern' },
+    { name: 'walk', frames: 12, fps: 12, loop: true, perDirection: true, priority: 'required', description: 'Vorsichtiges Schleichen und Laufen' },
+    { name: 'run', frames: 10, fps: 18, loop: true, perDirection: true, priority: 'required', description: 'Schnelle Flucht' },
+    { name: 'carry', frames: 12, fps: 16.67, loop: true, perDirection: true, priority: 'optional', description: 'Maus im Maul tragen' },
+    { name: 'carry_run', frames: 10, fps: 22.73, loop: true, perDirection: true, priority: 'optional', description: 'Mit Beute flüchten' },
+    { name: 'carry_wait', frames: 8, fps: 7.41, loop: true, perDirection: true, priority: 'optional', description: 'Mit Beute sichern' },
+    { name: 'jump', frames: 14, fps: 16, loop: false, perDirection: true, priority: 'required', description: 'Sprung auf Baum oder Mauer' },
+    { name: 'lie', frames: 10, fps: 9, loop: false, perDirection: true, priority: 'optional', description: 'Hinlegen / Aufstehen' },
+    { name: 'rest', frames: 12, fps: 3.5, loop: true, perDirection: true, priority: 'optional', description: 'Ruhen im Versteck' }
+  ]
+};
+
+export const HEN_SHEET: SpriteSheetSpec = {
+  key: 'art_hen',
+  files: { png: 'characters/hen.png', json: 'characters/hen.json' },
+  priority: 'optional',
+  frame: { width: 168, height: 144 },
+  anchor: { x: 84, y: 118 },
+  footprint: { x: -14, y: -7, width: 28, height: 14 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'walk', frames: 12, fps: 11, loop: true, perDirection: true, priority: 'required', description: 'Unruhiges Umherlaufen' },
+    { name: 'idle', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Wachsam stehen' },
+    { name: 'peck', frames: 10, fps: 10, loop: true, perDirection: true, priority: 'optional', description: 'Picken / Flattern' },
+    { name: 'lie', frames: 6, fps: 8, loop: false, perDirection: true, priority: 'optional', description: 'Hinsetzen / Aufschrecken' },
+    { name: 'rest', frames: 12, fps: 3.5, loop: true, perDirection: true, priority: 'required', description: 'Ruhig im Stall schlafen' },
+    { name: 'dust', frames: 12, fps: 6, loop: true, perDirection: true, priority: 'optional', description: 'Staubbad: in der Mulde wälzen, Flügel fächern' },
+    { name: 'shake', frames: 10, fps: 12, loop: false, perDirection: true, priority: 'optional', description: 'Gefieder aufplustern und ausschütteln' }
+  ]
+};
+
+export const ROBOT_MOWER_SHEET: SpriteSheetSpec = {
+  key: 'art_robot_mower',
+  files: { png: 'props/robot_mower.png', json: 'props/robot_mower.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 60 },
+  anchor: { x: 36, y: 51 },
+  footprint: { x: -16, y: -10, width: 32, height: 20 },
+  mirrorWestFromEast: false,
+  groundTolerance: 10,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'drive', frames: 4, fps: 10, loop: true, perDirection: true, priority: 'required', description: 'Mähfahrt über Zierrasen' },
+    { name: 'idle', frames: 2, fps: 3, loop: true, perDirection: true, priority: 'required', description: 'Wenden / Pausieren' }
+  ]
+};
 
 export const HEDGEHOG_WATER_SHEET: SpriteSheetSpec = {
   ...HEDGEHOG_OPT_SHEET,
@@ -510,8 +619,8 @@ export const EARTHWORM_SHEET: SpriteSheetSpec = {
     },
     {
       name: 'crawl',
-      frames: 6,
-      fps: 7,
+      frames: 12,
+      fps: 13,
       loop: true,
       perDirection: true,
       priority: 'required',
@@ -541,8 +650,303 @@ export const GROUND_BEETLE_SOFT_SHEET: SpriteSheetSpec = {
   shadowFrame: 'shadow_tiny',
   animations: [
     { name: 'idle', frames: 4, fps: 4.2, loop: true, perDirection: true, priority: 'required', description: 'Fühler tasten' },
-    { name: 'walk', frames: 6, fps: 11, loop: true, perDirection: true, priority: 'required', description: 'Alternierender Tripod-Gang' },
-    { name: 'run', frames: 6, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Schneller Tripod-Lauf' }
+    { name: 'walk', frames: 12, fps: 22, loop: true, perDirection: true, priority: 'required', description: 'Alternierender Tripod-Gang' },
+    { name: 'run', frames: 12, fps: 33, loop: true, perDirection: true, priority: 'required', description: 'Schneller Tripod-Lauf' }
+  ]
+};
+
+export const WOODLOUSE_SHEET: SpriteSheetSpec = {
+  key: 'art_woodlouse_v9',
+  files: { png: 'creatures/woodlouse_v9.png', json: 'creatures/woodlouse_v9.json' },
+  priority: 'optional',
+  frame: { width: 64, height: 64 },
+  anchor: { x: 32, y: 44 },
+  footprint: { x: -4, y: -3, width: 8, height: 5 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 4, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Ruhiges Tasten am Totholz' },
+    { name: 'scuttle', frames: 12, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Flinkes Trippeln' },
+    { name: 'curl', frames: 6, fps: 10, loop: false, perDirection: true, priority: 'optional', description: 'Einrollen bei Gefahr' }
+  ]
+};
+
+export const GARDEN_SNAIL_SHEET: SpriteSheetSpec = {
+  key: 'art_garden_snail_v9',
+  files: { png: 'creatures/garden_snail_v9.png', json: 'creatures/garden_snail_v9.json' },
+  priority: 'optional',
+  frame: { width: 64, height: 64 },
+  anchor: { x: 32, y: 50 },
+  footprint: { x: -5, y: -3, width: 10, height: 6 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 4, fps: 3, loop: true, perDirection: true, priority: 'required', description: 'Fühler langsam bewegen' },
+    { name: 'crawl', frames: 12, fps: 8, loop: true, perDirection: true, priority: 'required', description: 'Langsames Gleiten' },
+    { name: 'retract', frames: 6, fps: 9, loop: false, perDirection: true, priority: 'optional', description: 'Ins Haus zurückziehen' }
+  ]
+};
+
+export const DORMOUSE_SHEET: SpriteSheetSpec = {
+  key: 'art_dormouse',
+  files: { png: 'creatures/dormouse.png', json: 'creatures/dormouse.json' },
+  priority: 'optional',
+  frame: { width: 144, height: 112 },
+  anchor: { x: 72, y: 90 },
+  footprint: { x: -8, y: -5, width: 16, height: 10 },
+  mirrorWestFromEast: false,
+  groundTolerance: 10,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Wachsam sichern' },
+    { name: 'hop', frames: 12, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Flinkes Huschen zwischen Deckungen' },
+    { name: 'eat', frames: 10, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Knabbern' },
+    { name: 'lie', frames: 8, fps: 8, loop: false, perDirection: true, priority: 'optional', description: 'Ducken' },
+    { name: 'rest', frames: 10, fps: 3.5, loop: true, perDirection: true, priority: 'optional', description: 'Ruhen' }
+  ]
+};
+
+/** Domestic cat: hunts mice along hedges (ME-029). Same rig and frame as the marten. */
+export const CAT_SHEET: SpriteSheetSpec = {
+  key: 'art_cat',
+  files: { png: 'characters/cat.png', json: 'characters/cat.json' },
+  priority: 'optional',
+  frame: { width: 112, height: 88 },
+  anchor: { x: 56, y: 74 },
+  footprint: { x: -14, y: -7, width: 28, height: 14 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Aufmerksam stehen' },
+    { name: 'walk', frames: 12, fps: 11, loop: true, perDirection: true, priority: 'required', description: 'Gemächlich gehen' },
+    { name: 'run', frames: 10, fps: 16, loop: true, perDirection: true, priority: 'optional', description: 'Davonrennen' },
+    { name: 'stalk', frames: 12, fps: 7, loop: true, perDirection: true, priority: 'required', description: 'Geduckt anschleichen' },
+    { name: 'sit', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'optional', description: 'Sitzen und lauern' },
+    { name: 'lie', frames: 10, fps: 8, loop: false, perDirection: true, priority: 'optional', description: 'Hinlegen' },
+    { name: 'rest', frames: 12, fps: 3.5, loop: true, perDirection: true, priority: 'optional', description: 'Ruhen' },
+    { name: 'jump', frames: 14, fps: 16, loop: false, perDirection: true, priority: 'required', description: 'Mäusesprung' }
+  ]
+};
+
+/** Wood mouse (Apodemus sylvaticus): huge eyes and ears, long bare tail. tools/animation/rodents.py */
+export const WOOD_MOUSE_SHEET: SpriteSheetSpec = {
+  key: 'art_wood_mouse',
+  files: { png: 'creatures/wood_mouse.png', json: 'creatures/wood_mouse.json' },
+  priority: 'optional',
+  frame: { width: 144, height: 112 },
+  anchor: { x: 72, y: 90 },
+  footprint: { x: -6, y: -4, width: 12, height: 8 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 11, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Aufrichten und sichern' },
+    { name: 'hop', frames: 10, fps: 22, loop: true, perDirection: true, priority: 'required', description: 'Flinkes Huschen in Sprüngen' },
+    { name: 'eat', frames: 10, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Sitzend knabbern' }
+  ]
+};
+
+/**
+ * Garden cross spider, seen from behind on its upright web, head down. All directions hold the same frames:
+ * rotate the sprite to let it climb a thread. Web and silk parcel are scenery images. tools/animation/spider.py
+ */
+export const GARDEN_SPIDER_SHEET: SpriteSheetSpec = {
+  key: 'art_garden_spider',
+  files: { png: 'creatures/garden_spider.png', json: 'creatures/garden_spider.json' },
+  priority: 'optional',
+  frame: { width: 28, height: 28 },
+  anchor: { x: 14, y: 14 },
+  footprint: { x: -3, y: -3, width: 6, height: 6 },
+  mirrorWestFromEast: false,
+  groundTolerance: 4,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 8, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'In der Netzmitte lauern, Fäden prüfen' },
+    { name: 'crawl', frames: 8, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Über die Fäden zur Beute laufen' },
+    { name: 'wrap', frames: 8, fps: 14, loop: true, perDirection: true, priority: 'optional', description: 'Beute einspinnen' }
+  ]
+};
+
+export const MOTH_SHEET: SpriteSheetSpec = {
+  key: 'art_moth',
+  files: { png: 'creatures/moth.png', json: 'creatures/moth.json' },
+  priority: 'optional',
+  frame: { width: 48, height: 40 },
+  anchor: { x: 24, y: 22 },
+  footprint: { x: -4, y: -3, width: 8, height: 6 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'fly', frames: 8, fps: 18, loop: true, perDirection: true, priority: 'required', description: 'Unruhiger Nachtfalter-Flug am Licht' }
+  ]
+};
+
+export const EARWIG_SHEET: SpriteSheetSpec = {
+  key: 'art_earwig',
+  files: { png: 'creatures/earwig.png', json: 'creatures/earwig.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 64 },
+  anchor: { x: 36, y: 42 },
+  footprint: { x: -4, y: -3, width: 8, height: 5 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 4, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Ruhiges Verharren am Totholz' },
+    { name: 'scuttle', frames: 12, fps: 18, loop: true, perDirection: true, priority: 'required', description: 'Flinkes Laufen am Totholz' }
+  ]
+};
+
+function gardenBirdSheet(name: 'blackbird' | 'sparrow', description: string): SpriteSheetSpec {
+  return {
+    key: `art_bird_${name}`,
+    files: { png: `creatures/bird_${name}.png`, json: `creatures/bird_${name}.json` },
+    priority: 'optional',
+    frame: { width: 96, height: 88 },
+    anchor: { x: 48, y: 68 },
+    footprint: { x: -4, y: -3, width: 8, height: 6 },
+    mirrorWestFromEast: false,
+    groundTolerance: 8,
+    shadowFrame: 'shadow_tiny',
+    animations: [
+      { name: 'idle', frames: 8, fps: 2.4, loop: true, perDirection: true, priority: 'required', description: `${description}: sichern` },
+      { name: 'hop', frames: 8, fps: 11, loop: true, perDirection: true, priority: 'required', description: 'Hüpfen' },
+      { name: 'peck', frames: 8, fps: 6.2, loop: true, perDirection: true, priority: 'required', description: 'Picken und Zupfen' },
+      { name: 'sing', frames: 8, fps: 3.3, loop: true, perDirection: true, priority: 'optional', description: 'Singen bzw. Warnruf' },
+      { name: 'bath', frames: 12, fps: 13.33, loop: false, perDirection: true, priority: 'optional', description: name === 'sparrow' ? 'Sandbad' : 'Wasserbad' },
+      { name: 'shake', frames: 10, fps: 12.5, loop: false, perDirection: true, priority: 'optional', description: 'Gefieder ausschütteln' },
+      { name: 'fly', frames: 8, fps: 22, loop: true, perDirection: true, priority: 'required', description: 'Flügelschlag im Flug' }
+    ]
+  };
+}
+
+/** Blackbird (Turdus merula): worm hunting at dusk (ME-004), alarm flush from the hedge (ME-010), bath (ME-034). */
+export const BLACKBIRD_SHEET = gardenBirdSheet('blackbird', 'Amsel');
+/** House/Italian sparrow: dust bath (ME-033) and the small flock moving to its roost (ME-040). */
+export const SPARROW_SHEET = gardenBirdSheet('sparrow', 'Sperling');
+
+/** Geometrid caterpillar that drops from a shrub on a silk thread (ME-024). Same rig as the earwig. */
+export const CATERPILLAR_SHEET: SpriteSheetSpec = {
+  key: 'art_caterpillar',
+  files: { png: 'creatures/caterpillar.png', json: 'creatures/caterpillar.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 64 },
+  anchor: { x: 36, y: 42 },
+  footprint: { x: -4, y: -2, width: 8, height: 4 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 6, fps: 2, loop: true, perDirection: true, priority: 'required', description: 'Am Faden pendeln' },
+    { name: 'crawl', frames: 12, fps: 10, loop: true, perDirection: true, priority: 'required', description: 'Spannerraupen-Gang' }
+  ]
+};
+
+/** Wall/sand lizard basking on a warm wall at the edge of the day (ME-039). */
+export const LIZARD_SHEET: SpriteSheetSpec = {
+  key: 'art_lizard',
+  files: { png: 'creatures/lizard.png', json: 'creatures/lizard.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 64 },
+  anchor: { x: 36, y: 42 },
+  footprint: { x: -5, y: -2, width: 10, height: 4 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 8, fps: 2.4, loop: true, perDirection: true, priority: 'required', description: 'Sonnen, Kopf heben' },
+    { name: 'dart', frames: 16, fps: 26, loop: true, perDirection: true, priority: 'required', description: 'Blitzschnelle Flucht' }
+  ]
+};
+
+/**
+ * Small garden creatures from tools/animation/garden_bugs.py: same rig as the earwig (72x64, resolution 2,
+ * anchor 36/42), five drawn views with the east ones mirrored.
+ */
+function gardenBugSheet(file: string, clips: ReadonlyArray<[string, number, number, string]>): SpriteSheetSpec {
+  return {
+    key: `art_${file}`,
+    files: { png: `creatures/${file}.png`, json: `creatures/${file}.json` },
+    priority: 'optional',
+    frame: { width: 72, height: 64 },
+    anchor: { x: 36, y: 42 },
+    footprint: { x: -4, y: -2, width: 8, height: 4 },
+    mirrorWestFromEast: false,
+    groundTolerance: 8,
+    shadowFrame: 'shadow_tiny',
+    animations: clips.map(([name, frames, fps, description]) => ({
+      name,
+      frames,
+      fps,
+      loop: true,
+      perDirection: true,
+      priority: 'required' as const,
+      description
+    }))
+  };
+}
+
+/** Common toad (Bufo bufo): lurks, crawls up and flicks its tongue at real prey (ME-038, ME-066). */
+export const COMMON_TOAD_SHEET = gardenBugSheet('common_toad', [
+  ['idle', 8, 4, 'Reglos lauern, Kehle pumpt'],
+  ['walk', 8, 9, 'Bedächtiges Krabbeln'],
+  ['strike', 6, 12, 'Vorschnellen beim Zungenschlag'],
+  ['gulp', 6, 5, 'Schlucken mit eingezogenen Augen']
+]);
+/** Bombardier beetle (Brachinus crepitans): hot quinone spray from the abdomen tip (ME-017, ME-068). */
+export const BOMBARDIER_SHEET = gardenBugSheet('bombardier_beetle', [
+  ['idle', 6, 4, 'Fühler tasten'],
+  ['run', 8, 26, 'Schneller Lauf'],
+  ['spray', 6, 10, 'Hinterleib zum Angreifer schwenken']
+]);
+/** Seven-spot ladybird (Coccinella septempunctata): reflex bleeding (ME-028). */
+export const LADYBIRD_SHEET = gardenBugSheet('ladybird', [
+  ['idle', 6, 4, 'Fühler tasten'],
+  ['walk', 8, 15, 'Krabbeln'],
+  ['bleed', 4, 4, 'Reflexbluten: gelbe Tropfen an den Beingelenken'],
+  ['fly', 4, 25, 'Abflug: Deckflügel offen, Hautflügel schlagen']
+]);
+/** Black garden ant (Lasius niger): trails and brood rescue (ME-018, ME-027). */
+export const BLACK_ANT_SHEET = gardenBugSheet('black_ant', [
+  ['idle', 6, 6, 'Fühler tasten'],
+  ['walk', 8, 26, 'Laufen'],
+  ['carry', 8, 24, 'Mit Puppe in den Mandibeln']
+]);
+/** Dor beetle (Geotrupes stercorarius): digs a shaft beside dung (ME-023). */
+export const DUNG_BEETLE_SHEET = gardenBugSheet('dung_beetle', [
+  ['idle', 6, 4, 'Fühler tasten'],
+  ['walk', 8, 17, 'Laufen'],
+  ['dig', 6, 11, 'Graben mit den Vorderbeinen']
+]);
+/** Sexton beetle (Nicrophorus vespillo): buries a small carcass (ME-026). */
+export const BURYING_BEETLE_SHEET = gardenBugSheet('burying_beetle', [
+  ['idle', 6, 4, 'Keulenfühler tasten'],
+  ['walk', 8, 20, 'Laufen'],
+  ['dig', 6, 11, 'Graben unter dem Kadaver']
+]);
+/** White-legged snake millipede (Tachypodoiulus niger): rolls into a spiral (ME-021). */
+export const MILLIPEDE_SHEET = gardenBugSheet('millipede', [
+  ['crawl', 10, 12, 'Beinwellen beim Kriechen'],
+  ['coil', 6, 6, 'Spiralförmiges Einrollen']
+]);
+
+/** Common pipistrelle hawking moths at a garden lamp (ME-056, chain C). */
+export const BAT_SHEET: SpriteSheetSpec = {
+  key: 'art_bat',
+  files: { png: 'creatures/bat.png', json: 'creatures/bat.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 64 },
+  anchor: { x: 36, y: 36 },
+  footprint: { x: -4, y: -3, width: 8, height: 6 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'fly', frames: 8, fps: 16, loop: true, perDirection: true, priority: 'required', description: 'Wendiger Jagdflug' }
   ]
 };
 

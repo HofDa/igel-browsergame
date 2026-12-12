@@ -1,4 +1,11 @@
-import { GAME_CONFIG, type NoteId, type ShelterId } from '../config/gameConfig';
+import { landscapeMask } from '../config/valleyHabitats';
+import { floraMask } from '../config/valleyFlora';
+import { ALL_NOTE_IDS, GAME_CONFIG, type NoteId, type ShelterId } from '../config/gameConfig';
+import type { FallenAppleObject, MicroEventPersistenceData } from './WildlifeMicroEvents';
+import type {
+  StoryEventLifecycle,
+  StoryEventPersistenceRecord
+} from './WildlifeStoryEvents';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -11,6 +18,27 @@ export interface MissionProgress {
   enteredWildGarden: boolean;
   crossedHedgeCorridor: boolean;
   reachedNewShelter: boolean;
+  enteredTerraceGarden: boolean;
+  usedHedgehogPassage: boolean;
+  reachedTerraceShelter: boolean;
+  enteredSuburbGarden: boolean;
+  reachedSuburbShelter: boolean;
+  stage?: number;
+  bosses?: number;
+  nestMask?: number;
+  spring?: boolean;
+  stories?: number;
+  trails?: number;
+  answeredCalls?: number;
+  metToni?: boolean;
+  flora?: number;
+  landscapes?: number;
+  nameIndex?: number;
+  moss?: number;
+  /** Micro events the hedgehog has watched up close (story observations), e.g. 'ME-045'. */
+  observed?: string[];
+  /** Bitmask of memorable lived moments (milk bowl, net escape, dog curl, road quill, poison). */
+  lived?: number;
   nightsCompleted: number;
 }
 
@@ -18,32 +46,40 @@ export interface GameStats {
   totalFoodCollected: number;
   earthwormsEaten: number;
   beetlesEaten: number;
+  larvaeEaten: number;
+  woodliceEaten: number;
+  snailsEaten: number;
+  eggsEaten: number;
+  climbsCompleted: number;
   foxEncounters: number;
+  foxDeterred: number;
 }
 
-export interface SaveDataV1 {
-  version: 1;
+export interface SaveDataV2 {
+  version: 2;
   savedAt: string;
   night: number;
   lastShelterId: ShelterId;
   energy: number;
-  fatReserves: number;
+  weightGrams: number;
   collectedFoodIds: string[];
+  collectedHideoutIds: string[];
   discoveredShelters: ShelterId[];
   discoveredNotes: NoteId[];
   missions: MissionProgress;
   stats: GameStats;
+  storyEvents: Record<string, StoryEventPersistenceRecord>;
+  microEvents: MicroEventPersistenceData;
 }
 
-export type SaveData = SaveDataV1;
+export type SaveData = SaveDataV2;
 
-const VALID_SHELTER_IDS: readonly ShelterId[] = ['shelter_birth_nest', 'shelter_deadwood_pile'];
-const VALID_NOTE_IDS: readonly NoteId[] = [
-  'note_birth_nest',
-  'note_foraging',
-  'note_hedge_corridor',
-  'note_fox_danger',
-  'note_day_shelter'
+const VALID_SHELTER_IDS: readonly ShelterId[] = [
+  'shelter_birth_nest',
+  'shelter_deadwood_pile',
+  'shelter_shed_hollow',
+  'shelter_hedgehog_house',
+  'shelter_roots'
 ];
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -59,7 +95,13 @@ function isValidShelterId(value: unknown): value is ShelterId {
 }
 
 function isValidNoteId(value: unknown): value is NoteId {
-  return typeof value === 'string' && (VALID_NOTE_IDS as readonly string[]).includes(value);
+  return typeof value === 'string' && (ALL_NOTE_IDS as readonly string[]).includes(value);
+}
+
+function readInt(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.floor(value))
+    : fallback;
 }
 
 export function migrateSaveData(raw: unknown): SaveData | null {
@@ -68,8 +110,7 @@ export function migrateSaveData(raw: unknown): SaveData | null {
   }
 
   const version = raw.version;
-  if (version !== 1) {
-    // Future schema migrations (v1 -> v2, etc.) plug in here cleanly.
+  if (version !== 1 && version !== 2) {
     return null;
   }
 
@@ -87,13 +128,28 @@ export function migrateSaveData(raw: unknown): SaveData | null {
       ? clamp(raw.energy, GAME_CONFIG.energy.minEnergy, GAME_CONFIG.energy.maxEnergy)
       : GAME_CONFIG.energy.initialEnergy;
 
-  const fatReserves =
-    typeof raw.fatReserves === 'number' && Number.isFinite(raw.fatReserves)
-      ? clamp(raw.fatReserves, 0, GAME_CONFIG.energy.maxFatReserves)
-      : GAME_CONFIG.energy.initialFatReserves;
+  let weightGrams: number = GAME_CONFIG.energy.initialWeightGrams;
+  if (version === 2 && typeof raw.weightGrams === 'number' && Number.isFinite(raw.weightGrams)) {
+    weightGrams = clamp(
+      Math.round(raw.weightGrams),
+      GAME_CONFIG.energy.initialWeightGrams - 30,
+      GAME_CONFIG.energy.maxWeightGrams
+    );
+  } else if (version === 1 && typeof raw.fatReserves === 'number' && Number.isFinite(raw.fatReserves)) {
+    // Convert legacy v1 0..100 fat reserves into 250g..600g winter weight scale
+    const ratio = clamp(raw.fatReserves / 100, 0, 1);
+    weightGrams = Math.round(
+      GAME_CONFIG.energy.initialWeightGrams +
+        ratio * (GAME_CONFIG.energy.targetWinterWeightGrams - GAME_CONFIG.energy.initialWeightGrams)
+    );
+  }
 
   const collectedFoodIds = Array.isArray(raw.collectedFoodIds)
     ? raw.collectedFoodIds.filter((id): id is string => typeof id === 'string')
+    : [];
+
+  const collectedHideoutIds = Array.isArray(raw.collectedHideoutIds)
+    ? raw.collectedHideoutIds.filter((id): id is string => typeof id === 'string')
     : [];
 
   const discoveredShelters = Array.isArray(raw.discoveredShelters)
@@ -108,50 +164,146 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     ? raw.discoveredNotes.filter(isValidNoteId)
     : ['note_birth_nest' as NoteId];
 
+  if (!discoveredNotes.includes('note_birth_nest')) {
+    discoveredNotes.unshift('note_birth_nest');
+  }
+
   const rawMissions = isObjectRecord(raw.missions) ? raw.missions : {};
   const missions: MissionProgress = {
     foundFirstFood: Boolean(rawMissions.foundFirstFood),
     enteredWildGarden: Boolean(rawMissions.enteredWildGarden),
     crossedHedgeCorridor: Boolean(rawMissions.crossedHedgeCorridor),
     reachedNewShelter: Boolean(rawMissions.reachedNewShelter),
-    nightsCompleted:
-      typeof rawMissions.nightsCompleted === 'number' && Number.isFinite(rawMissions.nightsCompleted)
-        ? Math.max(0, Math.floor(rawMissions.nightsCompleted))
-        : 0
+    enteredTerraceGarden: Boolean(rawMissions.enteredTerraceGarden),
+    usedHedgehogPassage: Boolean(rawMissions.usedHedgehogPassage),
+    reachedTerraceShelter: Boolean(rawMissions.reachedTerraceShelter),
+    enteredSuburbGarden: Boolean(rawMissions.enteredSuburbGarden),
+    reachedSuburbShelter: Boolean(rawMissions.reachedSuburbShelter),
+    bosses: readInt(rawMissions.bosses) & 7,
+    stage: Math.min(4, readInt(rawMissions.stage)),
+    nestMask: readInt(rawMissions.nestMask) & 15,
+    spring: rawMissions.spring === true,
+    landscapes: readInt(rawMissions.landscapes) & landscapeMask,
+    flora: readInt(rawMissions.flora) & floraMask,
+    answeredCalls: readInt(rawMissions.answeredCalls) & 3,
+    metToni: rawMissions.metToni === true || !!(readInt(rawMissions.stories) & 16),
+    trails: readInt(rawMissions.trails) & 31,
+    nameIndex: Math.min(3, readInt(rawMissions.nameIndex)),
+    stories: readInt(rawMissions.stories) & 31,
+    moss: readInt(rawMissions.moss) & readInt(rawMissions.stories) & 31,
+    observed: Array.isArray(rawMissions.observed)
+      ? [...new Set(rawMissions.observed.filter((id): id is string => typeof id === 'string' && /^ME-\d{3}$/.test(id)))].slice(0, 120)
+      : [],
+    lived: readInt(rawMissions.lived) & 31,
+    nightsCompleted: readInt(rawMissions.nightsCompleted)
   };
 
   const rawStats = isObjectRecord(raw.stats) ? raw.stats : {};
   const stats: GameStats = {
-    totalFoodCollected:
-      typeof rawStats.totalFoodCollected === 'number' && Number.isFinite(rawStats.totalFoodCollected)
-        ? Math.max(0, Math.floor(rawStats.totalFoodCollected))
-        : 0,
-    earthwormsEaten:
-      typeof rawStats.earthwormsEaten === 'number' && Number.isFinite(rawStats.earthwormsEaten)
-        ? Math.max(0, Math.floor(rawStats.earthwormsEaten))
-        : 0,
-    beetlesEaten:
-      typeof rawStats.beetlesEaten === 'number' && Number.isFinite(rawStats.beetlesEaten)
-        ? Math.max(0, Math.floor(rawStats.beetlesEaten))
-        : 0,
-    foxEncounters:
-      typeof rawStats.foxEncounters === 'number' && Number.isFinite(rawStats.foxEncounters)
-        ? Math.max(0, Math.floor(rawStats.foxEncounters))
-        : 0
+    totalFoodCollected: readInt(rawStats.totalFoodCollected),
+    earthwormsEaten: readInt(rawStats.earthwormsEaten),
+    beetlesEaten: readInt(rawStats.beetlesEaten),
+    larvaeEaten: readInt(rawStats.larvaeEaten),
+    woodliceEaten: readInt(rawStats.woodliceEaten),
+    snailsEaten: readInt(rawStats.snailsEaten),
+    eggsEaten: readInt(rawStats.eggsEaten),
+    climbsCompleted: readInt(rawStats.climbsCompleted),
+    foxEncounters: readInt(rawStats.foxEncounters),
+    foxDeterred: readInt(rawStats.foxDeterred)
+  };
+
+  const validLifecycles: readonly StoryEventLifecycle[] = [
+    'INACTIVE',
+    'ELIGIBLE',
+    'STARTING',
+    'RUNNING',
+    'COMPLETED',
+    'CLEANUP'
+  ];
+  const storyEvents: Record<string, StoryEventPersistenceRecord> = {};
+  if (isObjectRecord(raw.storyEvents)) {
+    for (const [eventId, rawRec] of Object.entries(raw.storyEvents)) {
+      if (!isObjectRecord(rawRec)) continue;
+      const lifecycle =
+        typeof rawRec.lifecycle === 'string' &&
+        (validLifecycles as readonly string[]).includes(rawRec.lifecycle)
+          ? (rawRec.lifecycle as StoryEventLifecycle)
+          : 'INACTIVE';
+      storyEvents[eventId] = {
+        id: typeof rawRec.id === 'string' ? rawRec.id : eventId,
+        lifecycle,
+        completed: Boolean(rawRec.completed),
+        phase: typeof rawRec.phase === 'string' ? rawRec.phase : 'INACTIVE',
+        phaseElapsedSeconds:
+          typeof rawRec.phaseElapsedSeconds === 'number' && Number.isFinite(rawRec.phaseElapsedSeconds)
+            ? Math.max(0, rawRec.phaseElapsedSeconds)
+            : 0,
+        totalElapsedSeconds:
+          typeof rawRec.totalElapsedSeconds === 'number' && Number.isFinite(rawRec.totalElapsedSeconds)
+            ? Math.max(0, rawRec.totalElapsedSeconds)
+            : 0,
+        data: isObjectRecord(rawRec.data) ? { ...rawRec.data } : {}
+      };
+    }
+  }
+
+  const rawMicro = isObjectRecord(raw.microEvents) ? raw.microEvents : {};
+  const fallenApples: FallenAppleObject[] = Array.isArray(rawMicro.fallenApples)
+    ? rawMicro.fallenApples
+        .filter(isObjectRecord)
+        .filter(
+          (a) =>
+            typeof a.id === 'string' &&
+            typeof a.treeId === 'string' &&
+            typeof a.x === 'number' &&
+            Number.isFinite(a.x) &&
+            typeof a.y === 'number' &&
+            Number.isFinite(a.y)
+        )
+        .map((a) => ({
+          id: a.id as string,
+          treeId: a.treeId as string,
+          x: a.x as number,
+          y: a.y as number,
+          droppedAtNight: readInt(a.droppedAtNight, 1),
+          ageSeconds:
+            typeof a.ageSeconds === 'number' && Number.isFinite(a.ageSeconds)
+              ? Math.max(0, a.ageSeconds)
+              : 0
+        }))
+    : [];
+  const consumedBonusPreyIds = Array.isArray(rawMicro.consumedBonusPreyIds)
+    ? rawMicro.consumedBonusPreyIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const cooldownsRemaining: Record<string, number> = {};
+  if (isObjectRecord(rawMicro.cooldownsRemaining)) {
+    for (const [k, v] of Object.entries(rawMicro.cooldownsRemaining)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        cooldownsRemaining[k] = v;
+      }
+    }
+  }
+  const microEvents: MicroEventPersistenceData = {
+    fallenApples,
+    consumedBonusPreyIds,
+    cooldownsRemaining
   };
 
   return {
-    version: 1,
+    version: 2,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : new Date().toISOString(),
     night,
     lastShelterId,
     energy,
-    fatReserves,
+    weightGrams,
     collectedFoodIds,
+    collectedHideoutIds,
     discoveredShelters,
     discoveredNotes,
     missions,
-    stats
+    stats,
+    storyEvents,
+    microEvents
   };
 }
 

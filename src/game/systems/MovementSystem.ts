@@ -23,6 +23,7 @@ export interface MovementOptions {
   baseSpeed?: number;
   isInCover?: boolean;
   isExhausted?: boolean;
+  isSluggish?: boolean;
   currentFacing: Direction4;
   currentFacing8?: Direction8;
 }
@@ -107,6 +108,18 @@ export function resolveFacing8(vx: number, vy: number, currentFacing8: Direction
   return DIRECTION8_BY_OCTANT[octant] ?? currentFacing8;
 }
 
+/** How far past the border between two directions the heading must be before the sprite turns. */
+const FACING_HYSTERESIS = (8 * Math.PI) / 180;
+
+/** Like `resolveFacing8`, but a stick held near the border of two directions does not flicker between them. */
+export function resolveSteadyFacing8(vx: number, vy: number, currentFacing8: Direction8): Direction8 {
+  const [cx, cy] = DIRECTION8_UNIT_VECTORS[currentFacing8];
+  const length = Math.hypot(vx, vy);
+  if (length < 1e-4) return currentFacing8;
+  const off = Math.acos(Math.max(-1, Math.min(1, (vx * cx + vy * cy) / length)));
+  return off < Math.PI / 8 + FACING_HYSTERESIS ? currentFacing8 : resolveFacing8(vx, vy, currentFacing8);
+}
+
 export function computePlayerMovement(
   inputX: number,
   inputY: number,
@@ -122,13 +135,16 @@ export function computePlayerMovement(
   if (options.isInCover) {
     speedMultiplier *= GAME_CONFIG.player.coverSpeedMultiplier;
   }
+  if (options.isSluggish) {
+    speedMultiplier *= GAME_CONFIG.player.sluggishSpeedMultiplier;
+  }
 
   const vx = dir.x * baseSpeed * speedMultiplier;
   const vy = dir.y * baseSpeed * speedMultiplier;
   const isMoving = dir.magnitude > 0.01;
   const facing = resolveFacing(vx, vy, options.currentFacing);
   const baseFacing8 = options.currentFacing8 ?? direction4To8(options.currentFacing);
-  const facing8 = resolveFacing8(vx, vy, baseFacing8);
+  const facing8 = resolveSteadyFacing8(vx, vy, baseFacing8);
 
   return {
     vx,

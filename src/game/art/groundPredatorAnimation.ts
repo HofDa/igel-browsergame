@@ -1,6 +1,6 @@
 import type { Direction8 } from '../config/gameConfig';
 import type { GroundPredatorSnapshot } from '../systems/GroundPredatorController';
-import { resolveFacing8 } from '../systems/MovementSystem';
+import { DIRECTION8_UNIT_VECTORS, resolveFacing8 } from '../systems/MovementSystem';
 import {
   BADGER_SHEET, BADGER_STRIDE_PX, FOX_SHEET, FOX_STRIDE_PX,
   type SpriteSheetSpec
@@ -8,7 +8,10 @@ import {
 
 /** Clip suffixes shared by the ground predators (`fox_walk`, `badger_walk`, …). */
 export type GroundClip = 'idle' | 'walk' | 'run' | 'sniff' | 'dig' | 'listen' | 'alert' | 'approach' | 'attack' |
-  'rest' | 'turn';
+  'rest' | 'lie' | 'turn';
+
+/** Breathing starts from an empty chest once the animal has lain down. */
+export const LIE_DOWN_SECONDS = 1.05;
 
 export interface GroundSpecies {
   prefix: 'fox' | 'badger';
@@ -33,13 +36,39 @@ export function clipFrames(species: GroundSpecies, clip: string): number {
 }
 
 /**
+ * Turns a heading into one of eight drawn directions. The previous direction wins within a few
+ * degrees past the octant border, so an animal heading along a border does not flicker.
+ */
+export function steadyFacing(heading: number, previous: Direction8 | null): Direction8 {
+  if (previous) {
+    const [x, y] = DIRECTION8_UNIT_VECTORS[previous];
+    const off = Math.abs(Math.atan2(Math.sin(heading - Math.atan2(y, x)), Math.cos(heading - Math.atan2(y, x))));
+    if (off < Math.PI / 8 + 0.12) return previous;
+  }
+  return resolveFacing8(Math.cos(heading), Math.sin(heading), 'w');
+}
+
+/** Carries the stride across gait changes, so switching from walk to run never jumps mid-step. */
+export class GaitPhase {
+  private phase = 0;
+  private lastTravelled: number | null = null;
+
+  public advance(travelled: number, stride: number): number {
+    const moved = this.lastTravelled === null ? 0 : travelled - this.lastTravelled;
+    this.lastTravelled = travelled;
+    if (moved > 0) this.phase = (this.phase + moved / stride) % 1;
+    return this.phase;
+  }
+}
+
+/**
  * Chooses one atlas frame from a controller snapshot. The choice depends only on simulation
  * values: gait frames follow the distance travelled, so paws do not slide at any speed or
  * frame time, and identical simulations give identical frame sequences.
  */
 export function selectGroundPredatorFrame(view: GroundPredatorSnapshot, species: GroundSpecies, attackSeconds: number,
-  hop = false): PredatorFrame {
-  const direction = resolveFacing8(Math.cos(view.heading), Math.sin(view.heading), 'w');
+  hop = false, gaitPhase: GaitPhase | null = null, previous: Direction8 | null = null): PredatorFrame {
+  const direction = steadyFacing(view.heading, previous);
   const name = (clip: GroundClip): string => `${species.prefix}_${clip}`;
   const spec = (clip: GroundClip) => species.sheet.animations.find(animation => animation.name === name(clip));
   const make = (clip: GroundClip, frame: number): PredatorFrame => {
@@ -56,7 +85,9 @@ export function selectGroundPredatorFrame(view: GroundPredatorSnapshot, species:
   };
   const gait = (clip: 'walk' | 'run' | 'approach'): number => {
     const s = spec(clip)!;
-    return Math.floor(view.travelled / species.strides[name(clip)]! * s.frames) % s.frames;
+    const stride = species.strides[name(clip)]!;
+    const cycles = gaitPhase ? gaitPhase.advance(view.travelled, stride) : view.travelled / stride;
+    return Math.floor(cycles * s.frames) % s.frames;
   };
   const attackFrames = spec('attack')!.frames;
   const moving = view.speed > 6;
@@ -80,7 +111,7 @@ export function selectGroundPredatorFrame(view: GroundPredatorSnapshot, species:
     return make('walk', gait('walk'));
   }
   switch (view.state) {
-    case 'resting': return make('rest', looped('rest', view.elapsed));
+    case 'resting': return make('rest', looped('rest', t - LIE_DOWN_SECONDS));
     case 'idle': return make('idle', looped('idle', view.elapsed));
     case 'listening': return make('listen', held('listen', t));
     case 'alert': return make('alert', held('alert', t));

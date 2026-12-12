@@ -260,13 +260,15 @@ export class ScentDetectionSystem {
     py: number,
     facing8: Direction8,
     snoutX = px,
-    snoutY = py
+    snoutY = py,
+    windMultiplier?: (sourceX: number, sourceY: number, receiverX: number, receiverY: number) => number
   ): ActiveSniffOutcome {
     const hits: ScentSourceEvaluation[] = [];
     for (const src of this.sources) {
       const status = this.getStatus(src.id);
       if (status === 'investigating' || status === 'discovered' || status === 'collected') continue;
-      const ev = this.evaluateSource(src, px, py, facing8);
+      const windFactor = windMultiplier ? windMultiplier(src.x, src.y, px, py) : 1;
+      const ev = this.evaluateSource(src, px, py, facing8, windFactor);
       if (ev.band !== 'none') {
         hits.push(ev);
       }
@@ -470,6 +472,14 @@ export class ScentDetectionSystem {
     return discovered ? { kind: 'inspect', source: discovered, isFirstDiscovery: true } : null;
   }
 
+  public markCollected(sourceId: string): void {
+    if (this.sources.some((s) => s.id === sourceId)) {
+      this.preInvestigateStatus.delete(sourceId);
+      this.statuses.set(sourceId, 'collected');
+      this.removeCuesForSource(sourceId);
+    }
+  }
+
   public reset(): void {
     this.statuses.clear();
     this.preInvestigateStatus.clear();
@@ -491,7 +501,8 @@ export class ScentDetectionSystem {
     src: HiddenFoodSourceDef,
     px: number,
     py: number,
-    facing8: Direction8
+    facing8: Direction8,
+    windFactor = 1
   ): ScentSourceEvaluation {
     const dx = src.x - px;
     const dy = src.y - py;
@@ -504,7 +515,8 @@ export class ScentDetectionSystem {
     const cosAngle = distance > 1e-4 ? clamp((dx * fx + dy * fy) / distance, -1, 1) : 1;
     const angleDeg = (Math.acos(cosAngle) * 180) / Math.PI;
 
-    const maxR = Math.max(1, src.detectionRadius || this.config.maxDistancePx);
+    const clampedWind = clamp(windFactor, 0.55, 1.55);
+    const maxR = Math.max(1, (src.detectionRadius || this.config.maxDistancePx) * clampedWind);
     const radiusScale = maxR / Math.max(1, this.config.maxDistancePx);
     const clearR = this.config.clearDistancePx * radiusScale;
     const weakR = this.config.weakDistancePx * radiusScale;

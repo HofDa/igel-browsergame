@@ -24,6 +24,7 @@ export const PROP_FRAMES = {
   STONE_WALL_2: 'stone_wall_2',
 
   // Tall Overhanging 3/4 Garden Trees
+  TREE_OAK: 'tree_old_oak',
   TREE_ELDER: 'tree_elder',
   TREE_APPLE: 'tree_apple',
 

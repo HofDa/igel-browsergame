@@ -1,3 +1,7 @@
+import { SCENERY_SPRITES } from '../art/scenerySprites';
+import { owlOak } from '../config/owlOak';
+import { drawApple, drawBowl, drawRosette } from '../art/GardenDetails';
+import { drawPond } from './PondArt';
 import * as Phaser from 'phaser';
 import {
   ATLAS_KEYS,
@@ -6,7 +10,16 @@ import {
   PROP_FRAMES,
   type PropFrameKey
 } from '../assets/AssetRegistry';
-import type { WorldDefinition, WorldPropDef, WorldRect } from '../config/worldData';
+import type {
+  InspectableSpotDef,
+  UnsuitableShelterSpotDef,
+  WorldBarrierDef,
+  WorldDefinition,
+  WorldPropDef,
+  WorldRect
+} from '../config/worldData';
+import type { WaterBody } from '../config/waterGarden';
+import type { BarrierSystem } from '../systems/BarrierSystem';
 import { renderOrganicTerrainToCanvas } from './OrganicTerrainRenderer';
 
 export interface CoverBushVisual {
@@ -20,7 +33,7 @@ export interface CanopyVisual {
 }
 
 export interface BuiltGardenWorld {
-  groundImage: Phaser.GameObjects.Image;
+  groundImages: Phaser.GameObjects.Image[];
   solidGroup: Phaser.Physics.Arcade.StaticGroup;
   coverBushes: CoverBushVisual[];
   overhangingCanopies: CanopyVisual[];
@@ -28,7 +41,9 @@ export interface BuiltGardenWorld {
   solidColliders: WorldRect[];
 }
 
-const BAKED_SOUTH_BORDER_KEY = 'baked_garden_south_border';
+const GROUND_CHUNK_WIDTH = 1024;
+const BAKED_SOUTH_BORDER_PREFIX = 'baked_garden_south_chunk_';
+const BAKED_GROUND_PREFIX = 'baked_garden_ground_chunk_';
 
 function isOuterBackgroundBorder(prop: WorldPropDef): boolean {
   return (
@@ -81,6 +96,7 @@ function resolvePropFrame(
     }
 
     case 'garden_tree':
+      if (prop.id === owlOak.id) return PROP_FRAMES.TREE_OAK;
       return variant % 2 === 0 ? PROP_FRAMES.TREE_ELDER : PROP_FRAMES.TREE_APPLE;
 
     case 'fallen_log_h':
@@ -114,16 +130,14 @@ function resolvePropFrame(
     case 'cottage_window':
       return PROP_FRAMES.COTTAGE_WINDOW;
 
+    case 'balsam':
+    case 'compost_heap':
     case 'wildflower_patch':
     case 'leaf_pile_decor':
       return null;
   }
 }
 
-/**
- * Merges adjacent collinear collider rectangles horizontally, then vertically,
- * drastically reducing static Arcade Physics bodies and AI raycast checks.
- */
 function mergeSolidColliders(rawRects: readonly WorldRect[]): WorldRect[] {
   const sortedX = [...rawRects].sort((a, b) => a.y - b.y || a.x - b.x);
   const horizMerged: WorldRect[] = [];
@@ -193,15 +207,379 @@ function stampAtlasFrameOntoCanvas(
   );
 }
 
+function fillRect(
+  g: Phaser.GameObjects.Graphics,
+  color: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha = 1
+): void {
+  g.fillStyle(color, alpha).fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function hash2d(x: number, y: number): number {
+  return (Math.imul(x + 23, 342653) ^ Math.imul(y + 41, 972467)) >>> 0;
+}
+
+function drawStoneBlock(
+  g: Phaser.GameObjects.Graphics,
+  r: WorldRect,
+  rise: number,
+  rough: boolean,
+  vertical: boolean
+): void {
+  const { x, y, width: w, height: h } = r;
+  // Soft contact shadow
+  fillRect(g, 0x13201e, x + 3, y + 2, w + 4, h + 3, 0.58);
+  if (!rough) {
+    fillRect(g, 0x676f6d, x, y - rise, w, h + rise);
+    fillRect(g, 0x4e5957, x, y + h - rise, w, rise);
+    fillRect(g, 0xacb5ac, x, y - rise, w, 2);
+    fillRect(g, 0x8d9790, x + 1, y - rise + 2, w - 2, h - 3);
+    fillRect(g, 0x333f3d, x, y + h - 2, w, 2);
+    // Smooth concrete wall seams & metallic sheen
+    if (vertical) {
+      for (let ny = y + 28; ny < y + h - 6; ny += 34) {
+        fillRect(g, 0x444e4d, x + 1, ny, w - 2, 1);
+      }
+      fillRect(g, 0xbec7be, x + 2, y - rise + 3, 2, h + rise - 5, 0.55);
+    } else {
+      for (let nx = x + 32; nx < x + w - 4; nx += 36) {
+        fillRect(g, 0x444e4d, nx, y - rise + 2, 1, h + rise - 3);
+      }
+    }
+    return;
+  }
+
+  // Lay individual capstones on dark joints, with a warmer top and a recessed front.
+  const length = vertical ? h : w;
+  fillRect(g, 0x383436, x, y - rise, w, h + rise);
+  for (let n = 0; n < length;) {
+    const seed = hash2d(x + n, y + n);
+    const span = 10 + seed % 9;
+    const size = length - n < span + 6 ? length - n : span;
+    const u = vertical ? x : x + n, v = vertical ? y - rise + n : y - rise;
+    const width = vertical ? w : size, height = vertical ? size : h;
+    const face = [0x898171, 0x97866e, 0x797769, 0x937961][seed % 4]!;
+    if (!vertical || n + size === length) {
+      fillRect(g, 0x554b47, u + 1, v + height, width - 2, rise - 2);
+      fillRect(g, 0x675a50, u + 2, v + height, width - 4, Math.max(1, rise - 4));
+      fillRect(g, 0x817064, u + 1, v + height, 2, rise - 2);
+    }
+    fillRect(g, 0x605850, u, v + 2, width - 1, height - 3);
+    fillRect(g, face, u + 1, v + 1, width - 3, height - 3);
+    fillRect(g, 0xc3ac88, u + 2, v, width - 5, 1);
+    fillRect(g, 0xaa9b80, u + 1, v + 1, 1, height - 4);
+    fillRect(g, 0x62584f, u + 3, v + 2 + seed % 3, 3, 1);
+    if ((seed >>> 4) % 4 === 0) {
+      fillRect(g, 0x384c32, u, v + 3, 4, 4);
+      fillRect(g, 0x647537, u + 1, v + 2, 5, 3);
+      fillRect(g, 0x9dae55, u + 2, v + 2, 2, 1);
+    }
+    n += size;
+  }
+}
+
+function drawFenceBarrier(
+  scene: Phaser.Scene,
+  r: WorldRect,
+  opening: WorldRect | null,
+  vertical: boolean
+): void {
+  const g = scene.add.graphics().setDepth(r.y + r.height);
+  if (vertical) {
+    const top = r.y;
+    const bottom = r.y + r.height;
+    const openTop = opening?.y ?? -1;
+    const openBot = opening ? opening.y + opening.height : -1;
+
+    // Draw wooden fence posts and planks along Y, with a clear 13x13 cm hedgehog archway at `opening`
+    for (let py = top; py < bottom; py += 8) {
+      const segH = Math.min(8, bottom - py);
+      const inGap = opening && py + segH > openTop && py < openBot;
+      if (inGap) {
+        // Upper lintel beam spanning over the 13-cm hedgehog opening!
+        fillRect(g, 0x5e422d, r.x - 1, py - 14, r.width + 2, segH);
+        fillRect(g, 0x9e7d53, r.x, py - 14, r.width, 2);
+      } else {
+        // Shadow
+        fillRect(g, 0x16241d, r.x + 2, py + 1, r.width + 3, segH + 2, 0.55);
+        // Upright dark timber plank (20 px tall above ground)
+        fillRect(g, 0x4d3726, r.x, py - 18, r.width, segH + 18);
+        fillRect(g, 0x866444, r.x + 1, py - 18, r.width - 3, segH + 15);
+        fillRect(g, 0xae895c, r.x + 1, py - 18, 2, segH + 14);
+        const grain = hash2d(r.x, py);
+        fillRect(g, 0x39251d, r.x, py - 18, r.width, 1);
+        fillRect(g, 0xc49961, r.x + 1, py - 17, r.width - 3, 1);
+        fillRect(g, 0x5c3828, r.x + 3 + grain % 3, py - 15, 1, 2 + grain % 4);
+        fillRect(g, 0x3b291c, r.x + r.width - 2, py - 17, 2, segH + 17);
+      }
+    }
+
+    // Highlight the 13x13 cm hedgehog gate frame + subtle ground entry arrows!
+    if (opening) {
+      // Framing side posts
+      fillRect(g, 0x4c3523, r.x - 2, openTop - 18, r.width + 4, 4);
+      fillRect(g, 0x4c3523, r.x - 2, openBot - 1, r.width + 4, 4);
+      fillRect(g, 0xc9a063, r.x - 1, openTop - 17, r.width + 2, 2);
+      // Warm ground path glow inside the 13-cm opening
+      fillRect(g, 0x9b8257, r.x - 5, openTop + 2, r.width + 10, opening.height - 4, 0.45);
+      // Tiny golden chevron markers on left & right indicating passable 13-cm gap
+      const midY = Math.round(openTop + opening.height / 2);
+      fillRect(g, 0xe8c97a, r.x - 9, midY - 1, 4, 2, 0.85);
+      fillRect(g, 0xe8c97a, r.x + r.width + 5, midY - 1, 4, 2, 0.85);
+    }
+    return;
+  }
+
+  // Horizontal fence fallback
+  const a = opening?.x ?? -1;
+  const b = opening ? opening.x + opening.width : -1;
+  for (let px = r.x; px < r.x + r.width; px += 6) {
+    const gap = opening && px >= a && px < b;
+    const h = gap ? 7 : r.height + 18;
+    fillRect(g, 0x7a5a3d, px, r.y - 18, 5, h);
+    fillRect(g, 0xa18158, px, r.y - 18, 2, h - 1);
+  }
+}
+
+function drawWindowWell(scene: Phaser.Scene, r: WorldRect): void {
+  const g = scene.add.graphics().setDepth(r.y + r.height);
+  const { x, y, width: w, height: h } = r;
+  fillRect(g, 0x162422, x + 3, y + 3, w + 5, h + 4, 0.68);
+  fillRect(g, 0x7c847b, x, y - 3, w, h + 3);
+  fillRect(g, 0x333c3e, x + 3, y, w - 6, h - 4);
+  fillRect(g, 0x121922, x + 7, y + 6, w - 14, h - 13);
+  fillRect(g, 0x485057, x + 6, y + 4, w - 12, 3);
+  // Protective steel grate bars
+  for (let col = x + 6; col < x + w - 5; col += 5) {
+    fillRect(g, 0x7c8780, col, y + 2, 1, h - 6);
+    fillRect(g, 0x2d3a3a, col + 1, y + 3, 1, h - 7);
+  }
+  for (let row = y + 6; row < y + h - 4; row += 7) {
+    fillRect(g, 0x62706f, x + 4, row, w - 8, 1);
+  }
+}
+
+function drawWorldBarriers(
+  scene: Phaser.Scene,
+  barriers: readonly WorldBarrierDef[],
+  barrierSystem: BarrierSystem
+): void {
+  for (const barrier of barriers) {
+    const r = barrier.geometry;
+    const vertical = barrier.axis === 'x';
+
+    if (barrier.type === 'bed-edge') {
+      const g = scene.add.graphics().setDepth(r.y + r.height);
+      fillRect(g, 0x1c261c, r.x + 2, r.y + 1, r.width + 2, r.height + 2, 0.6);
+      fillRect(g, 0x5c4a32, r.x, r.y - 2, r.width, r.height + 2);
+      fillRect(g, 0x9b8053, r.x, r.y - 2, vertical ? 2 : r.width, vertical ? r.height : 2);
+      fillRect(g, 0x77613e, r.x + 3, r.y, Math.max(2, r.width - 4), Math.max(2, r.height - 2));
+      if (vertical) {
+        for (let y = r.y; y < r.y + r.height - 8; y += 8) {
+          const grain = hash2d(r.x, y);
+          const x = r.x + 2 + grain % (r.width - 4);
+          fillRect(g, 0x462e23, x, y, 1, 3 + grain % 5);
+          fillRect(g, 0xbb8954, x - 1, y + 1, 1, 3);
+          if ((y - r.y) % 40 === 0) {
+            fillRect(g, 0x352622, r.x, y, r.width, 1);
+            fillRect(g, 0xc49461, r.x + 1, y + 1, r.width - 3, 1);
+            fillRect(g, 0x322d29, r.x + 3, y + 3, 2, 2);
+            fillRect(g, 0xbfb398, r.x + 3, y + 3, 1, 1);
+          }
+        }
+      }
+    } else if (barrier.type === 'step') {
+      const g = scene.add.graphics().setDepth(r.y + r.height);
+      drawStoneBlock(g, r, 5, true, vertical);
+    } else if (barrier.type === 'dry-stone') {
+      // Slice vertical dry-stone runs so depth sorting works nicely along the whole terrace!
+      const rise = barrier.heightCm >= 18 ? 11 : barrier.heightCm > 10 ? 7 : 4;
+      if (vertical) {
+        for (let py = r.y; py < r.y + r.height; py += 24) {
+          const segH = Math.min(24, r.y + r.height - py);
+          const g = scene.add.graphics().setDepth(py + segH);
+          drawStoneBlock(g, { x: r.x, y: py, width: r.width, height: segH }, rise, true, true);
+        }
+      } else {
+        const g = scene.add.graphics().setDepth(r.y + r.height);
+        drawStoneBlock(g, r, rise, true, false);
+      }
+    } else if (barrier.type === 'concrete') {
+      const g = scene.add.graphics().setDepth(r.y + r.height);
+      drawStoneBlock(g, r, 16, false, vertical);
+    } else if (barrier.type === 'fence') {
+      drawFenceBarrier(scene, r, barrierSystem.getPassage(barrier.id), vertical);
+    } else if (barrier.type === 'window-well') {
+      drawWindowWell(scene, r);
+    }
+  }
+}
+
+function drawWaterBodies(scene: Phaser.Scene, bodies: readonly WaterBody[]): void {
+  for (const body of bodies) {
+    if (body.type === "stone-pond") { drawPond(scene, body); continue; }
+    const r = body.geometry;
+    const g = scene.add.graphics().setDepth(4);
+    // Outer stone/concrete coping rim
+    fillRect(g, 0x263233, r.x - 6, r.y - 6, r.width + 12, r.height + 12, 0.72);
+    fillRect(g, 0x7e8784, r.x - 5, r.y - 5, r.width + 10, r.height + 10);
+    fillRect(g, 0x9aa4a0, r.x - 5, r.y - 5, r.width + 10, 2);
+    // Deep cool pool water interior
+    fillRect(g, 0x234c66, r.x, r.y, r.width, r.height);
+    fillRect(g, 0x2d607d, r.x + 3, r.y + 4, r.width - 6, r.height - 8);
+    // Subtle top shadow along steep northern concrete wall
+    fillRect(g, 0x163448, r.x, r.y, r.width, 8, 0.8);
+    // Coping joints and reflected sky break up the regular shape of the basin.
+    for (const y of [r.y - 5, r.y + r.height]) {
+      for (let x = r.x; x < r.x + r.width - 15; x += 16) {
+        fillRect(g, 0x454947, x, y, 1, 5);
+        fillRect(g, 0xbdb9a3, x + 1, y, 14, 1);
+        fillRect(g, 0x60645d, x + 1, y + 4, 15, 1);
+      }
+    }
+    for (const x of [r.x - 5, r.x + r.width]) {
+      for (let y = r.y; y < r.y + r.height - 15; y += 16) {
+        fillRect(g, 0x454947, x, y, 5, 1);
+        fillRect(g, 0xbdb9a3, x, y + 1, 1, 14);
+      }
+    }
+    for (let j = 8; j < r.height - 4; j += 2) {
+      const inset = Math.round(14 + 5 * Math.sin(j * .17) + 3 * Math.cos(j * .32));
+      fillRect(g, 0x194358, r.x + 2, r.y + j, inset, 2, .7);
+      fillRect(g, 0x43959e, r.x + r.width - inset * 2, r.y + j, inset * 2 - 4, 2, .55);
+    }
+    for (let i = 0; i < r.width * r.height / 180; i++) {
+      const seed = hash2d(r.x + 7 * i, r.y + 13 * i);
+      const x = r.x + 6 + seed % (r.width - 28);
+      const y = r.y + 10 + (seed >>> 9) % (r.height - 16);
+      fillRect(g, 0x163d57, x + 3, y + 1, 5 + seed % 9, 1, .52);
+      fillRect(g, 0x7cc0c3, x, y, 4 + seed % 11, 1, .42);
+      if (i % 5 === 0) fillRect(g, 0xc6f4e3, x + 8, y - 2, 4, 1, .75);
+    }
+
+    // Draw bank entry & wooden escape ramp clearly!
+    for (const shore of body.shores) {
+      const sr = shore.geometry;
+      if (shore.material === 'silt') {
+        // Gentle sloped earth/stone entry bank on the west rim
+        fillRect(g, 0x6f6048, sr.x - 3, sr.y, 12, sr.height);
+        fillRect(g, 0x8e7c5f, sr.x - 2, sr.y + 2, 7, sr.height - 4);
+      } else if (shore.material === 'wood' || shore.aid === 'fixed') {
+        // Warm rough wooden escape ramp (Ausstiegshilfe!) with cleats protruding into the water!
+        const rampX = sr.x - 18;
+        const rampW = 24;
+        fillRect(g, 0x47321f, rampX, sr.y + 2, rampW, sr.height - 4);
+        fillRect(g, 0x8e6741, rampX + 1, sr.y + 3, rampW - 2, sr.height - 6);
+        // Horizontal wooden grip cleats for hedgehog paws
+        for (let cx = rampX + 3; cx < rampX + rampW - 2; cx += 5) {
+          fillRect(g, 0x573822, cx + 1, sr.y + 5, 3, sr.height - 8);
+          fillRect(g, 0xc99c62, cx, sr.y + 4, 2, sr.height - 8);
+        }
+        // Bright subtle arrow cue on eastern land exit
+        const midY = Math.round(sr.y + sr.height / 2);
+        fillRect(g, 0xf2dc8c, sr.x + 7, midY - 1, 5, 2, 0.9);
+      }
+    }
+  }
+}
+
+function drawUnsuitableShelters(
+  scene: Phaser.Scene,
+  spots: readonly UnsuitableShelterSpotDef[]
+): void {
+  for (const spot of spots) {
+    const g = scene.add.graphics().setDepth(spot.y - 2);
+    if (spot.kind === 'open_grass') {
+      g.fillStyle(0x7ca658, 0.22).fillEllipse(spot.x, spot.y, 40, 22);
+      g.lineStyle(1, 0xd8df96, 0.45).strokeEllipse(spot.x, spot.y, 38, 20);
+      for (let i = -2; i <= 2; i++) {
+        fillRect(g, 0x5c8442, spot.x + i * 7, spot.y - 4 + (i % 2) * 2, 2, 6);
+        fillRect(g, 0x90b35e, spot.x + i * 7 + 1, spot.y - 6 + (i % 2) * 2, 1, 4);
+      }
+    } else if (spot.kind === 'noisy_yard') {
+      // Sparse decorative bush right beside the noisy patio/doghouse
+      g.fillStyle(0x8e7248, 0.22).fillEllipse(spot.x, spot.y, 38, 22);
+      g.lineStyle(1, 0xe8a864, 0.45).strokeEllipse(spot.x, spot.y, 36, 20);
+      drawRosette(g, spot.x - 7, spot.y - 3, true);
+      drawRosette(g, spot.x + 6, spot.y - 5, false);
+      drawRosette(g, spot.x, spot.y, true);
+    } else {
+      g.fillStyle(0x284757, 0.55).fillEllipse(spot.x, spot.y + 1, 46, 24);
+      g.fillStyle(0x4b7a8c, 0.5).fillEllipse(spot.x - 4, spot.y, 30, 14);
+      g.fillStyle(0x98cad6, 0.45).fillRect(spot.x - 10, spot.y - 2, 8, 2);
+      g.fillStyle(0x98cad6, 0.35).fillRect(spot.x + 4, spot.y + 3, 6, 1);
+      g.lineStyle(1, 0x628c74, 0.55).strokeEllipse(spot.x, spot.y + 1, 48, 26);
+    }
+  }
+}
+
+function drawInspectableSpots(
+  scene: Phaser.Scene,
+  spots: readonly InspectableSpotDef[]
+): void {
+  for (const spot of spots) {
+    const g = scene.add.graphics().setDepth(spot.y - 1);
+    if (spot.kind === 'fallen_apples') {
+      const offsets: Array<[number, number, number]> = [
+        [-10, -4, 0xc74238],
+        [4, -8, 0xd96b38],
+        [11, 2, 0xb83a34],
+        [-3, 6, 0xe0a142],
+        [-14, 5, 0xc4483a]
+      ];
+      for (const [ox, oy, col] of offsets) {
+        g.fillStyle(0x162418, .55).fillEllipse(spot.x + ox + 1, spot.y + oy + 3, 10, 4);
+        drawApple(g, spot.x + ox, spot.y + oy, col, ox < 0);
+      }
+    } else if (spot.kind === 'milk_bowl' || spot.kind === 'water_bowl') {
+      drawBowl(g, spot.x, spot.y, spot.kind === 'milk_bowl');
+    } else if (spot.kind === 'poison_beet') {
+      // Neat garden soil patch scattered with unmistakable blue slug pellets (Schneckenkorn!)
+      fillRect(g, 0x453525, spot.x - 26, spot.y - 14, 52, 28);
+      fillRect(g, 0x5c4732, spot.x - 24, spot.y - 12, 48, 24);
+      for (let i = 0; i < 48; i++) {
+        const seed = hash2d(spot.x + i, spot.y - i);
+        const x = spot.x - 23 + seed % 44, y = spot.y - 11 + (seed >>> 8) % 21;
+        fillRect(g, 0x39251d, x, y, 3, 2);
+        fillRect(g, 0x89613e, x, y, 2, 1);
+      }
+      for (const dx of [-16, 0, 16]) drawRosette(g, spot.x + dx, spot.y - 5, dx === 0);
+      // Bright blue chemical slug-pellet grains!
+      const pellets: Array<[number, number]> = [
+        [-20, 4], [-12, -2], [-6, 8], [2, 3], [10, -4], [18, 6], [-15, 7], [12, 8], [0, -9]
+      ];
+      for (const [px, py] of pellets) {
+        fillRect(g, 0x1b315e, spot.x + px, spot.y + py + 1, 3, 2);
+        fillRect(g, 0x3b96f5, spot.x + px, spot.y + py, 2, 2);
+        fillRect(g, 0x9ae3ff, spot.x + px, spot.y + py, 1, 1);
+      }
+      // Faint toxic purple shimmer ring
+      g.lineStyle(1, 0xa864e8, 0.48).strokeRect(spot.x - 26, spot.y - 14, 52, 28);
+    } else if (spot.kind === 'road_curb') {
+      // The inspection point marks the first paver of the lowered crossing.
+      g.setDepth(3);
+      fillRect(g, 0x584d43, spot.x - 3, spot.y - 12, 6, 24);
+      fillRect(g, 0xb9aa8c, spot.x - 3, spot.y - 11, 2, 22);
+    }
+  }
+}
+
 /**
- * Builds the organic garden world efficiently:
- * - Bakes seamless organic terrain, micro-flora, cast shadows, AND outer N/W/E perimeter hedges
- *   onto 1 single ground GPU texture (eliminating hundreds of redundant perimeter sprites!)
- * - Bakes outer southern perimeter hedge onto 1 foreground strip texture
- * - Merges contiguous Arcade Physics colliders into compact bounding hulls
- * - Instantiates all interactive/interior 3/4 depth-sorted props from the single `atlas_props` atlas
+ * Builds the organic 2-zone garden world efficiently:
+ * - Bakes seamless organic terrain, micro-flora, cast shadows, AND outer perimeter hedges
+ * - Merges contiguous static colliders + renders all physical BarrierSystem obstacles
+ * - Instantiates depth-sorted props, cover bushes, fallen apples, unsuitable shelter cues & fireflies
  */
-export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): BuiltGardenWorld {
+export function buildGardenWorld(
+  scene: Phaser.Scene,
+  world: WorldDefinition,
+  barrierSystem?: BarrierSystem,
+  extraSolidColliders: readonly WorldRect[] = []
+): BuiltGardenWorld {
   const worldWidth = world.tilesX * world.tileSize;
   const worldHeight = world.tilesY * world.tileSize;
 
@@ -215,13 +593,22 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
 
   const propAtlas = scene.textures.get(ATLAS_KEYS.PROPS);
 
-  // 1. Bake static ground + outer N/W/E perimeter hedges into 1 GPU CanvasTexture
-  if (!scene.textures.exists(BAKED_KEYS.GROUND)) {
-    const baked = scene.textures.createCanvas(BAKED_KEYS.GROUND, worldWidth, worldHeight);
-    if (baked) {
-      const ctx = baked.context;
-      ctx.imageSmoothingEnabled = false;
-      renderOrganicTerrainToCanvas(ctx, world);
+  // 1. Bake full organic ground + N/W/E outer hedges onto offscreen 2D canvas, then slice into
+  //    WebGL-safe 1024px horizontal chunks (supports seamless 6500px+ West->East journeys on every GPU!)
+  const chunkCount = Math.ceil(worldWidth / GROUND_CHUNK_WIDTH);
+  const firstChunkKey = `${BAKED_GROUND_PREFIX}${worldWidth}_0`;
+  if (!scene.textures.exists(firstChunkKey)) {
+    // Clean any obsolete ground texture key
+    if (scene.textures.exists(BAKED_KEYS.GROUND)) {
+      scene.textures.remove(BAKED_KEYS.GROUND);
+    }
+    const masterCanvas = document.createElement('canvas');
+    masterCanvas.width = worldWidth;
+    masterCanvas.height = worldHeight;
+    const masterCtx = masterCanvas.getContext('2d');
+    if (masterCtx) {
+      masterCtx.imageSmoothingEnabled = false;
+      renderOrganicTerrainToCanvas(masterCtx, world);
 
       const bgBorderProps = world.props
         .filter((p) => isOuterBackgroundBorder(p))
@@ -229,28 +616,45 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
       for (const prop of bgBorderProps) {
         const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
         if (frameKey) {
-          stampAtlasFrameOntoCanvas(ctx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94);
+          stampAtlasFrameOntoCanvas(masterCtx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94);
         }
       }
 
-      baked.refresh();
+      for (let ci = 0; ci < chunkCount; ci++) {
+        const sx = ci * GROUND_CHUNK_WIDTH;
+        const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
+        const key = `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
+        if (scene.textures.exists(key)) scene.textures.remove(key);
+        const chunkTex = scene.textures.createCanvas(key, sw, worldHeight);
+        if (chunkTex) {
+          chunkTex.context.imageSmoothingEnabled = false;
+          chunkTex.context.drawImage(masterCanvas, sx, 0, sw, worldHeight, 0, 0, sw, worldHeight);
+          chunkTex.refresh();
+        }
+      }
     }
   }
 
-  const groundImage = scene.add.image(0, 0, BAKED_KEYS.GROUND).setOrigin(0, 0).setDepth(0);
+  const groundImages: Phaser.GameObjects.Image[] = [];
+  for (let ci = 0; ci < chunkCount; ci++) {
+    const sx = ci * GROUND_CHUNK_WIDTH;
+    const key = `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
+    if (scene.textures.exists(key)) {
+      groundImages.push(scene.add.image(sx, 0, key).setOrigin(0, 0).setDepth(0));
+    }
+  }
 
-  // 2. Bake outer southern perimeter hedge onto 1 foreground strip (always in front of playable area)
+  // 2. Outer southern perimeter hedge foreground strip (also chunked at 1024px!)
   const southBandHeight = world.tileSize * 3 + 24;
   const southBandTop = worldHeight - southBandHeight;
-  if (!scene.textures.exists(BAKED_SOUTH_BORDER_KEY)) {
-    const fgTex = scene.textures.createCanvas(
-      BAKED_SOUTH_BORDER_KEY,
-      worldWidth,
-      southBandHeight
-    );
-    if (fgTex) {
-      const ctx = fgTex.context;
-      ctx.imageSmoothingEnabled = false;
+  const firstSouthKey = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_0`;
+  if (!scene.textures.exists(firstSouthKey)) {
+    const southCanvas = document.createElement('canvas');
+    southCanvas.width = worldWidth;
+    southCanvas.height = southBandHeight;
+    const sCtx = southCanvas.getContext('2d');
+    if (sCtx) {
+      sCtx.imageSmoothingEnabled = false;
       const fgBorderProps = world.props
         .filter((p) => isOuterForegroundBorder(p))
         .sort((a, b) => a.y - b.y);
@@ -258,7 +662,7 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
         const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
         if (frameKey) {
           stampAtlasFrameOntoCanvas(
-            ctx,
+            sCtx,
             propAtlas,
             frameKey,
             prop.x,
@@ -269,21 +673,64 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
           );
         }
       }
-      fgTex.refresh();
+      for (let ci = 0; ci < chunkCount; ci++) {
+        const sx = ci * GROUND_CHUNK_WIDTH;
+        const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
+        const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
+        if (scene.textures.exists(key)) scene.textures.remove(key);
+        const chunkTex = scene.textures.createCanvas(key, sw, southBandHeight);
+        if (chunkTex) {
+          chunkTex.context.imageSmoothingEnabled = false;
+          chunkTex.context.drawImage(
+            southCanvas,
+            sx,
+            0,
+            sw,
+            southBandHeight,
+            0,
+            0,
+            sw,
+            southBandHeight
+          );
+          chunkTex.refresh();
+        }
+      }
     }
   }
-  scene.add
-    .image(0, southBandTop, BAKED_SOUTH_BORDER_KEY)
-    .setOrigin(0, 0)
-    .setDepth(worldHeight + 10);
 
-  // 3. Merge contiguous static colliders into compact Arcade Physics bodies
+  for (let ci = 0; ci < chunkCount; ci++) {
+    const sx = ci * GROUND_CHUNK_WIDTH;
+    const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
+    if (scene.textures.exists(key)) {
+      scene.add.image(sx, southBandTop, key).setOrigin(0, 0).setDepth(worldHeight + 10);
+    }
+  }
+
+  // 3. Merge contiguous static colliders + barrier & water shore rects into Arcade Physics bodies
   const rawColliders: WorldRect[] = [...world.solidColliders];
   const deadwoodShelter = world.shelters.find((s) => s.id === 'shelter_deadwood_pile');
   if (deadwoodShelter) {
     rawColliders.push({
       x: deadwoodShelter.x - 30,
       y: deadwoodShelter.y - 36,
+      width: 60,
+      height: 22
+    });
+  }
+  const shedShelter = world.shelters.find((s) => s.id === 'shelter_shed_hollow');
+  if (shedShelter) {
+    rawColliders.push({
+      x: shedShelter.x - 36,
+      y: shedShelter.y - 44,
+      width: 72,
+      height: 26
+    });
+  }
+  const hedgehogHouse = world.shelters.find((s) => s.id === 'shelter_hedgehog_house');
+  if (hedgehogHouse) {
+    rawColliders.push({
+      x: hedgehogHouse.x - 30,
+      y: hedgehogHouse.y - 36,
       width: 60,
       height: 22
     });
@@ -303,28 +750,75 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
     solidGroup.add(zone);
   }
 
-  // 4. Instantiate interior & interactive 3/4 depth-sorted props from the single prop atlas
+  if (barrierSystem) {
+    for (const rect of barrierSystem.getCollisionRects()) {
+      const zone = scene.add.rectangle(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+        rect.width,
+        rect.height
+      );
+      zone.setVisible(false);
+      scene.physics.add.existing(zone, true);
+      solidGroup.add(zone);
+    }
+    drawWorldBarriers(scene, world.barriers, barrierSystem);
+  }
+
+  for (const rect of extraSolidColliders) {
+    const zone = scene.add.rectangle(
+      rect.x + rect.width / 2,
+      rect.y + rect.height / 2,
+      rect.width,
+      rect.height
+    );
+    zone.setVisible(false);
+    scene.physics.add.existing(zone, true);
+    solidGroup.add(zone);
+  }
+
+  // 4. Render water bodies, unsuitable shelter cues & ecology inspectables
+  drawWaterBodies(scene, world.waterBodies);
+  drawUnsuitableShelters(scene, world.unsuitableShelters);
+  drawInspectableSpots(scene, world.inspectableSpots);
+
+  // 5. Instantiate interior & interactive 3/4 depth-sorted props
   const coverBushes: CoverBushVisual[] = [];
   const overhangingCanopies: CanopyVisual[] = [];
 
   for (const prop of world.props) {
     if (isOuterBackgroundBorder(prop) || isOuterForegroundBorder(prop)) continue;
 
+    if (prop.kind === 'compost_heap') {
+      scene.add.image(prop.x, prop.y, SCENERY_SPRITES.compostHeap).setOrigin(0.5, 1).setDepth(prop.y);
+      continue;
+    }
     const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
     if (!frameKey) continue;
 
-    const sprite = scene.add.image(prop.x, prop.y, ATLAS_KEYS.PROPS, frameKey);
+    const chestnut = prop.treeSpecies === 'chestnut';
+    const treeKey = chestnut
+      ? (hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber)
+      : prop.treeSpecies === 'apple' ? SCENERY_SPRITES.appleTree : null;
+    const sprite = treeKey ? scene.add.image(prop.x, prop.y, treeKey)
+      : scene.add.image(prop.x, prop.y, ATLAS_KEYS.PROPS, frameKey);
+    if (chestnut) {
+      sprite.setScale(.91 + (hash2d(prop.y, prop.x) % 6)*.04).setFlipX(prop.x % 3 === 0);
+    }
 
     if (prop.kind === 'garden_tree') {
-      sprite.setOrigin(0.5, 0.94);
+      const oak = prop.id === owlOak.id;
+      sprite.setOrigin(0.5, oak ? owlOak.rootY / owlOak.height : 0.94);
       sprite.setDepth(prop.y);
       overhangingCanopies.push({
         sprite,
-        canopyZone: {
-          x: prop.x - 40,
-          y: prop.y - 88,
-          width: 80,
-          height: 68
+        canopyZone: oak ? {
+          x: prop.x - 145, y: prop.y - 272, width: 280, height: 260
+        } : {
+          x: prop.x - sprite.displayWidth*.46,
+          y: prop.y - sprite.displayHeight*.92,
+          width: sprite.displayWidth*.92,
+          height: sprite.displayHeight*.77
         }
       });
     } else if (prop.kind === 'cottage_window') {
@@ -346,7 +840,7 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
     }
   }
 
-  // 5. Gentle ambient nocturnal fireflies across the garden
+  // 6. Gentle ambient nocturnal fireflies across both zones
   const fireflyEmitter = scene.add.particles(0, 0, FX_KEYS.PARTICLE_SOFT, {
     x: { min: 96, max: worldWidth - 96 },
     y: { min: 96, max: worldHeight - 96 },
@@ -359,14 +853,14 @@ export function buildGardenWorld(scene: Phaser.Scene, world: WorldDefinition): B
       onUpdate: (_particle, _key, t) => Math.sin(t * Math.PI) * 0.72
     },
     tint: [0xe8f593, 0xffe48f, 0xc3eb9b],
-    frequency: 360,
+    frequency: 260,
     quantity: 1,
-    maxParticles: 22
+    maxParticles: 34
   });
   fireflyEmitter.setDepth(2150);
 
   return {
-    groundImage,
+    groundImages,
     solidGroup,
     coverBushes,
     overhangingCanopies,

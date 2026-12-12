@@ -71,18 +71,19 @@ export interface ForagingHudCallbacks {
 const TOUCH_DIRS: ReadonlyArray<{
   dir: Direction8 | 'stop';
   label: string;
+  name: string;
   dx: number;
   dy: number;
 }> = [
-  { dir: 'nw', label: '↖', dx: -1, dy: -1 },
-  { dir: 'n', label: '↑', dx: 0, dy: -1 },
-  { dir: 'ne', label: '↗', dx: 1, dy: -1 },
-  { dir: 'w', label: '←', dx: -1, dy: 0 },
-  { dir: 'stop', label: '•', dx: 0, dy: 0 },
-  { dir: 'e', label: '→', dx: 1, dy: 0 },
-  { dir: 'sw', label: '↙', dx: -1, dy: 1 },
-  { dir: 's', label: '↓', dx: 0, dy: 1 },
-  { dir: 'se', label: '↘', dx: 1, dy: 1 }
+  { dir: 'nw', label: '↖', name: 'Oben links', dx: -1, dy: -1 },
+  { dir: 'n', label: '↑', name: 'Oben', dx: 0, dy: -1 },
+  { dir: 'ne', label: '↗', name: 'Oben rechts', dx: 1, dy: -1 },
+  { dir: 'w', label: '←', name: 'Links', dx: -1, dy: 0 },
+  { dir: 'stop', label: '•', name: 'Stopp', dx: 0, dy: 0 },
+  { dir: 'e', label: '→', name: 'Rechts', dx: 1, dy: 0 },
+  { dir: 'sw', label: '↙', name: 'Unten links', dx: -1, dy: 1 },
+  { dir: 's', label: '↓', name: 'Unten', dx: 0, dy: 1 },
+  { dir: 'se', label: '↘', name: 'Unten rechts', dx: 1, dy: 1 }
 ];
 
 /**
@@ -102,16 +103,18 @@ export class ForagingHud {
   private touchInteractBtn!: HTMLButtonElement;
 
   private isOpen = false;
-  private heldTouchDir: Direction8 | null = null;
+  private movePointerId: number | null = null;
+  private activeDirection: HTMLButtonElement | null = null;
+  private touchPad!: HTMLDivElement;
   private lastSig = '';
-  private readonly forceTouchUi: boolean;
+  public readonly hasTouchControls: boolean;
   private readonly garden: 'forage' | 'barriers' | 'water' | 'owl' | 'fox' | 'badger';
 
   constructor(
     private readonly callbacks: ForagingHudCallbacks,
     options: { forceTouchUi?: boolean; garden?: 'forage' | 'barriers' | 'water' | 'owl' | 'fox' | 'badger' } = {}
   ) {
-    this.forceTouchUi = Boolean(options.forceTouchUi);
+    this.hasTouchControls = Boolean(options.forceTouchUi || window.matchMedia('(any-pointer: coarse)').matches);
     this.garden = options.garden ?? 'forage';
   }
 
@@ -125,17 +128,23 @@ export class ForagingHud {
     this.isOpen = true;
     this.lastSig = '';
     if (this.root) this.root.style.display = 'block';
+    if (this.hasTouchControls) {
+      window.addEventListener('blur', this.releaseTouchDir);
+      document.addEventListener('visibilitychange', this.releaseTouchDir);
+    }
   }
 
   public close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.releaseTouchDir();
+    window.removeEventListener('blur', this.releaseTouchDir);
+    document.removeEventListener('visibilitychange', this.releaseTouchDir);
     if (this.root) this.root.style.display = 'none';
   }
 
   public destroy(): void {
-    this.releaseTouchDir();
+    this.close();
     this.root?.remove();
     this.styleEl?.remove();
     this.root = null;
@@ -159,7 +168,7 @@ export class ForagingHud {
     this.qaBtn.classList.toggle('active', state.qaOpen);
     this.audioBtn.textContent = state.audioMuted ? 'Ton an' : 'Ton aus';
 
-    if (ui.promptText) {
+    if (ui.promptText && !(this.garden === 'barriers' && this.hasTouchControls && ui.promptClickable)) {
       this.promptEl.textContent = ui.promptText;
       this.promptEl.style.display = 'inline-flex';
       this.promptEl.style.pointerEvents = ui.promptClickable ? 'auto' : 'none';
@@ -181,12 +190,21 @@ export class ForagingHud {
     }
   }
 
-  private releaseTouchDir(): void {
-    if (this.heldTouchDir !== null) {
-      this.heldTouchDir = null;
-      this.callbacks.onTouchDirection(0, 0);
-    }
+  private setTouchDirection(button: HTMLButtonElement | null): void {
+    if (button === this.activeDirection) return;
+    this.activeDirection?.classList.remove('held');
+    this.activeDirection = button;
+    button?.classList.add('held');
+    const direction = TOUCH_DIRS.find(item => item.dir === button?.dataset.forageDir);
+    this.callbacks.onTouchDirection(direction?.dx ?? 0, direction?.dy ?? 0);
   }
+
+  private readonly releaseTouchDir = (): void => {
+    const pointerId = this.movePointerId;
+    this.movePointerId = null;
+    if (pointerId !== null && this.touchPad.hasPointerCapture(pointerId)) this.touchPad.releasePointerCapture(pointerId);
+    this.setTouchDirection(null);
+  };
 
   private ensureDom(): void {
     if (this.root) return;
@@ -296,6 +314,7 @@ export class ForagingHud {
         grid-template-columns: repeat(3, 34px);
         gap: 3px;
         pointer-events: auto;
+        touch-action: none;
       }
       .fh-touch-pad button {
         width: 34px;
@@ -308,6 +327,10 @@ export class ForagingHud {
         font-size: 14px;
         padding: 0;
         touch-action: none;
+      }
+      .fh-touch-pad button.held {
+        background: #355a43;
+        border-color: #e7c976;
       }
       .fh-touch-actions {
         position: fixed;
@@ -360,6 +383,44 @@ export class ForagingHud {
           max-width: calc(100vw - 24px);
         }
       }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-top {
+        inset: var(--barrier-top) var(--barrier-right) auto var(--barrier-left);
+      }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-btn { min-height: 44px; }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-touch-pad {
+        left: var(--barrier-left);
+        bottom: var(--barrier-bottom);
+        grid-template-columns: repeat(3, var(--barrier-pad-size));
+        gap: var(--barrier-pad-gap);
+      }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-touch-pad button {
+        width: var(--barrier-pad-size);
+        height: var(--barrier-pad-size);
+        font-size: 19px;
+      }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-touch-actions {
+        right: var(--barrier-right);
+        bottom: var(--barrier-bottom);
+      }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-touch-act {
+        min-width: 100px;
+        min-height: 44px;
+        font-size: 12px;
+      }
+      #foraging-hud[data-garden="barriers"].has-touch .fh-center-bottom {
+        bottom: calc(var(--barrier-bottom) + var(--barrier-pad-span) + 16px);
+        width: min(440px, calc(100% - var(--barrier-left) - var(--barrier-right)));
+        max-width: none;
+      }
+      @media (orientation: landscape) {
+        #foraging-hud[data-garden="barriers"].has-touch .fh-center-bottom {
+          left: calc(var(--barrier-left) + var(--barrier-pad-span) + 8px);
+          right: calc(var(--barrier-right) + 108px);
+          bottom: calc(var(--barrier-bottom) + 4px);
+          width: auto;
+          transform: none;
+        }
+      }
     `;
     document.head.appendChild(style);
     this.styleEl = style;
@@ -379,9 +440,13 @@ export class ForagingHud {
     this.resetBtn = document.createElement('button');
     this.resetBtn.type = 'button';
     this.resetBtn.className = 'fh-btn';
-    this.resetBtn.textContent = 'Nochmal (R)';
+    const barrierTouch = this.garden === 'barriers' && this.hasTouchControls;
+    this.resetBtn.textContent = barrierTouch ? 'Nochmal' : 'Nochmal (R)';
     this.resetBtn.style.display = 'none';
-    this.resetBtn.addEventListener('click', () => this.callbacks.onReset());
+    this.resetBtn.addEventListener('click', () => {
+      this.releaseTouchDir();
+      this.callbacks.onReset();
+    });
     leftRow.append(this.progressEl, this.resetBtn);
 
     const rightRow = document.createElement('div');
@@ -389,7 +454,8 @@ export class ForagingHud {
     this.qaBtn = document.createElement('button');
     this.qaBtn.type = 'button';
     this.qaBtn.className = 'fh-btn';
-    this.qaBtn.textContent = 'Gameplay-QA (G)';
+    this.qaBtn.textContent = barrierTouch ? 'QA' : 'Gameplay-QA (G)';
+    if (barrierTouch) this.qaBtn.setAttribute('aria-label', 'Gameplay-QA');
     this.qaBtn.addEventListener('click', () => this.callbacks.onToggleQa());
     const menuBtn = document.createElement('button');
     menuBtn.type = 'button';
@@ -414,48 +480,47 @@ export class ForagingHud {
     this.promptEl.addEventListener('click', () => this.callbacks.onInteract());
     this.bannerEl = document.createElement('div');
     this.bannerEl.className = 'fh-banner';
+    this.bannerEl.setAttribute('role', 'status');
     centerBottom.append(this.promptEl, this.bannerEl);
 
-    const isCoarse =
-      this.forceTouchUi ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(pointer: coarse)').matches);
-
     this.touchLayer = document.createElement('div');
-    this.touchLayer.className = `fh-touch${isCoarse ? ' enabled' : ''}`;
-    if (isCoarse) root.classList.add('has-touch');
+    this.touchLayer.className = `fh-touch${this.hasTouchControls ? ' enabled' : ''}`;
+    if (this.hasTouchControls) root.classList.add('has-touch');
 
     const pad = document.createElement('div');
+    this.touchPad = pad;
     pad.className = 'fh-touch-pad';
+    pad.setAttribute('role', 'group');
+    pad.setAttribute('aria-label', 'Bewegung');
     for (const item of TOUCH_DIRS) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = item.label;
       btn.dataset.forageDir = item.dir;
-      if (item.dir === 'stop') {
-        btn.addEventListener('click', () => this.releaseTouchDir());
-      } else {
-        const d = item.dir;
-        const down = (ev: Event): void => {
-          ev.preventDefault();
-          this.heldTouchDir = d;
-          this.callbacks.onTouchDirection(item.dx, item.dy);
-        };
-        const up = (): void => {
-          if (this.heldTouchDir === d) {
-            this.heldTouchDir = null;
-            this.callbacks.onTouchDirection(0, 0);
-          }
-        };
-        btn.addEventListener('pointerdown', down);
-        btn.addEventListener('pointerup', up);
-        btn.addEventListener('pointercancel', up);
-        btn.addEventListener('lostpointercapture', up);
-        btn.addEventListener('pointerleave', up);
-      }
+      btn.setAttribute('aria-label', item.name);
+      btn.tabIndex = -1;
       pad.appendChild(btn);
     }
+    const steer = (event: PointerEvent): void => {
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      this.setTouchDirection(target instanceof HTMLButtonElement && pad.contains(target) ? target : null);
+    };
+    pad.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || this.movePointerId !== null) return;
+      event.preventDefault();
+      this.movePointerId = event.pointerId;
+      pad.setPointerCapture(event.pointerId);
+      steer(event);
+    });
+    pad.addEventListener('pointermove', event => {
+      if (event.pointerId === this.movePointerId) steer(event);
+    });
+    const endMove = (event: PointerEvent): void => {
+      if (event.pointerId === this.movePointerId) this.releaseTouchDir();
+    };
+    pad.addEventListener('pointerup', endMove);
+    pad.addEventListener('pointercancel', endMove);
+    pad.addEventListener('lostpointercapture', endMove);
 
     const actions = document.createElement('div');
     actions.className = 'fh-touch-actions';
@@ -480,6 +545,9 @@ export class ForagingHud {
       if (!this.touchInteractBtn.disabled) {
         this.callbacks.onInteract();
       }
+    });
+    this.touchInteractBtn.addEventListener('click', ev => {
+      if (ev.detail === 0) this.callbacks.onInteract();
     });
 
     if (this.garden === 'forage' || this.garden === 'owl' || this.garden === 'fox' || this.garden === 'badger') actions.append(sniffBtn);

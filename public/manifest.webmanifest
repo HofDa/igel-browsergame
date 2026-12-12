@@ -1,0 +1,17 @@
+{
+  "name": "IGEL – Reise in den Winterschlaf",
+  "short_name": "IGEL",
+  "description": "Ein nächtliches 2D-Pixel-Art-Abenteuer durch Gärten, Mauern und wilde Ecken bis zum Winterschlaf.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1512",
+  "theme_color": "#101815",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
