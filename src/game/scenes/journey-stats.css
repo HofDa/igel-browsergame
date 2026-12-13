@@ -5,9 +5,8 @@
   --edge: #bb9861;
   --control: 50px;
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(205px, 268px) minmax(170px, 1fr) minmax(130px, 163px) repeat(2, var(--control));
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
   gap: 9px;
   margin: max(14px, env(safe-area-inset-top)) auto 10px;
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
@@ -16,6 +15,11 @@
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px #09110e;
 }
+.journey-bar .vitals { width: clamp(205px, 24vw, 268px); flex: 0 1 auto; }
+.journey-bar .sky { margin-left: auto; min-width: 148px; }
+.journey-bar .nest-pill { margin-left: auto; padding: 8px 12px; display: flex; align-items: center; }
+.journey-bar .nest-pill[hidden] { display: none; }
+.journey-bar button { width: var(--control); flex: none; }
 .journey-bar .game-frame, .journey-bar button {
   position: relative;
   border: 2px solid #25312a;
@@ -91,17 +95,6 @@
   border-radius:6px;
 }
 .hedgehog-state.alert { color:#ffc495; border-color:#ee8e62; }
-.journey-bar .journey-location { width:min(100%, 410px); justify-self:center; padding: 5px 30px 21px; }
-.place { display:flex; align-items:center; justify-content:center; gap:9px; }
-.place strong { color:var(--gold); font: bold 18px/1.3 Georgia,serif; }
-.place::before,.place::after { content:""; width:6px; height:6px; background:#cea96a; transform:rotate(45deg); }
-.route { --position:0%; display:flex; position:relative; justify-content:space-between; align-items:center; margin:9px 0 3px; height:4px; background:#081d1a; }
-.route i { position:absolute; height:2px; background:#9aca7b; width:var(--position); }
-.route span { position:relative; width:8px; height:8px; border-radius:50%; border:1px solid #8a9b79; background:#1b332a; }
-.route .visited { background:#acd980; border-color:#d6e5a5; }
-.route small { position:absolute; top:8px; left:50%; transform:translateX(-50%); color:#d7dfca; font-size:11px; }
-.traveller { position:absolute; left:var(--position); transform:translateX(-50%); filter:drop-shadow(0 0 2px #001c16); }
-.traveller svg { width:16px; height:16px; }
 .journey-bar .sky { display:grid; gap:5px; padding:6px 10px; height:68px; }
 .clock, .weather { display:flex; align-items:center; justify-content:space-between; gap:5px; white-space:nowrap; }
 .clock time { color:var(--gold); font-size:16px; font-weight:800; }
@@ -146,22 +139,19 @@
 @media (max-width:970px), (max-height:550px) {
   .journey-bar {
     --control:44px;
-    grid-template-columns: minmax(155px, 208px) minmax(152px, 1fr) 123px repeat(2,44px);
     padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));
     gap:6px;
     margin-top:max(6px,env(safe-area-inset-top));
     margin-bottom:6px;
   }
   .journey-bar .game-frame { height:49px; }
-  .journey-bar .vitals { grid-template-columns:37px 1fr; gap:1px 6px; padding:4px 8px 4px 5px; }
+  .journey-bar .vitals { width:clamp(155px, 34vw, 208px); grid-template-columns:37px 1fr; gap:1px 6px; padding:4px 8px 4px 5px; }
+  .journey-bar .sky { min-width:118px; gap:2px; padding:3px 6px; }
+  .journey-bar .nest-pill { padding:4px 8px; }
   .hero-coin { width:36px; height:36px; }
   .gauge { grid-template-columns:16px 1fr 40px; gap:4px; font-size:13px; }
   .gauge .stat-icon,.clock .stat-icon { width:16px; height:16px; }
   .gauge .track { height:10px; }
-  .journey-bar .journey-location { width:min(100%,285px); padding:4px 15px; }
-  .place strong { font-size:15px; }
-  .route small { display:none; }
-  .journey-bar .sky { gap:2px; padding:3px 6px; }
   .clock,.clock time { font-size:12px; }
   .weather { font-size:11px; }
   .night-track { height:4px; }
@@ -169,19 +159,15 @@
   .journey-bar button .stat-icon { width:22px; height:22px; }
 }
 @media (max-width:740px) {
-  .hero-coin, .place::before, .place::after, .journey-bar .hedgehog-state { display:none; }
-  .journey-bar { grid-template-columns: minmax(135px, 165px) minmax(132px, 1fr) 116px repeat(2,44px); }
-  .journey-bar .vitals { grid-template-columns:1fr; }
-  .place strong { font-size:13px; }
-  .place:has(.leaf-slots:not([hidden])) strong { display:none; }
+  .hero-coin, .journey-bar .hedgehog-state { display:none; }
+  .journey-bar .vitals { width:clamp(132px, 36vw, 165px); grid-template-columns:1fr; }
+  .journey-bar .sky { min-width:108px; }
 }
 @media (max-width:560px) {
-  .journey-bar { grid-template-columns: minmax(93px,1fr) minmax(99px, .75fr) 44px 44px; gap:4px; }
-  .journey-bar .journey-location { grid-area:2/1/3/-1; width:100%; height:34px; display:flex; align-items:center; gap:14px; padding:3px 14px; }
-  .place:has(.leaf-slots:not([hidden])) strong { display:block; }
-  .route { flex:1; margin:0; }
-  .journey-bar .vitals { padding:4px; }
-  .journey-bar .sky { padding-inline:4px; }
+  .journey-bar { gap:4px; flex-wrap:wrap; }
+  .journey-bar .vitals { width:auto; flex:1 1 93px; padding:4px; }
+  .journey-bar .sky { margin-left:0; min-width:96px; padding-inline:4px; }
+  .journey-bar .nest-pill { order:5; margin:0 auto; height:32px; padding:4px 10px; }
   .clock { gap:2px; }
   .clock .stat-icon { width:14px; height:14px; }
   .gauge { font-size:12px; grid-template-columns:14px 1fr 36px; gap:3px; }
