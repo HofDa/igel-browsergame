@@ -167,6 +167,7 @@ export class StoryEventAudio {
   owl(p: WorldPoint) { this.mix?.owl(p); }
   car(pan: number, volume = .22) { if (!this.muted) this.mix?.car(pan, volume); }
   branch() { this.mix?.play('branch', .19, -.32); }
+  splash() { if (!this.muted) { this.mix?.play('frog', .18); this.mix?.play('ripple', .17, .12, .08); } }
 
   public encounter(kind: 'intro' | 'alert' | 'clear'): void {
     if (kind === 'clear') this.mix?.music([294, 370, 494], .19);

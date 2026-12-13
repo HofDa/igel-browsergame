@@ -491,6 +491,11 @@ export class AutumnJourney {
     if (this.stage === 0) return way(1328, 576, 'Ein trockenes Versteck im Totholz suchen');
     if (p.x < 1540) return way(1555, 530, 'Weiter ostwärts Richtung Weinberg');
     if (p.x < 1880) return way(1890, 827, 'Einen Weg über Mauer oder Zaun finden');
+    if (p.x < 2260 && p.y > 390) {
+      if (p.x < 1952) return way(1956, 528, 'Weinbergteich · Am flachen Sandufer ins Wasser');
+      if (p.y > 616) return way(2016, 618, 'Weinbergteich · Am Schilfufer ins Wasser');
+      return way(2256, 541, 'Über den Weinbergteich zur Holzrampe rechts');
+    }
     if (p.x < 2320) return way(2330, 571, 'Weiter durch den Weinberg zur Hütte');
     if (this.stage === 1) return way(2480, 480, 'Unter der Hütte am Weinberg schlafen');
     if (p.x < 2660) return way(2670, 704, 'Hinter dem Zaun riecht es nach Wasser');

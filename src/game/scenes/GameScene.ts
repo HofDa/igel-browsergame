@@ -13,7 +13,11 @@ import {
 import { LIVED_FLAGS, names, nightThought } from '../systems/TrailMemories';
 import { HEDGEHOG_OPT_SHEET } from '../art/artManifest';
 import { stories, winterMinimum } from '../systems/GardenStories';
-import { GARDEN_POND } from '../config/waterGarden';
+import { GARDEN_POND, TERRACE_POND } from '../config/waterGarden';
+import {
+  PondSwimChallenge,
+  TERRACE_POND_TREATS
+} from '../systems/PondSwimChallenge';
 import type { EncounterHud } from '../systems/NightCrossing';
 import { MOWER_CLEAR } from '../systems/MowerBoss';
 import { AutumnJourney } from '../systems/AutumnJourney';
@@ -195,6 +199,10 @@ export class GameScene extends Phaser.Scene {
   private waterBlockedHintCooldown = 0;
   private pondSeconds = 0;
   private pondFromWest = true;
+  private terracePondChallenge = new PondSwimChallenge();
+  private terracePondFx!: Phaser.GameObjects.Graphics;
+  private terracePondRipples: Array<{ x: number; y: number; age: number; color: number }> = [];
+  private terracePondTime = 0;
   private netStrugglesLeft = 0;
   private isPlayerIlluminated = false;
 
@@ -267,6 +275,9 @@ export class GameScene extends Phaser.Scene {
     this.gravelHintShown = false;
     this.waterBlockedHintCooldown = 0;
     this.pondSeconds = 0;
+    this.terracePondChallenge.resetForNewNight();
+    this.terracePondRipples = [];
+    this.terracePondTime = 0;
     this.netStrugglesLeft = 0;
     this.isPlayerIlluminated = false;
     this.robotMowers = [];
@@ -480,6 +491,7 @@ export class GameScene extends Phaser.Scene {
     this.weatherOverlay = new WeatherVisualOverlay(this, worldWidth, worldHeight);
 
     this.debugGraphics = this.add.graphics().setDepth(2950);
+    this.terracePondFx = this.add.graphics().setDepth(12);
     this.inputController = new InputController(this);
     this.interactionSelector.clear();
     this.interactionMarker = new InteractionMarker(this, 2130);
@@ -663,10 +675,77 @@ export class GameScene extends Phaser.Scene {
 
       if (waterTransition || this.waterSystem.isWet) {
         const wSnap = this.waterSystem.getSnapshot();
-        this.hedgehog.applyWaterSnapshot(wSnap, waterTransition ? undefined : movement);
+        const activeBodyId = waterTransition?.bodyId ?? wSnap.bodyId;
+        let swimMovement = movement;
+        if (!waterTransition && activeBodyId === TERRACE_POND.id) {
+          const drift = this.terracePondChallenge.currentVelocity(footBefore);
+          swimMovement = { ...movement, vx: movement.vx + drift.vx, vy: movement.vy + drift.vy };
+        }
+        this.hedgehog.applyWaterSnapshot(wSnap, waterTransition ? undefined : swimMovement);
         movementRatio = movement.isMoving ? 1 : 0.45;
 
-        if ((waterTransition?.bodyId ?? wSnap.bodyId) === GARDEN_POND.id) {
+        if (activeBodyId === TERRACE_POND.id) {
+          if (waterTransition?.clip === 'water_enter') {
+            this.terracePondChallenge.onEnter(waterTransition.plan.barrierId);
+          } else if (waterTransition?.clip === 'water_exit') {
+            if (waterTransition.complete) {
+              const crossed = this.terracePondChallenge.onExit(waterTransition.plan.barrierId);
+              if (crossed) {
+                this.storyAudio.encounter('clear');
+                this.gameState.unlockNote('note_water_ramp');
+                this.persistState();
+              }
+              this.emitToast({
+                message: crossed
+                  ? '„Geschafft! Über die frisch gesägte Holzrampe komme ich trocken aus dem Weinbergteich.“'
+                  : 'Zurück am flachen Sandufer.',
+                tone: crossed ? 'good' : 'info',
+                durationMs: 3600
+              });
+            }
+          } else {
+            const step = this.terracePondChallenge.step(deltaSeconds, this.hedgehog.getFootPosition());
+            if (step.frogLeaped) {
+              this.terracePondRipples.push({ x: 2110, y: 524, age: 0, color: 0xb9f0d4 });
+              this.storyAudio.splash();
+            }
+            if (step.collected) {
+              this.energySystem.setValues(
+                this.energySystem.getEnergy() + step.collected.energyBonus,
+                this.energySystem.getWeightGrams() + step.collected.gramsBonus
+              );
+              this.gameState.syncResources(
+                this.energySystem.getEnergy(),
+                this.energySystem.getWeightGrams()
+              );
+              this.terracePondRipples.push({
+                x: step.collected.x,
+                y: step.collected.y,
+                age: 0,
+                color: 0xffe08a
+              });
+              this.storyAudio.forage('collect');
+              this.emitToast({
+                message: `${step.collected.label} erschnappt! +${step.collected.gramsBonus} g · neuer Atem`,
+                tone: 'good',
+                durationMs: 2400
+              });
+            }
+            if (step.timedOut && step.retryPoint) {
+              const facing = this.terracePondChallenge.entrySide === 'east' ? 'w' : 'e';
+              this.waterSystem.place(step.retryPoint, facing);
+              this.hedgehog.setFootPosition(step.retryPoint.x, step.retryPoint.y);
+              this.nearWaterContact = null;
+              this.prevFootPos = step.retryPoint;
+              this.emitToast({
+                message: 'Zu müde zum Schwimmen – kurz verschnaufen und noch einmal vom Ufer!',
+                tone: 'warn',
+                durationMs: 2800
+              });
+              return;
+            }
+          }
+        } else if (activeBodyId === GARDEN_POND.id) {
           if (waterTransition?.clip === 'water_enter') {
             this.pondFromWest = waterTransition.plan.barrierId === 'pond-entry';
             this.pondSeconds = 0;
@@ -700,13 +779,15 @@ export class GameScene extends Phaser.Scene {
           if (waterTransition.clip === 'swim_blocked' && this.waterBlockedHintCooldown <= 0) {
             this.waterBlockedHintCooldown = 2.6;
             this.emitToast({
-              message: wSnap.bodyId === GARDEN_POND.id
-                ? 'Zu hoch! Suche den flachen Sand zwischen den Schilfbüscheln.'
-                : getDictionary().barriers.waterSmoothEdgeToast,
+              message: wSnap.bodyId === TERRACE_POND.id
+                ? 'Zu steil! Schwimm zur frisch gesägten Holzrampe am rechten Ufer.'
+                : wSnap.bodyId === GARDEN_POND.id
+                  ? 'Zu hoch! Suche den flachen Sand zwischen den Schilfbüscheln.'
+                  : getDictionary().barriers.waterSmoothEdgeToast,
               tone: 'warn',
               durationMs: 3200
             });
-            if (wSnap.bodyId !== GARDEN_POND.id) {
+            if (wSnap.bodyId !== GARDEN_POND.id && wSnap.bodyId !== TERRACE_POND.id) {
               const unlocked = this.gameState.unlockNote('note_water_ramp');
               if (unlocked) this.notifyUnlockedNote(unlocked);
               this.persistState();
@@ -714,7 +795,8 @@ export class GameScene extends Phaser.Scene {
           } else if (
             waterTransition.complete &&
             waterTransition.clip === 'water_exit' &&
-            waterTransition.aidUsed
+            waterTransition.aidUsed &&
+            activeBodyId !== TERRACE_POND.id
           ) {
             this.emitToast({
               message: getDictionary().barriers.waterRampToast,
@@ -1436,6 +1518,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.weatherOverlay.update(deltaSeconds, weather, wind, this.cameras.main);
     this.updateAtmosphere(deltaSeconds);
+    this.updateTerracePondVisuals(deltaSeconds, foot);
     this.renderDebugOverlay();
     this.emitHudSnapshot();
   }
@@ -2557,6 +2640,8 @@ export class GameScene extends Phaser.Scene {
     this.foragingHabitat.resetAll();
     this.foragingController.reset();
     this.climbController.reset();
+    this.terracePondChallenge.resetForNewNight();
+    this.terracePondRipples = [];
 
     const shelter = this.shelterSystem.getShelterById(this.gameState.lastShelterId);
     this.hedgehog.setFootPosition(shelter.spawnX, shelter.spawnY);
@@ -2856,10 +2941,14 @@ export class GameScene extends Phaser.Scene {
       return '[C] Aus der Stachelkugel ausrollen';
     }
     if (this.waterSystem.isWet) {
-      if (this.waterSystem.getSnapshot().bodyId === GARDEN_POND.id) {
+      const bodyId = this.waterSystem.getSnapshot().bodyId;
+      if (bodyId === GARDEN_POND.id || bodyId === TERRACE_POND.id) {
         if (!this.nearWaterContact || this.waterSystem.isTransitioning) return null;
         return this.nearWaterContact.assessment.passability === 'blocked'
-          ? '[F] Steiles Ufer prüfen' : 'Flaches Ufer · Weiter ans Land';
+          ? '[F] Steiles Ufer prüfen'
+          : bodyId === TERRACE_POND.id
+            ? 'Holzrampe / Sandufer · Weiter ans Land'
+            : 'Flaches Ufer · Weiter ans Land';
       }
       return this.nearWaterContact ? '[F] Über Ufer / Holzrampe aussteigen' : 'Schwimmt … (Holzrampe im Osten!)';
     }
@@ -2982,8 +3071,83 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private updateTerracePondVisuals(dt: number, foot: WorldPoint): void {
+    this.terracePondTime += dt;
+    const g = this.terracePondFx.clear();
+    const r = TERRACE_POND.geometry;
+    if (foot.x < r.x - 480 || foot.x > r.x + r.width + 480) return;
+
+    const t = this.terracePondTime;
+    // 1. Animated Waal-fed current streaks flowing west-southwest across the pond
+    for (let i = 0; i < 9; i++) {
+      const u = ((r.width - 36 - ((t * 15 + i * 37) % (r.width - 36))) + (r.width - 36)) % (r.width - 36);
+      const v = ((t * 9 + i * 19) % (r.height - 28));
+      const x = r.x + 18 + u;
+      const y = r.y + 14 + v;
+      const alpha = 0.22 + 0.16 * Math.sin(t * 2.5 + i);
+      g.lineStyle(1.5, 0xa8e8dc, alpha).lineBetween(x + 8, y - 3, x - 4, y + 2);
+    }
+
+    // 2. Floating lily-pad breath & beetle pockets
+    TERRACE_POND_TREATS.forEach((treat, idx) => {
+      const bob = Math.sin(t * 2.6 + idx * 1.9) * 1.5;
+      const px = treat.x;
+      const py = treat.y + bob;
+      const available = this.terracePondChallenge.isTreatAvailable(treat.id);
+      if (available) {
+        const pulse = (t * 0.85 + idx * 0.33) % 1;
+        g.lineStyle(1.5, 0xffe494, (1 - pulse) * 0.65)
+          .strokeEllipse(px, py + 1, 16 + pulse * 18, 10 + pulse * 11);
+      }
+      // Crisp floating lily pad
+      g.fillStyle(0x164144, 0.55).fillEllipse(px, py + 3, 18, 10);
+      g.fillStyle(0x3a6f3a).fillEllipse(px, py, 17, 10);
+      g.fillStyle(0x6fa246).fillEllipse(px - 1, py - 1, 13, 7);
+      g.fillStyle(0x205967).fillTriangle(px, py, px + 8, py - 2, px + 8, py + 2);
+      if (available) {
+        // Glossy golden-bronze water beetle treat perched on the pad
+        g.fillStyle(0x2d241b).fillEllipse(px - 2, py - 2, 7, 5);
+        g.fillStyle(0xd8a346).fillEllipse(px - 2, py - 3, 5, 3);
+        g.fillStyle(0xfff1b8).fillRect(Math.round(px - 4), Math.round(py - 4), 2, 1);
+      }
+    });
+
+    // 3. Startled emerald pond frog resting on its lily pad or leaping to the reeds
+    const frog = this.terracePondChallenge.frogSnapshot();
+    if (frog.visible) {
+      g.fillStyle(0x143c41, 0.5).fillEllipse(frog.x, frog.y + 3, 11, 5);
+      const fy = frog.y - frog.jumpHeight;
+      g.fillStyle(0x2f6a34).fillEllipse(frog.x, fy, 9, 6);
+      g.fillStyle(0x6db34a).fillEllipse(frog.x, fy - 1, 7, 4);
+      g.fillStyle(0xffe17d).fillRect(Math.round(frog.x - 3), Math.round(fy - 3), 2, 2);
+      g.fillRect(Math.round(frog.x + 1), Math.round(fy - 3), 2, 2);
+    }
+
+    // 4. Two tiny iridescent blue dragonflies skimming above the pond
+    for (let d = 0; d < 2; d++) {
+      const dx = r.x + r.width * (0.34 + d * 0.34) + Math.sin(t * (1.3 + d * 0.4) + d * 2.1) * 44;
+      const dy = r.y + r.height * 0.48 + Math.cos(t * (2.1 - d * 0.3) + d) * 26;
+      const wing = 3 + Math.sin(t * 28 + d) * 1.5;
+      g.fillStyle(0xc8f4ff, 0.65).fillEllipse(dx, dy - 1, wing * 2.4, 2);
+      g.fillStyle(0x49b7e8).fillRect(Math.round(dx - 3), Math.round(dy - 1), 6, 2);
+    }
+
+    // 5. Expanding splash ripples
+    this.terracePondRipples = this.terracePondRipples.filter((rip) => {
+      rip.age += dt;
+      if (rip.age >= 0.85) return false;
+      const k = rip.age / 0.85;
+      g.lineStyle(2, rip.color, 1 - k).strokeEllipse(rip.x, rip.y, 10 + k * 42, 6 + k * 24);
+      return true;
+    });
+  }
+
   private pondHud(foot: WorldPoint): EncounterHud | null {
-    if (this.waterSystem.getSnapshot().bodyId !== GARDEN_POND.id) return null;
+    const bodyId = this.waterSystem.getSnapshot().bodyId;
+    if (bodyId === TERRACE_POND.id) {
+      return this.terracePondChallenge.hud(foot);
+    }
+    if (bodyId !== GARDEN_POND.id) return null;
     const nearFarBank = this.pondFromWest ? foot.x > 3130 : foot.x < 3014;
     const seconds = Math.ceil(25 - this.pondSeconds);
     const atSand = nearFarBank && (this.pondFromWest ? Math.abs(foot.y - 616) < 24 : Math.abs(foot.y - 730) < 30);

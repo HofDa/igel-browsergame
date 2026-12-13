@@ -33,18 +33,45 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
   for (const shore of body.shores) {
     const r = shore.geometry;
     const bank = shore.material === 'silt';
+    const ramp = shore.material === 'wood';
     const vertical = r.height > r.width;
+    if (ramp) {
+      // Fresh-sawed spruce hedgehog exit ramp dipping smoothly into the pond with gripping slats.
+      const sign = shore.side === 'east' ? -1 : 1;
+      const rx = shore.side === 'east' ? r.x - 20 : r.x - 2;
+      const rw = 26;
+      rect(rx + (sign < 0 ? 2 : 0), r.y + 3, rw, r.height - 4, 0x183c41);
+      rect(rx, r.y + 2, rw, r.height - 6, 0x7c542e);
+      rect(rx + 2, r.y + 4, rw - 4, r.height - 10, 0xb8864b);
+      rect(rx + 3, r.y + 5, rw - 6, r.height - 12, 0xd4a464);
+      for (let slat = r.y + 8; slat < r.y + r.height - 8; slat += 8) {
+        rect(rx + 2, slat, rw - 4, 2, 0x6b4523);
+        rect(rx + 2, slat + 2, rw - 4, 1, 0xe8c488);
+      }
+      // Subtle water-foam edge where the wood dips under the surface
+      rect(shore.side === 'east' ? rx - 2 : rx + rw, r.y + 5, 3, r.height - 12, 0x9bd3aa);
+      continue;
+    }
     for (let i = 0; i < (vertical ? r.height : r.width); i += 8) {
       const u = r.x + (vertical ? 0 : i), v = r.y + (vertical ? i : 0);
       if (bank) {
-        const sign = shore.side === 'west' ? 1 : -1;
-        const start = sign > 0 ? u - 8 : u - 15;
-        const mid = 1 - Math.abs(2 * (i + 4) / r.height - 1);
-        const sand = 4 + Math.round(13 * mid) + random(3);
-        rect(sign > 0 ? u - 10 : u - sand, v, sand + 14, 8, 0xb18a50);
-        rect(sign > 0 ? u - 5 : u - sand, v, sand + 10, 8, 0xd7ae68);
-        rect(u + sign * (sand + 4), v + 3, 5, 2, 0x9bd3aa);
-        for (let k = 0; k < 6; k++) rect(start + random(24), v + random(7), 2, 2, 0xb18952);
+        if (vertical) {
+          const sign = shore.side === 'west' ? 1 : -1;
+          const start = sign > 0 ? u - 8 : u - 15;
+          const mid = 1 - Math.abs(2 * (i + 4) / r.height - 1);
+          const sand = 4 + Math.round(13 * mid) + random(3);
+          rect(sign > 0 ? u - 10 : u - sand, v, sand + 14, 8, 0xb18a50);
+          rect(sign > 0 ? u - 5 : u - sand, v, sand + 10, 8, 0xd7ae68);
+          rect(u + sign * (sand + 4), v + 3, 5, 2, 0x9bd3aa);
+          for (let k = 0; k < 6; k++) rect(start + random(24), v + random(7), 2, 2, 0xb18952);
+        } else {
+          const sign = shore.side === 'north' ? 1 : -1;
+          const mid = 1 - Math.abs(2 * (i + 4) / r.width - 1);
+          const sand = 4 + Math.round(10 * mid) + random(3);
+          rect(u, sign > 0 ? v - 6 : v - sand, 8, sand + 11, 0xb18a50);
+          rect(u, sign > 0 ? v - 3 : v - sand + 2, 8, sand + 7, 0xd7ae68);
+          rect(u + 2, v + sign * (sand + 2), 4, 2, 0x9bd3aa);
+        }
       } else {
         const a = u - 4 + random(3), b = v - 4;
         const size = 8 + random(4);
@@ -65,7 +92,11 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
       }
     }
   }
-  for (const [a,b] of [[30,40],[70,32],[44,275],[156,224],[116,290],[145,132]] as const) {
+  const clusters: readonly (readonly [number, number])[] = h >= 220
+    ? [[30, 40], [70, 32], [44, 275], [156, 224], [116, 290], [145, 132]]
+    : [[52, 34], [156, 26], [244, 38], [114, 108], [218, 104]];
+  for (const [a, b] of clusters) {
+    if (a > w - 24 || b > h - 22) continue;
     for (let i = 0; i < 5; i++) {
       const u = x + a + random(34) - 17, v = y + b + random(30) - 15;
       const green = i % 2 ? 0x719638 : 0x4e863e;
@@ -90,9 +121,19 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
     }
   }
   for (const shore of body.shores.filter(s => s.material === 'silt')) {
-    for (const edge of [shore.geometry.y, shore.geometry.y + shore.geometry.height]) {
+    const vertical = shore.geometry.height > shore.geometry.width;
+    const anchors = vertical
+      ? [
+          [shore.geometry.x, shore.geometry.y],
+          [shore.geometry.x, shore.geometry.y + shore.geometry.height]
+        ]
+      : [
+          [shore.geometry.x, shore.geometry.y],
+          [shore.geometry.x + shore.geometry.width, shore.geometry.y]
+        ];
+    for (const [ax, ay] of anchors) {
       for (let k = 0; k < 10; k++) {
-        const u = shore.geometry.x + random(18) - 7, v = edge + random(8);
+        const u = ax! + random(18) - 7, v = ay! + random(8);
         const length = 11 + random(17);
         rect(u,v-length,3,length,0x33472c);
         rect(u,v-length,1,length-2,0xa4ad51);

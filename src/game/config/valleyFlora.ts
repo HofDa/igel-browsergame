@@ -21,20 +21,20 @@ export const valleyFlora: readonly Plant[] = [
     thought: 'Meine Nase kitzelt. Die Blätter am Wegrand sind fein wie kleine Federn.',
     sites: [[203,678,.77],[342,651,.59],[467,632,.9],[605,741,.78],[759,664,.67],
       [785,674,.86],[862,388,.66],[1176,755,.83],[1590,590,.65],[1812,337,.82],
-      [2177,545,.65],[3730,574,.76],[3992,763,.92],[4540,611,.6],[5724,586,.72]]
+      [2142,650,.65],[3730,574,.76],[3992,763,.92],[4540,611,.6],[5724,586,.72]]
   },
   {
     bit: 2, key: valleySprites.knapweed, name: 'Flockenblumen',
     note: 'An den Feldwegen rund um Kaltern finden Falter hier Nektar. Jedes violette Köpfchen besteht aus vielen kleinen Röhrenblüten.',
     sites: [[240,690,.96],[267,679,.62],[493,646,.72],[634,756,.95],[676,765,.67],
       [790,381,.8],[836,382,.64],[922,515,.88],[1187,769,.6],[1690,496,.8],
-      [2025,277,.92],[2160,538,.83],[3753,565,.6],[4021,748,.68],[5739,593,.55]]
+      [2025,277,.92],[2158,656,.83],[3753,565,.6],[4021,748,.68],[5739,593,.55]]
   },
   {
     bit: 4, key: valleySprites.vernatsch, name: 'Vernatsch an der Pergl',
     note: 'Am Kalterer See wächst die alte Südtiroler Rebsorte Vernatsch oft an einem Holzgerüst. Die Triebe bilden ein schräges Dach. Darunter hängen die Trauben.',
     thought: 'Über mir hängen dunkle Trauben. Durch das Blätterdach der Pergl tropft der Tau auf meinen Rücken.',
-    sites: [[1629,472,.89],[1735,467,.87],[2010,184,.9],[2116,184,.9],[2206,281,.84],[2049,289,.9],[1936,295,.9],[2220,503,.92]]
+    sites: [[1629,472,.89],[1735,467,.87],[2010,184,.9],[2116,184,.9],[2206,281,.84],[2049,289,.9],[1936,295,.9],[1992,462,.92]]
   },
   {
     bit: 8, key: valleySprites.balsam, name: 'Drüsiges Springkraut',

@@ -93,6 +93,14 @@ export const GARDEN_POND = waterBody('garden_pond', 'stone-pond', 'Der Seerosent
     { id: 'pond-exit', side: 'east', from: 40, to: 104, kind: 'bank' }
   ]);
 
+// Garden 2 (Stage 1) Waal-fed vineyard pond: wide horizontal swimming challenge with a wooden exit ramp.
+export const TERRACE_POND = waterBody('terrace_pond', 'stone-pond', 'Der Weinbergteich',
+  { x: 1952, y: 476, width: 304, height: 140 }, [
+    { id: 'terrace-pond-west', side: 'west', from: 22, to: 82, kind: 'bank' },
+    { id: 'terrace-pond-south', side: 'south', from: 32, to: 96, kind: 'bank' },
+    { id: 'terrace-pond-ramp', side: 'east', from: 34, to: 96, kind: 'ramp' }
+  ]);
+
 export const WATER_BODIES: readonly WaterBody[] = [
   waterBody('natural', 'natural-pond', 'Naturnaher Teich', { x: 131, y: 76, width: 140, height: 84 }, [
     { id: 'natural-west', side: 'west', from: 23, to: 69, kind: 'bank' },

@@ -11,7 +11,7 @@ import type {
   MotionLightDef,
   RobotMowerDef
 } from '../systems/SuburbanHazards';
-import { GARDEN_POND, type ShoreSection, type WaterBody } from './waterGarden';
+import { GARDEN_POND, TERRACE_POND, type ShoreSection, type WaterBody } from './waterGarden';
 
 export interface WorldRect {
   x: number;
@@ -417,6 +417,9 @@ export function createGardenWorldDefinition(): WorldDefinition {
   // --- ZONE 2: NORTHERN CAP SEALING ABOVE TERRACE STEPS (ty = 2..3 at tx = 58..60 & tx = 70) ---
   addHedgeStrip(props, 'terrace_cap_w', 58, 2, 60, 3);
   addHedgeStrip(props, 'terrace_cap_e', 70, 2, 70, 3);
+  // Vineyard hedges framing the east end of TERRACE_POND so the southern garden route crosses by swimming!
+  addHedgeStrip(props, 'terrace_pond_north', 69, 12, 69, 14);
+  addHedgeStrip(props, 'terrace_pond_south', 69, 19, 69, 29);
 
   // --- ZONE 2 -> ZONE 3 DIVIDER HEDGE (Opening at ty = 20..23 closed by wooden fence with 13-cm Igeltor!) ---
   addHedgeStrip(props, 'z2_z3_hedge_n', 82, 2, 82, 19);
@@ -625,7 +628,7 @@ export function createGardenWorldDefinition(): WorldDefinition {
   addLogH('log_e_north', 52, 8);
   addRock('rock_e_courtyard', 51, 21, 0);
   addStump('stump_e_bed', 67, 5);
-  addLogH('log_e_mid', 62, 15);
+  addLogH('log_e_mid', 59, 13);
   addRock('rock_e_south', 68, 25, 1);
   addLogH('log_f_south', 76, 25);
   addStump('stump_f_north', 75, 8);
@@ -657,7 +660,7 @@ export function createGardenWorldDefinition(): WorldDefinition {
     ['cover_e_2', 55, 11],
     ['cover_e_3', 56, 24],
     ['cover_e_4', 61, 27],
-    ['cover_e_5', 69, 20],
+    ['cover_e_5', 66, 20],
     ['cover_f_1', 74, 14],
     ['cover_f_2', 78, 20],
     // Zone 3: Dark southern hedge corridor (escapes floodlight & gravel!)
@@ -1155,7 +1158,8 @@ export function createGardenWorldDefinition(): WorldDefinition {
       geometry: basinRect,
       riskType: 'entrapment',
       shores: basinShores
-    }
+    },
+    TERRACE_POND
   ];
 
   // --- ZONE 3 SUBURBAN HAZARDS (Mower, Dog, Motion Light, Garden Nets!) ---
@@ -1489,8 +1493,8 @@ export function createGardenWorldDefinition(): WorldDefinition {
     { id: 'food_e_terrace_woodlouse', type: 'woodlouse', x: tileCenter(62), y: tileCenter(9), zone: 'area_e_terrace_garden', frostSafe: true },
     // Zone 2: South passage pocket & mid yard
     { id: 'food_e_south_beetle', type: 'ground_beetle', x: tileCenter(61), y: tileCenter(26), zone: 'area_e_terrace_garden' },
-    { id: 'food_e_mid_woodlouse', type: 'woodlouse', x: tileCenter(64), y: tileCenter(16), zone: 'area_e_terrace_garden', frostSafe: true },
-    { id: 'food_e_mid_worm', type: 'earthworm', x: tileCenter(69), y: tileCenter(23), zone: 'area_e_terrace_garden' },
+    { id: 'food_e_mid_woodlouse', type: 'woodlouse', x: tileCenter(59), y: tileCenter(14), zone: 'area_e_terrace_garden', frostSafe: true },
+    { id: 'food_e_mid_worm', type: 'earthworm', x: tileCenter(66), y: tileCenter(23), zone: 'area_e_terrace_garden' },
     // Zone 2: Garden Shed Sanctuary
     { id: 'food_f_beetle_1', type: 'ground_beetle', x: tileCenter(76), y: tileCenter(9), zone: 'area_f_terrace_shelter' },
     { id: 'food_f_woodlouse_1', type: 'woodlouse', x: tileCenter(76), y: tileCenter(23), zone: 'area_f_terrace_shelter', frostSafe: true },
