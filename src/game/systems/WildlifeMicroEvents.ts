@@ -523,7 +523,9 @@ export function buildMicroHabitatIndex(world: WorldDefinition): MicroHabitatInde
 
   for (const p of world.props) {
     if (p.kind === 'garden_tree') {
-      const isApple = p.treeSpecies ? p.treeSpecies === 'apple' : (p.variant ?? 0) % 2 === 1;
+      const isApple = p.treeSpecies
+        ? p.treeSpecies === 'apple' || p.treeSpecies === 'apple_grand'
+        : (p.variant ?? 0) % 2 === 1;
       allTrees.push({ id: p.id, x: p.x, y: p.y, isApple });
       if (isApple) {
         appleTrees.push({ id: p.id, x: p.x, y: p.y });

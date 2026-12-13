@@ -56,6 +56,15 @@ export type PropKind =
   | 'balsam'
   | 'cottage_window';
 
+export type TreeSpecies =
+  | 'chestnut'
+  | 'apple'
+  | 'apple_grand'
+  | 'pear'
+  | 'plum'
+  | 'quince'
+  | 'cherry';
+
 export interface WorldPropDef {
   id: string;
   kind: PropKind;
@@ -73,7 +82,11 @@ export interface WorldPropDef {
   isCover?: boolean;
   /** Optional explicit collider footprint (world coordinates) */
   collider?: WorldRect;
-  treeSpecies?: 'chestnut' | 'apple';
+  treeSpecies?: TreeSpecies;
+  /** Optional visual scale multiplier for mature/young orchard trees */
+  treeScale?: number;
+  /** Optional horizontal mirroring for natural silhouette variety */
+  flipX?: boolean;
   /** Visual variant index */
   variant?: number;
 }
@@ -478,9 +491,65 @@ export function createGardenWorldDefinition(): WorldDefinition {
     collider: { x: owlOak.x - 19, y: owlOak.y - 20, width: 38, height: 18 }
   });
   addTree('roots_tree', 170, 14, 0);
-  // Widely spaced high stems. Keep the existing paths open under the crowns.
-  for (const [x,y] of [[307,687],[706,604],[852,819],[3634,501],[3954,718]] as const) {
-    props.push({id: 'anger_' + x, kind: 'garden_tree', treeSpecies:'apple', variant:1, x,y,solid:false});
+  // --- FIRST GARDEN FRUIT TREE ORCHARD (Streuobstwiese) ---
+  // Varied South Tyrolean heirloom fruit trees (grand apple, tall pear, damson plum, golden quince,
+  // old sweet cherry, and young apple) with high stems keeping trails, food, and shelters open.
+  const addOrchardTree = (
+    id: string,
+    treeSpecies: TreeSpecies,
+    x: number,
+    y: number,
+    opts?: { solid?: boolean; treeScale?: number; flipX?: boolean; colliderHalfW?: number }
+  ): void => {
+    const solid = opts?.solid ?? true;
+    const hw = opts?.colliderHalfW ?? (treeSpecies === 'apple_grand' || treeSpecies === 'cherry' ? 13 : 9);
+    props.push({
+      id,
+      kind: 'garden_tree',
+      treeSpecies,
+      treeScale: opts?.treeScale,
+      flipX: opts?.flipX,
+      variant: treeSpecies === 'apple' || treeSpecies === 'apple_grand' ? 1 : 0,
+      x,
+      y,
+      solid,
+      ...(solid
+        ? {
+            collider: {
+              x: Math.round(x - hw),
+              y: Math.round(y - 16),
+              width: hw * 2,
+              height: 15
+            }
+          }
+        : {})
+    });
+  };
+
+  // Northwest orchard slope (above birth nest enclosure)
+  addOrchardTree('orchard_nw_cherry', 'cherry', 208, 248, { treeScale: 1.04 });
+  addOrchardTree('orchard_nw_pear', 'pear', 356, 226, { treeScale: 1.02, flipX: true });
+  addOrchardTree('orchard_nw_plum', 'plum', 176, 442, { treeScale: 1.0 });
+  addOrchardTree('orchard_nw_quince', 'quince', 348, 448, { treeScale: 1.02 });
+
+  // Main Streuobstwiese meadow & high-stem orchard trees
+  addOrchardTree('anger_307', 'apple', 307, 687, { solid: false, treeScale: 1.06 });
+  addOrchardTree('anger_706', 'apple_grand', 706, 604, { solid: false, flipX: true });
+  addOrchardTree('anger_852', 'plum', 852, 819, { solid: false, flipX: true });
+  addOrchardTree('orchard_b_north_pear', 'pear', 876, 136, { treeScale: 1.04 });
+  addOrchardTree('orchard_b_mid_pear', 'pear', 782, 418, { treeScale: 0.98, flipX: true });
+  addOrchardTree('orchard_b_east_cherry', 'cherry', 982, 396, { treeScale: 1.04 });
+  addOrchardTree('orchard_b_south_cherry', 'cherry', 736, 892, { treeScale: 0.95, flipX: true });
+  addOrchardTree('orchard_b_se_quince', 'quince', 958, 878, { treeScale: 1.04, flipX: true });
+
+  // Eastern orchard clearing (Area D around deadwood shelter)
+  addOrchardTree('orchard_d_nw_plum', 'plum', 1176, 344, { treeScale: 1.02 });
+  addOrchardTree('orchard_d_ne_cherry', 'cherry', 1308, 218, { treeScale: 1.0, flipX: true });
+  addOrchardTree('orchard_d_sw_apple', 'apple_grand', 1236, 858, { treeScale: 0.98 });
+
+  // Farm orchard (Obstanger in Zone 3)
+  for (const [x, y] of [[3634, 501], [3954, 718]] as const) {
+    props.push({ id: 'anger_' + x, kind: 'garden_tree', treeSpecies: 'apple', variant: 1, x, y, solid: false });
   }
   for (const [tx,ty] of [[174,19],[178,13],[184,20],[189,13],[194,20],[200,14]] as const) {
     addTree('hain_' + tx, tx, ty, 0);
@@ -488,11 +557,12 @@ export function createGardenWorldDefinition(): WorldDefinition {
   addHedgeStrip(props, 'winter_n', 175, 2, 175, 14);
   addHedgeStrip(props, 'winter_s', 175, 18, 175, 29);
 
-  addTree('tree_area_a_sw', 3, 28, 0);
-  addTree('tree_area_b_apple', 14, 9, 1); // Apple tree with fallen apples nearby!
-  addTree('tree_area_b_s', 17, 27, 0);
-  addTree('tree_area_d_ne', 44, 5, 1);
-  addTree('tree_area_d_se', 44, 26, 0);
+  // Corner landmark trees in Garden 1 upgraded to varied fruit trees
+  addOrchardTree('tree_area_a_sw', 'quince', tileCenter(3), 29 * T, { flipX: true });
+  addOrchardTree('tree_area_b_apple', 'apple_grand', tileCenter(14), 10 * T, { treeScale: 1.02 }); // Grand heirloom apple tree above fallen_apples_b!
+  addOrchardTree('tree_area_b_s', 'pear', tileCenter(17), 28 * T, { treeScale: 1.04 });
+  addOrchardTree('tree_area_d_ne', 'apple', tileCenter(44), 6 * T, { treeScale: 1.08 });
+  addOrchardTree('tree_area_d_se', 'quince', tileCenter(44), 27 * T, { flipX: true });
   addTree('tree_area_e_nw', 51, 5, 1);
   addTree('tree_area_e_sw', 51, 27, 0);
   addTree('tree_area_f_ne', 79, 5, 1);

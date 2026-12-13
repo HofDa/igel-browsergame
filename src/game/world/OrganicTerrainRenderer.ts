@@ -394,9 +394,14 @@ export function renderOrganicTerrainToCanvas(
   for (const prop of world.props) {
     const tree = prop.kind === 'garden_tree';
     if (!tree && !prop.isCover && prop.kind !== 'hedge_block' && prop.kind !== 'stone_wall') continue;
-    const spread = tree ? (prop.x > 4488 ? 115 : 68) : prop.isCover ? 42 : 38;
+    const isGrandTree = prop.treeSpecies === 'apple_grand' || prop.treeSpecies === 'cherry';
+    const isMediumOrchard =
+      prop.treeSpecies === 'pear' || prop.treeSpecies === 'plum' || prop.treeSpecies === 'quince';
+    const spread = tree
+      ? (prop.x > 4488 ? 115 : isGrandTree ? 102 : isMediumOrchard ? 82 : 68)
+      : prop.isCover ? 42 : 38;
     const cy = prop.y - (tree ? 0 : 14);
-    const count = tree ? 54 : prop.isCover ? 14 : 9;
+    const count = tree ? (isGrandTree ? 72 : 54) : prop.isCover ? 14 : 9;
     for (let i = 0; i < count; i++) {
       const angle = hashInt(prop.x, prop.y, i * 3) * Math.PI * 2;
       const r = spread * Math.sqrt(hashInt(prop.x, prop.y, i * 3 + 1));
@@ -506,27 +511,32 @@ export function renderOrganicTerrainToCanvas(
   // 4. Bake directional 3/4 ground cast shadows (SE-offset for grounded depth)
   ctx.fillStyle = 'rgba(10, 18, 15, 0.34)';
   for (const prop of world.props) {
-    if (!prop.solid || !prop.collider) continue;
+    if (prop.kind !== 'garden_tree' && (!prop.solid || !prop.collider)) continue;
     const c = prop.collider;
     if (prop.kind === 'garden_tree') {
+      const isGrand = prop.treeSpecies === 'apple_grand' || prop.treeSpecies === 'cherry';
+      const isMedium =
+        prop.treeSpecies === 'pear' || prop.treeSpecies === 'plum' || prop.treeSpecies === 'quince';
+      const shadeScale = (isGrand ? 1.52 : isMedium ? 1.2 : 1) * (prop.treeScale ?? 1);
       // Broken canopy shade and a smaller, darker root contact.
       ctx.save();
-      ctx.fillStyle = 'rgba(13,25,32,.16)';
+      ctx.fillStyle = 'rgba(13,25,32,.17)';
       ctx.beginPath();
-      for (let i = 0; i < 36; i++) {
-        const x = prop.x + 16 + Math.floor(hashInt(prop.x, i, 70) * 65) - 32;
-        const y = prop.y + 7 + Math.floor(hashInt(prop.y, i, 71) * 24) - 12;
-        ctx.moveTo(x + 12, y);
-        ctx.ellipse(x, y, 12, 6, 0, 0, Math.PI * 2);
+      const dappleCount = isGrand ? 52 : 36;
+      for (let i = 0; i < dappleCount; i++) {
+        const x = prop.x + 16 * shadeScale + Math.floor(hashInt(prop.x, i, 70) * 68 * shadeScale) - 34 * shadeScale;
+        const y = prop.y + 7 + Math.floor(hashInt(prop.y, i, 71) * 26 * shadeScale) - 13 * shadeScale;
+        ctx.moveTo(x + 12 * shadeScale, y);
+        ctx.ellipse(x, y, 12 * shadeScale, 6 * shadeScale, 0, 0, Math.PI * 2);
       }
       ctx.fill();
       ctx.restore();
       ctx.beginPath();
-      ctx.ellipse(prop.x + 3, prop.y, 18, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(prop.x + 3, prop.y, 18 * shadeScale, 6.5 * shadeScale, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (prop.kind === 'hedge_block' || prop.kind === 'stone_wall') {
+    } else if (c && (prop.kind === 'hedge_block' || prop.kind === 'stone_wall')) {
       ctx.fillRect(Math.round(c.x + 4), Math.round(c.y + c.height - 2), Math.round(c.width + 4), 10);
-    } else {
+    } else if (c) {
       ctx.beginPath();
       ctx.ellipse(
         c.x + c.width / 2 + 4,

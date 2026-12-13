@@ -797,13 +797,29 @@ export function buildGardenWorld(
     if (!frameKey) continue;
 
     const chestnut = prop.treeSpecies === 'chestnut';
-    const treeKey = chestnut
-      ? (hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber)
-      : prop.treeSpecies === 'apple' ? SCENERY_SPRITES.appleTree : null;
+    let treeKey: string | null = null;
+    if (chestnut) {
+      treeKey = hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber;
+    } else if (prop.treeSpecies === 'apple') {
+      treeKey = SCENERY_SPRITES.appleTree;
+    } else if (prop.treeSpecies === 'apple_grand') {
+      treeKey = SCENERY_SPRITES.appleTreeGrand;
+    } else if (prop.treeSpecies === 'pear') {
+      treeKey = SCENERY_SPRITES.pearTree;
+    } else if (prop.treeSpecies === 'plum') {
+      treeKey = SCENERY_SPRITES.plumTree;
+    } else if (prop.treeSpecies === 'quince') {
+      treeKey = SCENERY_SPRITES.quinceTree;
+    } else if (prop.treeSpecies === 'cherry') {
+      treeKey = SCENERY_SPRITES.cherryTreeOld;
+    }
     const sprite = treeKey ? scene.add.image(prop.x, prop.y, treeKey)
       : scene.add.image(prop.x, prop.y, ATLAS_KEYS.PROPS, frameKey);
     if (chestnut) {
       sprite.setScale(.91 + (hash2d(prop.y, prop.x) % 6)*.04).setFlipX(prop.x % 3 === 0);
+    } else if (prop.kind === 'garden_tree') {
+      if (prop.treeScale && prop.treeScale !== 1) sprite.setScale(prop.treeScale);
+      if (prop.flipX) sprite.setFlipX(true);
     }
 
     if (prop.kind === 'garden_tree') {
