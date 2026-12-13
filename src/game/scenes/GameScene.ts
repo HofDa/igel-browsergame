@@ -5,6 +5,11 @@ import { activeRainPuddles, puddleDrunkFlag, RAIN_PUDDLE, type RainPuddle } from
 import { DOG_CURL_ENCOUNTER } from '../systems/DogCurlEncounter';
 import { isTouchGameplayEnvironment } from '../input/MobileTouchOverlay';
 import { renderResolution } from '../config/renderResolution';
+import {
+  advanceTutorialMask,
+  evaluateFirstGardenTutorial,
+  TUTORIAL_FLAGS
+} from '../systems/FirstGardenTutorial';
 import { LIVED_FLAGS, names, nightThought } from '../systems/TrailMemories';
 import { HEDGEHOG_OPT_SHEET } from '../art/artManifest';
 import { stories, winterMinimum } from '../systems/GardenStories';
@@ -790,10 +795,24 @@ export class GameScene extends Phaser.Scene {
     );
     const visited = this.gameState.missions.landscapes ?? 0;
     this.gameState.missions.landscapes = visited | landscapeAt(foot).bit;
+    const knownTutorial = this.gameState.missions.tutorial ?? 0;
+    if (this.journey.stage === 0) {
+      this.gameState.missions.tutorial = advanceTutorialMask({
+        mask: knownTutorial,
+        sniffed: input.sniffPressed || input.senseHeld || this.hedgehog.isSniffing(),
+        foundFirstFood: this.gameState.missions.foundFirstFood,
+        playerX: foot.x,
+        climbsCompleted: this.gameState.stats.climbsCompleted,
+        inCover,
+        isCurled: this.hedgehog.isCurled,
+        foxDeterred: this.gameState.stats.foxDeterred
+      });
+    }
     if (
       visited !== this.gameState.missions.landscapes ||
       knownFlora !== this.gameState.missions.flora ||
-      knownLived !== this.gameState.missions.lived
+      knownLived !== this.gameState.missions.lived ||
+      knownTutorial !== (this.gameState.missions.tutorial ?? 0)
     ) {
       this.persistState();
     }
@@ -1133,7 +1152,11 @@ export class GameScene extends Phaser.Scene {
       this.energySystem.getWeightGrams()
     );
 
-    const timeEvents = this.timeSystem.update(deltaSeconds);
+    const tutorialGrace =
+      this.journey.stage === 0 &&
+      ((this.gameState.missions.tutorial ?? 0) & (TUTORIAL_FLAGS.SNIFF | TUTORIAL_FLAGS.EAT)) !==
+        (TUTORIAL_FLAGS.SNIFF | TUTORIAL_FLAGS.EAT);
+    const timeEvents = this.timeSystem.update(tutorialGrace ? deltaSeconds * 0.35 : deltaSeconds);
     if (timeEvents.enteredSunriseWarning) {
       this.emitToast({
         message: getDictionary().events.sunriseWarningToast,
@@ -2935,7 +2958,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.hedgehog.getFootPosition();
     const goal = this.journey.guide(p, boss?.hud ? boss.target : undefined);
     if (p.x < 350 && !this.gameState.missions.foundFirstFood) return isTouchGameplayEnvironment()
-      ? 'Links ziehen · Nase halten und Futter suchen' : 'WASD zum Laufen · Mit E Futter erschnüffeln';
+      ? 'Links ziehen · Nase halten · Aktion zum Fressen' : 'WASD zum Laufen · [E] Schnüffeln · [F] Fressen';
     if (this.journey.trailAt(p) >= 0) return 'Kleine Spuren! Schnüffle hier.';
     if (this.martenCoopEvent.isRunning() && !this.coopView?.visible && !this.waterSystem.isWet && !boss?.hud)
       return 'Aufruhr am Hühnerstall · Schnüffeln zum Zuschauen';
@@ -2981,6 +3004,18 @@ export class GameScene extends Phaser.Scene {
     const weather = this.weatherSystem.getProfile();
     const journeyProgress = this.journey.progress(foot.x, this.shelterSystem.getShelterById('shelter_birth_nest').spawnX);
 
+    const foxSnap = this.foxController.snapshot();
+    const foxAlert = foxSnap.state === 'alert' || foxSnap.state === 'chasing' || foxSnap.state === 'approaching';
+    const tutorial = evaluateFirstGardenTutorial({
+      stage: this.journey.stage,
+      mask: this.gameState.missions.tutorial ?? 0,
+      touch: isTouchGameplayEnvironment(),
+      playerX: foot.x,
+      callActive: this.journey.hasNearbyCall,
+      foxAlert,
+      foxDistance: this.lastFoxDistance
+    });
+
     const snapshot: HudSnapshot = {
       energy: this.energySystem.getEnergy(),
       maxEnergy: GAME_CONFIG.energy.maxEnergy,
@@ -3006,6 +3041,7 @@ export class GameScene extends Phaser.Scene {
       coopShot: this.coopShot,
       discovery: this.journey.discovery,
       encounter: this.pondHud(foot) ?? this.robotMowers[0]?.boss.hud ?? this.journey.crossing.hud,
+      tutorial,
       journeyProgress,
       discoveredShelters: [...this.gameState.discoveredShelters],
       weatherIcon: weather.icon,

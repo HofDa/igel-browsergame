@@ -27,11 +27,13 @@ export class JourneyPanel {
   private readonly root = document.createElement('div');
   private readonly coop = document.createElement('aside');
   private readonly memory = document.createElement('aside');
+  private readonly tutorial = document.createElement('aside');
   private readonly banner = document.createElement('div');
   private readonly dialog = document.createElement('section');
   private readonly hud: ReturnType<typeof journeyHud>;
   private lastSnapshot?: HudSnapshot;
   private spokenThought?: string;
+  private lastTutorialKey = '';
   private readonly hint = document.createElement('div');
   private readonly toast = document.createElement('div');
   private toastTimer = 0;
@@ -62,10 +64,15 @@ export class JourneyPanel {
     this.memory.hidden = true;
     this.memory.setAttribute('aria-live', 'polite');
     this.memory.innerHTML = '<strong></strong><div></div>';
+    this.tutorial.className = 'tutorial-guide';
+    this.tutorial.hidden = true;
+    this.tutorial.setAttribute('aria-live', 'polite');
+    this.tutorial.innerHTML =
+      '<div class="tutorial-head"><strong></strong><span class="tutorial-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><p></p>';
     this.coop.className = 'coop-shot';
     this.coop.hidden = true;
     this.coop.append(document.createElement('span'));
-    this.root.append(this.banner, this.memory, this.coop, this.dialog);
+    this.root.append(this.banner, this.memory, this.tutorial, this.coop, this.dialog);
     document.body.append(this.root);
   }
 
@@ -104,6 +111,36 @@ export class JourneyPanel {
     this.banner.classList.toggle('intro', Boolean(info.intro));
   }
 
+  private renderTutorial(info: HudSnapshot['tutorial']) {
+    const show = Boolean(info) && this.dialog.hidden;
+    this.tutorial.hidden = !show;
+    if (!show || !info) return;
+    const key = `${info.stepIndex}|${info.completedMask}|${info.title}|${info.instruction}|${Boolean(info.urgent)}`;
+    if (key === this.lastTutorialKey) return;
+    this.lastTutorialKey = key;
+    this.tutorial.classList.toggle('urgent', Boolean(info.urgent));
+    const title = this.tutorial.querySelector('strong')!;
+    title.textContent = info.title;
+    const dots = this.tutorial.querySelectorAll<HTMLElement>('.tutorial-dots i');
+    dots.forEach((dot, idx) => {
+      const done = Boolean(info.completedMask & (1 << idx));
+      dot.classList.toggle('done', done);
+      dot.classList.toggle('active', !done && idx === info.stepIndex);
+    });
+    const textEl = this.tutorial.querySelector('p')!;
+    textEl.replaceChildren();
+    const parts = info.instruction.split(/(\[[A-Z]+\])/g);
+    for (const part of parts) {
+      if (/^\[[A-Z]+\]$/.test(part)) {
+        const kbd = document.createElement('kbd');
+        kbd.textContent = part.slice(1, -1);
+        textEl.append(kbd);
+      } else if (part) {
+        textEl.append(document.createTextNode(part));
+      }
+    }
+  }
+
   update(s: HudSnapshot) {
     const shot = s.coopShot;
     const prev = this.lastSnapshot?.coopShot;
@@ -119,6 +156,7 @@ export class JourneyPanel {
     this.hud.update(s);
     this.encounter(s.encounter);
     this.discovery(s.discovery);
+    this.renderTutorial(s.tutorial);
     if (!this.mobile) return;
     const hint = plain(s.interactionPrompt || s.goalText);
     if (this.hint.textContent !== hint) this.hint.textContent = hint;

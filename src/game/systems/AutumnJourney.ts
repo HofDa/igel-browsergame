@@ -279,6 +279,7 @@ export class AutumnJourney {
   }
 
   get name() { return names[this.state.missions.nameIndex ?? 0]!; }
+  get hasNearbyCall() { return Boolean(this.call); }
 
   private thoughtTitle(title: string) {
     return this.state.missions.nameIndex !== undefined ? `${this.name} · ${title}` : title;

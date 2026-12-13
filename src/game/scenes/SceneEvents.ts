@@ -108,6 +108,7 @@ export interface HudSnapshot {
   coopShot: { caption: string; left: number; top: number; width: number; height: number } | null;
   discovery: import('../systems/AutumnChapters').StoryLine | null;
   encounter: import('../systems/NightCrossing').EncounterHud | null;
+  tutorial: import('../systems/FirstGardenTutorial').TutorialGuide | null;
   discoveredShelters: ShelterId[];
   weatherIcon: string;
   weatherLabel: string;

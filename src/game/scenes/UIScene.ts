@@ -434,7 +434,7 @@ export class UIScene extends Phaser.Scene {
     if (snapshot.discovery) {
       this.toastContainer.setAlpha(0);
     } else {
-      this.toastContainer.setY(snapshot.encounter ? 290 : 78).setAlpha(1);
+      this.toastContainer.setY(snapshot.encounter ? 290 : snapshot.tutorial ? 104 : 78).setAlpha(1);
     }
     // Bottom-center mutually exclusive context area
     if (snapshot.goalText !== this.lastGoalText) {
@@ -465,7 +465,7 @@ export class UIScene extends Phaser.Scene {
     } else {
       this.interactBox.setVisible(false);
       const showGoal =
-        !this.activeModal && !snapshot.debug.enabled && this.goalDisplaySeconds > 0;
+        !this.activeModal && !snapshot.debug.enabled && !snapshot.tutorial && this.goalDisplaySeconds > 0;
       this.goalPill.setVisible(showGoal);
     }
 

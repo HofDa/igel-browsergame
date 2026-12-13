@@ -39,6 +39,8 @@ export interface MissionProgress {
   observed?: string[];
   /** Bitmask of memorable lived moments (milk bowl, net escape, dog curl, road quill, poison). */
   lived?: number;
+  /** Bitmask of First-Garden tutorial skills practiced in Stage 0. */
+  tutorial?: number;
   nightsCompleted: number;
 }
 
@@ -195,6 +197,7 @@ export function migrateSaveData(raw: unknown): SaveData | null {
       ? [...new Set(rawMissions.observed.filter((id): id is string => typeof id === 'string' && /^ME-\d{3}$/.test(id)))].slice(0, 120)
       : [],
     lived: readInt(rawMissions.lived) & 31,
+    tutorial: readInt(rawMissions.tutorial) & 31,
     nightsCompleted: readInt(rawMissions.nightsCompleted)
   };
 

@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { createGardenWorldDefinition } from '../src/game/config/worldData';
 import { chapterOpening, nearbyCall, storyIntro, toniGreeting } from '../src/game/systems/AutumnChapters';
 import { stories } from '../src/game/systems/GardenStories';
+import {
+  advanceTutorialMask,
+  evaluateFirstGardenTutorial,
+  TUTORIAL_FLAGS
+} from '../src/game/systems/FirstGardenTutorial';
 import { migrateSaveData } from '../src/game/systems/SaveSystem';
 import { LIVED_FLAGS, nightThought, springStory } from '../src/game/systems/TrailMemories';
 import { WeatherSeasonSystem } from '../src/game/systems/WeatherSeasonSystem';
@@ -97,4 +102,51 @@ const world = createGardenWorldDefinition();
 const winterSpawns = world.foodSpawns.filter((f) => f.zone === 'winter_garden');
 assert.ok(winterSpawns.length >= 2 && winterSpawns.every((f) => f.frostSafe), 'Winter garden only exposes frost-safe deadwood prey');
 assert.ok(world.hiddenFoodSources.filter((h) => h.x >= 5600).length >= 3, 'Keschtnhain offers multiple sniffable frost hideouts');
-console.log('Chapter branches, both routes, saved calls, lived memories, stage weather, frost foraging and spring endings passed.');
+
+// First-Garden Tutorial progression, save migration, desktop/touch cues & Stage 1 graduation
+assert.equal(old.missions.tutorial, 0);
+assert.equal(migrateSaveData({ version: 2, missions: { tutorial: 63 } })!.missions.tutorial, 31);
+let tutMask = 0;
+const step0Desktop = evaluateFirstGardenTutorial({
+  stage: 0, mask: tutMask, touch: false, playerX: 240, callActive: false, foxAlert: false, foxDistance: 500
+})!;
+assert.equal(step0Desktop.stepIndex, 0);
+assert.match(step0Desktop.instruction, /\[WASD\].*\[E\]/);
+const step0Touch = evaluateFirstGardenTutorial({
+  stage: 0, mask: tutMask, touch: true, playerX: 240, callActive: false, foxAlert: false, foxDistance: 500
+})!;
+assert.match(step0Touch.instruction, /Nase/);
+tutMask = advanceTutorialMask({
+  mask: tutMask, sniffed: true, foundFirstFood: false, playerX: 240, climbsCompleted: 0, inCover: false, isCurled: false, foxDeterred: 0
+});
+assert.equal(tutMask, TUTORIAL_FLAGS.SNIFF);
+assert.equal(
+  evaluateFirstGardenTutorial({
+    stage: 0, mask: tutMask, touch: false, playerX: 260, callActive: false, foxAlert: false, foxDistance: 500
+  })!.stepIndex,
+  1
+);
+tutMask = advanceTutorialMask({
+  mask: tutMask, sniffed: false, foundFirstFood: true, playerX: 390, climbsCompleted: 1, inCover: false, isCurled: false, foxDeterred: 0
+});
+assert.equal(
+  evaluateFirstGardenTutorial({
+    stage: 0, mask: tutMask, touch: false, playerX: 420, callActive: false, foxAlert: true, foxDistance: 180
+  })!.urgent,
+  true
+);
+tutMask = advanceTutorialMask({
+  mask: tutMask, sniffed: false, foundFirstFood: true, playerX: 1120, climbsCompleted: 1, inCover: true, isCurled: true, foxDeterred: 1
+});
+const finalStep = evaluateFirstGardenTutorial({
+  stage: 0, mask: tutMask, touch: false, playerX: 1200, callActive: false, foxAlert: false, foxDistance: 500
+})!;
+assert.equal(finalStep.stepIndex, 4);
+assert.match(finalStep.instruction, /Totholz/);
+assert.equal(
+  evaluateFirstGardenTutorial({
+    stage: 1, mask: tutMask, touch: false, playerX: 1500, callActive: false, foxAlert: false, foxDistance: 500
+  }),
+  null
+);
+console.log('Chapter branches, both routes, saved calls, lived memories, first-garden tutorial, stage weather, frost foraging and spring endings passed.');
