@@ -494,25 +494,25 @@ function drawUnsuitableShelters(
   for (const spot of spots) {
     const g = scene.add.graphics().setDepth(spot.y - 2);
     if (spot.kind === 'open_grass') {
-      g.fillStyle(0x7ca658, 0.22).fillEllipse(spot.x, spot.y, 40, 22);
-      g.lineStyle(1, 0xd8df96, 0.45).strokeEllipse(spot.x, spot.y, 38, 20);
+      // Soft pressed-grass patch (subtle pixel texture, no artificial wireframe ellipse).
+      g.fillStyle(0x284122, 0.2).fillEllipse(spot.x, spot.y + 1, 34, 16);
+      g.fillStyle(0x6e9850, 0.22).fillEllipse(spot.x, spot.y, 28, 12);
       for (let i = -2; i <= 2; i++) {
         fillRect(g, 0x5c8442, spot.x + i * 7, spot.y - 4 + (i % 2) * 2, 2, 6);
         fillRect(g, 0x90b35e, spot.x + i * 7 + 1, spot.y - 6 + (i % 2) * 2, 1, 4);
       }
     } else if (spot.kind === 'noisy_yard') {
       // Sparse decorative bush right beside the noisy patio/doghouse
-      g.fillStyle(0x8e7248, 0.22).fillEllipse(spot.x, spot.y, 38, 22);
-      g.lineStyle(1, 0xe8a864, 0.45).strokeEllipse(spot.x, spot.y, 36, 20);
+      g.fillStyle(0x2d241b, 0.24).fillEllipse(spot.x, spot.y + 2, 32, 14);
       drawRosette(g, spot.x - 7, spot.y - 3, true);
       drawRosette(g, spot.x + 6, spot.y - 5, false);
       drawRosette(g, spot.x, spot.y, true);
     } else {
-      g.fillStyle(0x284757, 0.55).fillEllipse(spot.x, spot.y + 1, 46, 24);
-      g.fillStyle(0x4b7a8c, 0.5).fillEllipse(spot.x - 4, spot.y, 30, 14);
-      g.fillStyle(0x98cad6, 0.45).fillRect(spot.x - 10, spot.y - 2, 8, 2);
-      g.fillStyle(0x98cad6, 0.35).fillRect(spot.x + 4, spot.y + 3, 6, 1);
-      g.lineStyle(1, 0x628c74, 0.55).strokeEllipse(spot.x, spot.y + 1, 48, 26);
+      g.fillStyle(0x1f363d, 0.42).fillEllipse(spot.x, spot.y + 2, 46, 24);
+      g.fillStyle(0x284757, 0.58).fillEllipse(spot.x, spot.y + 1, 42, 21);
+      g.fillStyle(0x4b7a8c, 0.5).fillEllipse(spot.x - 4, spot.y, 28, 13);
+      g.fillStyle(0x98cad6, 0.48).fillRect(spot.x - 10, spot.y - 2, 8, 2);
+      g.fillStyle(0x98cad6, 0.36).fillRect(spot.x + 4, spot.y + 3, 6, 1);
     }
   }
 }

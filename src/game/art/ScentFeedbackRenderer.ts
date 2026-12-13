@@ -287,68 +287,82 @@ export class ScentFeedbackRenderer {
   private drawScentCue(cue: ActiveScentCue): void {
     const progress = 1 - Math.max(0, Math.min(1, cue.remainingSeconds / cue.totalLifetimeSeconds));
     const fade =
-      progress < 0.15 ? progress / 0.15 : Math.max(0, 1 - (progress - 0.15) / 0.85);
+      progress < 0.16 ? progress / 0.16 : Math.max(0, 1 - (progress - 0.16) / 0.84);
+    if (fade <= 0.03) return;
 
     const perpX = -cue.dirY;
     const perpY = cue.dirX;
 
-    const count = cue.band === 'precise' ? 7 : cue.band === 'clear' ? 6 : 4;
-    const maxTravel = cue.band === 'precise' ? 38 : cue.band === 'clear' ? 34 : 24;
-    const spread = cue.band === 'precise' ? 4 : cue.band === 'clear' ? 7 : 10;
-    const baseColor =
-      cue.band === 'precise' ? 0xffcf7a : cue.band === 'clear' ? 0xf6dfb0 : 0xc9cf7f;
+    const strands = cue.band === 'precise' ? 3 : cue.band === 'clear' ? 2 : 1;
+    const maxTravel = cue.band === 'precise' ? 42 : cue.band === 'clear' ? 36 : 26;
+    const waveAmp = cue.band === 'precise' ? 3.2 : cue.band === 'clear' ? 4.4 : 5.4;
+    const headColor =
+      cue.band === 'precise' ? 0xfff5cc : cue.band === 'clear' ? 0xfaebc2 : 0xe4e8b4;
+    const midColor =
+      cue.band === 'precise' ? 0xffcf73 : cue.band === 'clear' ? 0xf2d184 : 0xc6cf84;
+    const tailColor =
+      cue.band === 'precise' ? 0xe5a44d : cue.band === 'clear' ? 0xcab978 : 0x9ab073;
 
-    // 1. Subtile treibende Duftpartikel von der Schnauze in ungefähre Quellrichtung
-    for (let i = 0; i < count; i++) {
-      const tLocal = (progress + i * 0.14) % 1;
-      const distAlong = 6 + tLocal * maxTravel;
-      const lateralSign = i % 2 === 0 ? 1 : -1;
-      const lateral = lateralSign * spread * (0.25 + 0.75 * Math.sin(tLocal * Math.PI + i));
-      const lift = -2 - tLocal * 5;
+    // 1. Graceful curling pixel-art scent ribbons drifting from the snout toward the scent source
+    for (let s = 0; s < strands; s++) {
+      const strandShift = strands === 1 ? 0 : (s - (strands - 1) / 2) * (cue.band === 'precise' ? 4.2 : 5.5);
+      const tHead = (progress * 1.15 + s * 0.27) % 1;
+      const strandAlpha =
+        fade * (tHead < 0.18 ? tHead / 0.18 : Math.max(0, 1 - (tHead - 0.18) / 0.82));
+      if (strandAlpha <= 0.04) continue;
 
-      const px = Math.round(cue.originX + cue.dirX * distAlong + perpX * lateral);
-      const py = Math.round(cue.originY + cue.dirY * distAlong + perpY * lateral + lift);
-      const alpha = fade * (0.85 - tLocal * 0.35);
-      const sz = cue.band === 'weak' && i % 2 === 1 ? 1 : 2;
+      const beads = cue.band === 'weak' ? 5 : 7;
+      for (let b = 0; b < beads; b++) {
+        const t = tHead - b * 0.055;
+        if (t <= 0.02 || t >= 0.98) continue;
 
-      this.graphics.fillStyle(CONTRAST_SHADOW, alpha * 0.7);
-      this.graphics.fillRect(px, py + 1, sz, sz);
-      this.graphics.fillStyle(baseColor, alpha);
-      this.graphics.fillRect(px, py, sz, sz);
-    }
+        const dist = 7 + t * maxTravel;
+        const sway =
+          strandShift * (0.4 + 0.6 * t) +
+          Math.sin(t * Math.PI * 2.4 + s * 2.1) * waveAmp * (0.35 + 0.65 * t);
+        const lift = -2.5 - t * 6.5 - Math.sin(t * Math.PI) * 2;
 
-    // 2. Bei deutlichem / präzisem Signal: 1-2 sehr dezente, unterbrochene Duftbögen
-    if (cue.band === 'clear' || cue.band === 'precise') {
-      const waveCount = cue.band === 'precise' ? 2 : 1;
-      const baseAngle = Math.atan2(cue.dirY, cue.dirX);
-      for (let w = 0; w < waveCount; w++) {
-        const radius = 14 + progress * 16 + w * 9;
-        const arcAlpha = fade * 0.58;
-        const halfSpan = cue.band === 'precise' ? 0.38 : 0.48;
-        const steps = 7;
-        for (let s = 0; s < steps; s++) {
-          if (s % 2 === 1 && cue.band === 'clear') continue;
-          const a = baseAngle - halfSpan + (s / (steps - 1)) * halfSpan * 2;
-          const wx = Math.round(cue.originX + Math.cos(a) * radius);
-          const wy = Math.round(cue.originY + Math.sin(a) * radius - 3);
-          this.graphics.fillStyle(CONTRAST_SHADOW, arcAlpha * 0.65);
-          this.graphics.fillRect(wx, wy + 1, 2, 1);
-          this.graphics.fillStyle(baseColor, arcAlpha);
-          this.graphics.fillRect(wx, wy, 2, 1);
-        }
+        const px = Math.round(cue.originX + cue.dirX * dist + perpX * sway);
+        const py = Math.round(cue.originY + cue.dirY * dist + perpY * sway + lift);
+
+        const taper = 1 - b / beads;
+        const alpha = strandAlpha * (0.32 + 0.68 * taper);
+        const color = b <= 1 ? headColor : b <= 3 ? midColor : tailColor;
+        const w = b <= 2 ? 2 : 1;
+        const h = b === 0 && cue.band !== 'weak' ? 2 : 1;
+
+        this.graphics.fillStyle(CONTRAST_SHADOW, alpha * 0.65);
+        this.graphics.fillRect(px, py + 1, w, h);
+        this.graphics.fillStyle(color, alpha * 0.94);
+        this.graphics.fillRect(px, py, w, h);
       }
     }
 
-    // 3. Präziser Nahhinweis (< 30 px): leises kurzes Aufsteigen über dem Versteck selbst
+    // 2. Precise close-range cue (< 30 px): soft curling golden plume + twinkling star mote above the hideout
     if (cue.band === 'precise') {
       for (let m = 0; m < 3; m++) {
-        const mx = Math.round(cue.targetX + (m - 1) * 5);
-        const my = Math.round(cue.targetY - 6 - ((progress * 14 + m * 3) % 10));
-        this.graphics.fillStyle(CONTRAST_SHADOW, fade * 0.7);
-        this.graphics.fillRect(mx, my + 1, 2, 2);
-        this.graphics.fillStyle(0xffcf7a, fade * 0.92);
-        this.graphics.fillRect(mx, my, 2, 2);
+        const phase = (progress * 1.35 + m * 0.33) % 1;
+        const mAlpha = fade * (phase < 0.2 ? phase / 0.2 : Math.max(0, 1 - (phase - 0.2) / 0.8));
+        if (mAlpha <= 0.05) continue;
+        const sway = Math.sin(phase * Math.PI * 2 + m * 2.0) * 3.2 + (m - 1) * 4.5;
+        const mx = Math.round(cue.targetX + sway);
+        const my = Math.round(cue.targetY - 5 - phase * 15);
+        const sz = phase < 0.6 ? 2 : 1;
+        this.graphics.fillStyle(CONTRAST_SHADOW, mAlpha * 0.68);
+        this.graphics.fillRect(mx, my + 1, sz, sz);
+        this.graphics.fillStyle(m === 1 ? 0xfff5cc : 0xffcf73, mAlpha * 0.95);
+        this.graphics.fillRect(mx, my, sz, sz);
       }
+
+      // Delicate 4-pixel star glint pulsing gently over the hiding spot
+      const glint = 0.45 + 0.55 * Math.sin(progress * Math.PI * 4);
+      const gx = Math.round(cue.targetX);
+      const gy = Math.round(cue.targetY - 12 - Math.sin(progress * Math.PI * 2) * 2);
+      this.graphics.fillStyle(CONTRAST_SHADOW, fade * glint * 0.6);
+      this.graphics.fillRect(gx - 1, gy + 1, 3, 1);
+      this.graphics.fillStyle(0xfff4c2, fade * glint * 0.95);
+      this.graphics.fillRect(gx, gy - 1, 1, 3);
+      this.graphics.fillRect(gx - 1, gy, 3, 1);
     }
   }
 

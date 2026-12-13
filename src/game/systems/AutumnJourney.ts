@@ -46,7 +46,7 @@ export class AutumnJourney {
   private readonly warning: Phaser.GameObjects.Graphics;
   readonly crossing: NightCrossing;
   private readonly mound: Phaser.GameObjects.Image;
-  private readonly arrow: Phaser.GameObjects.Text;
+  private readonly arrow: Phaser.GameObjects.Graphics;
   private arrowAlpha = 0;
   private mowerGuided = false;
   private stalledSeconds = 0;
@@ -186,8 +186,8 @@ export class AutumnJourney {
       const actor = this.actor(sheet, x, y, clip);
       const portrait = scene.textures.getBase64(actor.texture.key, actor.frame.name);
       const marker = scene.add.text(x, y - 45, '!', {
-        fontFamily: 'monospace', fontStyle: 'bold', fontSize: '18px', color: '#352039',
-        backgroundColor: '#ffce67', padding: {x: 5, y: 1}
+        fontFamily: 'system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe494',
+        backgroundColor: '#132822', stroke: '#0c1613', strokeThickness: 2, padding: {x: 6, y: 1}
       }).setOrigin(0.5).setDepth(1490);
       const alreadyDone = Boolean(this.knownDoneStories & (1 << i));
       if (alreadyDone) {
@@ -265,8 +265,21 @@ export class AutumnJourney {
       .setTint(0xffb94a).setScale(0.72).setDepth(y));
     this.cargo = scene.add.image(0, 0, ATLAS_KEYS.PROPS, PROP_FRAMES.COVER_FERN)
       .setTint(0xffb94a).setScale(0.34).setDepth(1050).setVisible(false);
-    this.arrow = scene.add.text(0, 0, '➤', { fontSize: '18px', color: '#ffe099', stroke: '#28331e',
-      strokeThickness: 3 }).setDepth(1500).setOrigin(0.5).setVisible(false).setAlpha(0);
+    // Crisp pixel-art golden compass chevron (pointing along +x, layered above the sense focus veil).
+    this.arrow = scene.add.graphics().setDepth(2110).setVisible(false).setAlpha(0);
+    const poly = (pts: ReadonlyArray<readonly [number, number]>) =>
+      pts.map(([x, y]) => new Phaser.Math.Vector2(x, y));
+    // Dark forest outline behind chevron + trailing gem
+    this.arrow.fillStyle(0x13221c, 0.94);
+    this.arrow.fillPoints(poly([[8, 0], [-1, -7], [-4.5, -4.5], [-1, 0], [-4.5, 4.5], [-1, 7]]), true);
+    this.arrow.fillRect(-8, -2, 3, 4);
+    // Warm honey-gold chevron fill
+    this.arrow.fillStyle(0xf2bc57, 1);
+    this.arrow.fillPoints(poly([[6.5, 0], [-1, -5.2], [-3, -3.5], [0.5, 0], [-3, 3.5], [-1, 5.2]]), true);
+    // Bright sunlit upper bevel + small trailing spark
+    this.arrow.fillStyle(0xfff4c8, 1);
+    this.arrow.fillPoints(poly([[5.8, 0], [-0.8, -4.5], [-2.2, -3.2], [2, 0]]), true);
+    this.arrow.fillRect(-7, -1, 2, 2);
     this.syncNest();
   }
 
@@ -636,8 +649,13 @@ export class AutumnJourney {
     this.arrowAlpha += (goalAlpha - this.arrowAlpha) * Math.min(1, dt * 6);
     if (this.target && this.arrowAlpha > 0.02) {
       const angle = Math.atan2(this.target.y - p.y, this.target.x - p.x);
-      this.arrow.setPosition(p.x + Math.cos(angle) * 55, p.y - 8 + Math.sin(angle) * 55)
-        .setRotation(angle).setAlpha(this.arrowAlpha).setVisible(true);
+      const bob = Math.sin(this.elapsed * 4.5) * 2.5;
+      const dist = 46 + bob;
+      this.arrow
+        .setPosition(p.x + Math.cos(angle) * dist, p.y - 8 + Math.sin(angle) * dist)
+        .setRotation(angle)
+        .setAlpha(this.arrowAlpha)
+        .setVisible(true);
     } else {
       this.arrow.setVisible(false);
     }

@@ -39,8 +39,8 @@ export class MartenChickenCoopRenderer {
   private readonly henVisuals: HenVisual[] = [];
 
   private readonly eggGraphics: Phaser.GameObjects.Graphics;
-  private readonly eggScentRing: Phaser.GameObjects.Arc;
-  private readonly eggScentBeacon: Phaser.GameObjects.Arc;
+  private readonly eggScentGlow: Phaser.GameObjects.Image;
+  private readonly eggScentWisps: Phaser.GameObjects.Graphics;
 
   private martenActiveClip = '';
   private lastCoopClosed: boolean | null = null;
@@ -112,15 +112,16 @@ export class MartenChickenCoopRenderer {
       });
     }
 
-    // 4. Egg renderer + golden scent cues
+    // 4. Egg renderer + soft golden scent glow & curling wisps
     this.eggGraphics = scene.add.graphics();
-    this.eggScentRing = scene.add
-      .circle(map.waypoints.eggDropPoint.x, map.waypoints.eggDropPoint.y + 2, 16, 0xffe078, 0.18)
-      .setStrokeStyle(2, 0xfff0a4, 0.92)
+    this.eggScentGlow = scene.add
+      .image(map.waypoints.eggDropPoint.x, map.waypoints.eggDropPoint.y, FX_KEYS.LIGHT_HALO_WARM)
+      .setTint(0xffe084)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.24)
+      .setAlpha(0.32)
       .setVisible(false);
-    this.eggScentBeacon = scene.add
-      .circle(map.waypoints.eggDropPoint.x, map.waypoints.eggDropPoint.y - 12, 3.5, 0xfff3ad, 0.95)
-      .setVisible(false);
+    this.eggScentWisps = scene.add.graphics().setVisible(false);
   }
 
   public sync(state: MartenCoopRenderState, deltaSeconds: number, eggSniffHighlighted: boolean): void {
@@ -347,8 +348,8 @@ export class MartenChickenCoopRenderer {
     const ey = Math.round(egg.y);
 
     if (egg.state === 'none') {
-      this.eggScentRing.setVisible(false);
-      this.eggScentBeacon.setVisible(false);
+      this.eggScentGlow.setVisible(false);
+      this.eggScentWisps.clear().setVisible(false);
       return;
     }
 
@@ -361,8 +362,8 @@ export class MartenChickenCoopRenderer {
       g.fillEllipse(ex, ey, 8, 6);
       g.fillStyle(0xffffff, 0.9);
       g.fillCircle(ex - 1, ey - 1, 1.5);
-      this.eggScentRing.setVisible(false);
-      this.eggScentBeacon.setVisible(false);
+      this.eggScentGlow.setVisible(false);
+      this.eggScentWisps.clear().setVisible(false);
       return;
     }
 
@@ -378,8 +379,8 @@ export class MartenChickenCoopRenderer {
       g.fillEllipse(ex, drawY, 8, 6);
       g.fillStyle(0xffffff, 0.9);
       g.fillCircle(ex - 1, drawY - 1, 1.5);
-      this.eggScentRing.setVisible(false);
-      this.eggScentBeacon.setVisible(false);
+      this.eggScentGlow.setVisible(false);
+      this.eggScentWisps.clear().setVisible(false);
       return;
     }
 
@@ -415,20 +416,31 @@ export class MartenChickenCoopRenderer {
       g.fillRect(ex - 3, ey + 5, 2, 2);
       g.fillRect(ex + 6, ey - 4, 2, 2);
 
-      // Scent highlight when hedgehog sniffs!
+      // Soft scent highlight when hedgehog sniffs!
       const showScent = egg.state === 'available' && sniffHighlighted;
-      this.eggScentRing.setVisible(showScent);
-      this.eggScentBeacon.setVisible(showScent);
+      this.eggScentGlow.setVisible(showScent);
+      this.eggScentWisps.clear().setVisible(showScent);
       if (showScent) {
-        const pulse = Math.sin(this.pulseTime * 4.5);
-        this.eggScentRing
-          .setPosition(ex, ey + 1)
-          .setDepth(ey - 3)
-          .setScale(0.9 + pulse * 0.18)
-          .setAlpha(0.58 + pulse * 0.32);
-        this.eggScentBeacon
-          .setPosition(ex, ey - 13 - Math.abs(pulse) * 4)
-          .setDepth(ey + 18);
+        const breath = 0.5 + 0.5 * Math.sin(this.pulseTime * 2.8);
+        this.eggScentGlow
+          .setPosition(ex, ey - 1)
+          .setDepth(2094)
+          .setScale(0.25 + breath * 0.06)
+          .setAlpha(0.34 + breath * 0.2);
+        this.eggScentWisps.setDepth(2102);
+        for (let i = 0; i < 3; i++) {
+          const phase = ((this.pulseTime * 0.95 + i * 0.33) % 1 + 1) % 1;
+          const alpha = phase < 0.2 ? phase / 0.2 : Math.max(0, 1 - (phase - 0.2) / 0.8);
+          if (alpha <= 0.05) continue;
+          const sway = Math.sin(phase * Math.PI * 2 + i * 2.1) * 3.8 + (i - 1) * 3;
+          const wx = Math.round(ex + sway);
+          const wy = Math.round(ey - 6 - phase * 16);
+          const size = phase < 0.65 ? 2 : 1;
+          this.eggScentWisps.fillStyle(0x122421, alpha * 0.65);
+          this.eggScentWisps.fillRect(wx, wy + 1, size, size);
+          this.eggScentWisps.fillStyle(i === 1 ? 0xfff5cc : 0xffd26a, alpha * 0.94);
+          this.eggScentWisps.fillRect(wx, wy, size, size);
+        }
       }
       return;
     }
@@ -447,8 +459,8 @@ export class MartenChickenCoopRenderer {
     g.fillRect(ex - 1, ey + 3, 2, 1.5);
     g.fillRect(ex + 2, ey - 3, 2, 1.5);
 
-    this.eggScentRing.setVisible(false);
-    this.eggScentBeacon.setVisible(false);
+    this.eggScentGlow.setVisible(false);
+    this.eggScentWisps.clear().setVisible(false);
   }
 
   private playMartenClip(clip: MartenAnimClip, dir: Direction8): void {
@@ -532,7 +544,7 @@ export class MartenChickenCoopRenderer {
       h.shadow.destroy();
     }
     this.eggGraphics.destroy();
-    this.eggScentRing.destroy();
-    this.eggScentBeacon.destroy();
+    this.eggScentGlow.destroy();
+    this.eggScentWisps.destroy();
   }
 }

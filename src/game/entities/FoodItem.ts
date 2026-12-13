@@ -108,8 +108,8 @@ export class FoodItem {
   private readonly cfg: CreatureVisualConfig;
   private readonly usesArtSheet: boolean;
   private readonly shadow: Phaser.GameObjects.Ellipse;
-  private readonly scentRing: Phaser.GameObjects.Arc;
-  private readonly scentBeacon: Phaser.GameObjects.Arc;
+  private readonly scentGlow: Phaser.GameObjects.Image;
+  private readonly scentWisps: Phaser.GameObjects.Graphics;
   private readonly scene: Phaser.Scene;
 
   private x: number;
@@ -141,14 +141,16 @@ export class FoodItem {
     this.shadow = scene.add.ellipse(def.x, def.y + 3, 12, 5, 0x0c1317, 0.34);
     this.shadow.setDepth(def.y - 2);
 
-    this.scentRing = scene.add.circle(def.x, def.y + 2, 13, 0xf6d56f, 0.16);
-    this.scentRing.setStrokeStyle(2, 0xffe896, 0.9);
-    this.scentRing.setDepth(def.y - 3);
-    this.scentRing.setVisible(false);
+    this.scentGlow = scene.add
+      .image(def.x, def.y - 1, FX_KEYS.LIGHT_HALO_WARM)
+      .setTint(0xffda78)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.24)
+      .setAlpha(0.38)
+      .setDepth(2094)
+      .setVisible(false);
 
-    this.scentBeacon = scene.add.circle(def.x, def.y - 11, 3, 0xfff0a6, 0.9);
-    this.scentBeacon.setDepth(def.y + 18);
-    this.scentBeacon.setVisible(false);
+    this.scentWisps = scene.add.graphics().setDepth(2102).setVisible(false);
 
     const hasSheet = Boolean(this.cfg.sheet && scene.textures.exists(this.cfg.sheet.key));
     this.usesArtSheet = hasSheet;
@@ -206,8 +208,7 @@ export class FoodItem {
     }
     this.sprite.setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y - 1).setVisible(true);
     this.shadow.setPosition(Math.round(this.x), Math.round(this.y) + 3).setDepth(this.y - 2).setVisible(true);
-    this.scentRing.setPosition(this.x, this.y + 2).setDepth(this.y - 3);
-    this.scentBeacon.setPosition(this.x, this.y - 11).setDepth(this.y + 18);
+    this.scentGlow.setPosition(this.x, this.y - 1);
   }
 
   public clearMicroEventOverride(): void {
@@ -222,19 +223,23 @@ export class FoodItem {
     this.highlighted = false;
     this.sprite.setVisible(false);
     this.shadow.setVisible(false);
-    this.scentRing.setVisible(false);
-    this.scentBeacon.setVisible(false);
+    this.scentGlow.setVisible(false);
+    this.scentWisps.clear().setVisible(false);
   }
 
   public setSniffHighlight(active: boolean): void {
     if (this.collected) {
-      this.scentRing.setVisible(false);
-      this.scentBeacon.setVisible(false);
+      this.scentGlow.setVisible(false);
+      this.scentWisps.clear().setVisible(false);
       return;
     }
     this.highlighted = active;
-    this.scentRing.setVisible(active);
-    this.scentBeacon.setVisible(active);
+    this.scentGlow.setVisible(active);
+    if (!active) {
+      this.scentWisps.clear().setVisible(false);
+    } else {
+      this.scentWisps.setVisible(true);
+    }
   }
 
   public update(deltaSeconds: number, playerX?: number, playerY?: number): void {
@@ -257,11 +262,7 @@ export class FoodItem {
 
     if (this.microOverrideActive) {
       if (this.highlighted) {
-        this.pulseTime += dt * 4.5;
-        const scale = 0.88 + Math.sin(this.pulseTime) * 0.2;
-        this.scentRing.setScale(scale);
-        this.scentRing.setAlpha(0.55 + Math.sin(this.pulseTime) * 0.35);
-        this.scentBeacon.setY(this.y - 12 - Math.abs(Math.sin(this.pulseTime)) * 5);
+        this.updateScentVisual(dt);
       }
       return;
     }
@@ -339,17 +340,10 @@ export class FoodItem {
     this.sprite.setDepth(this.y - 1);
     this.shadow.setPosition(Math.round(this.x), Math.round(this.y) + 3);
     this.shadow.setDepth(this.y - 2);
-    this.scentRing.setPosition(this.x, this.y + 2);
-    this.scentRing.setDepth(this.y - 3);
-    this.scentBeacon.setPosition(this.x, this.y - 11);
-    this.scentBeacon.setDepth(this.y + 18);
+    this.scentGlow.setPosition(this.x, this.y - 1);
 
     if (this.highlighted) {
-      this.pulseTime += dt * 4.5;
-      const scale = 0.88 + Math.sin(this.pulseTime) * 0.2;
-      this.scentRing.setScale(scale);
-      this.scentRing.setAlpha(0.55 + Math.sin(this.pulseTime) * 0.35);
-      this.scentBeacon.setY(this.y - 12 - Math.abs(Math.sin(this.pulseTime)) * 5);
+      this.updateScentVisual(dt);
     }
   }
 
@@ -371,8 +365,8 @@ export class FoodItem {
 
     this.sprite.setVisible(false);
     this.shadow.setVisible(false);
-    this.scentRing.setVisible(false);
-    this.scentBeacon.setVisible(false);
+    this.scentGlow.setVisible(false);
+    this.scentWisps.clear().setVisible(false);
   }
 
   public restore(): void {
@@ -383,15 +377,47 @@ export class FoodItem {
     this.y = this.def.y;
     this.sprite.setPosition(this.x, this.y).setVisible(true);
     this.shadow.setPosition(this.x, this.y + 3).setVisible(true);
-    this.scentRing.setVisible(this.highlighted);
-    this.scentBeacon.setVisible(this.highlighted);
+    this.scentGlow.setVisible(this.highlighted);
+    this.scentWisps.setVisible(this.highlighted);
+    if (!this.highlighted) this.scentWisps.clear();
   }
 
   public destroy(): void {
     this.sprite.destroy();
     this.shadow.destroy();
-    this.scentRing.destroy();
-    this.scentBeacon.destroy();
+    this.scentGlow.destroy();
+    this.scentWisps.destroy();
+  }
+
+  private updateScentVisual(dt: number): void {
+    this.pulseTime += dt * 2.8;
+    const breath = 0.5 + 0.5 * Math.sin(this.pulseTime);
+    this.scentGlow.setScale(0.24 + breath * 0.06);
+    this.scentGlow.setAlpha(0.34 + breath * 0.22);
+
+    // Graceful curling golden-ivory scent wisps rising above the prey (above the sense veil).
+    const g = this.scentWisps;
+    g.clear();
+    for (let strand = 0; strand < 2; strand++) {
+      const phase = ((this.pulseTime * 0.34 + strand * 0.5) % 1 + 1) % 1;
+      const alpha = phase < 0.18 ? phase / 0.18 : Math.max(0, 1 - (phase - 0.18) / 0.82);
+      if (alpha <= 0.05) continue;
+      for (let seg = 0; seg < 4; seg++) {
+        const segP = phase - seg * 0.07;
+        if (segP <= 0.01) continue;
+        const sway =
+          Math.sin(segP * Math.PI * 2.4 + strand * 2.6) * 4.2 + (strand === 0 ? -2.5 : 2.5);
+        const wx = Math.round(this.x + sway);
+        const wy = Math.round(this.y - 5 - segP * 20);
+        const w = seg <= 1 ? 2 : 1;
+        const h = seg === 0 ? 2 : 1;
+        const segAlpha = alpha * (1 - seg * 0.2);
+        g.fillStyle(0x122421, segAlpha * 0.72);
+        g.fillRect(wx, wy + 1, w, h);
+        g.fillStyle(seg === 0 ? 0xfff6d2 : 0xffd16e, segAlpha * 0.96);
+        g.fillRect(wx, wy, w, h);
+      }
+    }
   }
 
   private playClip(clip: string, dir: Direction8): void {

@@ -24,7 +24,11 @@ import {
   HedgehogBehaviorController,
   type HedgehogBehaviorSnapshot
 } from '../systems/HedgehogBehavior';
-import { direction8To4, type MovementResult } from '../systems/MovementSystem';
+import {
+  DIRECTION8_UNIT_VECTORS,
+  direction8To4,
+  type MovementResult
+} from '../systems/MovementSystem';
 
 const FOOT_OFFSET_Y = 13;
 
@@ -35,7 +39,8 @@ export class Hedgehog {
   private readonly climbSheet: SpriteSheetSpec | null;
   private readonly waterSheet: SpriteSheetSpec | null;
   private readonly shadow: Phaser.GameObjects.Ellipse | null;
-  private readonly sniffRing: Phaser.GameObjects.Arc;
+  private readonly sniffHalo: Phaser.GameObjects.Image;
+  private readonly sniffWisps: Phaser.GameObjects.Graphics;
   private readonly sniffParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly rustleParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly behavior = new HedgehogBehaviorController({ initialFacing8: 'e' });
@@ -47,7 +52,7 @@ export class Hedgehog {
   private inCover = false;
   private sniffRemaining = 0;
   private sniffCooldown = 0;
-  private sniffRingElapsed = 0;
+  private sniffAnimElapsed = 0;
   private rustleCooldown = 0;
   private sluggishRemaining = 0;
   private manualCurlActive = false;
@@ -105,16 +110,23 @@ export class Hedgehog {
       body.setOffset(GAME_CONFIG.player.colliderOffsetX, GAME_CONFIG.player.colliderOffsetY);
     }
 
-    this.sniffRing = scene.add.circle(footX, footY, 12, 0xf2d272, 0.08);
-    this.sniffRing.setStrokeStyle(2, 0xf7e199, 0.7);
-    this.sniffRing.setVisible(false);
-    this.sniffRing.setDepth(5);
+    this.sniffHalo = scene.add
+      .image(footX, footY, FX_KEYS.LIGHT_HALO_WARM)
+      .setTint(0xffe39a)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.32)
+      .setAlpha(0)
+      .setDepth(2095)
+      .setVisible(false);
+
+    this.sniffWisps = scene.add.graphics().setDepth(2105).setVisible(false);
 
     this.sniffParticles = scene.add.particles(0, 0, FX_KEYS.PARTICLE_SPARK, {
-      speed: { min: 14, max: 36 },
-      lifespan: { min: 400, max: 750 },
-      scale: { start: 0.7, end: 0 },
-      alpha: { start: 0.9, end: 0 },
+      speed: { min: 9, max: 24 },
+      lifespan: { min: 360, max: 620 },
+      scale: { start: 0.44, end: 0 },
+      alpha: { start: 0.72, end: 0 },
+      tint: [0xfff0be, 0xf7cf74],
       emitting: false
     });
     this.sniffParticles.setDepth(2000);
@@ -212,16 +224,20 @@ export class Hedgehog {
     }
     this.sniffRemaining = GAME_CONFIG.sniff.durationSeconds;
     this.sniffCooldown = GAME_CONFIG.sniff.cooldownSeconds;
-    this.sniffRingElapsed = 0;
+    this.sniffAnimElapsed = 0;
     this.behavior.triggerManualSniff(GAME_CONFIG.sniff.durationSeconds);
 
     const foot = this.getFootPosition();
-    this.sniffRing.setPosition(foot.x, foot.y);
-    this.sniffRing.setRadius(12);
-    this.sniffRing.setVisible(true);
-
     const snoutOffset = this.getSnoutOffset();
-    this.sniffParticles.explode(8, foot.x + snoutOffset.x, foot.y + snoutOffset.y);
+    this.sniffHalo
+      .setPosition(foot.x + snoutOffset.x * 0.6, foot.y + snoutOffset.y * 0.6)
+      .setScale(0.32)
+      .setAlpha(0.24)
+      .setDepth(2095)
+      .setVisible(true);
+    this.sniffWisps.clear().setVisible(true);
+
+    this.sniffParticles.explode(5, foot.x + snoutOffset.x, foot.y + snoutOffset.y);
     return true;
   }
 
@@ -261,7 +277,8 @@ export class Hedgehog {
     if (!wasDefending && this.isDefending) {
       (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       this.sniffRemaining = 0;
-      this.sniffRing.setVisible(false);
+      this.sniffHalo.setVisible(false);
+      this.sniffWisps.clear().setVisible(false);
       this.sniffParticles.killAll();
       this.facing8 = this.behavior.getSnapshot().baseFacing8;
       this.facing = direction8To4(this.facing8);
@@ -485,7 +502,8 @@ export class Hedgehog {
 
   public destroy(): void {
     this.shadow?.destroy();
-    this.sniffRing.destroy();
+    this.sniffHalo.destroy();
+    this.sniffWisps.destroy();
     this.sniffParticles.destroy();
     this.rustleParticles.destroy();
     this.sprite.destroy();
@@ -531,19 +549,62 @@ export class Hedgehog {
   private updateSniffEffect(deltaSeconds: number): void {
     if (this.sniffRemaining > 0) {
       this.sniffRemaining = Math.max(0, this.sniffRemaining - deltaSeconds);
-      this.sniffRingElapsed += deltaSeconds;
+      this.sniffAnimElapsed += deltaSeconds;
 
       const foot = this.getFootPosition();
-      const pulsePeriod = 1.2;
-      const pulseT = (this.sniffRingElapsed % pulsePeriod) / pulsePeriod;
-      const radius = 16 + pulseT * (GAME_CONFIG.sniff.radius * 0.72);
-      this.sniffRing.setPosition(foot.x, foot.y);
-      this.sniffRing.setRadius(radius);
-      this.sniffRing.setAlpha(Math.max(0, 1 - pulseT) * 0.65);
-      this.sniffRing.setVisible(true);
+      const snoutOffset = this.getSnoutOffset();
+      const snoutX = foot.x + snoutOffset.x;
+      const snoutY = foot.y + snoutOffset.y;
+      const lifeFade = Math.min(1, this.sniffRemaining / 0.35);
+      const breath = 0.5 + 0.5 * Math.sin(this.sniffAnimElapsed * 5.2);
+
+      // Soft warm snout aura layered cleanly above the twilight focus veil (2090).
+      this.sniffHalo
+        .setPosition(foot.x + snoutOffset.x * 0.65, foot.y + snoutOffset.y * 0.65 - 2)
+        .setScale(0.32 + breath * 0.11)
+        .setAlpha((0.2 + breath * 0.14) * lifeFade)
+        .setDepth(2095)
+        .setVisible(true);
+
+      // Three graceful pixel-snapped scent ribbons curling outward ahead of the snout.
+      const g = this.sniffWisps;
+      g.clear().setVisible(true);
+      const [dirX, dirY] = DIRECTION8_UNIT_VECTORS[this.facing8];
+      const perpX = -dirY;
+      const perpY = dirX;
+      const cycle = 0.92;
+
+      for (let strand = 0; strand < 3; strand++) {
+        const phase = ((this.sniffAnimElapsed + strand * 0.3) % cycle) / cycle;
+        const strandFade =
+          (phase < 0.18 ? phase / 0.18 : Math.max(0, 1 - (phase - 0.18) / 0.82)) * lifeFade;
+        if (strandFade <= 0.04) continue;
+
+        const side = strand === 1 ? 0 : strand === 0 ? -1 : 1;
+        for (let seg = 0; seg < 6; seg++) {
+          const segT = phase - seg * 0.055;
+          if (segT <= 0.02) continue;
+          const dist = 5 + segT * 34;
+          const curl =
+            side * (3.2 + segT * 7.5) + Math.sin(segT * Math.PI * 2.4 + strand * 1.9) * 3.1;
+          const rise = -2 - segT * 10;
+          const px = Math.round(snoutX + dirX * dist + perpX * curl);
+          const py = Math.round(snoutY + dirY * dist + perpY * curl + rise);
+          const taper = 1 - seg / 6;
+          const segAlpha = strandFade * (0.35 + 0.65 * taper) * 0.94;
+          const w = seg <= 1 ? 3 : seg <= 3 ? 2 : 1;
+          const h = seg <= 2 ? 2 : 1;
+
+          g.fillStyle(0x122421, segAlpha * 0.72);
+          g.fillRect(px, py + 1, w, h);
+          g.fillStyle(seg <= 1 ? 0xfff6d2 : seg <= 3 ? 0xffd578 : 0xdcb464, segAlpha);
+          g.fillRect(px, py, w, h);
+        }
+      }
 
       if (this.sniffRemaining <= 0) {
-        this.sniffRing.setVisible(false);
+        this.sniffHalo.setVisible(false);
+        this.sniffWisps.clear().setVisible(false);
       }
     } else if (this.sniffCooldown > 0) {
       this.sniffCooldown = Math.max(0, this.sniffCooldown - deltaSeconds);

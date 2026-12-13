@@ -1,6 +1,6 @@
 import { drawLeaf, drawRosette } from '../art/GardenDetails';
 import * as Phaser from 'phaser';
-import { ATLAS_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
+import { ATLAS_KEYS, FX_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { ShelterDef } from '../config/worldData';
 
 const SHED_HOLLOW_TEXTURE_KEY = 'prop_shelter_shed_hollow';
@@ -113,24 +113,29 @@ function ensureShedHollowTexture(scene: Phaser.Scene): void {
 export class Shelter {
   public readonly def: ShelterDef;
   public readonly sprite: Phaser.GameObjects.Image;
-  private readonly glowRing: Phaser.GameObjects.Arc;
+  private readonly glowHalo: Phaser.GameObjects.Image;
+  private readonly glowSparks: Phaser.GameObjects.Graphics;
+  private readonly baseHaloScale: number;
+  private readonly sparkRadiusX: number;
   private pulseTime = 0;
   private highlighted = false;
 
   constructor(scene: Phaser.Scene, def: ShelterDef) {
     this.def = def;
     const isLarge = def.id !== 'shelter_birth_nest';
+    this.baseHaloScale = isLarge ? 0.62 : 0.42;
+    this.sparkRadiusX = isLarge ? 24 : 16;
 
-    this.glowRing = scene.add.circle(
-      def.x,
-      def.y - 8,
-      isLarge ? 44 : 28,
-      def.isTopShelter ? 0xc2f09c : 0x99d98c,
-      0.12
-    );
-    this.glowRing.setStrokeStyle(2, def.isTopShelter ? 0xffe48f : 0xc7f0a8, 0.78);
-    this.glowRing.setDepth(def.y - 4);
-    this.glowRing.setVisible(false);
+    this.glowHalo = scene.add
+      .image(def.x, def.y - (isLarge ? 14 : 9), FX_KEYS.LIGHT_HALO_WARM)
+      .setTint(def.isTopShelter ? 0xffe494 : 0xcde8a4)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(this.baseHaloScale)
+      .setAlpha(0.28)
+      .setDepth(2094)
+      .setVisible(false);
+
+    this.glowSparks = scene.add.graphics().setDepth(2102).setVisible(false);
 
     if (def.id === 'shelter_shed_hollow') {
       ensureShedHollowTexture(scene);
@@ -153,18 +158,43 @@ export class Shelter {
 
   public setHighlight(active: boolean): void {
     this.highlighted = active;
-    this.glowRing.setVisible(active);
+    this.glowHalo.setVisible(active);
+    if (!active) {
+      this.glowSparks.clear().setVisible(false);
+    } else {
+      this.glowSparks.setVisible(true);
+    }
   }
 
   public update(deltaSeconds: number): void {
     if (!this.highlighted) return;
-    this.pulseTime += deltaSeconds * 3.2;
-    this.glowRing.setAlpha(0.4 + Math.sin(this.pulseTime) * 0.3);
-    this.glowRing.setScale(0.95 + Math.sin(this.pulseTime) * 0.08);
+    this.pulseTime += deltaSeconds * 2.4;
+    const breath = 0.5 + 0.5 * Math.sin(this.pulseTime);
+    this.glowHalo.setAlpha(0.24 + breath * 0.18);
+    this.glowHalo.setScale(this.baseHaloScale * (0.95 + breath * 0.1));
+
+    // Gentle rising warmth fireflies around the safe shelter entrance.
+    const g = this.glowSparks;
+    g.clear();
+    const sparkColor = this.def.isTopShelter ? 0xffe8a3 : 0xd8f2b0;
+    for (let i = 0; i < 4; i++) {
+      const phase = ((this.pulseTime * 0.24 + i * 0.25) % 1 + 1) % 1;
+      const alpha = phase < 0.22 ? phase / 0.22 : Math.max(0, 1 - (phase - 0.22) / 0.78);
+      if (alpha <= 0.05) continue;
+      const offsetFrac = ((i - 1.5) / 1.5) * this.sparkRadiusX;
+      const drift = Math.sin(phase * Math.PI * 2 + i * 1.7) * 3.5;
+      const sx = Math.round(this.def.x + offsetFrac + drift);
+      const sy = Math.round(this.def.y - 8 - phase * 22);
+      g.fillStyle(0x122421, alpha * 0.65);
+      g.fillRect(sx, sy + 1, 2, 2);
+      g.fillStyle(sparkColor, alpha * 0.9);
+      g.fillRect(sx, sy, 2, 2);
+    }
   }
 
   public destroy(): void {
     this.sprite.destroy();
-    this.glowRing.destroy();
+    this.glowHalo.destroy();
+    this.glowSparks.destroy();
   }
 }
