@@ -1,3 +1,4 @@
+import { boundDrawing } from '../world/GardenCulling';
 import { nestThoughts, roadQuill } from './NarrationLines';
 import { waal, waalY, wading } from '../config/valleyHabitats';
 import { ValleyPlants } from '../art/ValleyPlants';
@@ -116,8 +117,10 @@ export class AutumnJourney {
         }
         left += plant.width - 6;
       });
+      boundDrawing(bed, { x, y, width: left - x, height: 0 });
     }
     const road = scene.add.graphics().setDepth(2);
+    boundDrawing(road, { x: 4144, y: 64, width: 400, height: 896 });
 
     for (const x of [4200, 4480]) {
       road.fillStyle(0x99978c).fillRect(x, 64, 8, 448).fillRect(x, 608, 8, 352);
@@ -172,7 +175,10 @@ export class AutumnJourney {
         body.fillStyle(0xfff1af).fillRect(side * 20 - 7, 47, 14, 7);
         body.fillStyle(0xff5241).fillRect(side * 20 - 6, -54, 12, 6);
       }
-      return scene.add.container(x, -400, [body]).setRotation(speed < 0 ? Math.PI : 0);
+      const car = scene.add.container(x, -400, [body]).setRotation(speed < 0 ? Math.PI : 0);
+      // Cars move along Y only. Include both headlight beams for the entire trip.
+      boundDrawing(car, { x: x - 52, y: 0, width: 104, height: scene.physics.world.bounds.height });
+      return car;
     });
     this.badger = this.actor(BADGER_SHEET, 5100, 554, 'badger_walk_w');
     this.owl = this.actor(OWL_SHEET, owlPerch.x, owlPerch.y, 'owl_scan_s').setDepth(1110);
@@ -249,6 +255,7 @@ export class AutumnJourney {
       const [sheet, clip] = visitors[i]!;
       const visitor = this.actor(sheet, x, y, clip).setVisible(false);
       const prints = scene.add.graphics().setPosition(x, y).setDepth(1051);
+      boundDrawing(prints, { x: x - 64, y: y - 78, width: 64, height: 156 });
       const dy = i === 2 ? -1 : 1;
       for (let j = 0; j < 7; j++) {
         const u = -j * 10 + (j % 2 ? 4 : -4), v = dy * j * 13;

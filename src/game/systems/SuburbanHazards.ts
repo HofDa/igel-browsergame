@@ -1,3 +1,4 @@
+import { boundDrawing } from '../world/GardenCulling';
 import { MowerBoss, type MowerEvent } from './MowerBoss';
 import { DogCurlEncounter, type DogCurlEncounterSnapshot } from './DogCurlEncounter';
 import * as Phaser from 'phaser';
@@ -764,6 +765,7 @@ export class GardenNetHazard {
     this.def = def;
     const r = def.rect;
     const g = scene.add.graphics().setDepth(r.y + r.height + 2);
+    boundDrawing(g, r);
 
     // Wooden stakes on left & right ends
     g.fillStyle(0x4d3724, 1).fillRect(r.x - 2, r.y - 18, 4, r.height + 18);

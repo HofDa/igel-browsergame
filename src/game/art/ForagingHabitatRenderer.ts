@@ -1,3 +1,4 @@
+import { boundDrawing } from '../world/GardenCulling';
 import { drawLeaf, drawSoil } from './GardenDetails';
 import type * as Phaser from 'phaser';
 import { ATLAS_KEYS, PROP_FRAMES, SPRITESHEET_KEYS } from '../assets/AssetRegistry';
@@ -318,6 +319,7 @@ export class ForagingHabitatRenderer {
 
   private createLeafHabitat(src: HiddenFoodSourceDef): LeafHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
+    boundDrawing(base, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     drawSoil(base, src.x, src.y);
     for (let i = 0; i < 15; i++) {
       const angle = i * Math.PI * 2 / 15;
@@ -327,6 +329,7 @@ export class ForagingHabitatRenderer {
     }
 
     const partedLeaves = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth + 1));
+    boundDrawing(partedLeaves, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     const larvaGraphic = this.track(
       this.scene.add.graphics().setPosition(src.x, src.y - 2).setDepth(src.y + 4)
     );
@@ -386,9 +389,11 @@ export class ForagingHabitatRenderer {
 
   private createSoilHabitat(src: HiddenFoodSourceDef): SoilHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
+    boundDrawing(base, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     drawSoil(base, src.x, src.y);
 
     const soilOverlay = this.track(this.scene.add.graphics().setDepth(src.y + 3));
+    boundDrawing(soilOverlay, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     let wormSprite: Phaser.GameObjects.Sprite | null = null;
     let wormFallback: Phaser.GameObjects.Graphics | null = null;
 
@@ -463,6 +468,7 @@ export class ForagingHabitatRenderer {
 
   private createDeadwoodHabitat(src: HiddenFoodSourceDef): DeadwoodHabitatRecord {
     const base = this.track(this.scene.add.graphics().setDepth(this.groundDetailDepth));
+    boundDrawing(base, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     base.fillStyle(0x18251e, .62).fillEllipse(src.x + 2, src.y - 2, 60, 14);
     drawLeaf(base, src.x - 19, src.y + 3, 0x9b592d, false);
     drawLeaf(base, src.x + 14, src.y + 4, 0xae7036, true);
@@ -477,6 +483,7 @@ export class ForagingHabitatRenderer {
     }
 
     const rustleGraphic = this.track(this.scene.add.graphics().setDepth(src.y - 1));
+    boundDrawing(rustleGraphic, { x: src.x, y: src.y, width: 0, height: 0 }, 40);
     const isopodGraphic = this.track(
       this.scene.add.graphics().setPosition(src.x, src.y + 4).setDepth(src.y + 10)
     );

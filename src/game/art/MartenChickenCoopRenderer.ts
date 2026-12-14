@@ -1,3 +1,4 @@
+import { boundDrawing } from '../world/GardenCulling';
 import * as Phaser from 'phaser';
 import { HEN_SHEET, loopingAsepriteTags, MARTEN_SHEET } from './artManifest';
 import { setSpriteWorldScale } from './spriteFrameHelper';
@@ -54,6 +55,9 @@ export class MartenChickenCoopRenderer {
     // 1. Static backyard wooden chicken coop + fenced run
     this.coopGraphics = scene.add.graphics().setDepth(map.coopPosition.y - 2);
     this.coopDoorGraphics = scene.add.graphics().setDepth(map.coopPosition.y + 1);
+    // Include the roof and the chicken run just south of the coop.
+    boundDrawing(this.coopGraphics, map.coopCollider, 80);
+    boundDrawing(this.coopDoorGraphics, map.coopCollider, 48);
     this.drawCoopStructure();
 
     // 2. Stone marten (Martes foina) using real `marten` Aseprite sheet

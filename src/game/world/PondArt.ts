@@ -1,3 +1,4 @@
+import { boundDrawing } from './GardenCulling';
 import type Phaser from 'phaser';
 import type { WaterBody } from '../config/waterGarden';
 
@@ -5,6 +6,7 @@ import type { WaterBody } from '../config/waterGarden';
 export function drawPond(scene: Phaser.Scene, body: WaterBody) {
   const {x, y, width: w, height: h} = body.geometry;
   const g = scene.add.graphics().setDepth(5);
+  boundDrawing(g, body.geometry, 48);
   let seed = 937;
   const random = (n: number) => {
     seed = seed * 16807 % 2147483647;
@@ -148,6 +150,7 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
     }
   }
   const light = scene.add.graphics().setDepth(6);
+  boundDrawing(light, body.geometry);
   for (let i = 0; i < 28; i++) {
     const u = x + 24 + random(w - 55), v = y + 18 + random(h - 36);
     light.fillStyle(0xa6e6db).fillRect(u,v,7,1).fillRect(u+9,v-2,3,1);

@@ -1,3 +1,4 @@
+import { boundDrawing } from '../world/GardenCulling';
 import type Phaser from 'phaser';
 import type { WorldPoint } from '../config/worldData';
 import { valleyFlora } from '../config/valleyFlora';
@@ -7,14 +8,19 @@ export class ValleyPlants {
   private readonly pods: Phaser.GameObjects.Image[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
-    const ground = scene.add.graphics().setDepth(6);
+    // Keep shadows local so the camera can skip the plants in distant gardens.
+    const shadow = (x: number, y: number, width: number) => {
+      const g = scene.add.graphics().setDepth(6);
+      boundDrawing(g, { x: x - width / 2, y, width, height: 0 });
+      return g;
+    };
     // A loose verge on the orchard loop, away from the cultivated beds.
     for (const [key,x,y,scale] of [
       [SCENERY_SPRITES.poppy, 605, 385, .77], [SCENERY_SPRITES.cornflower, 627, 394, .89],
       [SCENERY_SPRITES.daisy, 665, 381, .69], [SCENERY_SPRITES.poppy, 704, 388, .52]
     ] as const) {
       scene.add.image(x,y,key).setOrigin(.5,1).setDepth(y).setScale(scale);
-      ground.fillStyle(0x171d19, .36).fillEllipse(x,y,30*scale,6);
+      shadow(x, y, 30).fillStyle(0x171d19, .36).fillEllipse(x,y,30*scale,6);
     }
     for (const {key, sites} of valleyFlora) {
       sites.forEach(([x, y, scale], i) => {
@@ -22,6 +28,7 @@ export class ValleyPlants {
           .setFlipX(i % 3 === 1).setDepth(y);
         if (key === SCENERY_SPRITES.balsam) this.pods.push(image);
         const width = image.displayWidth;
+        const ground = shadow(x, y, width);
         ground.fillStyle(0x171d19, .32).fillEllipse(x+2, y-1, width*.91, 8*scale);
         ground.fillStyle(0x181816, .43).fillEllipse(x, y-1, width*.56, 4*scale);
         if (key === SCENERY_SPRITES.cattails) {

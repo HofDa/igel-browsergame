@@ -1,3 +1,4 @@
+import { gardenVisibleChildren } from '../world/GardenCulling';
 import { landscapeAt, wading } from '../config/valleyHabitats';
 import { chapterTitles } from '../systems/AutumnChapters';
 import { owlPerch } from '../config/owlOak';
@@ -305,6 +306,7 @@ export class GameScene extends Phaser.Scene {
     if (this.gameState.weightGrams >= 500) this.announcedMilestones.add(500);
     if (this.gameState.weightGrams >= 600) this.announcedMilestones.add(600);
 
+    this.cameras.getVisibleChildren = gardenVisibleChildren;
     this.worldDef = createGardenWorldDefinition();
     const worldWidth = this.worldDef.tilesX * this.worldDef.tileSize;
     const worldHeight = this.worldDef.tilesY * this.worldDef.tileSize;

@@ -1,3 +1,4 @@
+import { boundDrawing } from './GardenCulling';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import { owlOak } from '../config/owlOak';
 import { drawApple, drawBowl, drawRosette } from '../art/GardenDetails';
@@ -289,6 +290,7 @@ function drawFenceBarrier(
   vertical: boolean
 ): void {
   const g = scene.add.graphics().setDepth(r.y + r.height);
+  boundDrawing(g, r);
   if (vertical) {
     const top = r.y;
     const bottom = r.y + r.height;
@@ -347,6 +349,7 @@ function drawFenceBarrier(
 
 function drawWindowWell(scene: Phaser.Scene, r: WorldRect): void {
   const g = scene.add.graphics().setDepth(r.y + r.height);
+  boundDrawing(g, r);
   const { x, y, width: w, height: h } = r;
   fillRect(g, 0x162422, x + 3, y + 3, w + 5, h + 4, 0.68);
   fillRect(g, 0x7c847b, x, y - 3, w, h + 3);
@@ -374,6 +377,7 @@ function drawWorldBarriers(
 
     if (barrier.type === 'bed-edge') {
       const g = scene.add.graphics().setDepth(r.y + r.height);
+      boundDrawing(g, r);
       fillRect(g, 0x1c261c, r.x + 2, r.y + 1, r.width + 2, r.height + 2, 0.6);
       fillRect(g, 0x5c4a32, r.x, r.y - 2, r.width, r.height + 2);
       fillRect(g, 0x9b8053, r.x, r.y - 2, vertical ? 2 : r.width, vertical ? r.height : 2);
@@ -394,6 +398,7 @@ function drawWorldBarriers(
       }
     } else if (barrier.type === 'step') {
       const g = scene.add.graphics().setDepth(r.y + r.height);
+      boundDrawing(g, r);
       drawStoneBlock(g, r, 5, true, vertical);
     } else if (barrier.type === 'dry-stone') {
       // Slice vertical dry-stone runs so depth sorting works nicely along the whole terrace!
@@ -402,14 +407,17 @@ function drawWorldBarriers(
         for (let py = r.y; py < r.y + r.height; py += 24) {
           const segH = Math.min(24, r.y + r.height - py);
           const g = scene.add.graphics().setDepth(py + segH);
+          boundDrawing(g, { x: r.x, y: py, width: r.width, height: segH });
           drawStoneBlock(g, { x: r.x, y: py, width: r.width, height: segH }, rise, true, true);
         }
       } else {
         const g = scene.add.graphics().setDepth(r.y + r.height);
+        boundDrawing(g, r);
         drawStoneBlock(g, r, rise, true, false);
       }
     } else if (barrier.type === 'concrete') {
       const g = scene.add.graphics().setDepth(r.y + r.height);
+      boundDrawing(g, r);
       drawStoneBlock(g, r, 16, false, vertical);
     } else if (barrier.type === 'fence') {
       drawFenceBarrier(scene, r, barrierSystem.getPassage(barrier.id), vertical);
@@ -424,6 +432,7 @@ function drawWaterBodies(scene: Phaser.Scene, bodies: readonly WaterBody[]): voi
     if (body.type === "stone-pond") { drawPond(scene, body); continue; }
     const r = body.geometry;
     const g = scene.add.graphics().setDepth(4);
+    boundDrawing(g, r);
     // Outer stone/concrete coping rim
     fillRect(g, 0x263233, r.x - 6, r.y - 6, r.width + 12, r.height + 12, 0.72);
     fillRect(g, 0x7e8784, r.x - 5, r.y - 5, r.width + 10, r.height + 10);
@@ -493,6 +502,7 @@ function drawUnsuitableShelters(
 ): void {
   for (const spot of spots) {
     const g = scene.add.graphics().setDepth(spot.y - 2);
+    boundDrawing(g, { x: spot.x, y: spot.y, width: 0, height: 0 }, 48);
     if (spot.kind === 'open_grass') {
       // Soft pressed-grass patch (subtle pixel texture, no artificial wireframe ellipse).
       g.fillStyle(0x284122, 0.2).fillEllipse(spot.x, spot.y + 1, 34, 16);
@@ -523,6 +533,7 @@ function drawInspectableSpots(
 ): void {
   for (const spot of spots) {
     const g = scene.add.graphics().setDepth(spot.y - 1);
+    boundDrawing(g, { x: spot.x, y: spot.y, width: 0, height: 0 }, 48);
     if (spot.kind === 'fallen_apples') {
       const offsets: Array<[number, number, number]> = [
         [-10, -4, 0xc74238],
