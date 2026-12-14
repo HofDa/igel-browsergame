@@ -63,7 +63,19 @@ export type TreeSpecies =
   | 'pear'
   | 'plum'
   | 'quince'
-  | 'cherry';
+  | 'cherry'
+  | 'larch'
+  | 'spruce'
+  | 'scots_pine'
+  | 'beech'
+  | 'birch'
+  | 'valley_oak'
+  | 'willow'
+  | 'alder'
+  | 'poplar'
+  | 'ash'
+  | 'silver_poplar'
+  | 'bird_cherry';
 
 export interface WorldPropDef {
   id: string;
@@ -482,7 +494,8 @@ export function createGardenWorldDefinition(): WorldDefinition {
     });
   };
 
-  for (const tx of [144, 148, 153, 158, 162, 167, 171, 179, 184, 190, 197]) {
+  // Chestnuts in the eastern Keschtnhain (kept on exact coordinates for trail/forage spacing).
+  for (const tx of [167, 171, 179, 184, 190, 197]) {
     addTree('grove_n_' + tx, tx, 8 + tx % 4, 0);
     addTree('grove_s_' + tx, tx + 1, 23 + tx % 5, 0);
   }
@@ -491,10 +504,11 @@ export function createGardenWorldDefinition(): WorldDefinition {
     collider: { x: owlOak.x - 19, y: owlOak.y - 20, width: 38, height: 18 }
   });
   addTree('roots_tree', 170, 14, 0);
-  // --- FIRST GARDEN FRUIT TREE ORCHARD (Streuobstwiese) ---
-  // Varied South Tyrolean heirloom fruit trees (grand apple, tall pear, damson plum, golden quince,
-  // old sweet cherry, and young apple) with high stems keeping trails, food, and shelters open.
-  const addOrchardTree = (
+  // --- FIRST GARDEN FRUIT TREE ORCHARD (Streuobstwiese) & SOUTH TYROL WOODLANDS ---
+  // Varied South Tyrolean fruit trees (grand apple, tall pear, damson plum, golden quince,
+  // old sweet cherry, young apple) and valley-to-montane woodland species (valley oak, silver birch,
+  // Scots pine, copper beech, golden European larch, Alpine Norway spruce).
+  const addSpeciesTree = (
     id: string,
     treeSpecies: TreeSpecies,
     x: number,
@@ -502,7 +516,12 @@ export function createGardenWorldDefinition(): WorldDefinition {
     opts?: { solid?: boolean; treeScale?: number; flipX?: boolean; colliderHalfW?: number }
   ): void => {
     const solid = opts?.solid ?? true;
-    const hw = opts?.colliderHalfW ?? (treeSpecies === 'apple_grand' || treeSpecies === 'cherry' ? 13 : 9);
+    const isBroad =
+      treeSpecies === 'apple_grand' ||
+      treeSpecies === 'cherry' ||
+      treeSpecies === 'beech' ||
+      treeSpecies === 'valley_oak';
+    const hw = opts?.colliderHalfW ?? (isBroad ? 13 : 9);
     props.push({
       id,
       kind: 'garden_tree',
@@ -525,6 +544,40 @@ export function createGardenWorldDefinition(): WorldDefinition {
         : {})
     });
   };
+  const addOrchardTree = addSpeciesTree;
+
+  // --- WALDRAND & MONTANE BACKDROP (Valley Foothills -> Montane Altitude, x = 4560..6400) ---
+  // West Waldrand (sunny valley edge east of Dorfstraße, keeping Leni's lantern & Owl Oak clearing wide open)
+  addSpeciesTree('wood_w_n_birch', 'birch', 4576, 276, { treeScale: 1.02 });
+  addSpeciesTree('wood_w_n_pine', 'scots_pine', 4852, 248, { treeScale: 1.02 });
+  addSpeciesTree('wood_w_n_beech', 'beech', 4948, 344, { treeScale: 0.96 });
+  addSpeciesTree('wood_w_s_oak', 'valley_oak', 4588, 782, { treeScale: 0.96 });
+  addSpeciesTree('wood_w_s_pine', 'scots_pine', 4694, 892, { treeScale: 1.0, flipX: true });
+  addSpeciesTree('wood_w_s_birch', 'birch', 4796, 796, { treeScale: 1.02, flipX: true });
+  addSpeciesTree('wood_w_s_beech', 'beech', 4908, 886, { treeScale: 0.98 });
+
+  // Central-East Waldrand (Montane mixed conifer-broadleaf forest around Badger glade & Wurzelhöhle)
+  addSpeciesTree('wood_m_n_spruce1', 'spruce', 5042, 232, { treeScale: 1.04 });
+  addSpeciesTree('wood_m_n_larch1', 'larch', 5138, 326, { treeScale: 1.04 });
+  addSpeciesTree('wood_m_n_beech', 'beech', 5232, 348, { treeScale: 0.98, flipX: true });
+  addSpeciesTree('wood_m_n_spruce2', 'spruce', 5292, 214, { treeScale: 1.02, flipX: true });
+  addSpeciesTree('wood_m_n_larch2', 'larch', 5412, 218, { treeScale: 1.02, flipX: true });
+  addSpeciesTree('wood_m_n_spruce3', 'spruce', 5534, 224, { treeScale: 1.0 });
+  addSpeciesTree('wood_m_s_larch', 'larch', 5034, 764, { treeScale: 1.0 });
+  addSpeciesTree('wood_m_s_spruce', 'spruce', 5126, 888, { treeScale: 1.06 });
+  addSpeciesTree('wood_m_s_pine', 'scots_pine', 5246, 788, { treeScale: 1.02 });
+  addSpeciesTree('wood_m_s_birch', 'birch', 5302, 898, { treeScale: 1.0 });
+  addSpeciesTree('wood_m_s_beech', 'beech', 5488, 902, { treeScale: 0.96, flipX: true });
+
+  // Montane perimeter behind the Ritten Keschtnhain (golden larches, Norway spruces, birch & Scots pine)
+  addSpeciesTree('montane_n_larch1', 'larch', 5704, 214, { treeScale: 1.04 });
+  addSpeciesTree('montane_n_spruce1', 'spruce', 5832, 200, { treeScale: 1.06 });
+  addSpeciesTree('montane_n_birch', 'birch', 6008, 216, { treeScale: 1.02, flipX: true });
+  addSpeciesTree('montane_n_spruce2', 'spruce', 6178, 208, { treeScale: 1.04, flipX: true });
+  addSpeciesTree('montane_n_larch2', 'larch', 6362, 204, { treeScale: 1.02, flipX: true });
+  addSpeciesTree('montane_s_spruce', 'spruce', 5678, 898, { treeScale: 1.04 });
+  addSpeciesTree('montane_s_larch', 'larch', 6058, 888, { treeScale: 1.0 });
+  addSpeciesTree('montane_s_pine', 'scots_pine', 6232, 898, { treeScale: 1.0, flipX: true });
 
   // Northwest orchard slope (above birth nest enclosure)
   addOrchardTree('orchard_nw_cherry', 'cherry', 208, 248, { treeScale: 1.04 });
@@ -547,6 +600,27 @@ export function createGardenWorldDefinition(): WorldDefinition {
   addOrchardTree('orchard_d_ne_cherry', 'cherry', 1308, 218, { treeScale: 1.0, flipX: true });
   addOrchardTree('orchard_d_sw_apple', 'apple_grand', 1236, 858, { treeScale: 0.98 });
 
+  // --- RIPARIAN / RIVER-EDGE TREES (Auwald, Waal, Weinbergteich & Seerosenteich) ---
+  // Am Waal (Vinschgau irrigation channel, x = 1528..1862, y ≈ 732..757)
+  addSpeciesTree('waal_n_alder', 'alder', 1676, 662, { treeScale: 0.96 });
+  addSpeciesTree('waal_n_ash', 'ash', 1838, 646, { treeScale: 0.96, flipX: true });
+  addSpeciesTree('waal_s_bird_cherry', 'bird_cherry', 1748, 896, { treeScale: 0.96 });
+
+  // Weinbergteich (TERRACE_POND, x = 1952..2256, y = 476..616) — clear of grape pergola & window well
+  addSpeciesTree('terrace_pond_ne_alder', 'alder', 2194, 440, { treeScale: 0.94, flipX: true });
+  addSpeciesTree('terrace_pond_se_bird_cherry', 'bird_cherry', 2168, 680, { treeScale: 0.92, flipX: true });
+  addSpeciesTree('terrace_pond_e_willow', 'willow', 2336, 456, { treeScale: 0.94, flipX: true });
+  addSpeciesTree('terrace_pond_se_poplar', 'poplar', 2348, 658, { treeScale: 0.98 });
+
+  // Seerosenteich & Teichsaum (GARDEN_POND, x = 2976..3168, y = 544..864) — all on lush green banks, never on gravel!
+  addSpeciesTree('pond_w_silver_poplar', 'silver_poplar', 2682, 622, { treeScale: 0.96 });
+  addSpeciesTree('pond_w_bird_cherry', 'bird_cherry', 2746, 688, { treeScale: 0.96 });
+  addSpeciesTree('pond_nw_willow', 'willow', 2926, 654, { treeScale: 0.98 });
+  addSpeciesTree('pond_sw_ash', 'ash', 2806, 898, { treeScale: 0.98, flipX: true });
+  addSpeciesTree('pond_sw_alder', 'alder', 2948, 902, { treeScale: 0.98 });
+  addSpeciesTree('pond_se_poplar', 'poplar', 3128, 904, { treeScale: 0.98, flipX: true });
+  addSpeciesTree('pond_se_silver_poplar', 'silver_poplar', 3226, 916, { treeScale: 0.94, flipX: true });
+
   // Farm orchard (Obstanger in Zone 3)
   for (const [x, y] of [[3634, 501], [3954, 718]] as const) {
     props.push({ id: 'anger_' + x, kind: 'garden_tree', treeSpecies: 'apple', variant: 1, x, y, solid: false });
@@ -564,13 +638,13 @@ export function createGardenWorldDefinition(): WorldDefinition {
   addOrchardTree('tree_area_d_ne', 'apple', tileCenter(44), 6 * T, { treeScale: 1.08 });
   addOrchardTree('tree_area_d_se', 'quince', tileCenter(44), 27 * T, { flipX: true });
   addTree('tree_area_e_nw', 51, 5, 1);
-  addTree('tree_area_e_sw', 51, 27, 0);
+  addSpeciesTree('tree_area_e_sw', 'willow', tileCenter(51), 28 * T, { treeScale: 0.96 });
   addTree('tree_area_f_ne', 79, 5, 1);
-  addTree('tree_area_f_se', 79, 27, 0);
-  addTree('tree_area_g_sw', 85, 27, 0);
-  addTree('tree_h_marten_escape', 104, 9, 0); // Climbing refuge tree for the stone marten in Area H!
+  addSpeciesTree('tree_area_f_se', 'scots_pine', tileCenter(79), 28 * T, { treeScale: 0.98 });
+  addSpeciesTree('tree_area_g_sw', 'valley_oak', tileCenter(85), 28 * T, { treeScale: 0.94, flipX: true });
+  addSpeciesTree('tree_h_marten_escape', 'valley_oak', tileCenter(104), 10 * T, { treeScale: 0.92, colliderHalfW: 9 }); // Climbing refuge tree for the stone marten in Area H!
   addTree('tree_area_i_ne', 127, 5, 1);
-  addTree('tree_area_i_se', 127, 26, 0);
+  addSpeciesTree('tree_area_i_se', 'beech', tileCenter(127), 27 * T, { treeScale: 0.96 });
 
   // --- WARM ATMOSPHERIC GARDEN LIGHT FIXTURES ---
   props.push({

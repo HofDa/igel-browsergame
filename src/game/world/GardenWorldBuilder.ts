@@ -808,22 +808,29 @@ export function buildGardenWorld(
     if (!frameKey) continue;
 
     const chestnut = prop.treeSpecies === 'chestnut';
-    let treeKey: string | null = null;
-    if (chestnut) {
-      treeKey = hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber;
-    } else if (prop.treeSpecies === 'apple') {
-      treeKey = SCENERY_SPRITES.appleTree;
-    } else if (prop.treeSpecies === 'apple_grand') {
-      treeKey = SCENERY_SPRITES.appleTreeGrand;
-    } else if (prop.treeSpecies === 'pear') {
-      treeKey = SCENERY_SPRITES.pearTree;
-    } else if (prop.treeSpecies === 'plum') {
-      treeKey = SCENERY_SPRITES.plumTree;
-    } else if (prop.treeSpecies === 'quince') {
-      treeKey = SCENERY_SPRITES.quinceTree;
-    } else if (prop.treeSpecies === 'cherry') {
-      treeKey = SCENERY_SPRITES.cherryTreeOld;
-    }
+    const speciesSpriteMap: Partial<Record<NonNullable<WorldPropDef['treeSpecies']>, string>> = {
+      apple: SCENERY_SPRITES.appleTree,
+      apple_grand: SCENERY_SPRITES.appleTreeGrand,
+      pear: SCENERY_SPRITES.pearTree,
+      plum: SCENERY_SPRITES.plumTree,
+      quince: SCENERY_SPRITES.quinceTree,
+      cherry: SCENERY_SPRITES.cherryTreeOld,
+      larch: SCENERY_SPRITES.larchTree,
+      spruce: SCENERY_SPRITES.spruceTree,
+      scots_pine: SCENERY_SPRITES.scotsPine,
+      beech: SCENERY_SPRITES.beechTree,
+      birch: SCENERY_SPRITES.birchTree,
+      valley_oak: SCENERY_SPRITES.valleyOak,
+      willow: SCENERY_SPRITES.willowTree,
+      alder: SCENERY_SPRITES.alderTree,
+      poplar: SCENERY_SPRITES.poplarTree,
+      ash: SCENERY_SPRITES.ashTree,
+      silver_poplar: SCENERY_SPRITES.silverPoplar,
+      bird_cherry: SCENERY_SPRITES.birdCherry
+    };
+    const treeKey = chestnut
+      ? (hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber)
+      : prop.treeSpecies ? (speciesSpriteMap[prop.treeSpecies] ?? null) : null;
     const sprite = treeKey ? scene.add.image(prop.x, prop.y, treeKey)
       : scene.add.image(prop.x, prop.y, ATLAS_KEYS.PROPS, frameKey);
     if (chestnut) {

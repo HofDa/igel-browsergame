@@ -394,11 +394,27 @@ export function renderOrganicTerrainToCanvas(
   for (const prop of world.props) {
     const tree = prop.kind === 'garden_tree';
     if (!tree && !prop.isCover && prop.kind !== 'hedge_block' && prop.kind !== 'stone_wall') continue;
-    const isGrandTree = prop.treeSpecies === 'apple_grand' || prop.treeSpecies === 'cherry';
+    const isGrandTree =
+      prop.treeSpecies === 'apple_grand' ||
+      prop.treeSpecies === 'cherry' ||
+      prop.treeSpecies === 'beech' ||
+      prop.treeSpecies === 'valley_oak' ||
+      prop.treeSpecies === 'willow' ||
+      prop.treeSpecies === 'silver_poplar';
     const isMediumOrchard =
-      prop.treeSpecies === 'pear' || prop.treeSpecies === 'plum' || prop.treeSpecies === 'quince';
+      prop.treeSpecies === 'pear' ||
+      prop.treeSpecies === 'plum' ||
+      prop.treeSpecies === 'quince' ||
+      prop.treeSpecies === 'larch' ||
+      prop.treeSpecies === 'spruce' ||
+      prop.treeSpecies === 'scots_pine' ||
+      prop.treeSpecies === 'birch' ||
+      prop.treeSpecies === 'alder' ||
+      prop.treeSpecies === 'poplar' ||
+      prop.treeSpecies === 'ash' ||
+      prop.treeSpecies === 'bird_cherry';
     const spread = tree
-      ? (prop.x > 4488 ? 115 : isGrandTree ? 102 : isMediumOrchard ? 82 : 68)
+      ? (prop.x > 4488 ? 115 : isGrandTree ? 102 : isMediumOrchard ? 84 : 68)
       : prop.isCover ? 42 : 38;
     const cy = prop.y - (tree ? 0 : 14);
     const count = tree ? (isGrandTree ? 72 : 54) : prop.isCover ? 14 : 9;
@@ -514,10 +530,26 @@ export function renderOrganicTerrainToCanvas(
     if (prop.kind !== 'garden_tree' && (!prop.solid || !prop.collider)) continue;
     const c = prop.collider;
     if (prop.kind === 'garden_tree') {
-      const isGrand = prop.treeSpecies === 'apple_grand' || prop.treeSpecies === 'cherry';
+      const isGrand =
+        prop.treeSpecies === 'apple_grand' ||
+        prop.treeSpecies === 'cherry' ||
+        prop.treeSpecies === 'beech' ||
+        prop.treeSpecies === 'valley_oak' ||
+        prop.treeSpecies === 'willow' ||
+        prop.treeSpecies === 'silver_poplar';
       const isMedium =
-        prop.treeSpecies === 'pear' || prop.treeSpecies === 'plum' || prop.treeSpecies === 'quince';
-      const shadeScale = (isGrand ? 1.52 : isMedium ? 1.2 : 1) * (prop.treeScale ?? 1);
+        prop.treeSpecies === 'pear' ||
+        prop.treeSpecies === 'plum' ||
+        prop.treeSpecies === 'quince' ||
+        prop.treeSpecies === 'larch' ||
+        prop.treeSpecies === 'spruce' ||
+        prop.treeSpecies === 'scots_pine' ||
+        prop.treeSpecies === 'birch' ||
+        prop.treeSpecies === 'alder' ||
+        prop.treeSpecies === 'poplar' ||
+        prop.treeSpecies === 'ash' ||
+        prop.treeSpecies === 'bird_cherry';
+      const shadeScale = (isGrand ? 1.52 : isMedium ? 1.22 : 1) * (prop.treeScale ?? 1);
       // Broken canopy shade and a smaller, darker root contact.
       ctx.save();
       ctx.fillStyle = 'rgba(13,25,32,.17)';
