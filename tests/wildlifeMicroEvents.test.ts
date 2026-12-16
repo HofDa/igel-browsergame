@@ -25,6 +25,7 @@ import {
   type MicroEventWorldBridge
 } from '../src/game/systems/WildlifeMicroEvents';
 import { WildlifeStoryEventManager } from '../src/game/systems/WildlifeStoryEvents';
+import { wx } from '../src/game/config/worldLayout';
 
 class MockDog implements StoryDogController {
   public readonly id: string;
@@ -634,8 +635,10 @@ test('15. Paket B: Rollassel (ME-016), Ohrwurm (ME-019), Schnecke (ME-020) & Gl�
 // 16. Ecological Chain A: ME-007 fallen apple -> plausible aging -> ME-070 fruit flies scatter & return!
 test('16. Ereigniskette A: Fallapfel (ME-007) -> Alterung -> Fruchtfliegen (ME-070) stieben auf & kehren zurück', () => {
   const h = createHarness();
-  // Use an apple tree far from static fallen_apples spots (Area I east!)
-  const eastAppleTree = h.bridge.habitats.appleTrees[h.bridge.habitats.appleTrees.length - 1]!;
+  // Use the apple tree farthest from any static fallen_apples spot.
+  const fruit = h.bridge.habitats.fruitSpots;
+  const spotGap = (t: { x: number; y: number }) => Math.min(...fruit.map((f) => Math.hypot(f.x - t.x, f.y - t.y)));
+  const eastAppleTree = [...h.bridge.habitats.appleTrees].sort((a, b) => spotGap(b) - spotGap(a))[0]!;
   const treeCtx = h.makeCtx({
     weather: 'clear_autumn',
     nightPhase: 'NIGHT',
@@ -1260,7 +1263,7 @@ test('24. Paket G: Fuchssprung, Hund vs. Katze, zwei Jäger, Regen & Gewitter, T
   // ME-058: water, not milk; the bowl can be drunk from again tonight, once per night
   assert.equal(eligible('ME-058', h.makeCtx({ nightPhase: 'DUSK' })).failedReasons.includes('Keine Wasserschale in dieser Welt'), true);
   let refills = 0;
-  const bowl = { x: 3984, y: 624 };
+  const bowl = { x: wx(3984), y: 624 };
   h.bridge.getWaterBowl = () => bowl;
   h.bridge.refillWaterBowl = () => {
     refills += 1;
@@ -1734,7 +1737,7 @@ test('29. Beobachtungen: echte Events, gültige Notizen, nur aus der Nähe, je e
   assert.equal(t.update([], { x: 0, y: 0 }, 5)?.id, 'ME-028', 'Gesehen, aber die Zeile war belegt: wartet');
   assert.equal(t.update([], { x: 0, y: 0 }, 10), null, 'Nach 12 s verfällt der Moment');
 
-  assert.deepEqual(journeyNotes({ x: 4550, y: 500 }, 3, 0), ['note_road', 'note_endangered']);
+  assert.deepEqual(journeyNotes({ x: wx(4550), y: 500 }, 3, 0), ['note_road', 'note_endangered']);
   assert.deepEqual(journeyNotes({ x: 100, y: 500 }, 4, 3), ['note_owl', 'note_badger', 'note_endangered', 'note_hibernation']);
 });
 
@@ -1895,7 +1898,7 @@ test('34. Kompost bleibt angereichert und liefert höchstens einen Wurm pro Nach
 test('35. Fahrrad fährt am Straßenrand, Gartentor respektiert die Mäher-Aufgabe und schließt wieder', () => {
   const h = createHarness();
   const { sched, eligible } = packageRunner(h);
-  const road = h.makeCtx({ playerPosition: { x: 4512, y: 540 } });
+  const road = h.makeCtx({ playerPosition: { x: wx(4512), y: 540 } });
   assert.ok(!eligible('ME-064', h.makeCtx()).eligibleNow);
   assert.ok(eligible('ME-064', road).eligibleNow);
   assert.ok(sched.forceStart('ME-064', road).started);
@@ -1913,7 +1916,7 @@ test('35. Fahrrad fährt am Straßenrand, Gartentor respektiert die Mäher-Aufga
   }
   assert.equal(strokes.size, 2);
   assert.equal(rolls, 1);
-  const gate = h.makeCtx({ playerPosition: { x: 3850, y: 736 }, gateLocked: false });
+  const gate = h.makeCtx({ playerPosition: { x: wx(3850), y: 736 }, gateLocked: false });
   assert.ok(!eligible('ME-065', { ...gate, gateLocked: true }).eligibleNow);
   assert.ok(eligible('ME-065', gate).eligibleNow);
   assert.ok(sched.forceStart('ME-065', gate).started);

@@ -1,6 +1,7 @@
 import { TERRACE_POND } from '../config/waterGarden';
 import type { WorldPoint } from '../config/worldData';
 import type { EncounterHud } from './NightCrossing';
+import { wx } from '../config/worldLayout';
 
 export interface PondTreatDef {
   readonly id: string;
@@ -15,9 +16,9 @@ export interface PondTreatDef {
 export const TERRACE_POND_MAX_STAMINA_S = 22;
 
 export const TERRACE_POND_TREATS: readonly PondTreatDef[] = [
-  { id: 'terrace_treat_w', x: 2028, y: 520, label: 'Schwimmkäfer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 },
-  { id: 'terrace_treat_m', x: 2108, y: 578, label: 'Wasserläufer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 },
-  { id: 'terrace_treat_e', x: 2186, y: 514, label: 'Teichkäfer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 }
+  { id: 'terrace_treat_w', x: wx(2028), y: 520, label: 'Schwimmkäfer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 },
+  { id: 'terrace_treat_m', x: wx(2108), y: 578, label: 'Wasserläufer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 },
+  { id: 'terrace_treat_e', x: wx(2186), y: 514, label: 'Teichkäfer', breathBonusS: 4.5, energyBonus: 5, gramsBonus: 8 }
 ];
 
 export type TerracePondEntrySide = 'west' | 'south' | 'east';
@@ -38,8 +39,8 @@ export interface PondFrogSnapshot {
   visible: boolean;
 }
 
-const FROG_START: WorldPoint = { x: 2110, y: 524 };
-const FROG_END: WorldPoint = { x: 2142, y: 486 };
+const FROG_START: WorldPoint = { x: wx(2110), y: 524 };
+const FROG_END: WorldPoint = { x: wx(2142), y: 486 };
 
 /**
  * Stateful, Phaser-free swimming challenge for Garden 2's Waal-fed Weinbergteich (TERRACE_POND):
@@ -95,9 +96,9 @@ export class PondSwimChallenge {
   }
 
   public retryAnchor(): WorldPoint {
-    if (this.entrySide === 'south') return { x: 2016, y: 642 };
-    if (this.entrySide === 'east') return { x: 2282, y: 541 };
-    return { x: 1924, y: 528 };
+    if (this.entrySide === 'south') return { x: wx(2016), y: 642 };
+    if (this.entrySide === 'east') return { x: wx(2282), y: 541 };
+    return { x: wx(1924), y: 528 };
   }
 
   /** Gentle Waal-fed drift inside the central basin; softens near entry/exit banks so exits feel crisp. */
@@ -172,12 +173,12 @@ export class PondSwimChallenge {
     const remaining = this.remainingSeconds;
     const seconds = Math.ceil(remaining);
     const toEast = this.entrySide !== 'east';
-    const nearEastRamp = pos.x > 2204 && pos.y >= 506 && pos.y <= 578;
-    const nearWestBank = pos.x < 1998 && pos.y >= 494 && pos.y <= 562;
+    const nearEastRamp = pos.x > wx(2204) && pos.y >= 506 && pos.y <= 578;
+    const nearWestBank = pos.x < wx(1998) && pos.y >= 494 && pos.y <= 562;
     const cue = toEast
       ? nearEastRamp
         ? 'Holzrampe! Schwimm nach rechts hinaus'
-        : pos.x > 2204
+        : pos.x > wx(2204)
           ? 'Steiler Rand · Schwimm zur Holzrampe rechts'
           : seconds <= 8
             ? 'Holzrampe rechts ansteuern · Seerosen geben Atem'

@@ -1,5 +1,8 @@
 import { owlPerch as perch } from '../config/owlOak';
 import type { WorldPoint } from '../config/worldData';
+import { wx } from '../config/worldLayout';
+
+// Positions are legacy pixels moved into the journey layout by wx (see worldLayout.ts).
 
 export interface EncounterHud {
   name: string;
@@ -12,15 +15,15 @@ export interface EncounterHud {
 type ReturnPoint = WorldPoint & { message: string; hit?: boolean };
 const gap = (p: WorldPoint, q: WorldPoint) => Math.hypot(p.x - q.x, p.y - q.y);
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const den = {x: 5160, y: 540};
+const den = {x: wx(5160), y: 540};
 
 // Cars in the same lane travel in a group. The two gaps drift relative to one another.
 export const traffic = [
-  { x: 4260, speed: 268, period: 7.8, offset: 0 },
-  { x: 4260, speed: 268, period: 7.8, offset: 1.65 },
-  { x: 4428, speed: -314, period: 9.6, offset: 2.8 },
-  { x: 4428, speed: -314, period: 9.6, offset: 4.25 },
-  { x: 4428, speed: -314, period: 9.6, offset: 5.7 }
+  { x: wx(4260), speed: 268, period: 7.8, offset: 0 },
+  { x: wx(4260), speed: 268, period: 7.8, offset: 1.65 },
+  { x: wx(4428), speed: -314, period: 9.6, offset: 2.8 },
+  { x: wx(4428), speed: -314, period: 9.6, offset: 4.25 },
+  { x: wx(4428), speed: -314, period: 9.6, offset: 5.7 }
 ];
 
 export class NightCrossing {
@@ -41,7 +44,7 @@ export class NightCrossing {
   private boss = '';
   get isOwl() { return this.boss === 'owl'; }
   private still = 0;
-  private lastSafeX = 4610;
+  private lastSafeX = wx(4610);
   private fromWest = true;
 
   constructor(public cleared = 0) {}
@@ -55,7 +58,7 @@ export class NightCrossing {
     this.boss = '';
     this.begin('idle');
     this.noise = this.still = this.dodges = 0;
-    this.lastSafeX = 4610;
+    this.lastSafeX = wx(4610);
     this.aim = this.origin = this.hud = null;
     this.owl = {...perch, clip: 'owl_scan_s'};
     this.badger = {...den, clip: 'badger_sniff_w'};
@@ -68,7 +71,7 @@ export class NightCrossing {
     this.passingCar = null;
     const rate = late ? 0.84 : 1;
     this.roadTime += dt * rate;
-    const nearRoad = p.x >= 3950 && p.x <= 4760;
+    const nearRoad = p.x >= wx(3950) && p.x <= wx(4760);
     for (const [i, car] of this.cars.entries()) {
       const {speed, period, offset} = traffic[i]!;
       const t = (this.roadTime + period - offset) % period;
@@ -86,28 +89,28 @@ export class NightCrossing {
       }
     }
 
-    const next = p.x >= 4610 && p.x < 4920 && !(this.cleared & 1) ? 'owl'
-      : p.x >= 4960 && p.x < 5310 && !(this.cleared & 2) ? 'badger' : '';
+    const next = p.x >= wx(4610) && p.x < wx(4920) && !(this.cleared & 1) ? 'owl'
+      : p.x >= wx(4960) && p.x < wx(5310) && !(this.cleared & 2) ? 'badger' : '';
     if (this.boss !== next) {
       this.reset();
       this.boss = next;
       if (next) this.begin('intro');
     }
-    if (p.x < 4100 || p.x > 5490) return;
-    if (p.x < 4530) return this.road(p, maxSpeed, rate);
+    if (p.x < wx(4100) || p.x > wx(5490)) return;
+    if (p.x < wx(4530)) return this.road(p, maxSpeed, rate);
     if (next === 'owl') return this.listen(p, speed, cover, dt);
     if (next === 'badger') return this.charge(p, dt);
   }
 
   private road(p: WorldPoint, maxSpeed: number, rate: number): ReturnPoint | undefined {
-    if (p.x <= 4180) this.fromWest = true;
-    if (p.x >= 4500) this.fromWest = false;
-    if (p.x >= 4500 || p.x < 4140) return;
+    if (p.x <= wx(4180)) this.fromWest = true;
+    if (p.x >= wx(4500)) this.fromWest = false;
+    if (p.x >= wx(4500) || p.x < wx(4140)) return;
     const east = this.fromWest;
-    const lane = p.x < 4310 ? 4260 : p.x > 4378 ? 4428 : east ? 4428 : 4260;
+    const lane = p.x < wx(4310) ? wx(4260) : p.x > wx(4378) ? wx(4428) : east ? wx(4428) : wx(4260);
     const distance = (lane - p.x) * (east ? 1 : -1);
     const low = p.y >= 512 && p.y <= 608;
-    const edge = p.x < 4344 ? 4204 : 4484;
+    const edge = p.x < wx(4344) ? wx(4204) : wx(4484);
     if (!low && Math.abs(p.x - edge) < 10) {
       return { x: edge + Math.sign(p.x - edge || 1) * 12, y: p.y, message: 'Hoher Bordstein · Folge der Einfahrt.' };
     }
@@ -115,8 +118,8 @@ export class NightCrossing {
     for (const [i, car] of this.cars.entries()) {
       const spec = traffic[i]!;
       if (Math.abs(p.x - car.x) < 41 && Math.abs(p.y - car.y) < 62) {
-        const island = east ? car.x === 4428 : car.x === 4260;
-        return {x: island ? 4344 : east ? 4160 : 4520, y: 558, hit: true,
+        const island = east ? car.x === wx(4428) : car.x === wx(4260);
+        return {x: island ? wx(4344) : east ? wx(4160) : wx(4520), y: 558, hit: true,
           message: island ? 'Zurück auf die Insel!' : 'Knapp entkommen! Warte auf eine Lücke.'};
       }
       if (car.x !== lane) continue;
@@ -126,21 +129,21 @@ export class NightCrossing {
     }
     const safe = next > (distance + 45) / maxSpeed + 0.35;
     this.roadGapSafe = safe;
-    const island = p.x >= 4310 && p.x <= 4378;
+    const island = p.x >= wx(4310) && p.x <= wx(4378);
     const onLane = distance < 45;
-    const direction = lane === 4260 ? '↓' : '↑';
-    const first = east ? lane === 4260 : lane === 4428;
+    const direction = lane === wx(4260) ? '↓' : '↑';
+    const first = east ? lane === wx(4260) : lane === wx(4428);
     const cue = !low ? 'Zur abgesenkten Einfahrt'
       : onLane ? (first ? 'Auf der Mittelinsel anhalten' : 'Zügig bis zum Grünstreifen')
       : safe ? (first ? 'Lücke frei · rüber zur Insel' : 'Lücke frei · rüber zum Rand')
       : 'Scheinwerfer nahen · ' + direction;
     this.hud = { name: island ? 'Mittelinsel' : 'Dorfstraße ' + direction,
-      progress: clamp((p.x - 4180) / 320), cue, danger: !safe };
+      progress: clamp((p.x - wx(4180)) / 320), cue, danger: !safe };
   }
 
   private listen(p: WorldPoint, speed: number, cover: boolean, dt: number): ReturnPoint | undefined {
     const name = 'Der Uhu in der Eiche';
-    const progress = clamp((p.x - 4640) / 252);
+    const progress = clamp((p.x - wx(4640)) / 252);
     let cue = 'Leise schleichen · Nase oder Shift halten';
     if (this.phase === 'intro' && this.age >= 1.9) this.begin('listen');
     if (this.phase === 'listen') {
@@ -174,13 +177,13 @@ export class NightCrossing {
       if (t === 1) { this.aim = null; this.begin('listen'); }
     }
     // A quiet pause at each exposed clearing is required even if a dive misses.
-    const stop = this.lastSafeX < 4750 ? 4750 : 4892;
+    const stop = this.lastSafeX < wx(4750) ? wx(4750) : wx(4892);
     if (p.x >= stop - 25 && this.phase === 'listen' && (cover || speed < 1)) this.still += dt;
     else this.still = 0;
     if (this.still >= 0.85) {
       this.lastSafeX = stop;
       this.still = 0;
-      if (stop === 4892) this.cleared |= 1;
+      if (stop === wx(4892)) this.cleared |= 1;
       else cue = 'Geschafft · Weiter zur nächsten Lichtung';
     } else if (p.x >= stop - 25 && this.phase === 'listen') {
       cue = 'Stillhalten · ' + Math.floor(this.still / 0.85 * 100) + ' %';
@@ -218,7 +221,7 @@ export class NightCrossing {
       cue = 'Aus der Spur!';
       if (gap(this.badger, p) < 40) {
         this.reset();
-        return {x: 4938, y: 555, hit: true, message:'Erwischt! Warte auf die rote Spur, dann lauf quer.'};
+        return {x: wx(4938), y: 555, hit: true, message:'Erwischt! Warte auf die rote Spur, dann lauf quer.'};
       }
       if (t === 1) {
         this.dodges++;
@@ -239,6 +242,6 @@ export class NightCrossing {
       }
     }
     this.hud = {name, cue, progress: this.dodges / 2, danger: this.phase === 'warn' || this.phase === 'rush', intro: this.phase === 'intro'};
-    if (p.x > 5230 && !(this.cleared & 2)) return {x: 5230, y: p.y, message: ''};
+    if (p.x > wx(5230) && !(this.cleared & 2)) return {x: wx(5230), y: p.y, message: ''};
   }
 }

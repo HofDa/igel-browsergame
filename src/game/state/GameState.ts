@@ -1,3 +1,4 @@
+import { WORLD_LAYOUT_VERSION } from '../config/worldLayout';
 import { GAME_CONFIG, type FoodType, type NoteId, type ShelterId, type ZoneId } from '../config/gameConfig';
 import type { GameStats, MissionProgress, SaveData } from '../systems/SaveSystem';
 import type { MicroEventPersistenceData } from '../systems/WildlifeMicroEvents';
@@ -227,6 +228,7 @@ export class GameState {
   public toSaveData(): SaveData {
     return {
       version: GAME_CONFIG.save.version,
+      layout: WORLD_LAYOUT_VERSION,
       savedAt: new Date().toISOString(),
       night: this.night,
       lastShelterId: this.lastShelterId,

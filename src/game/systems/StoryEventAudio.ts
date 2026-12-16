@@ -1,3 +1,4 @@
+import type { NightPhase } from './TimeSystem';
 import { Narration } from './Narration';
 import { Soundscape } from './Soundscape';
 import type { ForageSound } from './NatureSounds';
@@ -124,6 +125,7 @@ export class StoryEventAudio {
   }
 
   get volume() { return this.level; }
+  get dialogueVolume() { return this.muted ? 0 : this.level / 100; }
 
   setVolume(value: number) {
     if (!Number.isFinite(value)) return;
@@ -151,8 +153,8 @@ export class StoryEventAudio {
     if (!this.muted) this.mix?.play(kind, .19);
   }
 
-  update(p: WorldPoint, speed: number, rain: boolean) {
-    if (!this.muted && this.context?.state === 'running') this.mix?.update(p, speed, rain);
+  update(p: WorldPoint, speed: number, rain: boolean, phase?: NightPhase) {
+    if (!this.muted && this.context?.state === 'running') this.mix?.update(p, speed, rain, phase);
   }
 
   chapter() { this.mix?.music([196, 294, 370, 247]); }

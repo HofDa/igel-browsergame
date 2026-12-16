@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -23,7 +24,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?touch=qa');
   await tap('Neues Spiel');
   await page.locator('.journey-bar').waitFor();
-  const sighting = await page.evaluate(() => {
+  const sighting = await page.evaluate(([westX, bankX]) => {
     const game = window.__igelGame;
     const g = game.scene.getScene('GameScene');
     let time = game.loop.now;
@@ -32,17 +33,17 @@ try {
     };
     // Unlock the route to the pond before placing the hedgehog on its west bank.
     g.gameState.missions.stage = 2;
-    g.hedgehog.setFootPosition(2850, 730);
+    g.hedgehog.setFootPosition(westX, 730);
     advance(40);
     const art = g.microEventRenderer.grassSnake;
     if (!art?.image.visible) throw Error('Ringelnatter fehlt am Teich');
     const start = art.lastFrame;
-    g.hedgehog.setFootPosition(2915, 730);
+    g.hedgehog.setFootPosition(bankX, 730);
     advance(120);
     const moved = start < 0 && art.lastFrame > 0 && art.image.visible;
     advance(610);
     return { moved, hidden: !art.image.visible, noted: g.gameState.discoveredNotes.includes('note_grass_snake') };
-  });
+  }, [wx(2850), wx(2915)]);
   assert.deepEqual(sighting, { moved: true, hidden: true, noted: true });
   await page.reload();
   await tap('Weiter');

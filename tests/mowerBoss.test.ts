@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { MowerBoss, gate, refuges } from '../src/game/systems/MowerBoss';
 import { migrateSaveData } from '../src/game/systems/SaveSystem';
 import { GameState } from '../src/game/state/GameState';
+import { wx } from '../src/game/config/worldLayout';
 
 const boss = new MowerBoss(122, 28);
 const tick = (p: {x:number, y:number}) => boss.step(1 / 60, p);
@@ -12,7 +13,7 @@ function advance() {
   assert.equal(boss.checkpoint, before + 1);
 }
 assert.equal(tick(refuges[0]!), 'intro');
-for (let i = 0; i < 200; i++) tick({x:3860,y:508});
+for (let i = 0; i < 200; i++) tick({x:wx(3860),y:508});
 assert.equal(boss.checkpoint, 0);
 assert.equal(boss.phase, 'sweep');
 assert.equal(tick({x:boss.x, y:boss.y}), 'hit');

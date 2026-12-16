@@ -2,6 +2,7 @@ import type { NoteId } from '../config/gameConfig';
 import type { WorldPoint } from '../config/worldData';
 import type { StoryLine } from './AutumnChapters';
 import type { MicroActorVisual } from './WildlifeMicroEvents';
+import { wx } from '../config/worldLayout';
 
 /**
  * Turns what the hedgehog actually sees in the garden into story: the first time a micro event plays out
@@ -52,7 +53,7 @@ export const OBSERVATIONS: Readonly<Record<string, Observation>> = {
 /** Path-based story notes: places and journey stages teach their own lesson. */
 export function journeyNotes(p: WorldPoint, stage: number, crossingCleared: number): NoteId[] {
   const notes: NoteId[] = [];
-  if (p.x > 4500 && p.x < 4620) notes.push('note_road');
+  if (p.x > wx(4500) && p.x < wx(4620)) notes.push('note_road');
   if (crossingCleared & 1) notes.push('note_owl');
   if (crossingCleared & 2) notes.push('note_badger');
   if (stage >= 3) notes.push('note_endangered');

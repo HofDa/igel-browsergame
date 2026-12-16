@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -29,7 +30,7 @@ try {
   await tap('Zurück ins Spiel');
 
   // Travel between scenes instantly, but discover each trail with the actual touch control.
-  for (const [i, position] of [[660,643],[2050,670],[2800,840],[3950,642],[5860,580]].entries()) {
+  for (const [i, position] of [[660,643],[2050,670],[2800,840],[3950,642],[5860,580]].map(wxy).entries()) {
     await page.evaluate(([stage, [x, y]]) => {
       const g = window.__igelGame.scene.getScene('GameScene');
       g.gameState.missions.stage = stage;
@@ -51,12 +52,12 @@ try {
     return [g.journey.name, g.gameState.missions.trails];
   }), ['Lotti',31]);
 
-  await page.evaluate(() => {
+  await page.evaluate((x) => {
     const g = window.__igelGame.scene.getScene('GameScene');
-    g.hedgehog.setFootPosition(2780,685);
+    g.hedgehog.setFootPosition(x,685);
     g.journey.line = undefined;
     g.storyManager.forceStart('marten_chicken_coop');
-  });
+  }, wx(2780));
   await page.locator('.igel-btn-sense').tap();
   const inset = page.locator('.coop-shot');
   await inset.waitFor({timeout:15000});

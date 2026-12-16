@@ -1,7 +1,10 @@
-// World pixels, measured at the feet. The third coordinate is the worn half-width.
-// Paired anchors on either side of a gate keep the trail straight through its opening.
+import { PLACED_STRETCHES, STRETCHES, wx } from './worldLayout';
+import { stretchPathKnots } from './journeyStretches';
+
+// Legacy pixels (see worldLayout.ts), measured at the feet. The third coordinate is the worn
+// half-width. Paired anchors on either side of a gate keep the trail straight through its opening.
 type Knot = readonly [x: number, y: number, radius: number];
-const trails: readonly Knot[][] = [
+const legacyTrails: readonly Knot[][] = [
   // The old orchard track runs out of the moss by the nest and through the low hedge.
   [[201,798,7],[262,774,14],[322,721,22],[380,700,25],[518,682,30],
    [683,704,23],[810,730,24],[971,701,23],[1059,704,16],[1130,704,21],
@@ -37,6 +40,22 @@ const trails: readonly Knot[][] = [
   [[3335,730,22],[3400,772,21]], [[3805,610,16],[3770,712,21]],
   [[4028,495,17],[3983,559,14],[3984,624,9]]
 ];
+
+// Move every knot into world coordinates. Where a trail crosses a seam, it continues along
+// the path through that journey stretch.
+const trails: readonly Knot[][] = legacyTrails.map(knots => {
+  const out: Knot[] = [];
+  knots.forEach((k, i) => {
+    const prev = knots[i - 1];
+    if (prev) {
+      STRETCHES.forEach((seam, j) => {
+        if (prev[0] < seam.at && k[0] >= seam.at) out.push(...stretchPathKnots(PLACED_STRETCHES[j]!));
+      });
+    }
+    out.push([wx(k[0]), k[1], k[2]]);
+  });
+  return out;
+});
 
 // Rasterise the same splines for rain hollows (tile centres) and ground art (2px samples).
 // Taking the maximum keeps intersecting paths free of internal outlines.

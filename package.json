@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test:story": "node tests/run-story-tests.mjs",
     "test:micro": "node tests/run-micro-tests.mjs",
+    "test:editor": "node tests/run-story-tests.mjs /tests/editorMaze.test.ts && node tests/run-story-tests.mjs /tests/editorPack.test.ts",
     "test:mobile": "node tests/run-story-tests.mjs /tests/mobileControls.test.ts",
     "test:mobile:e2e": "node tests/e2e/mobile-controls.mjs"
   },

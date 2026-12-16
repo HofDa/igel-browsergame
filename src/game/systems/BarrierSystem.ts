@@ -5,7 +5,7 @@ import { resolveFacing8 } from './MovementSystem';
 
 export type BarrierPassability = 'free' | 'climb' | 'blocked' | 'trap';
 export type BarrierInteraction = 'walk' | 'automatic' | 'interact' | 'inspect';
-export type BarrierType = 'bed-edge' | 'step' | 'concrete' | 'dry-stone' | 'fence' | 'window-well' | 'ramp' | 'shore';
+export type BarrierType = 'bed-edge' | 'step' | 'concrete' | 'dry-stone' | 'fence' | 'window-well' | 'ramp' | 'shore' | 'hedge';
 export type BarrierRisk = 'none' | 'drop' | 'water' | 'entrapment';
 export type BarrierAxis = 'x' | 'y';
 

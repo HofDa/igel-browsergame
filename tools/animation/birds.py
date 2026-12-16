@@ -1,4 +1,4 @@
-"""Five garden birds of South Tyrol, modelled once and drawn as pixel art from every side.
+"""The birds of South Tyrol whose songs play in the game, modelled once and drawn as pixel art from every side.
 
 Each bird is a handful of rounded solids (body, head, wings, tail, beak). A frame looks at them from
 one of the five drawn directions, colours every pixel from the plumage and shades it in four tones.
@@ -9,20 +9,16 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from common import ART, DIRECTIONS, VIEWS, Atlas, drop_specks, edge, opaque
+from plumage import BEAK, BLACK, BODY, HEAD, TAIL, VALLEY_BIRDS, WHITE, WING, mix
 
-W, H, ANCHOR = 96, 88, (48, 68)
+# Frame (width, height, ground anchor): small birds keep the size of the first five sheets, large ones get room to fly.
+FRAMES = {'small': (96, 88, (48, 68)), 'large': (176, 136, (88, 108))}
+W, H, ANCHOR = FRAMES['small']
 ELEVATION = np.radians(22)
 FORWARD = {'w': (-1, 0), 'sw': (-.71, .71), 's': (0, 1), 'n': (0, -1), 'nw': (-.71, -.71)}
 LIGHT = np.array((-.45, .4, .8)) / np.linalg.norm((-.45, .4, .8))
-BODY, HEAD, WING, TAIL, BEAK = range(5)
 INK = (30, 18, 30)
 EYE = (20, 14, 22)
-
-WHITE, BLACK = (240, 234, 220), (46, 44, 56)
-
-
-def mix(where, a, b):
-    return np.where(where[..., None], np.array(a, float), np.array(b, float))
 
 
 # Plumage: base colour per point. b = point in the body frame and h = in the head frame (both -1..1: forward,
@@ -95,7 +91,9 @@ BIRDS = {
     'robin': dict(size=.92, plumage=robin, body=(12, 10, 10), head=7.6, beak=(5, 1.4), tail=(13, 3.2), upright=32, leg=(112, 72, 56), eye=2.1),
     'chaffinch': dict(size=.95, plumage=chaffinch, body=(13, 8.8, 9), head=7, beak=(5.4, 2.4), tail=(17, 3.6), upright=22, leg=(128, 92, 80)),
     'sparrow': dict(size=.94, plumage=sparrow, body=(12.5, 9.4, 9.4), head=7.5, beak=(5.4, 2.6), tail=(14, 3.4), upright=20, leg=(158, 112, 92)),
+    **VALLEY_BIRDS,
 }
+HEAD_SHAPE = (1.06, .96, 1)
 
 
 def ellipsoid(p, r):
@@ -129,7 +127,8 @@ def turn(p, degrees, axis):
 
 class Bird:
     def __init__(self, name):
-        self.__dict__.update(ring=None, eye=1.7)
+        self.__dict__.update(ring=None, eye=1.7, frame='small', crest=None, head_shape=HEAD_SHAPE, eye_dir=(.66, .66, .26),
+                             stance=6.5, wing_len=1., cock=0., flat=1., gloss=False, stoop=1.)
         self.__dict__.update(BIRDS[name])
 
     def pose(self, lift=0., pitch=0., crouch=0., yaw=0., nod=0., reach=(0., 0.), gape=0., flap=None, fan=0., tail=0., breath=0., spread=1., tilt=0.):
@@ -137,7 +136,7 @@ class Bird:
         bx, by, bz = self.body
         up = (0 if flap is not None else self.upright) + pitch
         self.p = dict(lift=lift, up=up, yaw=yaw, nod=nod, gape=gape, flap=flap, spread=spread, tilt=tilt, fan=fan, tail=tail,
-                      centre=np.array((0, 0, 6.5 + bz - crouch)), r=(bx, by * (1 + .03 * breath), bz * (1 + .04 * breath)))
+                      centre=np.array((0, 0, self.stance + bz - crouch)), r=(bx, by * (1 + .03 * breath), bz * (1 + .04 * breath)))
         head = np.array((bx * .84 + (2 if flap is not None else 0), 0, bz * (.45 if flap is not None else .82)))
         self.p['head'] = turn(head, up, 'pitch') + self.p['centre'] + np.array((reach[0], 0, reach[1]))
         return self
@@ -152,8 +151,9 @@ class Bird:
     def in_wing(self, b, side):
         bx, by, bz = self.body
         if self.p['flap'] is None:
-            q = b - np.array((-bx * .3, side * by * .86, bz * .1))
-            return turn(turn(q, side * -7, 'yaw'), 10, 'pitch') * (1, side, 1), (bx * 1.02, 2.4, bz * .62)
+            # Longer wings reach farther back over the tail; the shoulder stays where it is.
+            q = b - np.array((-bx * (.3 + (self.wing_len - 1)), side * by * .86, bz * .1))
+            return turn(turn(q, side * -7, 'yaw'), 10, 'pitch') * (1, side, 1), (bx * 1.02 * self.wing_len, 2.4, bz * .62)
         q = (b - np.array((bx * .15, side * by * .55, bz * .4))) * (1, side, 1)
         q = turn(q, -self.p['flap'] - side * self.p['tilt'], 'roll')
         # A bathing bird opens the elbow without extending the primaries as in flight.
@@ -167,18 +167,30 @@ class Bird:
         bx, by, bz = self.body
         d = np.full((5, len(p)), 99.)
         d[BODY] = ellipsoid(b, self.p['r'])
-        d[HEAD] = ellipsoid(h, (self.head * 1.06, self.head * .96, self.head))
+        d[HEAD] = ellipsoid(h, np.array(self.head_shape) * self.head)
+        n = self.head
+        if self.crest == 'ears':
+            for sign in (-1, 1):
+                d[HEAD] = np.minimum(d[HEAD], cone(h, np.array((.15, sign * .48, .7)) * n, np.array((.02, sign * .64, 1.4)) * n, 1.7, .4))
+        elif self.crest == 'crest':
+            d[HEAD] = np.minimum(d[HEAD], cone(h, np.array((.12, 0, .72)) * n, np.array((-.42, 0, 1.6)) * n, 2.1, .5))
+        elif self.crest == 'shield':
+            d[HEAD] = np.minimum(d[HEAD], cone(h, np.array((.72, 0, .1)) * n, np.array((.98, 0, .72)) * n, 1.5, 1))
         for side in (-1, 1):
             q, r = self.in_wing(b, side)
             d[WING] = np.minimum(d[WING], ellipsoid(q, r))
         length, half = self.tail
         half = half * (1 + self.p['fan'])
-        q = turn(b - np.array((-bx * .75, 0, 0)), self.p['tail'] + 4, 'pitch') + (length * .62, 0, 0)
+        q = turn(b - np.array((-bx * .75, 0, 0)), self.p['tail'] + 4 + self.cock, 'pitch') + (length * .62, 0, 0)
         d[TAIL] = ellipsoid(q, (length * .66, half, 1.5))
         n, thick = self.beak
+        # A flat bill (duck) is as wide as `thick` but much lower; its tip stays round.
+        flat = np.array((1, 1, self.flat))
         for sign in (-1, 1):
             tip = np.array((self.head + n, 0, -1.6 + (sign * self.p['gape'])))
-            d[BEAK] = np.minimum(d[BEAK], cone(h, np.array((self.head * .7, 0, -.6 + sign * .35)), tip, thick, .35))
+            base = np.array((self.head * .7, 0, -.6 + sign * .35))
+            bill = cone(h * flat, base * flat, tip * flat, thick, .35 if self.flat == 1 else thick * .8) / self.flat
+            d[BEAK] = np.minimum(d[BEAK], bill)
         self.tail_point = q / (length * .66, max(half, 1e-3), 1)
         self.b, self.h = b, h
         return d
@@ -189,6 +201,7 @@ class Bird:
         return np.minimum(np.minimum(skin, d[WING]), np.minimum(d[TAIL], d[BEAK]))
 
     def draw(self, view):
+        W, H, ANCHOR = FRAMES[self.frame]
         f = np.array(FORWARD[view], float)
         left = np.array((f[1], -f[0]))
         se, ce = np.sin(ELEVATION), np.cos(ELEVATION)
@@ -235,7 +248,7 @@ class Bird:
         ruffle = .13 * np.sin(13 * b[:, 0] + 4 * np.sin(8 * b[:, 2] + 5 * b[:, 1])) * (part != BEAK)
         tone = np.digitize(light + ruffle, (-.15, .3, .78))
         factor = np.array(((.56, .5, .6), (.78, .74, .8), (1, 1, 1), (1.16, 1.14, 1.08)))[tone]
-        if self.plumage is blackbird:
+        if self.plumage is blackbird or self.gloss:
             factor = np.where((part != BEAK)[:, None], np.array(((.62, .6, .7), (.82, .8, .86), (1.08, 1.08, 1.1), (1.5, 1.55, 1.65)))[tone], factor)
         colour = np.clip(colour * factor, 0, 255)
 
@@ -268,9 +281,11 @@ class Bird:
             return X + ANCHOR[0], Y * se - Z * ce + ANCHOR[1], Y * ce + Z * se
 
         for s in (-1, 1):
-            direction = np.array((.66, s * .66, .26))
+            direction = np.array(self.eye_dir) * (1, s, 1)
             direction /= np.linalg.norm(direction)
-            q = turn(turn(direction * self.head, self.p['nod'], 'pitch'), self.p['yaw'], 'yaw')
+            # On a flattened head (owls) the eye sits on the surface, not on the round head of a songbird.
+            radius = self.head if self.head_shape == HEAD_SHAPE else self.head / np.linalg.norm(direction / self.head_shape)
+            q = turn(turn(direction * radius, self.p['nod'], 'pitch'), self.p['yaw'], 'yaw')
             normal = q[0] * f + q[1] * left
             if (normal[1] * ce + q[2] * se) / self.head < .12:
                 continue
@@ -293,7 +308,7 @@ class Bird:
             image = Image.new('RGBA', (W, H))
             pen = ImageDraw.Draw(image)
             for s in (-1, 1):
-                hip = (-1, s * 3.4, 8)
+                hip = (-1, s * 3.4, self.stance + 1.5)
                 tuck = min(1, lift / 7)
                 foot = (1.5 - 3 * tuck, s * 3.8, 1.2 * tuck)
                 a, b2 = project(hip), project(foot)
@@ -314,8 +329,9 @@ def animations(bird):
         (0, 0, 0, 0, 0), (.5, 0, 0, 0, 0), (1, 34, 6, 0, .6), (.6, 34, 6, 0, .6), (.2, 0, 0, 14, 0), (0, 0, -4, 0, 0), (.5, -34, 4, 0, .6), (1, -34, 4, 0, .6))]
     hop = [dict(), dict(crouch=2.4, pitch=-8, tail=6), dict(lift=4, pitch=10), dict(lift=8, pitch=6), dict(lift=8, pitch=-2), dict(lift=4, pitch=-8, tail=8),
            dict(crouch=2.6, pitch=-4, tail=12), dict(crouch=.8, tail=6)]
-    down = dict(pitch=-44, nod=-34, reach=(1.5, -6.5), crouch=2, tail=-6)
-    half = dict(pitch=-24, nod=-18, reach=(1, -2.5), crouch=1)
+    # Long, level birds (ducks, rails) dabble with the neck instead of tipping the whole body forward.
+    down = dict(pitch=-44 * bird.stoop, nod=-34, reach=(1.5, -6.5), crouch=2, tail=-6)
+    half = dict(pitch=-24 * bird.stoop, nod=-18, reach=(1, -2.5), crouch=1)
     peck = [dict(), half, down, {**down, 'reach': (2, -7.5)}, half, down, half, dict(nod=8)]
     sing = [dict(), dict(nod=14, pitch=6, reach=(0, 1)), dict(nod=24, pitch=8, reach=(0, 1.6), gape=2.4, breath=1), dict(nod=22, pitch=8, reach=(0, 1.6), gape=1, breath=.6),
             dict(nod=26, pitch=9, reach=(0, 1.8), gape=2.6, breath=1), dict(nod=24, pitch=8, reach=(0, 1.6), gape=1.6, yaw=10), dict(nod=26, pitch=9, reach=(0, 1.8), gape=2.6, yaw=-10, breath=1), dict(nod=10, pitch=4)]
@@ -358,9 +374,10 @@ def empty(tool, path, w, h, anchor, resolution):
     return atlas
 
 
-def build():
-    for name in BIRDS:
-        bird, atlas = Bird(name), empty('birds', f'creatures/bird_{name}', W, H, ANCHOR, 2)
+def build(names=None):
+    for name in names or BIRDS:
+        bird = Bird(name)
+        atlas = empty('birds', f'creatures/bird_{name}', *FRAMES[bird.frame], 2)
         clips = {}
         for clip, (poses, durations) in animations(bird).items():
             clips[clip] = {v: [bird.pose(**pose).draw(v) for pose in poses] for v in VIEWS}

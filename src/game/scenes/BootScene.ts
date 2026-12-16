@@ -1,3 +1,4 @@
+import { queueSheets, sheets } from '../editor/Encounters';
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles } from '../art/artFiles';
 import { queueScenerySprites } from '../art/scenerySprites';
@@ -59,6 +60,14 @@ export class BootScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       console.error(`[ART] Fehler beim Laden von "${file.key}" (${file.url})`);
     });
+    this.load.json('created-world', './created/world.json');
+    // Animal sheets of the editor library that the game does not preload: all of them in the editor,
+    // otherwise only those the created world places.
+    this.load.once('filecomplete-json-created-world', (_key: string, _type: string, world: unknown) => {
+      const editor = import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'editor';
+      const items = Array.isArray(world) ? world as { asset?: unknown }[] : [];
+      queueSheets(this, editor ? sheets.keys() : items.map(item => String(item.asset ?? '')));
+    });
     queueScenerySprites(this);
     this.queueSheet(HEDGEHOG_OPT_SHEET);
     this.queueSheet(HEDGEHOG_CURL_SHEET);
@@ -119,6 +128,10 @@ export class BootScene extends Phaser.Scene {
       requested === 'predator-badger'
     ) {
       this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
+      return;
+    }
+    if (import.meta.env.DEV && requested === 'editor') {
+      this.scene.start(SCENE_KEYS.GAME);
       return;
     }
     if (requested === 'showcase') {

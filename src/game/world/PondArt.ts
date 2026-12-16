@@ -34,9 +34,25 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
   }
   for (const shore of body.shores) {
     const r = shore.geometry;
-    const bank = shore.material === 'silt';
+    const mud = shore.material === 'mud';
+    const bank = shore.material === 'silt' || mud;
+    const [dark, light] = mud ? [0x4e3a2a, 0x6b4e35] : [0xb18a50, 0xd7ae68];
     const ramp = shore.material === 'wood';
     const vertical = r.height > r.width;
+    if (ramp && !vertical) {
+      // The same ramp on a north or south bank, slats across the hedgehog's path.
+      const ry = shore.side === 'south' ? r.y - 20 : r.y - 2;
+      rect(r.x + 3, ry + 2, r.width - 4, 26, 0x183c41);
+      rect(r.x + 2, ry, r.width - 6, 26, 0x7c542e);
+      rect(r.x + 4, ry + 2, r.width - 10, 22, 0xb8864b);
+      rect(r.x + 5, ry + 3, r.width - 12, 20, 0xd4a464);
+      for (let slat = r.x + 8; slat < r.x + r.width - 8; slat += 8) {
+        rect(slat, ry + 2, 2, 22, 0x6b4523);
+        rect(slat + 2, ry + 2, 1, 22, 0xe8c488);
+      }
+      rect(r.x + 5, shore.side === 'south' ? ry - 2 : ry + 26, r.width - 12, 3, 0x9bd3aa);
+      continue;
+    }
     if (ramp) {
       // Fresh-sawed spruce hedgehog exit ramp dipping smoothly into the pond with gripping slats.
       const sign = shore.side === 'east' ? -1 : 1;
@@ -62,16 +78,16 @@ export function drawPond(scene: Phaser.Scene, body: WaterBody) {
           const start = sign > 0 ? u - 8 : u - 15;
           const mid = 1 - Math.abs(2 * (i + 4) / r.height - 1);
           const sand = 4 + Math.round(13 * mid) + random(3);
-          rect(sign > 0 ? u - 10 : u - sand, v, sand + 14, 8, 0xb18a50);
-          rect(sign > 0 ? u - 5 : u - sand, v, sand + 10, 8, 0xd7ae68);
+          rect(sign > 0 ? u - 10 : u - sand, v, sand + 14, 8, dark);
+          rect(sign > 0 ? u - 5 : u - sand, v, sand + 10, 8, light);
           rect(u + sign * (sand + 4), v + 3, 5, 2, 0x9bd3aa);
-          for (let k = 0; k < 6; k++) rect(start + random(24), v + random(7), 2, 2, 0xb18952);
+          for (let k = 0; k < 6; k++) rect(start + random(24), v + random(7), 2, 2, mud ? 0x2f241b : 0xb18952);
         } else {
           const sign = shore.side === 'north' ? 1 : -1;
           const mid = 1 - Math.abs(2 * (i + 4) / r.width - 1);
           const sand = 4 + Math.round(10 * mid) + random(3);
-          rect(u, sign > 0 ? v - 6 : v - sand, 8, sand + 11, 0xb18a50);
-          rect(u, sign > 0 ? v - 3 : v - sand + 2, 8, sand + 7, 0xd7ae68);
+          rect(u, sign > 0 ? v - 6 : v - sand, 8, sand + 11, dark);
+          rect(u, sign > 0 ? v - 3 : v - sand + 2, 8, sand + 7, light);
           rect(u + 2, v + sign * (sand + 2), 4, 2, 0x9bd3aa);
         }
       } else {

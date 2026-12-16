@@ -773,6 +773,37 @@ export function resolveEventRarity(def: MicroEventDefinition): EventRarity {
   return def.rarity ?? 'uncommon';
 }
 
+/** Half-width of the habitat window the scheduler evaluates around the hedgehog. */
+const LOCAL_WINDOW_PX = 1400;
+/** How far the hedgehog may wander from the window centre before it is rebuilt. */
+const LOCAL_WINDOW_DRIFT_PX = 350;
+
+/**
+ * The world is a long journey; no micro event reaches further than ~600 px from the hedgehog.
+ * Evaluating against a window keeps every per-event scan proportional to local density, not
+ * to the length of the world. Small or world-wide lists (water, puddle hollows, nests) stay whole.
+ */
+export function windowHabitats(h: MicroHabitatIndex, x0: number, x1: number): MicroHabitatIndex {
+  const inX = <T extends { x: number }>(list: readonly T[]): T[] => list.filter(p => p.x >= x0 && p.x <= x1);
+  return {
+    ...h,
+    slowWormTrails: inX(h.slowWormTrails),
+    anointSpots: inX(h.anointSpots),
+    branchLandings: inX(h.branchLandings),
+    appleTrees: inX(h.appleTrees),
+    allTrees: inX(h.allTrees),
+    hedges: inX(h.hedges),
+    deadwoodSpots: inX(h.deadwoodSpots),
+    cottageWindows: inX(h.cottageWindows),
+    leafZones: h.leafZones.filter(r => r.x <= x1 && r.x + r.width >= x0),
+    wildflowerPatches: inX(h.wildflowerPatches),
+    fruitSpots: inX(h.fruitSpots),
+    climbStructures: h.climbStructures.filter(c => c.start.x >= x0 && c.start.x <= x1),
+    hedgeCrossings: h.hedgeCrossings.filter(c => c.from.x >= x0 && c.from.x <= x1),
+    microShelters: inX(h.microShelters)
+  };
+}
+
 /**
  * Evaluates shared trigger prerequisites (time phase, weather/season, distance, cooldown)
  * plus event-specific habitat & NPC availability, returning clear German QA failure reasons.
@@ -962,6 +993,25 @@ export class MicroEventScheduler {
     return this.historyLog;
   }
 
+  private nearWindow: { source: MicroEventWorldBridge; habitats: MicroHabitatIndex; colliders: readonly WorldRect[]; centre: number; world: MicroEventWorldBridge } | null = null;
+
+  /** Narrows the world bridge to the stretch of journey around the hedgehog (see windowHabitats). */
+  private nearContext(ctx: MicroEventEvalContext): MicroEventEvalContext {
+    const px = ctx.playerPosition.x;
+    let w = this.nearWindow;
+    if (!w || w.source !== ctx.world || w.habitats !== ctx.world.habitats || w.colliders !== ctx.world.solidColliders || Math.abs(px - w.centre) > LOCAL_WINDOW_DRIFT_PX) {
+      const x0 = px - LOCAL_WINDOW_PX;
+      const x1 = px + LOCAL_WINDOW_PX;
+      // The window inherits every bridge method; only the two spatial lists are narrowed.
+      const world: MicroEventWorldBridge = Object.create(ctx.world, {
+        habitats: { value: windowHabitats(ctx.world.habitats, x0, x1) },
+        solidColliders: { value: ctx.world.solidColliders.filter(r => r.x <= x1 && r.x + r.width >= x0) }
+      });
+      w = this.nearWindow = { source: ctx.world, habitats: ctx.world.habitats, colliders: ctx.world.solidColliders, centre: px, world };
+    }
+    return { ...ctx, world: w.world };
+  }
+
   private applySimulatedContext(ctx: MicroEventEvalContext): MicroEventEvalContext {
     if (!this.simulatedWeather && !this.simulatedPhase) return ctx;
     return {
@@ -1019,7 +1069,8 @@ export class MicroEventScheduler {
   public update(deltaSeconds: number, rawCtx: MicroEventEvalContext): MicroSchedulerTickResult {
     const dt = Math.min(0.1, Math.max(0, deltaSeconds));
     this.clockSeconds += dt;
-    const ctx = this.applySimulatedContext(rawCtx);
+    const fullCtx = this.applySimulatedContext(rawCtx);
+    const ctx = this.nearContext(fullCtx);
     const sounds: MicroSoundEvent[] = [];
     const newScents: MicroScentEmission[] = [];
     const startedIds: string[] = [];
@@ -1053,7 +1104,7 @@ export class MicroEventScheduler {
 
     // 2. Tick currently running micro events & enforce maxDuration safety net
     for (const [id, slot] of Array.from(this.active.entries())) {
-      const tick = slot.instance.update(dt, ctx);
+      const tick = slot.instance.update(dt, fullCtx);
       slot.visuals = tick.visuals;
       slot.waypoints = tick.waypoints;
       slot.bonusPrey = tick.bonusPrey;
@@ -1081,10 +1132,10 @@ export class MicroEventScheduler {
             ? 'aborted'
             : slot.instance.getPhase() || 'completed';
         if (timedOut && !tick.done && !tick.aborted) {
-          slot.instance.abort('timeout', ctx);
+          slot.instance.abort('timeout', fullCtx);
         }
         slot.lifecycle = 'CLEANUP';
-        slot.instance.cleanup(ctx);
+        slot.instance.cleanup(fullCtx);
         this.actors.releaseOwner(slot.instance.ownerId);
         this.active.delete(id);
         this.cooldowns.set(id, slot.def.cooldownSeconds);

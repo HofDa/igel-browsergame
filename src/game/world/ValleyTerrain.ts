@@ -1,4 +1,5 @@
 import { waal, waalY } from '../config/valleyHabitats';
+import { wx } from '../config/worldLayout';
 
 // Bake the banks, stepping stones and plank crossing into the same ground atlas as the paths.
 export function drawWaal(ctx: CanvasRenderingContext2D) {
@@ -33,7 +34,8 @@ export function drawWaal(ctx: CanvasRenderingContext2D) {
     if (rand(3)) rect(x,y+rand(19)-9,rand(8)+2,1,rand(2) ? '#79b59f' : '#508b88');
     if (!rand(4)) rect(x+2,bank,4+rand(5),2,'#b8a37a');
   }
-  for (const [x,dy,r] of [[1620,6,6],[1686,9,5],[1698,5,6],[1712,0,12],[1726,-8,5],[1823,-6,6]] as const) {
+  for (const [lx,dy,r] of [[1620,6,6],[1686,9,5],[1698,5,6],[1712,0,12],[1726,-8,5],[1823,-6,6]] as const) {
+    const x = wx(lx);
     const y = waalY(x)+dy;
     rect(x-r-1,y-2,2*r+2,7,'#183638');
     rect(x-r,y-4,2*r,7,'#554c3c');

@@ -1,6 +1,33 @@
 import { drawWaal } from './ValleyTerrain';
+import { drawWaalPath } from './WaalPathTerrain';
+import { drawKalternLake } from './LakeTerrain';
+import { drawLindenMeadow } from './LindenMeadowTerrain';
 import { trailCoverage } from '../config/gardenTrails';
 import type { GroundTileKind, WorldDefinition } from '../config/worldData';
+import { stretchAt, ux, wx as layoutX } from '../config/worldLayout';
+import { STRETCH_INFO, type StretchInfo } from '../config/journeyStretches';
+
+type StretchGround = StretchInfo['ground'];
+
+/** Ground style of a journey stretch at world x, or null inside the gardens. */
+function stretchGroundAt(x: number): StretchGround | null {
+  const s = stretchAt(x);
+  return s ? STRETCH_INFO[s.id].ground : null;
+}
+
+/** Woodland floor: beyond the road in the gardens, and in the forest stretches. */
+function woodlandAt(x: number): boolean {
+  const g = stretchGroundAt(x);
+  return g ? g === 'forest' || g === 'chestnut' || g === 'clearing' : ux(x) > 4488;
+}
+
+let trailCache: { width: number; height: number; mask: Uint8Array } | null = null;
+function worldTrails(width: number, height: number): Uint8Array {
+  if (trailCache?.width !== width || trailCache.height !== height) {
+    trailCache = { width, height, mask: trailCoverage(width, height, 2) };
+  }
+  return trailCache.mask;
+}
 
 function hashInt(x: number, y: number, seed: number): number {
   let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041)) | 0;
@@ -106,6 +133,22 @@ const PAL = {
 
 const HAY = [0x36472a,0x4b5c2c,0x626e31,0x78803e,0x9a934c].map(rgbToAbgr);
 const UNDERSTORY = [0x202f29,0x2a4033,0x314934,0x43532e,0x5c6236].map(rgbToAbgr);
+// Sphagnum and sedge, sun-dried steppe grass, a storm clearing's bare earth, short grazed turf.
+const MOOR = [0x1f2b22,0x2a3a28,0x3a4c2c,0x55632f,0x76783a].map(rgbToAbgr);
+const STEPPE = [0x45452c,0x5a5732,0x716a3a,0x8a7f45,0xa39352].map(rgbToAbgr);
+const CLEARING = [0x29261d,0x363323,0x3f4a2c,0x4f5a30,0x6a6a38].map(rgbToAbgr);
+const PASTURE = [0x2a4a30,0x355934,0x426a38,0x52783c,0x638842].map(rgbToAbgr);
+// Watered garden turf between the beds; autumn-gold grass on the vine terraces.
+const VEGETABLE = [0x24452e,0x2e5634,0x3a6638,0x4a763c,0x5b8541].map(rgbToAbgr);
+const VINEYARD = [0x3a4428,0x4e572c,0x666a33,0x7e7c3c,0x988f48].map(rgbToAbgr);
+// The Lindenwiese: deep, wet, unsprayed grass, still green in autumn.
+const MEADOW = [0x21462f,0x2a5734,0x356a3a,0x437c3f,0x548e45].map(rgbToAbgr);
+// Tilled bed soil: furrow shadow, dark crumb, mid crumb, ridge top.
+const SOIL = [0x2a1d16,0x3a2a1e,0x4b3626,0x5f4630].map(rgbToAbgr);
+const STYLE_TONES: Partial<Record<StretchGround, readonly number[]>> = {
+  moor: MOOR, steppe: STEPPE, clearing: CLEARING, pasture: PASTURE, vegetable: VEGETABLE, vineyard: VINEYARD,
+  meadow: MEADOW
+};
 const GRASS_TONES: readonly number[] = [PAL.grass0, PAL.grass1, PAL.grass2, PAL.grass3, PAL.grass4];
 
 function fallenLeaf(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, index: number): void {
@@ -142,33 +185,51 @@ function herb(ctx: CanvasRenderingContext2D, x: number, y: number, size: number)
   ctx.fillRect(x - 1, y - size - 1, 1, 3);
 }
 
+type TerrainWorld = Pick<WorldDefinition, 'tileSize' | 'tilesX' | 'tilesY' | 'groundGrid' | 'props' | 'shelters'>;
+
 /**
  * Deterministically synthesizes the complete organic garden ground canvas:
  * - Fast single-pass Uint32Array ImageData synthesis for curved noise-warped transitions
  * - Natural damp soil rims, bare earth patches, mossy clearings & autumn leaf beds
  * - Irregular micro-flora (grass blades, clover, pebbles, twigs, wildflowers, baked leaf piles)
  * - Directional 3/4 ground cast shadows beneath all solid garden structures
+ * It runs in small resumable steps (a few ms each on a phone), so the journey can bake the
+ * ground ahead of the hedgehog across several frames instead of stalling one frame.
  */
-export function renderOrganicTerrainToCanvas(
+export function* renderOrganicTerrainSteps(
   ctx: CanvasRenderingContext2D,
-  world: Pick<WorldDefinition, 'tileSize' | 'tilesX' | 'tilesY' | 'groundGrid' | 'props' | 'shelters'>
-): void {
+  world: TerrainWorld,
+  /** World x range drawn; the canvas origin sits at regionX0. Callers bake a margin and crop. */
+  regionX0 = 0,
+  regionX1 = world.tilesX * world.tileSize
+): Generator<void, void, void> {
   const T = world.tileSize;
   const width = world.tilesX * T;
   const height = world.tilesY * T;
   const grid = world.groundGrid;
+  const x0 = Math.max(0, regionX0 & ~1);
+  const x1 = Math.min(width, regionX1);
+  const cw = x1 - x0;
 
   // 1. Fast direct Uint32Array ImageData write (2x2 pixel-art macro terrain, 1 putImageData call)
-  const imageData = ctx.createImageData(width, height);
+  const imageData = ctx.createImageData(cw, height);
   const pixels = new Uint32Array(imageData.data.buffer);
 
   const STEP = 2;
-  const trails = trailCoverage(width, height, STEP);
+  const trails = worldTrails(width, height);
   const trailAt = (x: number, y: number) => trails[(y >> 1) * (width >> 1) + (x >> 1)]! / 255;
+  const groundAt = (x: number, y: number) => x >= x0 && x < x1 ? pixels[y * cw + x - x0] : undefined;
+  // Per column: the ground style of a journey stretch, or the legacy x inside the gardens.
+  const colStretch: (StretchGround | null)[] = [];
+  const colLegacy: number[] = [];
+  for (let px = x0; px < x1; px += STEP) {
+    colStretch.push(stretchGroundAt(px));
+    colLegacy.push(ux(px) - px);
+  }
   for (let py = 0; py < height; py += STEP) {
-    const row0 = py * width;
-    const row1 = (py + 1) * width;
-    for (let px = 0; px < width; px += STEP) {
+    const row0 = py * cw - x0;
+    const row1 = (py + 1) * cw - x0;
+    for (let px = x0; px < x1; px += STEP) {
       const nMacro = fbm2d(px * 0.018, py * 0.018, 101);
       const nDetail = valueNoise2d(px * 0.095, py * 0.095, 211);
       const dither = hashInt(px >> 1, py >> 1, 419);
@@ -184,6 +245,7 @@ export function renderOrganicTerrainToCanvas(
       const lushW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, wx, wy, 'grass_lush');
       const gravelW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py, 'gravel');
       const patioW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py, 'patio');
+      const soilW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py + (nWarp * 6 | 0), 'soil');
 
       let abgr: number;
       if (patioW > 0.52) {
@@ -196,6 +258,12 @@ export function renderOrganicTerrainToCanvas(
       } else if (gravelW > 0.48) {
         const grit = relief * .68 + dither * .32;
         abgr = grit > .66 ? PAL.gravelHi : grit < .35 ? PAL.gravelDark : PAL.gravelMid;
+      } else if (soilW > .5 && pathW < .41) {
+        // Furrows run along the bed; the crumb breaks up the ridge tops.
+        const furrow = (py + Math.round(Math.sin(px / 57) * 2)) % 8;
+        const crumb = relief * .6 + dither * .4;
+        abgr = soilW < .58 ? SOIL[1]! : furrow < 2 ? SOIL[0]! : furrow < 4 ? (crumb > .6 ? SOIL[2]! : SOIL[1]!)
+          : crumb > .55 ? SOIL[3]! : SOIL[2]!;
       } else if (pathW > .53) {
         const dust = relief - Math.max(0, .86 - pathW) * .85;
         abgr = dust < .19 ? PAL.rimSoil : dust < .37 ? PAL.pathDark :
@@ -222,11 +290,26 @@ export function renderOrganicTerrainToCanvas(
           const idx = Math.max(0, Math.min(4, Math.floor(toneVal * 6 - .5)));
           // Mown swaths between the fruit trees, dry contour strips below the
           // vines, then a darker woodland fringe opening into a grazed grove.
+          const column = (px - x0) >> 1;
+          const style = colStretch[column];
           const strip = wy + wx*.15 + 13*Math.sin(wx/95);
-          const hay = (wx < 930 && wy > 320 && wy < 845 && strip % 98 < 55) ||
-            (wx > 1510 && wx < 2520 && wy < 640 && (wy + wx*.055) % 108 < 65) ||
-            (wx > 5340 && relief > .52 && wy < 810);
-          const tones = hay ? HAY : wx > 4490 ? UNDERSTORY : GRASS_TONES;
+          let hay: boolean;
+          let under: boolean;
+          const own = style ? STYLE_TONES[style] : undefined;
+          if (style) {
+            // Journey stretches: mown margins, orchard lanes, woodland floor or a grazed grove.
+            hay = style === 'hay' ? wy > 230 && strip % 98 < 55
+              : style === 'orchard' ? (wy + wx*.02) % 140 < 30
+              : style === 'chestnut' ? relief > .52 && wy < 810 : false;
+            under = style === 'forest' || style === 'chestnut';
+          } else {
+            const lx = wx + colLegacy[column]!;
+            hay = (lx < 930 && wy > 320 && wy < 845 && strip % 98 < 55) ||
+              (lx > 1510 && lx < 2520 && wy < 640 && (wy + lx*.055) % 108 < 65) ||
+              (lx > 5340 && relief > .52 && wy < 810);
+            under = lx > 4490;
+          }
+          const tones = own ?? (hay ? HAY : under ? UNDERSTORY : GRASS_TONES);
           abgr = tones[idx] ?? PAL.grass1;
         }
       }
@@ -236,12 +319,27 @@ export function renderOrganicTerrainToCanvas(
       pixels[row1 + px] = abgr;
       pixels[row1 + px + 1] = abgr;
     }
+    if (py % 16 === 14) yield;
   }
   ctx.putImageData(imageData, 0, 0);
+  yield;
+  ctx.save();
+  ctx.translate(-x0, 0);
+  const tx0 = Math.max(1, Math.floor(x0 / T) - 1);
+  const tx1 = Math.min(world.tilesX - 1, Math.ceil(x1 / T) + 1);
+  const near = (x: number, reach = 260) => x > x0 - reach && x < x1 + reach;
+  const woodTiles = new Map<number, boolean>();
+  const woodTile = (x: number) => {
+    const tx = Math.floor(x / T);
+    let v = woodTiles.get(tx);
+    if (v === undefined) woodTiles.set(tx, v = woodlandAt(x));
+    return v;
+  };
 
   // 2. Fine 1px deterministic surface flora, pebbles, twigs, moss & leaf litter
   for (let ty = 1; ty < world.tilesY - 1; ty++) {
-    for (let tx = 1; tx < world.tilesX - 1; tx++) {
+    yield;
+    for (let tx = tx0; tx < tx1; tx++) {
       const kind = grid[ty]?.[tx] ?? 'grass';
       const bx = tx * T;
       const by = ty * T;
@@ -251,11 +349,11 @@ export function renderOrganicTerrainToCanvas(
       for (let i = 0; i < 15; i++) {
         const lx = bx + Math.floor(hashInt(tx, ty, 300 + i * 3) * T);
         const ly = by + Math.floor(hashInt(tx, ty, 301 + i * 3) * T);
-        const ground = pixels[ly * width + lx];
+        const ground = groundAt(lx, ly);
         const litter = ground === PAL.leafDark || ground === PAL.leafMid || ground === PAL.leafHi;
         const margin = ground === PAL.bareRimA || ground === PAL.bareDark;
         const edge = trailAt(lx, ly);
-        const wood = lx > 4488;
+        const wood = woodTile(lx);
         if (litter || (margin && i < 5) || (edge > .08 && edge < .62 && i < 4) ||
             (wood && i < 2 && density > .42 && edge < .8)) {
           fallenLeaf(ctx, lx, ly, ['#844325', '#ac6231', '#c8853a', '#733b22', '#687137'][i % 5]!, i);
@@ -265,6 +363,7 @@ export function renderOrganicTerrainToCanvas(
       }
 
       if (kind === 'grass' || kind === 'grass_lush' || kind === 'meadow_flower') {
+        const dry = stretchGroundAt(bx) === 'steppe';
         const tuftCount = Math.floor(2 + density * (kind === 'grass_lush' ? 7 : 5));
         for (let i = 0; i < tuftCount; i++) {
           const gx = bx + 2 + Math.floor(hashInt(tx, ty, 10 + i * 3) * (T - 4));
@@ -276,10 +375,10 @@ export function renderOrganicTerrainToCanvas(
           ctx.fillStyle = 'rgba(17,35,27,.45)';
           ctx.fillRect(gx - 1, gy + 1, 5, 1);
           ctx.fillRect(gx + 1, gy - bladeH + 2, 1, bladeH - 1);
-          ctx.fillStyle = lush ? '#497038' : '#567c41';
+          ctx.fillStyle = dry ? '#8a7a3a' : lush ? '#497038' : '#567c41';
           ctx.fillRect(gx, gy - bladeH + 1, 1, bladeH);
           ctx.fillRect(gx - lean, gy - 1, 1, 2);
-          ctx.fillStyle = i % 3 ? '#709145' : '#87a453';
+          ctx.fillStyle = dry ? (i % 3 ? '#b09a52' : '#cdb76a') : i % 3 ? '#709145' : '#87a453';
           ctx.fillRect(gx + lean, gy - bladeH, 1, 2);
           ctx.fillRect(gx - 2 * lean, gy - 2, 1, 1);
         }
@@ -314,11 +413,12 @@ export function renderOrganicTerrainToCanvas(
           const fy = by + 4 + Math.floor(hashInt(tx, ty, 121 + f * 3) * (T - 8));
           if (trailAt(fx, fy) > .52) continue;
           const variation = hashInt(tx, ty, 122 + f * 3);
-          if (fx > 4488 && variation < .74) continue;
+          const woodFlower = woodTile(fx);
+          if (woodFlower && variation < .74) continue;
           ctx.fillStyle = '#28472b';
           ctx.fillRect(fx, fy, 1, 5);
           ctx.fillRect(fx - 2, fy + 2, 2, 1);
-          if (fx > 4488 || variation < .12) {
+          if (woodFlower || variation < .12) {
             ctx.fillStyle = '#935729';
             ctx.fillRect(fx-1, fy-1, 3, 3);
             ctx.fillStyle = '#d1a462';
@@ -391,9 +491,12 @@ export function renderOrganicTerrainToCanvas(
 
   // Let shade, windblown leaves and low plants spill out from either side of the same
   // hedge. Beyond the road the same ground cover spreads further under the orchard.
+  let spilled = 0;
   for (const prop of world.props) {
+    if (!near(prop.x)) continue;
     const tree = prop.kind === 'garden_tree';
     if (!tree && !prop.isCover && prop.kind !== 'hedge_block' && prop.kind !== 'stone_wall') continue;
+    if (++spilled % 16 === 0) yield;
     const isGrandTree =
       prop.treeSpecies === 'apple_grand' ||
       prop.treeSpecies === 'cherry' ||
@@ -414,7 +517,7 @@ export function renderOrganicTerrainToCanvas(
       prop.treeSpecies === 'ash' ||
       prop.treeSpecies === 'bird_cherry';
     const spread = tree
-      ? (prop.x > 4488 ? 115 : isGrandTree ? 102 : isMediumOrchard ? 84 : 68)
+      ? (woodTile(prop.x) ? 115 : isGrandTree ? 102 : isMediumOrchard ? 84 : 68)
       : prop.isCover ? 42 : 38;
     const cy = prop.y - (tree ? 0 : 14);
     const count = tree ? (isGrandTree ? 72 : 54) : prop.isCover ? 14 : 9;
@@ -441,8 +544,10 @@ export function renderOrganicTerrainToCanvas(
     }
   }
 
+  yield;
   // 3. Bake static ground decorations (wildflower patches & leaf clusters) right into ground texture
   for (const prop of world.props) {
+    if (!near(prop.x, 40)) continue;
     if (prop.kind === 'wildflower_patch') {
       const palettes: ReadonlyArray<readonly [string, string]> = [
         ['#f5f0db', '#e4b749'],
@@ -493,7 +598,10 @@ export function renderOrganicTerrainToCanvas(
   }
 
   // Asphalt, drainage strips and roadside growth share the ground bake. The stripes,
-  // island and moving traffic are drawn above it by AutumnJourney.
+  // island and moving traffic are drawn above it by AutumnJourney. Drawn in legacy pixels.
+  const roadShift = layoutX(4200) - 4200;
+  ctx.save();
+  ctx.translate(roadShift, 0);
   ctx.fillStyle = '#41444a';
   ctx.fillRect(4200, 64, 288, 896);
   for (const lane of [4260, 4428]) {
@@ -522,11 +630,19 @@ export function renderOrganicTerrainToCanvas(
     }
   }
 
-  drawWaal(ctx);
+  ctx.restore();
 
+  drawWaal(ctx);
+  drawWaalPath(ctx);
+  drawKalternLake(ctx);
+  drawLindenMeadow(ctx, x0, x1);
+
+  yield;
   // 4. Bake directional 3/4 ground cast shadows (SE-offset for grounded depth)
   ctx.fillStyle = 'rgba(10, 18, 15, 0.34)';
   for (const prop of world.props) {
+    if (!near(prop.x, 160)) continue;
+    if (prop.kind === 'landmark' && prop.runWidth) continue;
     if (prop.kind !== 'garden_tree' && (!prop.solid || !prop.collider)) continue;
     const c = prop.collider;
     if (prop.kind === 'garden_tree') {
@@ -593,9 +709,10 @@ export function renderOrganicTerrainToCanvas(
   }
   ctx.fillStyle = 'rgba(10, 18, 15, 0.25)';
   for (const prop of world.props) {
-    if (!prop.isCover) continue;
+    if (!prop.isCover || !near(prop.x, 40)) continue;
     ctx.beginPath();
     ctx.ellipse(prop.x + 3, prop.y - 4, 19, 7, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }

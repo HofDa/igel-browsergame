@@ -1,5 +1,6 @@
 import type { WorldPoint } from '../config/worldData';
 import type { MissionProgress } from './SaveSystem';
+import { wx } from '../config/worldLayout';
 
 export const chapterTitles = [
   'Das leere Nest', 'Eine Spur im Tau', 'Zwei am Teich', 'Unter der alten Eiche', 'Ein Dach aus Blättern'
@@ -34,7 +35,7 @@ export function chapterOpening(stage: number, m: Pick<MissionProgress, 'answered
 // orchard can hear the first one. They share a single answer in the journal.
 const calls = [
   { stage: 0, x: 1090, y: 704 }, { stage: 0, x: 1090, y: 208 },
-  { stage: 1, x: 2340, y: 571 }, { stage: 1, x: 2360, y: 309 }
+  { stage: 1, x: wx(2340), y: 571 }, { stage: 1, x: wx(2360), y: 309 }
 ];
 
 export function nearbyCall(stage: number, answered: number, p: WorldPoint) {

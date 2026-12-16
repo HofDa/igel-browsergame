@@ -1,3 +1,4 @@
+import { WORLD_LAYOUT_VERSION, fromLayout } from '../config/worldLayout';
 import { landscapeMask } from '../config/valleyHabitats';
 import { floraMask } from '../config/valleyFlora';
 import { ALL_NOTE_IDS, GAME_CONFIG, type NoteId, type ShelterId } from '../config/gameConfig';
@@ -41,6 +42,12 @@ export interface MissionProgress {
   lived?: number;
   /** Bitmask of First-Garden tutorial skills practiced in Stage 0. */
   tutorial?: number;
+  /** Bitmask of landmark moments along the journey stretches (journeyStretches.ts). */
+  moments?: number;
+  /** Story flags set by encounters made in the world editor, e.g. 'eulentor'. */
+  flags?: string[];
+  /** World-editor encounters that are finished for good. */
+  encounters?: string[];
   nightsCompleted: number;
 }
 
@@ -59,6 +66,8 @@ export interface GameStats {
 
 export interface SaveDataV2 {
   version: 2;
+  /** World layout the saved positions refer to; missing in saves from the compact strip. */
+  layout?: number;
   savedAt: string;
   night: number;
   lastShelterId: ShelterId;
@@ -170,6 +179,9 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     discoveredNotes.unshift('note_birth_nest');
   }
 
+  const readIds = (value: unknown): string[] => Array.isArray(value)
+    ? [...new Set(value.filter((id): id is string => typeof id === 'string' && /^[\w@,.-]{1,60}$/.test(id)))].slice(0, 500)
+    : [];
   const rawMissions = isObjectRecord(raw.missions) ? raw.missions : {};
   const missions: MissionProgress = {
     foundFirstFood: Boolean(rawMissions.foundFirstFood),
@@ -198,6 +210,9 @@ export function migrateSaveData(raw: unknown): SaveData | null {
       : [],
     lived: readInt(rawMissions.lived) & 31,
     tutorial: readInt(rawMissions.tutorial) & 31,
+    moments: readInt(rawMissions.moments) & 0xffff,
+    flags: readIds(rawMissions.flags),
+    encounters: readIds(rawMissions.encounters),
     nightsCompleted: readInt(rawMissions.nightsCompleted)
   };
 
@@ -266,7 +281,8 @@ export function migrateSaveData(raw: unknown): SaveData | null {
         .map((a) => ({
           id: a.id as string,
           treeId: a.treeId as string,
-          x: a.x as number,
+          // Older saves stored positions in their own layout (or the compact legacy strip).
+          x: fromLayout(typeof raw.layout === 'number' ? raw.layout : undefined, a.x as number),
           y: a.y as number,
           droppedAtNight: readInt(a.droppedAtNight, 1),
           ageSeconds:
@@ -294,6 +310,7 @@ export function migrateSaveData(raw: unknown): SaveData | null {
 
   return {
     version: 2,
+    layout: WORLD_LAYOUT_VERSION,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : new Date().toISOString(),
     night,
     lastShelterId,

@@ -1,6 +1,7 @@
 /** Check actual decoded narration and the silent fallback without relying on OS voices. */
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
+import { wx } from './worldLayout.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await createServer({configFile:'vite/config.dev.mjs', logLevel:'error',
   server:{host:'127.0.0.1', port:8284, hmr:false, watch:null}});
@@ -111,11 +112,11 @@ try {
   await page.locator('.chapter-opening').waitFor();
   assert.equal(clips.length,before);
   // The player just sniffed at the hazelnut. A fresh press can still answer the second call.
-  await page.evaluate(() => {
+  await page.evaluate((x) => {
     const g = window.__igelGame.scene.getScene('GameScene');
     g.gameState.missions.stage = 1;
-    g.hedgehog.setFootPosition(2309,571);
-  });
+    g.hedgehog.setFootPosition(x,571);
+  }, wx(2309));
   await page.waitForFunction(() => !!window.__igelGame.scene.getScene('GameScene').journey.call);
   await page.evaluate(() => {
     const g = window.__igelGame.scene.getScene('GameScene');

@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -29,7 +30,7 @@ try {
   });
   // Unlock the route and isolate the five touch puzzles from the traversal test.
   await page.evaluate(() => window.__igelGame.scene.getScene('GameScene').gameState.missions.stage = 4);
-  const positions = [[323,742], [1712,746], [2900,703], [4595,541], [5360,625]];
+  const positions = [[323,742], [1712,746], [2900,703], [4595,541], [5360,625]].map(wxy);
   for (const [i, [x, y]] of positions.entries()) {
     await page.evaluate(([x, y]) => {
       window.__igelGame.scene.getScene('GameScene').hedgehog.setFootPosition(x, y);

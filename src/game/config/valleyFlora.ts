@@ -1,3 +1,6 @@
+import { stretchById, wtuples, type StretchId } from './worldLayout';
+import { stretchPathY } from './journeyStretches';
+
 export const valleySprites = {
   yarrow: 'yarrow', knapweed: 'knapweed', vernatsch: 'vernatsch',
   cattails: 'cattails', ragwort: 'ragwort', keschtn: 'keschtn',
@@ -14,7 +17,8 @@ interface Plant {
   sites: readonly (readonly [number, number, number])[];
 }
 
-export const valleyFlora: readonly Plant[] = [
+// Sites in legacy pixels (see worldLayout.ts).
+const legacyFlora: readonly Plant[] = [
   {
     bit: 1, key: valleySprites.yarrow, name: 'Schafgarbe',
     note: 'Am Wiesenrand bei Kaltern stehen viele kleine Blütenkörbchen so dicht zusammen, dass sie von oben wie ein weißer Schirm aussehen.',
@@ -62,6 +66,36 @@ export const valleyFlora: readonly Plant[] = [
       [5683,567,.54],[5926,450,.87],[6010,579,.73],[6148,490,.9],[6259,546,.68]]
   }
 ];
+
+// Wild plants along the journey stretches: [stretch, t along it, offset from the path, scale].
+const stretchSites: Record<number, readonly (readonly [StretchId, number, number, number])[]> = {
+  1: [['field_margin', .08, -46, .8], ['field_margin', .27, 52, .9], ['field_margin', .55, -60, .7],
+    ['village_edge', .1, 50, .76], ['apple_rows', .9, -44, .72], ['dry_slope', .12, -48, .7],
+    ['cow_pasture', .3, -52, .8], ['cow_pasture', .86, 48, .72], ['farm_orchard', .36, 54, .84],
+    ['farm_orchard', .8, -50, .76], ['vegetable_field', .06, -50, .7]],
+  2: [['field_margin', .18, 48, .86], ['field_margin', .46, -52, .74], ['field_margin', .9, 44, .9],
+    ['village_edge', .64, -46, .8], ['dry_slope', .48, -50, .8], ['cow_pasture', .64, -46, .86]],
+  4: [['vineyard_terrace', .18, -52, .9], ['vineyard_terrace', .4, 50, .84], ['vineyard_terrace', .64, -48, .92],
+    ['vineyard_terrace', .79, -42, .8]],
+  8: [['gravel_bed', .2, 52, .8], ['gravel_bed', .32, -56, .9], ['gravel_bed', .76, 50, .76]],
+  16: [['wet_meadow', .1, 56, .86], ['wet_meadow', .3, -60, .9], ['wet_meadow', .66, 58, .8],
+    ['wet_meadow', .84, -54, .92]],
+  32: [['village_edge', .93, 44, .8], ['village_edge', .88, -50, .66], ['dry_slope', .86, -46, .76]],
+  64: [['chestnut_path', .1, 46, .8], ['chestnut_path', .34, -44, .9], ['chestnut_path', .62, 50, .7],
+    ['chestnut_path', .8, -48, .85]]
+};
+
+export const valleyFlora: readonly Plant[] = legacyFlora.map(plant => ({
+  ...plant,
+  sites: [
+    ...wtuples(plant.sites),
+    ...(stretchSites[plant.bit] ?? []).map(([id, t, dy, scale]) => {
+      const s = stretchById(id);
+      const x = Math.round(s.left + 36 + (s.gap - 72) * t);
+      return [x, Math.round(stretchPathY(s, x) + dy), scale] as const;
+    })
+  ]
+}));
 
 export const floraMask = valleyFlora.reduce((mask, plant) => mask | plant.bit, 0);
 export const invasiveMask = 8 | 32;

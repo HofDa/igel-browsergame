@@ -1,5 +1,5 @@
 import { boundDrawing } from './GardenCulling';
-import { SCENERY_SPRITES } from '../art/scenerySprites';
+import { SCENERY_SPRITES, drawSceneryRun, type ScenerySprite } from '../art/scenerySprites';
 import { owlOak } from '../config/owlOak';
 import { drawApple, drawBowl, drawRosette } from '../art/GardenDetails';
 import { drawPond } from './PondArt';
@@ -21,7 +21,7 @@ import type {
 } from '../config/worldData';
 import type { WaterBody } from '../config/waterGarden';
 import type { BarrierSystem } from '../systems/BarrierSystem';
-import { renderOrganicTerrainToCanvas } from './OrganicTerrainRenderer';
+import { renderOrganicTerrainSteps } from './OrganicTerrainRenderer';
 
 export interface CoverBushVisual {
   sprite: Phaser.GameObjects.Image;
@@ -35,6 +35,8 @@ export interface CanopyVisual {
 
 export interface BuiltGardenWorld {
   groundImages: Phaser.GameObjects.Image[];
+  /** Bakes the ground chunks around the camera view and releases distant ones. */
+  streamGround: (viewX: number, viewWidth: number) => void;
   solidGroup: Phaser.Physics.Arcade.StaticGroup;
   coverBushes: CoverBushVisual[];
   overhangingCanopies: CanopyVisual[];
@@ -45,6 +47,13 @@ export interface BuiltGardenWorld {
 const GROUND_CHUNK_WIDTH = 1024;
 const BAKED_SOUTH_BORDER_PREFIX = 'baked_garden_south_chunk_';
 const BAKED_GROUND_PREFIX = 'baked_garden_ground_chunk_';
+const GROUND_BAKE_MARGIN = 192;
+/** Bake the next chunk this far before it scrolls into view. */
+const GROUND_PREFETCH = 1100;
+/** Chunks kept around beyond the visible ones before they are released. */
+const GROUND_KEEP_CHUNKS = 2;
+/** Time per frame spent on baking the next chunk in the background. */
+const GROUND_BAKE_BUDGET_MS = 4;
 
 function isOuterBackgroundBorder(prop: WorldPropDef): boolean {
   return (
@@ -132,6 +141,7 @@ function resolvePropFrame(
       return PROP_FRAMES.COTTAGE_WINDOW;
 
     case 'balsam':
+    case 'landmark':
     case 'compost_heap':
     case 'wildflower_patch':
     case 'leaf_pile_decor':
@@ -366,10 +376,10 @@ function drawWindowWell(scene: Phaser.Scene, r: WorldRect): void {
   }
 }
 
-function drawWorldBarriers(
+export function drawWorldBarriers(
   scene: Phaser.Scene,
   barriers: readonly WorldBarrierDef[],
-  barrierSystem: BarrierSystem
+  barrierSystem?: BarrierSystem
 ): void {
   for (const barrier of barriers) {
     const r = barrier.geometry;
@@ -399,7 +409,8 @@ function drawWorldBarriers(
     } else if (barrier.type === 'step') {
       const g = scene.add.graphics().setDepth(r.y + r.height);
       boundDrawing(g, r);
-      drawStoneBlock(g, r, 5, true, vertical);
+      // Taller steps rise further; the garden's own 9–10 cm steps keep their look.
+      drawStoneBlock(g, r, barrier.heightCm >= 14 ? 8 : barrier.heightCm <= 6 ? 3 : 5, true, vertical);
     } else if (barrier.type === 'dry-stone') {
       // Slice vertical dry-stone runs so depth sorting works nicely along the whole terrace!
       const rise = barrier.heightCm >= 18 ? 11 : barrier.heightCm > 10 ? 7 : 4;
@@ -420,11 +431,39 @@ function drawWorldBarriers(
       boundDrawing(g, r);
       drawStoneBlock(g, r, 16, false, vertical);
     } else if (barrier.type === 'fence') {
-      drawFenceBarrier(scene, r, barrierSystem.getPassage(barrier.id), vertical);
+      drawFenceBarrier(scene, r, barrierSystem?.getPassage(barrier.id) ?? null, vertical);
     } else if (barrier.type === 'window-well') {
       drawWindowWell(scene, r);
+    } else if (barrier.type === 'hedge') {
+      drawHedge(scene, r, vertical);
     }
   }
+}
+
+/** A dense, clipped beech hedge (labyrinth walls). Sliced so animals sort in front of and behind it. */
+export function drawHedge(scene: Phaser.Scene, r: WorldRect, vertical: boolean): Phaser.GameObjects.Graphics[] {
+  const parts: Phaser.GameObjects.Graphics[] = [];
+  const rise = 30;
+  const slice = (x: number, y: number, w: number, h: number) => {
+    const g = scene.add.graphics().setDepth(y + h);
+    boundDrawing(g, { x, y: y - rise, width: w, height: h + rise }, 8);
+    fillRect(g, 0x10201a, x + 2, y + h - 2, w + 2, 5, 0.5);
+    fillRect(g, 0x1f3d22, x - 2, y - rise + 4, w + 4, h + rise - 2);
+    fillRect(g, 0x2f5a2c, x - 1, y - rise + 2, w + 2, h + rise - 8);
+    fillRect(g, 0x3f7434, x, y - rise, w, 7);
+    for (let py = y - rise + 2; py < y + h - 4; py += 3) {
+      for (let px = x - 1; px < x + w; px += 3) {
+        const n = hash2d(px, py) % 23;
+        if (n < 5) fillRect(g, n < 2 ? 0x5d9446 : 0x4b8239, px, py, 2, 2);
+        else if (n > 20) fillRect(g, 0x18311c, px, py, 2, 2);
+      }
+    }
+    parts.push(g);
+  };
+  if (vertical) {
+    for (let py = r.y; py < r.y + r.height; py += 16) slice(r.x, py, r.width, Math.min(16, r.y + r.height - py));
+  } else slice(r.x, r.y, r.width, r.height);
+  return parts;
 }
 
 function drawWaterBodies(scene: Phaser.Scene, bodies: readonly WaterBody[]): void {
@@ -579,6 +618,13 @@ function drawInspectableSpots(
   }
 }
 
+/** Old chestnuts of different shape and colour; each tree picks one by its position. */
+const CHESTNUT_SPRITES = [
+  SCENERY_SPRITES.chestnutGold, SCENERY_SPRITES.chestnutAmber, SCENERY_SPRITES.chestnutAncient,
+  SCENERY_SPRITES.chestnutTall, SCENERY_SPRITES.chestnutRusset, SCENERY_SPRITES.chestnutTwin,
+  SCENERY_SPRITES.chestnutGreen
+] as const;
+
 /**
  * Builds the organic 2-zone garden world efficiently:
  * - Bakes seamless organic terrain, micro-flora, cast shadows, AND outer perimeter hedges
@@ -604,108 +650,133 @@ export function buildGardenWorld(
 
   const propAtlas = scene.textures.get(ATLAS_KEYS.PROPS);
 
-  // 1. Bake full organic ground + N/W/E outer hedges onto offscreen 2D canvas, then slice into
-  //    WebGL-safe 1024px horizontal chunks (supports seamless 6500px+ West->East journeys on every GPU!)
+  // 1. Bake the organic ground + N/W/E outer hedges in WebGL-safe 1024px chunks. The journey is
+  //    far wider than any canvas a phone allows, so chunks are baked around the camera as it
+  //    moves and released again far behind it (see streamGround).
   const chunkCount = Math.ceil(worldWidth / GROUND_CHUNK_WIDTH);
-  const firstChunkKey = `${BAKED_GROUND_PREFIX}${worldWidth}_0`;
-  if (!scene.textures.exists(firstChunkKey)) {
-    // Clean any obsolete ground texture key
-    if (scene.textures.exists(BAKED_KEYS.GROUND)) {
-      scene.textures.remove(BAKED_KEYS.GROUND);
-    }
-    const masterCanvas = document.createElement('canvas');
-    masterCanvas.width = worldWidth;
-    masterCanvas.height = worldHeight;
-    const masterCtx = masterCanvas.getContext('2d');
-    if (masterCtx) {
-      masterCtx.imageSmoothingEnabled = false;
-      renderOrganicTerrainToCanvas(masterCtx, world);
-
-      const bgBorderProps = world.props
-        .filter((p) => isOuterBackgroundBorder(p))
-        .sort((a, b) => a.y - b.y);
-      for (const prop of bgBorderProps) {
-        const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
-        if (frameKey) {
-          stampAtlasFrameOntoCanvas(masterCtx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94);
-        }
-      }
-
-      for (let ci = 0; ci < chunkCount; ci++) {
-        const sx = ci * GROUND_CHUNK_WIDTH;
-        const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
-        const key = `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
-        if (scene.textures.exists(key)) scene.textures.remove(key);
-        const chunkTex = scene.textures.createCanvas(key, sw, worldHeight);
-        if (chunkTex) {
-          chunkTex.context.imageSmoothingEnabled = false;
-          chunkTex.context.drawImage(masterCanvas, sx, 0, sw, worldHeight, 0, 0, sw, worldHeight);
-          chunkTex.refresh();
-        }
-      }
-    }
+  if (scene.textures.exists(BAKED_KEYS.GROUND)) scene.textures.remove(BAKED_KEYS.GROUND);
+  const bgBorderProps = world.props
+    .filter((p) => isOuterBackgroundBorder(p))
+    .sort((a, b) => a.y - b.y);
+  const groundKey = (ci: number) => `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
+  interface GroundBake {
+    ci: number; sx: number; sw: number; x0: number;
+    canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; steps: Generator<void, void, void>;
   }
-
-  const groundImages: Phaser.GameObjects.Image[] = [];
-  for (let ci = 0; ci < chunkCount; ci++) {
+  // At most one chunk bakes in the background, a few milliseconds per frame.
+  let pendingBake: GroundBake | null = null;
+  const startBake = (ci: number): GroundBake | null => {
     const sx = ci * GROUND_CHUNK_WIDTH;
-    const key = `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
-    if (scene.textures.exists(key)) {
-      groundImages.push(scene.add.image(sx, 0, key).setOrigin(0, 0).setDepth(0));
+    const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
+    // Bake with a margin so decorations spilling over a chunk edge match on both sides.
+    const x0 = Math.max(0, sx - GROUND_BAKE_MARGIN);
+    const x1 = Math.min(worldWidth, sx + sw + GROUND_BAKE_MARGIN);
+    const canvas = document.createElement('canvas');
+    canvas.width = x1 - x0;
+    canvas.height = worldHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    return { ci, sx, sw, x0, canvas, ctx, steps: renderOrganicTerrainSteps(ctx, world, x0, x1) };
+  };
+  const finishBake = ({ ci, sx, sw, x0, canvas, ctx }: GroundBake): void => {
+    const x1 = x0 + canvas.width;
+    ctx.save();
+    ctx.translate(-x0, 0);
+    for (const prop of bgBorderProps) {
+      if (prop.x < x0 - 64 || prop.x > x1 + 64) continue;
+      const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
+      if (frameKey) stampAtlasFrameOntoCanvas(ctx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94);
     }
-  }
+    ctx.restore();
+    const chunkTex = scene.textures.createCanvas(groundKey(ci), sw, worldHeight);
+    if (!chunkTex) return;
+    chunkTex.context.imageSmoothingEnabled = false;
+    chunkTex.context.drawImage(canvas, sx - x0, 0, sw, worldHeight, 0, 0, sw, worldHeight);
+    chunkTex.refresh();
+  };
+  /** Bakes a chunk right now, finishing the background bake if it is the same chunk. */
+  const bakeGroundChunk = (ci: number): void => {
+    if (scene.textures.exists(groundKey(ci))) return;
+    const job = pendingBake?.ci === ci ? pendingBake : startBake(ci);
+    if (job === pendingBake) pendingBake = null;
+    if (!job) return;
+    while (!job.steps.next().done) { /* bake the rest */ }
+    finishBake(job);
+  };
+
+  const groundSlots: (Phaser.GameObjects.Image | null)[] = new Array(chunkCount).fill(null);
+  const groundImages: Phaser.GameObjects.Image[] = [];
+  const showGroundChunk = (ci: number) => {
+    bakeGroundChunk(ci);
+    if (!scene.textures.exists(groundKey(ci))) return;
+    const image = scene.add.image(ci * GROUND_CHUNK_WIDTH, 0, groundKey(ci)).setOrigin(0, 0).setDepth(0);
+    groundSlots[ci] = image;
+    groundImages.push(image);
+  };
+  const releaseGroundChunk = (ci: number) => {
+    const image = groundSlots[ci];
+    if (!image) return;
+    groundSlots[ci] = null;
+    groundImages.splice(groundImages.indexOf(image), 1);
+    image.destroy();
+    scene.textures.remove(groundKey(ci));
+  };
+  const streamGround = (viewX: number, viewWidth: number): void => {
+    const first = Math.max(0, Math.floor(viewX / GROUND_CHUNK_WIDTH));
+    const last = Math.min(chunkCount - 1, Math.floor((viewX + viewWidth) / GROUND_CHUNK_WIDTH));
+    // Whatever the camera sees is baked at once; the next chunk ahead or behind is baked in
+    // the background, a few milliseconds per frame, well before the camera reaches it.
+    for (let ci = first; ci <= last; ci++) if (!groundSlots[ci]) showGroundChunk(ci);
+    if (!pendingBake) {
+      const ahead = [last + 1, first - 1].find(ci => ci >= 0 && ci < chunkCount && !groundSlots[ci] &&
+        Math.abs((ci + .5) * GROUND_CHUNK_WIDTH - (viewX + viewWidth / 2)) < viewWidth / 2 + GROUND_PREFETCH);
+      if (ahead !== undefined) pendingBake = startBake(ahead);
+    }
+    if (pendingBake) {
+      const job = pendingBake;
+      const until = performance.now() + GROUND_BAKE_BUDGET_MS;
+      let done = false;
+      while (!done && performance.now() < until) done = Boolean(job.steps.next().done);
+      if (done) {
+        pendingBake = null;
+        finishBake(job);
+        if (!groundSlots[job.ci]) showGroundChunk(job.ci);
+      }
+    }
+    for (let ci = 0; ci < chunkCount; ci++) {
+      if (groundSlots[ci] && (ci < first - GROUND_KEEP_CHUNKS || ci > last + GROUND_KEEP_CHUNKS)) releaseGroundChunk(ci);
+    }
+  };
 
   // 2. Outer southern perimeter hedge foreground strip (also chunked at 1024px!)
   const southBandHeight = world.tileSize * 3 + 24;
   const southBandTop = worldHeight - southBandHeight;
   const firstSouthKey = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_0`;
   if (!scene.textures.exists(firstSouthKey)) {
-    const southCanvas = document.createElement('canvas');
-    southCanvas.width = worldWidth;
-    southCanvas.height = southBandHeight;
-    const sCtx = southCanvas.getContext('2d');
-    if (sCtx) {
+    // Each chunk is stamped on its own: one canvas as wide as the journey would exceed the
+    // canvas limits of phones.
+    const fgBorderProps = world.props
+      .filter((p) => isOuterForegroundBorder(p))
+      .sort((a, b) => a.y - b.y);
+    for (let ci = 0; ci < chunkCount; ci++) {
+      const sx = ci * GROUND_CHUNK_WIDTH;
+      const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
+      const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
+      if (scene.textures.exists(key)) scene.textures.remove(key);
+      const chunkTex = scene.textures.createCanvas(key, sw, southBandHeight);
+      if (!chunkTex) continue;
+      const sCtx = chunkTex.context;
       sCtx.imageSmoothingEnabled = false;
-      const fgBorderProps = world.props
-        .filter((p) => isOuterForegroundBorder(p))
-        .sort((a, b) => a.y - b.y);
+      sCtx.save();
+      sCtx.translate(-sx, 0);
       for (const prop of fgBorderProps) {
+        if (prop.x < sx - 64 || prop.x > sx + sw + 64) continue;
         const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
-        if (frameKey) {
-          stampAtlasFrameOntoCanvas(
-            sCtx,
-            propAtlas,
-            frameKey,
-            prop.x,
-            prop.y,
-            0.5,
-            0.94,
-            southBandTop
-          );
-        }
+        if (frameKey) stampAtlasFrameOntoCanvas(sCtx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94, southBandTop);
       }
-      for (let ci = 0; ci < chunkCount; ci++) {
-        const sx = ci * GROUND_CHUNK_WIDTH;
-        const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
-        const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
-        if (scene.textures.exists(key)) scene.textures.remove(key);
-        const chunkTex = scene.textures.createCanvas(key, sw, southBandHeight);
-        if (chunkTex) {
-          chunkTex.context.imageSmoothingEnabled = false;
-          chunkTex.context.drawImage(
-            southCanvas,
-            sx,
-            0,
-            sw,
-            southBandHeight,
-            0,
-            0,
-            sw,
-            southBandHeight
-          );
-          chunkTex.refresh();
-        }
-      }
+      sCtx.restore();
+      chunkTex.refresh();
     }
   }
 
@@ -804,6 +875,26 @@ export function buildGardenWorld(
       scene.add.image(prop.x, prop.y, SCENERY_SPRITES.compostHeap).setOrigin(0.5, 1).setDepth(prop.y);
       continue;
     }
+    if (prop.kind === 'landmark') {
+      // Journey landmarks and horizontal runs of dry stone wall along the stretches.
+      const key = prop.sprite as ScenerySprite | undefined;
+      if (!key || !scene.textures.exists(key)) continue;
+      if (prop.runWidth) {
+        drawSceneryRun(scene, key, prop.x - prop.runWidth / 2, prop.x + prop.runWidth / 2, prop.y, prop.runHeight ?? 20);
+      } else {
+        const frame = scene.textures.getFrame(key);
+        const image = scene.add.image(prop.x, prop.y, key).setOrigin(0.5, (frame.height - 2) / frame.height)
+          .setFlipX(Boolean(prop.flipX)).setDepth(prop.y);
+        // The great linden's crown fades like a tree's while the hedgehog walks behind it.
+        if (key === SCENERY_SPRITES.giantLinden) {
+          overhangingCanopies.push({
+            sprite: image,
+            canopyZone: { x: prop.x - 160, y: prop.y - 300, width: 320, height: 268 }
+          });
+        }
+      }
+      continue;
+    }
     const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
     if (!frameKey) continue;
 
@@ -829,7 +920,7 @@ export function buildGardenWorld(
       bird_cherry: SCENERY_SPRITES.birdCherry
     };
     const treeKey = chestnut
-      ? (hash2d(prop.x >> 5, prop.y >> 5) % 2 ? SCENERY_SPRITES.chestnutGold : SCENERY_SPRITES.chestnutAmber)
+      ? CHESTNUT_SPRITES[hash2d(prop.x >> 5, prop.y >> 5) % CHESTNUT_SPRITES.length]!
       : prop.treeSpecies ? (speciesSpriteMap[prop.treeSpecies] ?? null) : null;
     const sprite = treeKey ? scene.add.image(prop.x, prop.y, treeKey)
       : scene.add.image(prop.x, prop.y, ATLAS_KEYS.PROPS, frameKey);
@@ -887,14 +978,16 @@ export function buildGardenWorld(
       onUpdate: (_particle, _key, t) => Math.sin(t * Math.PI) * 0.72
     },
     tint: [0xe8f593, 0xffe48f, 0xc3eb9b],
-    frequency: 260,
+    // Keep the density of the original garden strip across the whole journey.
+    frequency: 260 * 6528 / worldWidth,
     quantity: 1,
-    maxParticles: 34
+    maxParticles: Math.round(34 * worldWidth / 6528)
   });
   fireflyEmitter.setDepth(2150);
 
   return {
     groundImages,
+    streamGround,
     solidGroup,
     coverBushes,
     overhangingCanopies,

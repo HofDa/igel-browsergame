@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 import { gaitForDeflection, MOBILE_CONTROLS } from '../config/mobileControls';
 import { GAME_EVENTS, type HudSnapshot } from '../scenes/SceneEvents';
 import { touchIconUrl, type TouchIcon } from './touchIcons';
+import type { InteractionAction } from '../systems/InteractionTargets';
 import { VirtualJoystick } from './VirtualJoystick';
 
 export async function requestLandscapeFullscreen(): Promise<boolean> {
@@ -43,9 +44,23 @@ export function isTouchGameplayEnvironment(): boolean {
   return 'ontouchstart' in window && navigator.maxTouchPoints > 0;
 }
 
+/** Caption under the action button: what a tap does right now. */
+const ACTION_LABELS: Readonly<Record<InteractionAction, string>> = {
+  eat: 'Fressen',
+  dig: 'Wühlen',
+  climb: 'Klettern',
+  nest: 'Schlafplatz',
+  inspect: 'Ansehen',
+  drink: 'Trinken',
+  swim_exit: 'Raus',
+  struggle: 'Befreien'
+};
+
 class TouchButton {
   public readonly element = document.createElement('div');
   private readonly iconElement = document.createElement('span');
+  private readonly labelElement = document.createElement('span');
+  private label = '';
   private pointerId: number | null = null;
   private icon: TouchIcon | null = null;
 
@@ -61,7 +76,8 @@ class TouchButton {
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', ariaLabel);
     this.iconElement.className = 'igel-touch-btn-icon';
-    el.appendChild(this.iconElement);
+    this.labelElement.className = 'igel-touch-btn-label';
+    el.append(this.iconElement, this.labelElement);
 
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -94,6 +110,12 @@ class TouchButton {
     if (icon === this.icon) return;
     this.icon = icon;
     this.iconElement.style.backgroundImage = touchIconUrl(icon);
+  }
+
+  public setLabel(label: string): void {
+    if (label === this.label) return;
+    this.label = label;
+    this.labelElement.textContent = label;
   }
 
   public toggle(className: string, on: boolean): void {
@@ -166,8 +188,10 @@ export class MobileTouchOverlay {
       () => act('sense_end')
     );
     this.curlBtn.setIcon('curl');
+    this.curlBtn.setLabel('Einrollen');
     this.interactBtn.setIcon('none');
     this.senseBtn.setIcon('sense');
+    this.senseBtn.setLabel('Schnüffeln');
 
     const cluster = document.createElement('div');
     cluster.className = 'igel-action-cluster';
@@ -221,8 +245,10 @@ export class MobileTouchOverlay {
     if (!this.enabled || this.destroyed) return;
     this.interactReady = snapshot.interaction !== null;
     this.interactBtn.setIcon(snapshot.interaction ?? 'none');
+    this.interactBtn.setLabel(snapshot.interaction ? ACTION_LABELS[snapshot.interaction] : '');
     this.interactBtn.toggle('is-ready', this.interactReady);
     this.curlBtn.setIcon(snapshot.isCurled ? 'uncurl' : 'curl');
+    this.curlBtn.setLabel(snapshot.isCurled ? 'Aufrollen' : 'Einrollen');
     this.curlBtn.toggle('is-toggled', snapshot.isCurled);
     this.senseBtn.toggle('is-toggled', snapshot.isSniffing);
     if (this.qaText) this.updateQa(this.qaText, snapshot);

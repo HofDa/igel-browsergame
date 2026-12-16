@@ -1,21 +1,36 @@
-import { waalDistance, wading } from '../config/valleyHabitats';
+import { birdRate, morningBirds, nightBirds, renderBird, type BirdSong } from './BirdSongs';
+import type { NightPhase } from './TimeSystem';
+import { waalDistance, lindenWaterDistance, waalPathDistance, wading } from '../config/valleyHabitats';
 import { owlPerch } from '../config/owlOak';
+import { wx } from '../config/worldLayout';
 import { GARDEN_POND } from '../config/waterGarden';
 import type { WorldPoint } from '../config/worldData';
 import type { MicroSoundKind } from './WildlifeMicroEvents';
 import { canopy, natureSample, type NatureSound } from './NatureSounds';
 
-type Cue = NatureSound | Extract<MicroSoundKind, 'leaf_rustle_distant' | 'distant_dog_bark' | 'cricket_chirp' | 'dawn_birdsong' | 'sparrow_chirp' | 'hedgehog_snort' | 'rain_patter'>;
+type Cue = BirdSong | NatureSound | Extract<MicroSoundKind, 'leaf_rustle_distant' | 'distant_dog_bark' | 'cricket_chirp' | 'dawn_birdsong' | 'sparrow_chirp' | 'hedgehog_snort' | 'rain_patter'>;
 type Scene = 'outside' | 'quiet' | 'nest' | 'spring';
+
+const waterBirds: BirdSong[] = ['kingfisher', 'grey_wagtail', 'mallard', 'white_throated_dipper', 'white_wagtail', 'coot', 'moorhen'];
+const woodlandBirds: BirdSong[] = [
+  'nuthatch', 'green_woodpecker', 'cuckoo', 'song_thrush', 'wren', 'great_spotted_woodpecker',
+  'black_woodpecker', 'coal_tit', 'crested_tit', 'eurasian_jay', 'raven'
+];
+const gardenBirds = morningBirds.filter(b => !waterBirds.includes(b) && !woodlandBirds.includes(b));
+const duskBirds: BirdSong[] = ['blackbird', 'robin', 'song_thrush', 'wood_pigeon', 'black_redstart', 'common_swift', ...nightBirds];
+const birds = new Set<string>([...morningBirds, ...nightBirds]);
+function isBird(key: string): key is BirdSong { return birds.has(key); }
 
 export class Soundscape {
   readonly master: GainNode;
   private readonly trees?: GainNode;
   private readonly water?: GainNode;
   private foreground: GainNode;
-  private readonly samples = new Map<NatureSound, AudioBuffer>();
+  private readonly samples = new Map<NatureSound | BirdSong, AudioBuffer>();
   private scene: Scene = 'outside';
   private nextCall = 1;
+  private nextBird = 2;
+  private lastBird?: BirdSong;
   private nextStep = 0;
   private nextPulse = 0;
   private nextBreath = 0;
@@ -63,7 +78,11 @@ export class Soundscape {
         const key = kind;
         let buffer = this.samples.get(key);
         if (!buffer) {
-          buffer = natureSample(this.ctx, key);
+          if (isBird(key)) {
+            const data = renderBird(key);
+            buffer = this.ctx.createBuffer(1, data.length, birdRate);
+            buffer.getChannelData(0).set(data);
+          } else buffer = natureSample(this.ctx, key);
           this.samples.set(key, buffer);
         }
         return buffer;
@@ -116,16 +135,25 @@ export class Soundscape {
     this.foreground.connect(this.master);
     this.mix();
     this.nextCall = t + 1.6;
+    this.nextBird = t + 2;
     if (scene === 'nest') {
       this.nextPulse = this.nextBreath = t;
     } else if (scene === 'spring') {
       this.music([196, 294, 370, 392, 588], .61);
-      this.play('dawn_birdsong', .19, -.46);
+      this.bird(morningBirds, .19, -.46);
+      this.nextCall = t + 3;
       this.play('hedgehog_snort', .32, .24, .83);
     }
   }
 
-  update(p: WorldPoint, speed: number, rain: boolean) {
+  private bird(pool: BirdSong[], volume: number, pan: number) {
+    const choices = pool.filter(b => b !== this.lastBird);
+    const song = choices[Math.floor(Math.random()*choices.length)]!;
+    this.lastBird = song;
+    this.play(song, volume, pan);
+  }
+
+  update(p: WorldPoint, speed: number, rain: boolean, phase: NightPhase = 'NIGHT') {
     const t = this.ctx.currentTime;
     if (this.scene === 'quiet') return;
     if (this.scene === 'nest') {
@@ -142,7 +170,7 @@ export class Soundscape {
     const pan = () => Math.random()*1.5 - .75;
     if (this.scene === 'spring') {
       if (t >= this.nextCall) {
-        this.play(Math.random() < .5 ? 'sparrow_chirp' : 'dawn_birdsong', .14, pan());
+        this.bird(morningBirds, .14, pan());
         this.nextCall = t + 2 + Math.random()*3;
       }
       return;
@@ -152,9 +180,10 @@ export class Soundscape {
     const dx = Math.max(0, body.x-p.x, p.x-body.x-body.width);
     const dy = Math.max(0, body.y-p.y, p.y-body.y-body.height);
     const pond = Math.max(0, 1-Math.hypot(dx, dy)/385);
-    const stream = p.x > 1300 && p.x < 2090 ? Math.max(0, 1-waalDistance(p)/220) : 0;
+    const stream = Math.max(p.x > 1300 && p.x < wx(2090) ? Math.max(0, 1-waalDistance(p)/220) : 0,
+      Math.max(0, 1-waalPathDistance(p)/200), Math.max(0, 1-lindenWaterDistance(p)/220));
     const waterLevel = Math.max(pond, stream*.83);
-    const woods = Math.min(1, Math.max(0, (p.x-4300)/305));
+    const woods = Math.min(1, Math.max(0, (p.x-wx(4300))/305));
     if (Math.abs(waterLevel-this.waterLevel) > .02 || Math.abs(woods-this.woods) > .02) {
       this.waterLevel = waterLevel;
       this.woods = woods;
@@ -167,6 +196,16 @@ export class Soundscape {
     if (woods > .3 && speed > 3 && t >= this.nextStep) {
       this.play('step', .067*woods, pan()*.15);
       this.nextStep = t + Math.max(.19, 17/speed);
+    }
+    // A long nighttime pause should never swallow the start of the dawn chorus.
+    if (phase === 'DAWN') this.nextBird = Math.min(this.nextBird, t + 3);
+    if (t >= this.nextBird && phase !== 'DAYBREAK_EXPIRED') {
+      const night = phase === 'NIGHT';
+      const dusk = phase === 'DUSK';
+      const local = waterLevel > .2 ? waterBirds : woods > .4 ? woodlandBirds : gardenBirds;
+      const pool = night ? nightBirds : dusk ? duskBirds : local;
+      this.bird(pool, (night ? .075 : dusk ? .105 : .14)*(rain ? .52 : 1), pan());
+      this.nextBird = t + (night ? 18 : dusk ? 7 : 3) * (1 + Math.random());
     }
     if (t < this.nextCall) return;
     const roll = Math.random();

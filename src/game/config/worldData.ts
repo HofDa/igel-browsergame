@@ -1,5 +1,6 @@
-import { owlOak } from './owlOak';
-import { trailCoverage } from './gardenTrails';
+import { LEGACY_OWL_OAK as owlOak } from './owlOak';
+import { LEGACY_TILES_X, wr } from './worldLayout';
+import { stretchWorld } from './worldStretch';
 import { GAME_CONFIG, type FoodType, type ShelterId, type ZoneId } from './gameConfig';
 import type { BarrierDefinition } from '../systems/BarrierSystem';
 import type { HabitatCover } from '../systems/HabitatCoverSystem';
@@ -11,7 +12,7 @@ import type {
   MotionLightDef,
   RobotMowerDef
 } from '../systems/SuburbanHazards';
-import { GARDEN_POND, TERRACE_POND, type ShoreSection, type WaterBody } from './waterGarden';
+import { LEGACY_GARDEN_POND as GARDEN_POND, LEGACY_TERRACE_POND as TERRACE_POND, type ShoreSection, type WaterBody } from './waterGarden';
 
 export interface WorldRect {
   x: number;
@@ -25,8 +26,9 @@ export interface WorldPoint {
   y: number;
 }
 
-// A second, full-height gate south of the permanent hedgehog passage.
-export const GARDEN_GATE = { x: 3872, y: 704, width: 10, height: 64 };
+// A second, full-height gate south of the permanent hedgehog passage (legacy coordinates).
+const LEGACY_GARDEN_GATE = { x: 3872, y: 704, width: 10, height: 64 };
+export const GARDEN_GATE = wr(LEGACY_GARDEN_GATE);
 
 export type GroundTileKind =
   | 'grass'
@@ -36,7 +38,8 @@ export type GroundTileKind =
   | 'meadow_flower'
   | 'moss'
   | 'gravel'
-  | 'patio';
+  | 'patio'
+  | 'soil';
 
 export type PropKind =
   | 'hedge_block'
@@ -54,7 +57,9 @@ export type PropKind =
   | 'lantern_post'
   | 'compost_heap'
   | 'balsam'
-  | 'cottage_window';
+  | 'cottage_window'
+  /** A scenery sprite (journey landmarks); with runWidth a repeated horizontal run. */
+  | 'landmark';
 
 export type TreeSpecies =
   | 'chestnut'
@@ -75,7 +80,8 @@ export type TreeSpecies =
   | 'poplar'
   | 'ash'
   | 'silver_poplar'
-  | 'bird_cherry';
+  | 'bird_cherry'
+  | 'chestnut';
 
 export interface WorldPropDef {
   id: string;
@@ -101,6 +107,11 @@ export interface WorldPropDef {
   flipX?: boolean;
   /** Visual variant index */
   variant?: number;
+  /** Scenery sprite key for 'landmark' props. */
+  sprite?: string;
+  /** Horizontal run length and visible height for repeated 'landmark' sprites. */
+  runWidth?: number;
+  runHeight?: number;
 }
 
 export interface WorldLightSourceDef {
@@ -300,13 +311,7 @@ function createGroundGrid(tilesX: number, tilesY: number): GroundTileKind[][] {
   patch(181, 16, 6, 3, 'moss');
   patch(191, 17, 9, 4, 'moss');
 
-  const trails = trailCoverage(tilesX * T, tilesY * T, T);
-  for (let y = 0; y < tilesY; y++) {
-    for (let x = 0; x < tilesX; x++) {
-      const kind = grid[y]![x];
-      if (kind !== 'patio' && kind !== 'gravel' && trails[y * tilesX + x]! >= 128) grid[y]![x] = 'path';
-    }
-  }
+  // Worn paths are painted after the world has been stretched (worldStretch.ts).
   return grid;
 }
 
@@ -371,7 +376,7 @@ function addStoneWallStrip(
   }
 }
 
-function makeBarrier(
+export function makeBarrier(
   id: string,
   geometry: WorldRect,
   spec: Omit<
@@ -406,7 +411,12 @@ function makeBarrier(
 }
 
 export function createGardenWorldDefinition(): WorldDefinition {
-  const tilesX = GAME_CONFIG.world.tilesX;
+  return stretchWorld(createLegacyWorldDefinition());
+}
+
+/** The compact original garden strip, in legacy coordinates (see worldLayout.ts). */
+function createLegacyWorldDefinition(): WorldDefinition {
+  const tilesX = LEGACY_TILES_X;
   const tilesY = GAME_CONFIG.world.tilesY;
   const groundGrid = createGroundGrid(tilesX, tilesY);
   const props: WorldPropDef[] = [
@@ -1150,15 +1160,15 @@ export function createGardenWorldDefinition(): WorldDefinition {
 
     // --- ZONE 3: HINTERHOF -> BENJESHECKE & IGELHAUS (Hält den Hund sicher im Hof!) ---
     makeBarrier('z3_yard_south', {
-      x: GARDEN_GATE.x, y: GARDEN_GATE.y + GARDEN_GATE.height, width: GARDEN_GATE.width,
-      height: 30 * T - GARDEN_GATE.y - GARDEN_GATE.height
+      x: LEGACY_GARDEN_GATE.x, y: LEGACY_GARDEN_GATE.y + LEGACY_GARDEN_GATE.height, width: LEGACY_GARDEN_GATE.width,
+      height: 30 * T - LEGACY_GARDEN_GATE.y - LEGACY_GARDEN_GATE.height
     }, {
       label: 'Südlicher Gartenzaun', type: 'fence', axis: 'x', heightCm: 64,
       surfaceGrip: 0.4, slope: 90, passability: 'blocked', interactionType: 'inspect',
       blockedHint: 'Weiter oben am Zaun liegt der kleine Igeldurchlass.'
     }),
     makeBarrier('z3_yard_to_shelter_fence', {
-      x: GARDEN_GATE.x, y: 2 * T, width: GARDEN_GATE.width, height: GARDEN_GATE.y - 2 * T
+      x: LEGACY_GARDEN_GATE.x, y: 2 * T, width: LEGACY_GARDEN_GATE.width, height: LEGACY_GARDEN_GATE.y - 2 * T
     }, {
       label: 'Gartenzaun zur Benjeshecke',
       type: 'fence',

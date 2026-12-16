@@ -10,11 +10,12 @@ import {
 import { migrateSaveData } from '../src/game/systems/SaveSystem';
 import { LIVED_FLAGS, nightThought, springStory } from '../src/game/systems/TrailMemories';
 import { WeatherSeasonSystem } from '../src/game/systems/WeatherSeasonSystem';
+import { wx } from '../src/game/config/worldLayout';
 
 const old = migrateSaveData({version: 2, missions: {stage: 1}})!;
 assert.equal(old.missions.answeredCalls, 0);
 assert.equal(old.missions.lived, 0);
-for (const [stage, x, y] of [[0, 1059, 704], [0, 1059, 208], [1, 2309, 571], [1, 2360, 309]]) {
+for (const [stage, x, y] of [[0, 1059, 704], [0, 1059, 208], [1, wx(2309), 571], [1, wx(2360), 309]]) {
   const p = {x, y};
   assert.ok(nearbyCall(stage, 0, p));
   assert.equal(nearbyCall(stage, 1 << stage, p), undefined);
@@ -101,7 +102,7 @@ assert.deepEqual([0, 1, 2, 3, 4].map((s) => weather.setStage(s).kind), [
 const world = createGardenWorldDefinition();
 const winterSpawns = world.foodSpawns.filter((f) => f.zone === 'winter_garden');
 assert.ok(winterSpawns.length >= 2 && winterSpawns.every((f) => f.frostSafe), 'Winter garden only exposes frost-safe deadwood prey');
-assert.ok(world.hiddenFoodSources.filter((h) => h.x >= 5600).length >= 3, 'Keschtnhain offers multiple sniffable frost hideouts');
+assert.ok(world.hiddenFoodSources.filter((h) => h.x >= wx(5600)).length >= 3, 'Keschtnhain offers multiple sniffable frost hideouts');
 
 // First-Garden Tutorial progression, save migration, desktop/touch cues & Stage 1 graduation
 assert.equal(old.missions.tutorial, 0);

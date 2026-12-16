@@ -13,6 +13,76 @@ Der Entwicklungsserver läuft unter [localhost:8080](http://localhost:8080).
 
 `npm run build` erzeugt die spielbare Browserfassung in `dist/`. Mit `npm run preview` kannst du sie lokal öffnen.
 
+## Welt gestalten
+
+Im Entwicklungsserver öffnet **Welt gestalten** den [Karteneditor](http://localhost:8080/?scene=editor). Bei einer SSH-Verbindung kannst du die lokale Portweiterleitung für Port 8080 verwenden. Speichern und Vertonen sind auf lokale Verbindungen beschränkt.
+
+1. Wähle in der Bibliothek ein Tier oder ein Objekt, dann klicke auf der Karte auf den gewünschten Standort. Ziehe das Objekt zum Verschieben. Ziehe eine freie Stelle zum Schwenken oder nutze den oberen Schieberegler für weite Strecken. Das Mausrad zoomt.
+2. Unter **Auswahl** kannst du Größe, Blickrichtung und Reichweite ändern. Unten findest du alle platzierten Objekte, auch wenn sie hinter anderen liegen.
+3. Schreibe pro Zeile einen kurzen deutschen Satz und wähle den Sprecher. **Mit Qwen vertonen** erzeugt die Audiodateien auf dem Entwicklungsrechner. Grün markierte Zeilen sind fertig. Nach Text- oder Sprecheränderungen erneut vertonen. Bis dahin zeigt das Spiel den Untertitel. Für einen schnellen Versuch gibt es bei leerem Dialog das Beispiel mit Toni und Pippa.
+4. Wähle optional ein Mikroereignis und seinen Zeitpunkt. **Begegnung testen** versetzt den Igel in der Vorschau zum Objekt. Manche Ereignisse brauchen einen passenden Lebensraum oder freie Akteure. Der Editor meldet, wenn der Start scheitert.
+5. Klicke nach dem Vertonen auf **Speichern** und öffne das Spiel neu. Beim ersten Betreten des Kreises pro Spielszene startet die Begegnung. Ein Klick auf den Untertitel überspringt die aktuelle Zeile.
+6. Unter **Boden** malst du mit gedrückter Maustaste Gras, Blumenwiese, Waldboden, Erde, Schlamm, Kies, Sand, Flachwasser, Weg, Straße oder Pflaster. Der Schieberegler ändert die Pinselgröße. Die Pipette übernimmt einen Boden von der Karte. Der Radierer legt den ursprünglichen Untergrund wieder frei. Flachwasser verlangsamt den Igel im Spiel.
+7. Unter **Barrieren** ziehst du einen Holzzaun, eine Stein- oder Betonmauer, eine Hecke, ein Tor oder eine Kletterstufe vom Anfang bis zum Ende. Barrieren laufen waagrecht oder senkrecht und sind 16 bis 2048 px lang. Zäune, Mauern und Hecken sperren den Weg. **Entfernen** löscht eine selbst gesetzte Barriere per Klick.
+
+In beiden Modi verschiebt die rechte Maustaste die Karte. Esc beendet den Modus, und **↶ Zurück** nimmt auch Malstriche und Barrieren zurück.
+
+### Labyrinthe und Kletterrouten
+
+- **Form:** **Linie** setzt ein Stück, **Rechteck** einen geschlossenen Rahmen aus vier Stücken. **Labyrinth** füllt die aufgezogene Fläche mit einem lösbaren Irrgarten mit Eingang links und Ausgang rechts. Jedes neue Ziehen ergibt ein anderes Labyrinth. **Gangbreite** stellt 40 bis 96 px ein. Erlaubt sind 3 × 3 bis 30 × 30 Gänge. Tore gibt es nur als Linie.
+- **Raster** (8, 16 oder 32 px) lässt Anfang und Ende einrasten, damit Wände sauber aneinanderstoßen. Punkte um den Zeiger zeigen das Raster.
+- **Höhe und Oberfläche** gibt es für Kletterstufe und Steinmauer. Höhe 2 bis 40 cm, Oberfläche rau, moosig oder glatt. Der junge Igel läuft bis 5 cm einfach drüber und steigt bis 10 cm selbst hinauf. Bis 15 cm klettert er mit [F], wenn die Oberfläche genug Halt gibt. Was darüber liegt, ist zu hoch. Das Feld unter den Reglern und die Beschriftung auf der Karte zeigen das Ergebnis, zum Beispiel „✗ zu glatt“. So entstehen Kletterrouten mit falschen Fährten: eine glatte 13-cm-Stufe sperrt, die raue daneben führt weiter.
+- Ein kurzer Klick auf eine vorhandene Barriere gleicher Art übernimmt die Einstellungen aus dem Feld (Merker, Höhe, Oberfläche).
+
+### Geschichte, Rätsel und Tore
+
+- **Ablauf:** Eine Begegnung startet beim Betreten des Kreises oder mit der Aktionstaste [F]. Ohne **Wiederholbar** läuft sie pro Spielstand nur einmal.
+- **Merker** sind kurze Namen wie `eulentor`. **Nur wenn** und **Nicht wenn** steuern, wann eine Begegnung verfügbar ist. **Setzt** vergibt einen Merker am Ende.
+- **Antworten:** Bis zu vier Antworten mit eigenen Zeilen. Der Spieler wählt per Klick oder mit den Tasten 1 bis 4. **Nochmal fragen** lässt die Begegnung offen, zum Beispiel bei einer falschen Rätselantwort. Eine Antwort kann einen Merker setzen.
+- **Tor und Hecke:** Unter **Barrieren** sperrt die Hecke den Weg, etwa für Labyrinthe. Ein **Tor** bleibt zu, bis sein Merker gesetzt ist, und schwingt dann auf. Ein kurzer Klick auf ein Tor übernimmt den eingetragenen Merker.
+- **Beispiel · Eulenrätsel** baut ein fertiges Rätsel. Setze dazu ein Tor mit dem Merker `eulentor`.
+
+Merker und erledigte Begegnungen werden im Spielstand gespeichert. **Begegnung testen** setzt Merker nur für die Vorschau.
+
+### Teiche und Schwimmaufgaben
+
+Unter **Teiche** ziehst du einen Teich als Rechteck auf. Ein Klick in den Teich wählt ihn aus. Ohne Ausstieg kommt der Igel nicht hinein.
+
+- **Flachufer** und **Holzrampe** dienen als Ein- und Ausstieg. Am Ufer entlang ziehen oder einmal klicken.
+- **Steilkante:** Der Igel plumpst hinein, kommt hier aber nicht mehr heraus.
+- **Schlammufer:** sieht aus wie ein Ausstieg, ist aber zu rutschig. Gut als falsche Fährte.
+- **Ziel-Ausstieg** markiert ein Flachufer oder eine Rampe. Dort hinauszuklettern löst die Aufgabe und setzt den **Ziel setzt Merker**, der zum Beispiel ein Tor öffnet.
+- **Atemzeit** (0 = unbegrenzt): Ist der Atem verbraucht, landet der Igel wieder dort, wo er hineingeschwommen ist. **Atem-Käfer** auf Seerosen geben 5 Sekunden Atem und 3 g.
+- **Strömung** treibt den Igel in eine Richtung. Nah am Ufer ist sie schwächer.
+
+Teiche entfernen keine vorhandene Kulisse. Wähle deshalb eine freie Fläche.
+
+### Tiere, Stimmungen, Sammelstücke und Schilder
+
+- **Bibliothek:** Die Knöpfe **Tiere**, **Spiel**, **Pflanzen** und **Dinge** filtern die Auswahl. Die Suche gilt innerhalb der gewählten Gruppe.
+- **Neue Sprecher:** Minka (Katze), Mats (Steinmarder), Berta (Henne), Fritzi (Spatz), Lotte (Schnecke) und Flora (Fledermaus). Sie sprechen wie die übrigen Tiere über Qwen mit Tiereffekt. Käfer, Eidechse, Spinne und andere kleine Tiere lassen sich als stumme Kulisse platzieren.
+- **Stimmung:** Jede Dialogzeile hat eine Stimmung: ruhig, neugierig, aufgeregt, ängstlich, müde oder herzlich. Sie färbt die Stimme beim Vertonen. Im Spiel zeigt der Untertitel ein Bild des Sprechers und ein Zeichen für die Stimmung. Über dem Tier erscheint dasselbe Zeichen. Ein Wechsel der Stimmung verlangt ein erneutes Vertonen. Qwen muss dafür nicht neu sprechen, nur der Tiereffekt wird neu berechnet.
+- **Sammelstücke** unter **Spiel**: Eichel, Haselnuss, Eichelhäherfeder, Schneckenhaus, Hagebutte, Glasmurmel, Kastanie, Walnuss, Bucheckern, kleiner Pilz und Käferpanzer. Der Igel hebt sie auf, wenn er darüberläuft. Stücke mit demselben Merker bilden eine Sammelaufgabe. Das letzte gefundene Stück setzt den Merker, der zum Beispiel ein Tor öffnet oder eine Begegnung freischaltet. Mit **Erscheint nur wenn** tauchen Stücke erst auf, wenn ein Tier darum gebeten hat. Gefundene Stücke bleiben im Spielstand gespeichert.
+- **Neu im Herbstpaket:** Mo, der Maulwurf, spricht brummelig und schaut in der Animation aus seinem Hügel. Unter **Tiere** stehen außerdem Eichhörnchen, Feuersalamander, Grasfrosch, weiße Henne, Küken und alle Vogelarten des Tals als stumme Kulisse. Das Spiel lädt diese Bilder nur, wenn die Karte sie verwendet.
+- **Herbstkulissen:** Laubhaufen, hohler Baumstamm, Insektenhotel, Reisighaufen, moosiger Baumstumpf, Fliegenpilze, Steinpilze, Hallimasch, Adlerfarn, Herbstzeitlose, Maulwurfshügel, Fallobst, Brennnesseln, Trittsteine, Seerosenblätter, Holzsteg, Vogeltränke, Kastanienpfanne, Weinfass, Fässerstapel, Laubrechen, Gießkanne, Vogelhäuschen, Laterne, Holzkiste und Rampenbrett. Schwere Stücke wie Kiste, Fass und Insektenhotel sind beim Setzen schon **Fest**. Zum Nachzeichnen: `uv run --with pillow --with numpy python tools/art/make_autumn_props.py`.
+- **Aufschrift:** Anschlagbrett, Rätselstein, Wegweiser und andere Kulissen können einen Text tragen. Der Igel liest ihn mit [F]. Danach folgen eventuelle Dialogzeilen. So lassen sich Hinweise für Rätsel verteilen.
+- **Fest:** Eine Kulisse mit diesem Häkchen versperrt den Weg. Der rote Streifen in der Auswahl zeigt die feste Grundfläche.
+
+### Beispielkapitel · Unter der großen Linde
+
+`public/created/world.json` enthält ein fertiges Kapitel auf der Lindenwiese. Das Spiel öffnet die Wiese ab der zweiten Nacht. Im Editor ist es sofort zu sehen: Karte zur großen Linde schwenken (etwa x 4300 bis 5900).
+
+1. Das **Anschlagbrett** am Weg verweist auf Minka.
+2. **Minka** wünscht sich drei Eicheln. Erst danach liegen sie aus.
+3. **Fritzi** bewacht das Heckenlabyrinth mit einem Rätsel. Die richtige Antwort öffnet das Tor. Die Eichel liegt im entferntesten Gang.
+4. Die **Steinterrasse** hat drei Stufen: glatt, zu hoch und rau. Der **Rätselstein** daneben verrät, welche trägt.
+5. Die dritte Eichel liegt in einer Heckentasche hinter dem **Lindenteich**. Hinein geht es über das Flachufer, hinaus über die Rampe. Das Schlammufer ist eine falsche Fährte.
+6. Mit allen drei Eicheln öffnet Minka das Tor zu **Lotte**. Lotte setzt den Merker `kapitel-linde`.
+
+Alle Zeilen sind vertont. Das Kapitel lässt sich im Editor frei umbauen.
+
+Die zusätzlichen Objekte sind Kulissen mit optionalen Begegnungen. Sie haben keine Kollision, außer sie sind als **Fest** markiert. Sonst wirken sich nur Barrieren, Teiche und Flachwasser auf die Bewegung aus. Die Lebensräume der fest eingebauten Welt bleiben unverändert. Der Editor verwendet keinen Spielstand. Die Karte und die fertigen Stimmen liegen unter `public/created/` und werden beim Build mitgeliefert. Zum Vertonen benötigt der Rechner [Qwen und die beiden Piper-Referenzstimmen](tools/voice-audition.md). Für die Wiedergabe reicht der Browser.
+
 ## Vom Geburtsnest bis zum Frühling
 
 Folge dem Pfeil durch die Gärten. Friss unterwegs und schlafe nacheinander im Totholz, unter der Hütte, im Igelhaus und in der Wurzelhöhle. Warte an der Straße auf eine Lücke und nutze die Mittelinsel. Im Wintergarten trägst du mindestens drei Laubbüschel einzeln zum Nest. Das Spielziel sind 600 g. Ohne Moos brauchst du zum Überwintern mindestens 480 g. Bei zu wenig Gewicht kannst du ab der Wurzelhöhle erneut auf Futtersuche gehen.
@@ -62,6 +132,10 @@ Die Dateinamen in `public/voice/de/` und `public/voice/de/kerstin/` hängen vom 
 In den Notizen kannst du deinem Igel einen Namen geben. Folge den kleinen Pfotenabdrücken und schnüffle dort, wo die Spur endet. Die fünf Erinnerungen findest du später im Spurenbuch. Auf zwei kurze Schnaufer hinter einem Zaun kannst du mit der Nase antworten.
 
 Wenn du im Vorstadtgarten den Hinweis auf den Hühnerstall siehst, schnüffle. Ein kleines Bild zeigt sieben Sekunden lang, was gerade am Hof passiert. Du kannst weiterlaufen und mit einem erneuten Schnüffeln länger zuschauen. Verliert der Steinmarder das Ei, kannst du es am Boden aufspüren.
+
+## Die Lindenwiese
+
+In der zweiten Nacht führt der Weg vom Feldrain über eine nasse, blühende Wiese ins Moos. Auf einem Hügel steht eine riesige alte Linde. Zwischen ihren Wurzeln kannst du rasten. Drei Bäche fließen zum Fluss hinunter. Über den ersten führt ein Brettersteg, über den Quellbach führen Trittsteine, und durch den dritten watest du. Der Fluss am unteren Rand ist zu tief für dich.
 
 ## Der Seerosenteich
 

@@ -1,6 +1,6 @@
 import { boundDrawing } from '../world/GardenCulling';
 import { nestThoughts, roadQuill } from './NarrationLines';
-import { waal, waalY, wading } from '../config/valleyHabitats';
+import { waal, waalIsland, waalY, wading } from '../config/valleyHabitats';
 import { ValleyPlants } from '../art/ValleyPlants';
 import { answerText, chapterOpening, nearbyCall, type StoryLine } from './AutumnChapters';
 import type { StoryEventAudio } from './StoryEventAudio';
@@ -15,24 +15,34 @@ import { setSpriteWorldScale } from '../art/spriteFrameHelper';
 import { ATLAS_KEYS, FX_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { GameState } from '../state/GameState';
 import type { WorldPoint } from '../config/worldData';
+import { stretchAt, wp, wx, type StretchId } from '../config/worldLayout';
+import { LINDEN_MEADOW, STRETCH_INFO, WAAL_PATH, stretchPathY } from '../config/journeyStretches';
 
-const nest = { x: 6208, y: 512 };
-const roadQuillPos = { x: 4516, y: 576 };
-const leniStarPoints = [
+// Legacy pixels go through wx/wp (see worldLayout.ts).
+const nest = wp({ x: 6208, y: 512 });
+const roadQuillPos = wp({ x: 4516, y: 576 });
+const leniStarPoints = ([
   { x: 4568, y: 472 },
   { x: 4604, y: 454 },
   { x: 4648, y: 468 },
   { x: 4582, y: 508 },
   { x: 4662, y: 504 },
   { x: 4622, y: 486 }
-] as const;
+] as const).map(wp);
 const leaves = [
   { x: 6020, y: 460 }, { x: 6110, y: 612 },
   { x: 6300, y: 415 }, { x: 6360, y: 585 }
-];
+].map(wp);
 const stops = ['shelter_birth_nest', 'shelter_deadwood_pile', 'shelter_shed_hollow',
   'shelter_hedgehog_house', 'shelter_roots'] as const;
-const exits = [1460, 2620, 4176, 5580, Infinity];
+// A stage ends at its shelter. Until then the hedgehog cannot wander into the next stretch.
+const exits = [1460, 2620, 4120, 5580].map(wx).concat(Infinity);
+// The night in which each journey stretch is walked.
+const stretchStage: Record<StretchId, number> = {
+  field_margin: 1, linden_meadow: 1, wet_meadow: 1, vegetable_field: 1, dry_slope: 2, waal_path: 2, apple_rows: 2, gravel_bed: 2,
+  farm_orchard: 3, village_edge: 3, larch_hollow: 3, windthrow: 3, cow_pasture: 4, vineyard_terrace: 4, tappeiner_path: 4, saeben_path: 4, kaltern_lake: 3, alm_meadow: 3,
+  chestnut_path: 4
+};
 const distance = (a: WorldPoint, b: WorldPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class AutumnJourney {
@@ -86,13 +96,13 @@ export class AutumnJourney {
     this.ripples = scene.add.graphics().setDepth(1050);
     this.flora = new ValleyPlants(scene);
     const borders = [
-      { x: 420, y: 611, keys: [plants.hollyhock, plants.sage, plants.marigold, plants.lavender] },
-      { x: 1568, y: 412, keys: [plants.geranium, plants.chives, plants.sunflower] },
-      { x: 1920, y: 745, keys: [plants.poleBeans, plants.rainbowChard, plants.kohlrabi, plants.strawberry] },
-      { x: 2070, y: 790, keys: [plants.tomato, plants.redCabbage, plants.carrots, plants.zucchini] },
-      { x: 2330, y: 720, keys: [plants.beets, plants.butterhead, plants.oakleaf, plants.leek, plants.onion] },
-      { x: 5680, y: 405, keys: [plants.pumpkinBlossom, plants.pumpkinRipe, plants.pumpkinGreen, plants.pumpkinPair] },
-      { x: 5840, y: 655, keys: [plants.pumpkinPair, plants.pumpkinBlossom, plants.pumpkinRipe] }
+      { x: wx(420), y: 611, keys: [plants.hollyhock, plants.sage, plants.marigold, plants.lavender] },
+      { x: wx(1568), y: 412, keys: [plants.geranium, plants.chives, plants.sunflower] },
+      { x: wx(1920), y: 745, keys: [plants.poleBeans, plants.rainbowChard, plants.kohlrabi, plants.strawberry] },
+      { x: wx(2070), y: 790, keys: [plants.tomato, plants.redCabbage, plants.carrots, plants.zucchini] },
+      { x: wx(2330), y: 720, keys: [plants.beets, plants.butterhead, plants.oakleaf, plants.leek, plants.onion] },
+      { x: wx(5680), y: 405, keys: [plants.pumpkinBlossom, plants.pumpkinRipe, plants.pumpkinGreen, plants.pumpkinPair] },
+      { x: wx(5840), y: 655, keys: [plants.pumpkinPair, plants.pumpkinBlossom, plants.pumpkinRipe] }
     ];
     for (const {x, y, keys} of borders) {
       // One shared strip of turned earth anchors each planting, including the wild
@@ -119,8 +129,9 @@ export class AutumnJourney {
       });
       boundDrawing(bed, { x, y, width: left - x, height: 0 });
     }
-    const road = scene.add.graphics().setDepth(2);
-    boundDrawing(road, { x: 4144, y: 64, width: 400, height: 896 });
+    // The road is drawn in legacy pixels and moved into place as a whole.
+    const road = scene.add.graphics().setDepth(2).setX(wx(4144) - 4144);
+    boundDrawing(road, { x: wx(4144), y: 64, width: 400, height: 896 });
 
     for (const x of [4200, 4480]) {
       road.fillStyle(0x99978c).fillRect(x, 64, 8, 448).fillRect(x, 608, 8, 352);
@@ -180,7 +191,7 @@ export class AutumnJourney {
       boundDrawing(car, { x: x - 52, y: 0, width: 104, height: scene.physics.world.bounds.height });
       return car;
     });
-    this.badger = this.actor(BADGER_SHEET, 5100, 554, 'badger_walk_w');
+    this.badger = this.actor(BADGER_SHEET, wx(5100), 554, 'badger_walk_w');
     this.owl = this.actor(OWL_SHEET, owlPerch.x, owlPerch.y, 'owl_scan_s').setDepth(1110);
     const actors = [
       [DORMOUSE_SHEET, 'idle_w'], [WOOD_MOUSE_SHEET, 'idle_w'], [DOG_SHEET, 'rest_w'],
@@ -203,10 +214,10 @@ export class AutumnJourney {
       return {actor, marker, portrait, home: {x, y}, departAge: -1};
     });
     // Leni's roadside lantern at the village edge: sits cleanly beside her '!' marker and switches off once solved!
-    scene.add.image(4628, 520, ATLAS_KEYS.PROPS, PROP_FRAMES.LANTERN_POST)
+    scene.add.image(wx(4628), 520, ATLAS_KEYS.PROPS, PROP_FRAMES.LANTERN_POST)
       .setOrigin(0.5, 0.92).setDepth(520);
     this.leniGlowFactor = (this.knownDoneStories & 8) ? 0 : 1;
-    this.leniGlow = scene.add.image(4628, 502, FX_KEYS.LIGHT_HALO_WARM)
+    this.leniGlow = scene.add.image(wx(4628), 502, FX_KEYS.LIGHT_HALO_WARM)
       .setTint(0xffc970).setBlendMode(Phaser.BlendModes.ADD).setDepth(3010)
       .setScale(0.95).setAlpha(0.42 * this.leniGlowFactor);
     this.leniStars = scene.add.graphics().setDepth(1060);
@@ -222,7 +233,7 @@ export class AutumnJourney {
     this.rosiEcho.setVisible(Boolean(this.knownDoneStories & 1));
 
     // 2. Pippa: a tucked hazelnut beside the fresh-sawed 13-cm southern fence gate
-    this.pippaEcho = scene.add.graphics().setPosition(1842, 836).setDepth(836);
+    this.pippaEcho = scene.add.graphics().setPosition(wx(1842), 836).setDepth(836);
     this.pippaEcho.fillStyle(0x231b14, 0.5).fillEllipse(0, 3, 12, 5);
     this.pippaEcho.fillStyle(0xc87d36).fillEllipse(-1, 1, 11, 6);
     this.pippaEcho.fillStyle(0x7d4c24).fillEllipse(1, 0, 7, 6);
@@ -235,9 +246,9 @@ export class AutumnJourney {
 
     // 5. Toni: his own little chestnut-root winter den in the Keschtnhain
     const toniSettled = Boolean(this.knownDoneStories & 16);
-    this.toniDenMound = scene.add.image(6086, 468, ATLAS_KEYS.PROPS, PROP_FRAMES.SHELTER_DEADWOOD_PILE)
+    this.toniDenMound = scene.add.image(wx(6086), 468, ATLAS_KEYS.PROPS, PROP_FRAMES.SHELTER_DEADWOOD_PILE)
       .setTint(0xd8a866).setScale(0.76).setDepth(468).setOrigin(0.5, 0.85).setVisible(toniSettled);
-    this.toniDenHedgehog = this.actor(HEDGEHOG_OPT_SHEET, 6064, 472, 'idle_w')
+    this.toniDenHedgehog = this.actor(HEDGEHOG_OPT_SHEET, wx(6064), 472, 'idle_w')
       .setDepth(472).setVisible(toniSettled);
 
     // Act II low-point environmental clue: a single banded hedgehog quill at the Dorfstraße east verge
@@ -344,13 +355,59 @@ export class AutumnJourney {
   }
 
   private drawCurrent(p: WorldPoint, speed: number) {
+    if (p.x > WAAL_PATH.x0 - 420 && p.x < WAAL_PATH.x1 + 420) return this.drawWaalPathCurrent(p, speed);
+    if (p.x > LINDEN_MEADOW.x0 - 420 && p.x < LINDEN_MEADOW.x1 + 420) return this.drawLindenCurrent(p, speed);
     if (p.x < waal.left - 420 || p.x > waal.right + 420) return;
     const g = this.current.clear();
     for (let i=0; i<26; i++) {
       const x = waal.left + Math.floor((i*97 + this.elapsed*(22+i%4*4)) % (waal.right-waal.left-12));
-      if (Math.abs(x-waal.bridge+4) < 33 || Math.abs(x-1712) < 17) continue;
+      if (Math.abs(x-waal.bridge+4) < 33 || Math.abs(x-waalIsland.x) < 17) continue;
       const y = waalY(x) + i*11%17 - 8;
       g.fillStyle(0xc0e2bd, .28 + .2*Math.sin(i+this.elapsed*3)).fillRect(x,y,3+i%7,1);
+    }
+    if (speed > 1 && wading(p)) {
+      const t = (this.elapsed*2)%1;
+      g.lineStyle(1,0xc0efda,1-t).strokeEllipse(p.x,p.y,12+t*21,5+t*10);
+    }
+  }
+
+  /** Glints drifting east down the river of the Lindenwiese and south down its brooks, near the hedgehog only. */
+  private drawLindenCurrent(p: WorldPoint, speed: number) {
+    const g = this.current.clear(), m = LINDEN_MEADOW;
+    const x0 = Math.max(m.x0, p.x - 560), span = Math.min(m.x1, p.x + 560) - x0;
+    if (span > 12) {
+      for (let i=0; i<44; i++) {
+        const x = x0 + Math.floor((i*89 + this.elapsed*(30+i%5*6)) % (span-12));
+        const y = m.river.y(x) + i*13%27 - 13;
+        if (y > 990) continue;
+        g.fillStyle(0xc0e2d4, .22 + .2*Math.sin(i+this.elapsed*2.6)).fillRect(x,y,3+i%7,1);
+      }
+    }
+    for (const b of m.brooks) {
+      if (Math.abs(b.x((b.y0+b.y1)/2) - p.x) > 700) continue;
+      const len = b.y1 - b.y0;
+      for (let i=0; i<10; i++) {
+        const y = b.y0 + Math.floor((i*61 + this.elapsed*(22+i%3*7)) % len);
+        const x = b.x(y) + i*5%(b.halfWidth*2-6) - b.halfWidth + 3;
+        g.fillStyle(0xa8dcc8, .16 + .12*Math.sin(i*1.7+this.elapsed*3)).fillRect(x,y,2+i%2,1);
+      }
+    }
+    if (speed > 1 && wading(p)) {
+      const t = (this.elapsed*2)%1;
+      g.lineStyle(1,0xc0efda,1-t).strokeEllipse(p.x,p.y,12+t*21,5+t*10);
+    }
+  }
+
+  /** Glints drifting east along the Waal of the Waalweg, near the hedgehog only. */
+  private drawWaalPathCurrent(p: WorldPoint, speed: number) {
+    const g = this.current.clear();
+    const x0 = Math.max(WAAL_PATH.x0, p.x - 520), span = Math.min(WAAL_PATH.x1, p.x + 520) - x0;
+    if (span <= 12) return;
+    for (let i=0; i<30; i++) {
+      const x = x0 + Math.floor((i*89 + this.elapsed*(26+i%4*5)) % (span-12));
+      if (x > WAAL_PATH.flume[0] - 6 && x < WAAL_PATH.flume[1] + 6) continue;
+      const y = WAAL_PATH.y(x) + i*11%19 - 9;
+      g.fillStyle(0xc0e2bd, .26 + .2*Math.sin(i+this.elapsed*3)).fillRect(x,y,3+i%6,1);
     }
     if (speed > 1 && wading(p)) {
       const t = (this.elapsed*2)%1;
@@ -506,33 +563,39 @@ export class AutumnJourney {
       return label;
     };
     if (this.call) return way(this.call.x, this.call.y, 'Zweimal geschnauft! Schnüffle, um zu antworten.');
-    if (p.x < 350) return way(378, 699, 'Erst mal etwas zu fressen erschnüffeln');
-    if (p.x < 1125) return way(1130, 704, 'Nach Osten durch die Streuobstwiese');
-    if (this.stage === 0) return way(1328, 576, 'Ein trockenes Versteck im Totholz suchen');
-    if (p.x < 1540) return way(1555, 530, 'Weiter ostwärts Richtung Weinberg');
-    if (p.x < 1880) return way(1890, 827, 'Einen Weg über Mauer oder Zaun finden');
-    if (p.x < 2260 && p.y > 390) {
-      if (p.x < 1952) return way(1956, 528, 'Weinbergteich · Am flachen Sandufer ins Wasser');
-      if (p.y > 616) return way(2016, 618, 'Weinbergteich · Am Schilfufer ins Wasser');
-      return way(2256, 541, 'Über den Weinbergteich zur Holzrampe rechts');
+    const stretch = stretchAt(p.x);
+    if (stretch && this.stage >= stretchStage[stretch.id]) {
+      // Across open country the arrow follows the path a little way ahead.
+      const x = Math.min(stretch.right + 60, p.x + 240);
+      return way(x, stretchPathY(stretch, Math.min(x, stretch.right - 40)), STRETCH_INFO[stretch.id].guide);
     }
-    if (p.x < 2320) return way(2330, 571, 'Weiter durch den Weinberg zur Hütte');
-    if (this.stage === 1) return way(2480, 480, 'Unter der Hütte am Weinberg schlafen');
-    if (p.x < 2660) return way(2670, 704, 'Hinter dem Zaun riecht es nach Wasser');
-    if (p.x < 2976) return way(2980, 730, 'Am Seerosenteich einen flachen Einstieg suchen');
-    if (p.x <= 3168) {
+    if (p.x < 350) return way(378, 699, 'Erst mal etwas zu fressen erschnüffeln');
+    if (p.x < wx(1125)) return way(wx(1130), 704, 'Nach Osten durch die Streuobstwiese');
+    if (this.stage === 0) return way(wx(1328), 576, 'Ein trockenes Versteck im Totholz suchen');
+    if (p.x < wx(1540)) return way(wx(1555), 530, 'Weiter ostwärts Richtung Weinberg');
+    if (p.x < wx(1880)) return way(wx(1890), 827, 'Einen Weg über Mauer oder Zaun finden');
+    if (p.x < wx(2260) && p.y > 390) {
+      if (p.x < wx(1952)) return way(wx(1956), 528, 'Weinbergteich · Am flachen Sandufer ins Wasser');
+      if (p.y > 616) return way(wx(2016), 618, 'Weinbergteich · Am Schilfufer ins Wasser');
+      return way(wx(2256), 541, 'Über den Weinbergteich zur Holzrampe rechts');
+    }
+    if (p.x < wx(2320)) return way(wx(2330), 571, 'Weiter durch den Weinberg zur Hütte');
+    if (this.stage === 1) return way(wx(2480), 480, 'Unter der Hütte am Weinberg schlafen');
+    if (p.x < wx(2660)) return way(wx(2670), 704, 'Hinter dem Zaun riecht es nach Wasser');
+    if (p.x < wx(2976)) return way(wx(2980), 730, 'Am Seerosenteich einen flachen Einstieg suchen');
+    if (p.x <= wx(3168)) {
       this.target = null;
       return 'Finde das flache Ufer auf der anderen Seite';
     }
-    if (p.x < 3290) return way(3300, 732, 'Am Zaun entlang Richtung Hof und Obstanger');
+    if (p.x < wx(3290)) return way(wx(3300), 732, 'Am Zaun entlang Richtung Hof und Obstanger');
     if (mowerTarget) return way(mowerTarget.x, mowerTarget.y, 'Von Zuflucht zu Zuflucht Richtung Igeltor');
-    if (p.x < 3900) return way(3910, 508, 'Am Brummen vorbei Richtung Benjeshecke');
-    if (this.stage === 2) return way(4032, 448, 'Im Igelhaus schlafen');
-    if (p.x < 4500) return way(4510, 556, 'Dorfstraße · Verkehr beobachten, Mittelinsel nutzen');
-    if (p.x < 4920 && !(this.crossing.cleared & 1)) return way(4920, 558, 'Leise unter den Zweigen durch den Waldrand');
-    if (p.x < 5300 && !(this.crossing.cleared & 2)) return way(5300, 540, 'Am Dachs vorbei Richtung Kastanien');
-    if (this.stage === 3) return way(5456, 512, 'In der Wurzelhöhle schlafen');
-    if (p.x < 5650) return way(5660, 524, 'Durch die Hecke in den Keschtnhain');
+    if (p.x < wx(3900)) return way(wx(3910), 508, 'Am Brummen vorbei Richtung Benjeshecke');
+    if (this.stage === 2) return way(wx(4032), 448, 'Im Igelhaus schlafen');
+    if (p.x < wx(4500)) return way(wx(4510), 556, 'Dorfstraße · Verkehr beobachten, Mittelinsel nutzen');
+    if (p.x < wx(4920) && !(this.crossing.cleared & 1)) return way(wx(4920), 558, 'Leise unter den Zweigen durch den Waldrand');
+    if (p.x < wx(5300) && !(this.crossing.cleared & 2)) return way(wx(5300), 540, 'Am Dachs vorbei Richtung Kastanien');
+    if (this.stage === 3) return way(wx(5456), 512, 'In der Wurzelhöhle schlafen');
+    if (p.x < wx(5650)) return way(wx(5660), 524, 'Durch die Hecke in den Keschtnhain');
     const leaf = this.nextLeaf(p);
     if (this.carrying < 0 && this.insulation < 3 && leaf) {
       return way(leaf.x, leaf.y, `Laub sammeln · Nest ${this.insulation}/4`);
@@ -630,7 +693,7 @@ export class AutumnJourney {
     this.toniDenMound.setVisible(toniReady);
     this.toniDenHedgehog.setVisible(toniReady);
     this.leniStars.clear();
-    if (this.leniGlowFactor < 0.45 && p.x > 4250 && p.x < 5050) {
+    if (this.leniGlowFactor < 0.45 && p.x > wx(4250) && p.x < wx(5050)) {
       const darkFactor = 1 - this.leniGlowFactor;
       leniStarPoints.forEach((pt, idx) => {
         const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.elapsed * (1.8 + idx * 0.25) + idx * 1.7));
@@ -667,7 +730,7 @@ export class AutumnJourney {
       this.arrow.setVisible(false);
     }
     this.cargo.setPosition(p.x, p.y - 24);
-    if (p.x > 5650) {
+    if (p.x > wx(5650)) {
       this.bundles.forEach((bundle, i) => bundle.setY(leaves[i]!.y + Math.sin(this.elapsed * 3 + i) * 2));
     }
     const limit = exits[this.stage]!;
@@ -688,7 +751,7 @@ export class AutumnJourney {
       };
       this.lineTime = 7.5;
     }
-    if (p.x < 3900 || p.x > 5600) return correction;
+    if (p.x < wx(3900) || p.x > wx(5600)) return correction;
     this.cars.forEach((car, i) => car.setY(c.cars[i]!.y).setDepth(car.y + 60));
     this.badger.setVisible(!(c.cleared & 2)).setPosition(c.badger.x, c.badger.y).setDepth(c.badger.y)
       .play({key: c.badger.clip, repeat: -1}, true);
