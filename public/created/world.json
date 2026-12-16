@@ -1,1 +1,603 @@
-[]
+[
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 60,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "linde-schild",
+    "asset": "notice-board",
+    "x": 4330,
+    "y": 452,
+    "trigger": "interact",
+    "note": "Lindenwiese. Wer Minka unter der großen Linde besucht, erfährt, wo es im Winter warm und trocken ist."
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 70,
+    "event": "",
+    "after": false,
+    "lines": [
+      {
+        "speaker": "hedgehog",
+        "mood": "curious",
+        "text": "Hallo! Wohnst du hier unter der großen Linde?",
+        "audio": "01319110a11e47ae3932aba2eab032baac093131506dd83d7e942fb3115c6f5e.wav"
+      },
+      {
+        "speaker": "cat",
+        "mood": "warm",
+        "text": "Miau. Seit vielen Wintern, Kleiner. Ich weiß, wo es im Winter warm und trocken ist.",
+        "audio": "373b735b027f5ba78b6e6efa47848186a043aa3f93bb95a2d8e7020b662575fa.wav"
+      },
+      {
+        "speaker": "hedgehog",
+        "mood": "excited",
+        "text": "Wirklich? Genau so ein Versteck suche ich!",
+        "audio": "f918f1f28a1f0b02f68dae1e5fee67d9d297df1fa2eb9c117b11950762aa100f.wav"
+      },
+      {
+        "speaker": "cat",
+        "mood": "curious",
+        "text": "Dann bring mir drei Eicheln. Ich verstecke sie für die Eichhörnchen, die vergessen ja alles.",
+        "audio": "52f485abc553a4a5c0c9e91c8caec4b81f9253f497fc0cc80ca3d556de88759c.wav"
+      },
+      {
+        "speaker": "cat",
+        "text": "Eine liegt in Fritzis Heckenlabyrinth, eine auf der Steinterrasse und eine hinter dem Teich.",
+        "audio": "b1e789d770536ca3f7dbd1649da4a5bcf0c095e7761c4f701b60c49531417904.wav"
+      }
+    ],
+    "id": "minka-1",
+    "asset": "cat",
+    "x": 5300,
+    "y": 472,
+    "trigger": "interact",
+    "unless": "minka-fragt",
+    "sets": "minka-fragt"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 70,
+    "event": "",
+    "after": false,
+    "lines": [
+      {
+        "speaker": "cat",
+        "mood": "curious",
+        "text": "Noch nicht alle drei? Labyrinth, Steinterrasse und Teich, Kleiner.",
+        "audio": "577f19b960b7a6c1d5caf6e40332a5b11e80bc654e5bee8a84b4728ebdc08fb8.wav"
+      }
+    ],
+    "id": "minka-warten",
+    "asset": "cat",
+    "x": 5300,
+    "y": 472,
+    "trigger": "interact",
+    "repeat": true,
+    "requires": "minka-fragt",
+    "unless": "eicheln"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 70,
+    "event": "",
+    "after": false,
+    "lines": [
+      {
+        "speaker": "hedgehog",
+        "mood": "excited",
+        "text": "Hier sind drei Eicheln! Für eine musste ich sogar durch den Teich schwimmen.",
+        "audio": "a80b7e33a00feb3c160b97cd48658df9e49d3376606e1eb04401bbb75077bb47.wav"
+      },
+      {
+        "speaker": "cat",
+        "mood": "warm",
+        "text": "Schnurr… du bist mutiger, als du aussiehst. Das Tor neben der Linde steht dir jetzt offen.",
+        "audio": "645dc6595795f1b438cd1e981398cf11364b8d0fe05e832980f720cfbfa7dabb.wav"
+      },
+      {
+        "speaker": "cat",
+        "text": "Dort wohnt Lotte. Sie kennt den besten Platz für den Winter.",
+        "audio": "f9b1faa1200e0e59ead6de0e0fba5415a3078d1784ca7e8d6ce8bd3aad8ad615.wav"
+      }
+    ],
+    "id": "minka-2",
+    "asset": "cat",
+    "x": 5300,
+    "y": 472,
+    "trigger": "interact",
+    "requires": "eicheln",
+    "sets": "minka-hilft"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 70,
+    "event": "",
+    "after": false,
+    "lines": [
+      {
+        "speaker": "sparrow",
+        "mood": "excited",
+        "text": "Tschilp! Das ist mein Labyrinth. Hinein kommt nur, wer mein Rätsel löst!",
+        "audio": "06d3d735c81dd915854cddac5cbff989385f099875e9c40aa793ee3536661fbc.wav"
+      },
+      {
+        "speaker": "sparrow",
+        "mood": "curious",
+        "text": "Ich habe viele Zähne, aber ich beiße nie. Im Herbst kämme ich das Laub zusammen. Was bin ich?",
+        "audio": "c24632fa90863d98387664530571060aaaae5790fd58249cd435b80ff9c071af.wav"
+      }
+    ],
+    "id": "fritzi",
+    "asset": "sparrow",
+    "x": 5422,
+    "y": 174,
+    "trigger": "interact",
+    "choices": [
+      {
+        "text": "Ein Rechen!",
+        "set": "fritzi-raetsel",
+        "again": false,
+        "lines": [
+          {
+            "speaker": "sparrow",
+            "mood": "excited",
+            "text": "Richtig! Das Tor ist offen. Viel Glück da drin!",
+            "audio": "f56f1241f3ae1504f9f77d2225de4f27360be8035a63c721473abd8871a978c3.wav"
+          }
+        ]
+      },
+      {
+        "text": "Ein Fuchs?",
+        "set": "",
+        "again": true,
+        "lines": [
+          {
+            "speaker": "hedgehog",
+            "mood": "cautious",
+            "text": "Oh nein, hoffentlich nicht…",
+            "audio": "df6d3e8d43a887d9add6ffb9d28c7814b4e5355cd75b9c052a223f959e886644.wav"
+          },
+          {
+            "speaker": "sparrow",
+            "text": "Ein Fuchs beißt sehr wohl! Versuch es nochmal.",
+            "audio": "02cffe755de4239d4239ef63fff191b0dc3950b53e544fd8725527167cff35db.wav"
+          }
+        ]
+      },
+      {
+        "text": "Ein Kamm?",
+        "set": "",
+        "again": true,
+        "lines": [
+          {
+            "speaker": "sparrow",
+            "mood": "curious",
+            "text": "Fast! Aber ein Kamm ist für Federn, nicht für Laub. Nochmal!",
+            "audio": "edc5a2c12101a743e29c0cec4515fd6ee47fb4a88088137adb1de92fee3f4e0a.wav"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 30,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "eichel-labyrinth",
+    "asset": "acorn",
+    "x": 5816,
+    "y": 216,
+    "collect": true,
+    "sets": "eicheln",
+    "requires": "minka-fragt"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 50,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "terrassen-stein",
+    "asset": "riddle-stone",
+    "x": 4555,
+    "y": 205,
+    "trigger": "interact",
+    "solid": true,
+    "note": "Glatter Stein lässt dich rutschen. Moos hält, doch die Stufe ist zu hoch. Nur rauer Fels trägt dich hinauf."
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 30,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "eichel-terrasse",
+    "asset": "acorn",
+    "x": 4740,
+    "y": 232,
+    "collect": true,
+    "sets": "eicheln",
+    "requires": "minka-fragt"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 30,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "eichel-teich",
+    "asset": "acorn",
+    "x": 4848,
+    "y": 408,
+    "collect": true,
+    "sets": "eicheln",
+    "requires": "minka-fragt"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 55,
+    "event": "",
+    "after": false,
+    "lines": [
+      {
+        "speaker": "snail",
+        "mood": "sleepy",
+        "text": "Oh… Besuch… Hat Minka… dich geschickt?",
+        "audio": "5e596dd02dcb4387abd9403396fcfe3ce0cbe78e24716c4dc3221d03b34b6b52.wav"
+      },
+      {
+        "speaker": "hedgehog",
+        "mood": "warm",
+        "text": "Ja! Sie sagt, du kennst den besten Platz für den Winter.",
+        "audio": "7c0bb2d1e449da80127acfe3e8f4f3d2bfa84947956796c0bbf53f7f8f6b74dd.wav"
+      },
+      {
+        "speaker": "snail",
+        "mood": "warm",
+        "text": "Am Ende des Tals… liegt ein dicker Laubhaufen… Dort ist es warm. Geh langsam… so wie ich.",
+        "audio": "21a7fa70645d8ff45af7aed9d89ec4d9b0a4bef4bd75a862abf5de6bd1acb2df.wav"
+      },
+      {
+        "speaker": "hedgehog",
+        "mood": "excited",
+        "text": "Danke, Lotte! Dann mache ich mich auf den Weg.",
+        "audio": "a6323ab6596ef57dad3868eb05faca00a456b57628731a28f3a6ba2ec0c23b7f.wav"
+      }
+    ],
+    "id": "lotte",
+    "asset": "snail",
+    "x": 5710,
+    "y": 412,
+    "requires": "minka-hilft",
+    "sets": "kapitel-linde"
+  },
+  {
+    "scale": 1,
+    "flip": false,
+    "radius": 30,
+    "event": "",
+    "after": false,
+    "lines": [],
+    "id": "lotte-hagebutte",
+    "asset": "rosehip",
+    "x": 5650,
+    "y": 428,
+    "collect": true
+  },
+  {
+    "kind": "landscape",
+    "chunks": {},
+    "walls": [
+      {
+        "type": "hedge",
+        "x": 5456,
+        "y": 136,
+        "dx": 432,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5504,
+        "y": 184,
+        "dx": 96,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5792,
+        "y": 184,
+        "dx": 48,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5696,
+        "y": 232,
+        "dx": 48,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5456,
+        "y": 280,
+        "dx": 432,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5456,
+        "y": 184,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5504,
+        "y": 136,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5552,
+        "y": 232,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5600,
+        "y": 184,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5648,
+        "y": 184,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5696,
+        "y": 136,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5744,
+        "y": 184,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5792,
+        "y": 184,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5840,
+        "y": 184,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5888,
+        "y": 136,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5888,
+        "y": 232,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "hedge",
+        "x": 5888,
+        "y": 184,
+        "dx": 0,
+        "dy": 48
+      },
+      {
+        "type": "gate",
+        "x": 5456,
+        "y": 136,
+        "dx": 0,
+        "dy": 48,
+        "opens": "fritzi-raetsel"
+      },
+      {
+        "type": "dry-stone",
+        "x": 4640,
+        "y": 176,
+        "dx": 160,
+        "dy": 0,
+        "heightCm": 40,
+        "grip": 0.88
+      },
+      {
+        "type": "dry-stone",
+        "x": 4640,
+        "y": 272,
+        "dx": 160,
+        "dy": 0,
+        "heightCm": 40,
+        "grip": 0.88
+      },
+      {
+        "type": "dry-stone",
+        "x": 4800,
+        "y": 176,
+        "dx": 0,
+        "dy": 96,
+        "heightCm": 40,
+        "grip": 0.88
+      },
+      {
+        "type": "step",
+        "x": 4640,
+        "y": 176,
+        "dx": 0,
+        "dy": 32,
+        "heightCm": 13,
+        "grip": 0.25
+      },
+      {
+        "type": "step",
+        "x": 4640,
+        "y": 208,
+        "dx": 0,
+        "dy": 32,
+        "heightCm": 18,
+        "grip": 0.7
+      },
+      {
+        "type": "step",
+        "x": 4640,
+        "y": 240,
+        "dx": 0,
+        "dy": 32,
+        "heightCm": 13,
+        "grip": 0.88
+      },
+      {
+        "type": "hedge",
+        "x": 4800,
+        "y": 352,
+        "dx": 96,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 4800,
+        "y": 448,
+        "dx": 96,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 4896,
+        "y": 352,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5600,
+        "y": 352,
+        "dx": 160,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5600,
+        "y": 448,
+        "dx": 160,
+        "dy": 0
+      },
+      {
+        "type": "hedge",
+        "x": 5760,
+        "y": 352,
+        "dx": 0,
+        "dy": 96
+      },
+      {
+        "type": "hedge",
+        "x": 5600,
+        "y": 352,
+        "dx": 0,
+        "dy": 24
+      },
+      {
+        "type": "hedge",
+        "x": 5600,
+        "y": 424,
+        "dx": 0,
+        "dy": 24
+      },
+      {
+        "type": "gate",
+        "x": 5600,
+        "y": 376,
+        "dx": 0,
+        "dy": 48,
+        "opens": "minka-hilft"
+      }
+    ],
+    "lakes": [
+      {
+        "id": "lindenteich",
+        "name": "Lindenteich",
+        "x": 4560,
+        "y": 352,
+        "w": 240,
+        "h": 96,
+        "stamina": 25,
+        "current": "n",
+        "strength": 10,
+        "sets": "",
+        "treats": [
+          {
+            "x": 4640,
+            "y": 410
+          },
+          {
+            "x": 4730,
+            "y": 380
+          }
+        ],
+        "ports": [
+          {
+            "side": "west",
+            "from": 24,
+            "to": 72,
+            "kind": "bank"
+          },
+          {
+            "side": "north",
+            "from": 30,
+            "to": 90,
+            "kind": "drop"
+          },
+          {
+            "side": "south",
+            "from": 150,
+            "to": 210,
+            "kind": "mud"
+          },
+          {
+            "side": "east",
+            "from": 24,
+            "to": 72,
+            "kind": "ramp",
+            "goal": true
+          }
+        ]
+      }
+    ]
+  }
+]

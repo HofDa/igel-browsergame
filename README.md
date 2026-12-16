@@ -66,6 +66,19 @@ Teiche entfernen keine vorhandene Kulisse. Wähle deshalb eine freie Fläche.
 - **Aufschrift:** Anschlagbrett, Rätselstein, Wegweiser und andere Kulissen können einen Text tragen. Der Igel liest ihn mit [F]. Danach folgen eventuelle Dialogzeilen. So lassen sich Hinweise für Rätsel verteilen.
 - **Fest:** Eine Kulisse mit diesem Häkchen versperrt den Weg. Der rote Streifen in der Auswahl zeigt die feste Grundfläche.
 
+### Beispielkapitel · Unter der großen Linde
+
+`public/created/world.json` enthält ein fertiges Kapitel auf der Lindenwiese. Das Spiel öffnet die Wiese ab der zweiten Nacht. Im Editor ist es sofort zu sehen: Karte zur großen Linde schwenken (etwa x 4300 bis 5900).
+
+1. Das **Anschlagbrett** am Weg verweist auf Minka.
+2. **Minka** wünscht sich drei Eicheln. Erst danach liegen sie aus.
+3. **Fritzi** bewacht das Heckenlabyrinth mit einem Rätsel. Die richtige Antwort öffnet das Tor. Die Eichel liegt im entferntesten Gang.
+4. Die **Steinterrasse** hat drei Stufen: glatt, zu hoch und rau. Der **Rätselstein** daneben verrät, welche trägt.
+5. Die dritte Eichel liegt in einer Heckentasche hinter dem **Lindenteich**. Hinein geht es über das Flachufer, hinaus über die Rampe. Das Schlammufer ist eine falsche Fährte.
+6. Mit allen drei Eicheln öffnet Minka das Tor zu **Lotte**. Lotte setzt den Merker `kapitel-linde`.
+
+Alle Zeilen sind vertont. Das Kapitel lässt sich im Editor frei umbauen.
+
 Die zusätzlichen Objekte sind Kulissen mit optionalen Begegnungen. Sie haben keine Kollision, außer sie sind als **Fest** markiert. Sonst wirken sich nur Barrieren, Teiche und Flachwasser auf die Bewegung aus. Die Lebensräume der fest eingebauten Welt bleiben unverändert. Der Editor verwendet keinen Spielstand. Die Karte und die fertigen Stimmen liegen unter `public/created/` und werden beim Build mitgeliefert. Zum Vertonen benötigt der Rechner [Qwen und die beiden Piper-Referenzstimmen](tools/voice-audition.md). Für die Wiedergabe reicht der Browser.
 
 ## Vom Geburtsnest bis zum Frühling
