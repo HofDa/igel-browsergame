@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { animals, assets, categories, category, collectibles, label, moods, readables, type Placement } from '../src/game/editor/Encounters';
+import { animals, assets, categories, category, collectibles, label, moods, readables, sheets, solidByDefault, type Placement } from '../src/game/editor/Encounters';
 import { groupProgress } from '../src/game/editor/Pickups';
 import { footprint } from '../src/game/editor/Portraits';
 import { ANIMAL_VOICE_IDS } from '../src/game/systems/AnimalVoices';
@@ -8,7 +8,11 @@ import { VOICE_TRANSFORMS } from '../src/game/systems/VoiceTransformer';
 // Every speaker in the editor has a voice and an animal effect, and every voice has a sprite.
 assert.deepEqual([...animals.keys()].sort(), [...ANIMAL_VOICE_IDS].sort());
 for (const id of ANIMAL_VOICE_IDS) assert.ok(VOICE_TRANSFORMS[id], id);
-for (const id of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat']) assert.ok(animals.has(id), id);
+for (const id of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat', 'mole']) assert.ok(animals.has(id), id);
+// Animals already in the game but not preloaded are placeable too, birds under their own key.
+for (const id of ['squirrel', 'salamander', 'garden_frog', 'hen_white', 'chick', 'bird_robin', 'bird_kingfisher']) assert.ok(sheets.has(id), id);
+assert.equal(sheets.get('bird_robin')!.key, 'art_bird_robin');
+assert.equal(new Set([...sheets.values()].map(s => s.key)).size, sheets.size, 'one texture key per sheet');
 console.log('  [PASS] ' + animals.size + ' Sprecher mit Stimme und Bild');
 
 // Library categories: each asset belongs to exactly one, and the obvious ones land in the right place.
@@ -17,7 +21,10 @@ const count = Object.fromEntries(Object.keys(categories).filter(c => c !== 'all'
 console.log('  ', JSON.stringify(count));
 for (const [id, expected] of [['fox', 'animals'], ['ladybird', 'animals'], ['acorn', 'game'], ['notice-board', 'game'],
   ['signpost', 'game'], ['apple-tree', 'plants'], ['daisy', 'plants'], ['dog-rose', 'plants'], ['hedgerow', 'plants'],
-  ['flower-pot', 'things'], ['doghouse', 'things'], ['tractor', 'things'], ['wooden-fence', 'things']] as const) {
+  ['flower-pot', 'things'], ['doghouse', 'things'], ['tractor', 'things'], ['wooden-fence', 'things'],
+  ['mole', 'animals'], ['bird_robin', 'animals'], ['squirrel', 'animals'], ['chestnut', 'game'], ['beetle-shell', 'game'],
+  ['bracken-large', 'plants'], ['fly-agaric', 'plants'], ['nettles', 'plants'], ['autumn-crocus', 'plants'], ['lily-pads', 'plants'],
+  ['insect-hotel', 'things'], ['chestnut-roaster', 'things'], ['wine-barrel', 'things'], ['molehill', 'things'], ['plank-bridge', 'things']] as const) {
   assert.equal(category(id), expected, id);
 }
 for (const id of [...collectibles, ...readables]) assert.ok(!/-/.test(label(id)) || label(id).includes(' '), 'German label for ' + id);
@@ -25,6 +32,16 @@ assert.equal(label('acorn'), 'Eichel');
 assert.equal(label('cat'), 'Minka · Katze');
 assert.equal(label('fox'), 'Rotfuchs');
 assert.equal(label('ladybird'), 'Marienkäfer');
+assert.equal(label('mole'), 'Mo · Maulwurf');
+assert.equal(label('bird_robin'), 'Rotkehlchen');
+assert.equal(label('insect-hotel'), 'Insektenhotel');
+for (const id of solidByDefault) assert.ok(assets.includes(id), 'solid default ' + id);
+// Every scenery prop from the autumn pack has a German name.
+for (const id of ['leaf-pile', 'hollow-log', 'brush-pile', 'mossy-stump', 'honey-fungus', 'molehill-row', 'windfall', 'stepping-stones',
+  'bird-bath', 'barrel-stack', 'leaf-rake', 'watering-can', 'birdhouse', 'lantern', 'crate', 'plank-ramp', 'walnut', 'beechnuts', 'mushroom-small']) {
+  assert.ok(assets.includes(id), id);
+  assert.ok(/^[A-ZÄÖÜ]/.test(label(id)), 'German label for ' + id);
+}
 assert.equal(moods.warm[1], '♥');
 console.log('  [PASS] Bibliothek und Namen');
 

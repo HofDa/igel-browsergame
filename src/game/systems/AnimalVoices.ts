@@ -25,7 +25,8 @@ export type AnimalVoiceId =
   | 'hen'
   | 'sparrow'
   | 'snail'
-  | 'bat';
+  | 'bat'
+  | 'mole';
 
 export type VoiceMood = 'neutral' | 'curious' | 'excited' | 'cautious' | 'sleepy' | 'warm';
 
@@ -502,6 +503,29 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signaturePull: 0.3,
     gain: 0.92,
     sampleLine: 'Ich höre die Mücken schon von Weitem. Komm, ich zeige dir, wo die Laterne brummt!'
+  },
+  mole: {
+    id: 'mole',
+    name: 'Maulwurf',
+    characterHint: 'Mo · brummelig & kurzsichtig',
+    baseHz: 148,
+    pitchRange: 0.14,
+    tractScale: 0.82,
+    syllableSec: 0.15,
+    gapSec: 0.07,
+    spectralTilt: 0.9,
+    formantMix: 0.9,
+    breath: 0.26,
+    growl: 0.2,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 5,
+    vibratoDepth: 0.016,
+    onsetGain: 0.5,
+    signatureVowel: 'u',
+    signaturePull: 0.34,
+    gain: 1.1,
+    sampleLine: 'Hm? Wer trampelt da auf meinem Dach herum? Ich seh nix, aber ich riech dich, Kleiner.'
   }
 };
 

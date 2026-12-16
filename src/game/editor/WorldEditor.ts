@@ -3,7 +3,7 @@ import { readWorld, type GroundPaint } from './Landscape';
 import type Phaser from 'phaser';
 import type { MicroEventDefinition } from '../systems/WildlifeMicroEvents';
 import type { AnimalVoiceId } from '../systems/AnimalVoices';
-import { allLines, assets, animals, categories, restFrame, category, collectibles, drawPlacement, label, moods, newId, readables, sheets,
+import { allLines, assets, animals, categories, restFrame, category, collectibles, drawPlacement, label, moods, newId, readables, sheets, solidByDefault,
   type Category, type Line, type Placement } from './Encounters';
 import { footprint } from './Portraits';
 import type { VoiceMood } from '../systems/AnimalVoices';
@@ -184,6 +184,7 @@ export class WorldEditor {
           flip:false, radius:75, event:'', after:false, lines:[]};
         // Collectibles are picked up, signs are read with the action key.
         if (collectibles.includes(p.asset)) { p.collect = true; p.radius = 30; }
+        if (solidByDefault.includes(p.asset)) p.solid = true;
         if (readables.includes(p.asset)) { p.trigger = 'interact'; p.radius = 60; }
         this.items.push(p);
         this.draw(p);

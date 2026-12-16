@@ -2,6 +2,9 @@ import type Phaser from 'phaser';
 import { ANIMAL_VOICES, type AnimalVoiceId, type VoiceMood } from '../systems/AnimalVoices';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import * as art from '../art/artManifest';
+import { resolveAsepriteFiles } from '../art/artFiles';
+import { atlasResolution } from '../art/assetValidation';
+import { BIRD_NAMES, BIRD_SPECIES, birdSheet } from '../art/birdSpecies';
 
 export interface Line { speaker: AnimalVoiceId; text: string; audio?: string; mood?: VoiceMood }
 /** One answer button. `again` keeps the encounter open, e.g. for a wrong riddle answer. */
@@ -59,8 +62,13 @@ export const animals = new Map<string, art.SpriteSheetSpec>(Object.entries({
   owl: art.OWL_SHEET, fox: art.FOX_SHEET, dog: art.DOG_SHEET, badger: art.BADGER_SHEET,
   blackbird: art.BLACKBIRD_SHEET, moth: art.MOTH_SHEET, frog: art.COMMON_TOAD_SHEET,
   cat: art.CAT_SHEET, marten: art.MARTEN_SHEET, hen: art.HEN_SHEET, sparrow: art.SPARROW_SHEET,
-  snail: art.GARDEN_SNAIL_SHEET, bat: art.BAT_SHEET
+  snail: art.GARDEN_SNAIL_SHEET, bat: art.BAT_SHEET, mole: art.MOLE_SHEET
 }));
+/** A sheet the game does not preload: only what the world uses (or everything in the editor) is loaded. */
+function extraSheet(key: string, path: string, [width, height]: readonly number[], [x, y]: readonly number[]): art.SpriteSheetSpec {
+  return {key, files: {png: `${path}.png`, json: `${path}.json`}, priority: 'optional', frame: {width: width!, height: height!},
+    anchor: {x: x!, y: y!}, footprint: {x: -4, y: -2, width: 8, height: 4}, mirrorWestFromEast: false, shadowFrame: 'shadow_tiny', animations: []};
+}
 /** Small creatures without a voice: placeable scenery that can still start a dialog with others. */
 const critters: Record<string, [art.SpriteSheetSpec, string]> = {
   lizard: [art.LIZARD_SHEET, 'Eidechse'], spider: [art.GARDEN_SPIDER_SHEET, 'Kreuzspinne'],
@@ -68,18 +76,48 @@ const critters: Record<string, [art.SpriteSheetSpec, string]> = {
   dung_beetle: [art.DUNG_BEETLE_SHEET, 'Mistkäfer'], burying_beetle: [art.BURYING_BEETLE_SHEET, 'Totengräber'],
   bombardier: [art.BOMBARDIER_SHEET, 'Bombardierkäfer'], ground_beetle: [art.GROUND_BEETLE_SOFT_SHEET, 'Laufkäfer'],
   millipede: [art.MILLIPEDE_SHEET, 'Tausendfüßer'], caterpillar: [art.CATERPILLAR_SHEET, 'Raupe'],
-  earwig: [art.EARWIG_SHEET, 'Ohrwurm'], woodlouse: [art.WOODLOUSE_SHEET, 'Assel'], earthworm: [art.EARTHWORM_SHEET, 'Regenwurm']
+  earwig: [art.EARWIG_SHEET, 'Ohrwurm'], woodlouse: [art.WOODLOUSE_SHEET, 'Assel'], earthworm: [art.EARTHWORM_SHEET, 'Regenwurm'],
+  squirrel: [extraSheet('art_squirrel', 'creatures/squirrel', [144, 112], [72, 90]), 'Eichhörnchen'],
+  salamander: [extraSheet('art_salamander', 'creatures/salamander', [72, 64], [36, 42]), 'Feuersalamander'],
+  garden_frog: [extraSheet('art_garden_frog', 'creatures/garden_frog_v9', [64, 64], [32, 50]), 'Grasfrosch'],
+  hen_white: [extraSheet('art_hen_white', 'characters/hen_white', [168, 144], [84, 118]), 'Weiße Henne'],
+  chick: [extraSheet('art_chick', 'creatures/chick', [72, 64], [36, 42]), 'Küken'],
+  ...Object.fromEntries(BIRD_NAMES.filter(name => name !== 'blackbird' && name !== 'sparrow').map(name => {
+    const bird = birdSheet(name);
+    return [`bird_${name}`, [extraSheet(bird.key, bird.path, bird.frame, bird.anchor), BIRD_SPECIES[name].title]];
+  }))
 };
 export const sheets = new Map([...animals, ...Object.entries(critters).map(([id, [sheet]]) => [id, sheet] as const)]);
-/** Mini-game props from tools/art/make_game_props.py. */
-export const collectibles = ['acorn', 'hazelnut', 'feather', 'snail-shell', 'rosehip', 'marble'];
+/** Queues the animal sheets among `ids` that are not loaded yet (Phaser skips keys already queued). */
+export function queueSheets(scene: Phaser.Scene, ids: Iterable<string>) {
+  for (const id of ids) {
+    const sheet = sheets.get(id);
+    if (!sheet || scene.textures.exists(sheet.key)) continue;
+    const [png, json] = resolveAsepriteFiles(sheet.files);
+    if (png && json) scene.load.aseprite(sheet.key, png, json);
+  }
+}
+/** Mini-game props from tools/art/make_game_props.py and make_autumn_props.py. */
+export const collectibles = ['acorn', 'hazelnut', 'feather', 'snail-shell', 'rosehip', 'marble',
+  'chestnut', 'walnut', 'beechnuts', 'mushroom-small', 'beetle-shell'];
 export const readables = ['notice-board', 'riddle-stone', 'signpost', 'wayside-cross', 'wayside-shrine', 'stone-cairn'];
 const names: Record<string, string> = {
   wood_mouse: 'Pippa · Waldmaus', hedgehog: 'Toni · Igel', dormouse: 'Rosi · Siebenschläfer',
   acorn: 'Eichel', hazelnut: 'Haselnuss', feather: 'Eichelhäherfeder', 'snail-shell': 'Schneckenhaus',
   rosehip: 'Hagebutte', marble: 'Glasmurmel', 'riddle-stone': 'Rätselstein', 'notice-board': 'Anschlagbrett',
-  signpost: 'Wegweiser', 'wayside-cross': 'Wegkreuz', 'wayside-shrine': 'Bildstock', 'stone-cairn': 'Steinmann'
+  signpost: 'Wegweiser', 'wayside-cross': 'Wegkreuz', 'wayside-shrine': 'Bildstock', 'stone-cairn': 'Steinmann',
+  'leaf-pile': 'Laubhaufen', 'hollow-log': 'Hohler Baumstamm', 'insect-hotel': 'Insektenhotel', 'brush-pile': 'Reisighaufen',
+  'mossy-stump': 'Moosiger Baumstumpf', 'fly-agaric': 'Fliegenpilze', porcini: 'Steinpilze', 'honey-fungus': 'Hallimasch',
+  'bracken-large': 'Adlerfarn groß', 'bracken-small': 'Adlerfarn klein', 'autumn-crocus': 'Herbstzeitlose',
+  molehill: 'Maulwurfshügel', 'molehill-row': 'Maulwurfshügel-Reihe', windfall: 'Fallobst', nettles: 'Brennnesseln',
+  'stepping-stones': 'Trittsteine', 'lily-pads': 'Seerosenblätter', 'plank-bridge': 'Holzsteg', 'bird-bath': 'Vogeltränke',
+  'chestnut-roaster': 'Kastanienpfanne', 'wine-barrel': 'Weinfass', 'barrel-stack': 'Fässerstapel', 'leaf-rake': 'Laubrechen',
+  'watering-can': 'Gießkanne', birdhouse: 'Vogelhäuschen', lantern: 'Laterne', crate: 'Holzkiste', 'plank-ramp': 'Rampenbrett',
+  chestnut: 'Kastanie', walnut: 'Walnuss', beechnuts: 'Bucheckern', 'mushroom-small': 'Kleiner Pilz', 'beetle-shell': 'Käferpanzer'
 };
+/** Scenery the hedgehog walks around rather than through, unless the author unticks **Fest**. */
+export const solidByDefault = ['insect-hotel', 'hollow-log', 'mossy-stump', 'bird-bath', 'chestnut-roaster', 'wine-barrel',
+  'barrel-stack', 'crate', 'birdhouse', 'notice-board', 'riddle-stone'];
 export const assets = [...sheets.keys(), ...collectibles, ...readables,
   ...new Set(Object.values(SCENERY_SPRITES).filter(id => !collectibles.includes(id) && !readables.includes(id)))];
 export function label(id: string) {
@@ -95,11 +133,11 @@ export function label(id: string) {
 
 export const categories = {all: 'Alle', animals: 'Tiere', game: 'Spiel', plants: 'Pflanzen', things: 'Dinge'} as const;
 export type Category = Exclude<keyof typeof categories, 'all'>;
-const PLANT = /tree|pine|palm|hedge|rose|bush|chestnut|keschtn|linden|cypress|juniper|agave|pear|pomegranate|yarrow|knapweed|vernatsch|cattails|ragwort|balsam|hollyhock|marigold|sage|chives|sunflower|lavender|geranium|cornflower|daisy|poppy|beans|chard|kohlrabi|strawberry|tomato|cabbage|carrots|zucchini|beets|salad|leek|onion|pumpkin|foxglove|cherry/;
+const PLANT = /tree|pine|palm|hedge|rose|bush|chestnut|keschtn|linden|cypress|juniper|agave|pear|pomegranate|yarrow|knapweed|vernatsch|cattails|ragwort|balsam|hollyhock|marigold|sage|chives|sunflower|lavender|geranium|cornflower|daisy|poppy|beans|chard|kohlrabi|strawberry|tomato|cabbage|carrots|zucchini|beets|salad|leek|onion|pumpkin|foxglove|cherry|bracken|nettle|crocus|agaric|porcini|fungus|lily|leaf-pile|windfall/;
 export function category(id: string): Category {
   if (sheets.has(id)) return 'animals';
   if (collectibles.includes(id) || readables.includes(id)) return 'game';
-  return PLANT.test(id) && id !== 'flower-pot' ? 'plants' : 'things';
+  return PLANT.test(id) && id !== 'flower-pot' && id !== 'chestnut-roaster' ? 'plants' : 'things';
 }
 
 export const moods: Record<VoiceMood, [string, string]> = {
@@ -118,7 +156,9 @@ export function drawPlacement(scene: Phaser.Scene, item: Placement) {
   const image = scene.add.image(item.x, item.y, sheet?.key ?? item.asset, sheet ? restFrame(scene, sheet) : undefined);
   if (sheet) image.setOrigin(sheet.anchor.x / sheet.frame.width, sheet.anchor.y / sheet.frame.height);
   else image.setOrigin(.5, 1);
-  return image.setFlipX(item.flip).setScale(item.scale).setDepth(item.y + .1);
+  // Small creatures are drawn at twice the world resolution, like everywhere else in the game.
+  const density = sheet ? atlasResolution(scene.cache.json.get(sheet.key)) : 1;
+  return image.setFlipX(item.flip).setScale(item.scale / density).setDepth(item.y + .1);
 }
 
 const BOX = 'position:fixed;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;background:#102e27f5;border:1px solid #e6bf78;border-radius:14px;z-index:90;color:#fff4d9;font:600 17px/1.5 system-ui;';

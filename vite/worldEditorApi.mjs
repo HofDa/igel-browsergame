@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 
 const hash = text => createHash('sha256').update(text).digest('hex');
 const speakers = ['hedgehog','wood_mouse','dormouse','owl','fox','dog','frog','badger','blackbird','moth',
-  'cat','marten','hen','sparrow','snail','bat'];
+  'cat','marten','hen','sparrow','snail','bat','mole'];
 // Qwen speaks every line as Pippa or Toni; the animal effects come afterwards.
 const pippa = ['wood_mouse','dormouse','blackbird','moth','cat','hen','snail','bat'];
 const moods = ['neutral','curious','excited','cautious','sleepy','warm'];

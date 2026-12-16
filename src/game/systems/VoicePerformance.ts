@@ -71,7 +71,8 @@ const colours: Record<AnimalVoiceId, Colour> = {
   hen:       { ratio: 2.5,  level: 0.22, vibratoHz: 9,  depth: 0.04,  air: 0.03 },
   sparrow:   { ratio: 4,    level: 0.3,  vibratoHz: 14, depth: 0.06,  air: 0.012 },
   snail:     { ratio: 2,    level: 0.12, vibratoHz: 4,  depth: 0.012, air: 0.12 },
-  bat:       { ratio: 4.5,  level: 0.2,  vibratoHz: 18, depth: 0.04,  air: 0.08 }
+  bat:       { ratio: 4.5,  level: 0.2,  vibratoHz: 18, depth: 0.04,  air: 0.08 },
+  mole:      { ratio: 2,    level: 0.2,  vibratoHz: 5,  depth: 0.02,  air: 0.06 }
 };
 
 export function colourPerformance(out: Float32Array, frames: Frame[], id: AnimalVoiceId,
@@ -116,7 +117,8 @@ const accents: Record<AnimalVoiceId, readonly number[]> = {
   hen: [0.18, -0.1, 0.14],
   sparrow: [0.17, -0.12],
   snail: [-0.05, 0.03],
-  bat: [0.14, -0.1]
+  bat: [0.14, -0.1],
+  mole: [-0.1, 0.07, -0.05]
 };
 
 export function bounceVowels(out: Float32Array, frames: Frame[], id: AnimalVoiceId,

@@ -42,13 +42,13 @@ try {
   await page.click('[data-category="game"]');
   const game = await visible();
   console.log('Spiel', game.join(' '));
-  for (const key of ['acorn', 'hazelnut', 'feather', 'snail-shell', 'rosehip', 'marble', 'riddle-stone', 'notice-board']) {
+  for (const key of ['acorn', 'hazelnut', 'feather', 'snail-shell', 'rosehip', 'marble', 'riddle-stone', 'notice-board', 'chestnut', 'walnut', 'beetle-shell']) {
     assert.ok(game.includes(key), key);
   }
   assert.ok(!game.includes('fox') && !game.includes('apple-tree'));
   await page.click('[data-category="animals"]');
   const beasts = await visible();
-  for (const key of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat', 'ladybird']) assert.ok(beasts.includes(key), key);
+  for (const key of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat', 'mole', 'ladybird', 'squirrel', 'bird_robin', 'hen_white']) assert.ok(beasts.includes(key), key);
   await page.fill('#we-search', 'katze');
   assert.deepEqual(await visible(), ['cat']);
   await page.fill('#we-search', '');

@@ -45,7 +45,8 @@ const SPRITE_SPECS: Record<AnimalVoiceId, SpriteSpec> = {
   hen: { path: 'characters/hen', clip: 'idle_sw', cx: 84, cy: 84, scale: 0.68 },
   sparrow: { path: 'creatures/bird_sparrow', clip: 'hop_sw', cx: 52, cy: 50.5, scale: 1.42 },
   snail: { path: 'creatures/garden_snail_v9', clip: 'crawl_sw', cx: 32, cy: 42, scale: 1.7 },
-  bat: { path: 'creatures/bat', clip: 'fly_sw', cx: 36, cy: 34, scale: 1.4 }
+  bat: { path: 'creatures/bat', clip: 'fly_sw', cx: 36, cy: 34, scale: 1.4 },
+  mole: { path: 'creatures/mole', clip: 'walk_sw', cx: 36, cy: 38, scale: 2.2 }
 };
 
 const MOOD_LABELS: ReadonlyArray<readonly [VoiceMood, string]> = [
@@ -59,8 +60,8 @@ const MOOD_LABELS: ReadonlyArray<readonly [VoiceMood, string]> = [
 
 type VoiceSourceMode = 'synth' | 'voice_direct' | 'voice_syllables';
 
-const COLUMNS = 8;
-const CARD = { w: 143, h: 146, gapX: 11, gapY: 12 };
+const COLUMNS = 9;
+const CARD = { w: 128, h: 146, gapX: 8, gapY: 12 };
 const cardCenter = (i: number) => ({
   x: 28 + CARD.w / 2 + (i % COLUMNS) * (CARD.w + CARD.gapX),
   y: 86 + CARD.h / 2 + Math.floor(i / COLUMNS) * (CARD.h + CARD.gapY)

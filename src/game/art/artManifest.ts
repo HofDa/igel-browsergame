@@ -950,6 +950,24 @@ export const BAT_SHEET: SpriteSheetSpec = {
   ]
 };
 
+/** European mole from tools/animation/mole.py: sniffs, rows along and peeks out of its molehill. */
+export const MOLE_SHEET: SpriteSheetSpec = {
+  key: 'art_mole',
+  files: { png: 'creatures/mole.png', json: 'creatures/mole.json' },
+  priority: 'optional',
+  frame: { width: 72, height: 64 },
+  anchor: { x: 36, y: 42 },
+  footprint: { x: -6, y: -3, width: 12, height: 6 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_tiny',
+  animations: [
+    { name: 'idle', frames: 8, fps: 3.5, loop: true, perDirection: true, priority: 'required', description: 'Schnuppern, Rüssel hebt sich' },
+    { name: 'walk', frames: 8, fps: 12, loop: true, perDirection: true, priority: 'required', description: 'Rudernder Gang mit den Grabhänden' },
+    { name: 'peek', frames: 16, fps: 4, loop: true, perDirection: true, priority: 'optional', description: 'Aus dem Maulwurfshügel schauen und wieder abtauchen' }
+  ]
+};
+
 export const SPRITE_SHEETS: readonly SpriteSheetSpec[] = [
   HEDGEHOG_SHEET,
   EARTHWORM_SHEET,

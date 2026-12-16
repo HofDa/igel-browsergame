@@ -272,6 +272,20 @@ export const VOICE_TRANSFORMS: Record<AnimalVoiceId, VoiceTransformSpec> = {
     modDepth: 0.22,
     echoMs: 24,
     echoMix: 0.06
+  },
+  mole: {
+    id: 'mole',
+    vocalTractShift: 1.12,
+    tempoRatio: 1.02,
+    highpassHz: 110,
+    lowpassHz: 5200,
+    peak1: [720, 2.0, 4.2],
+    peak2: [1900, 1.4, 2.4],
+    rasp: 0.08,
+    modHz: 0,
+    modDepth: 0,
+    echoMs: 0,
+    echoMix: 0
   }
 };
 

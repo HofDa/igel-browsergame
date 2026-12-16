@@ -15,6 +15,7 @@ import doze
 import hedgehog_comfort
 import hen
 import marten
+import mole
 import moth
 import owl
 import quadrupeds
@@ -37,7 +38,7 @@ def main():
             clips.update(hedgehog_comfort.build(atlas))
     built += list(creatures.build())
     built.append(owl.build())
-    built += [*birds.build(), bat.build(), cat.build(), marten.build(), *small.build(), *rodents.build(), *hen.build(), moth.build(), spider.build(), *garden_bugs.build()]
+    built += [*birds.build(), bat.build(), mole.build(), cat.build(), marten.build(), *small.build(), *rodents.build(), *hen.build(), moth.build(), spider.build(), *garden_bugs.build()]
     coop.build()
     for atlas, clips in built:
         atlas.save()
