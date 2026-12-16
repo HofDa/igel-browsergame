@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -24,10 +25,10 @@ try {
   await tap('Neues Spiel');
   await page.locator('.journey-bar').waitFor();
   // Start on dry ground. All entries, collisions, exits and retries use normal physics.
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate((startX) => {
     const scene = window.__igelGame.scene.getScene('GameScene');
     scene.gameState.missions.stage = 2;
-    scene.hedgehog.setFootPosition(2850, 730);
+    scene.hedgehog.setFootPosition(startX, 730);
     const game = scene.game;
     let time = game.loop.now;
     function move(dx, dy, frames) {
@@ -61,17 +62,17 @@ try {
     move(0,0,2);
     return {entry, timeout, retreat, wall, exit, reachedMower:scene.robotMowers[0].boss.phase !== 'idle',
       note: scene.gameState.discoveredNotes.includes('note_water_ramp')};
-  });
+  }, wx(2850));
   assert.equal(result.entry.wet, true);
   assert.equal(result.timeout.wet, false);
-  assert.equal(result.timeout.x, 2948);
+  assert.equal(result.timeout.x, wx(2948));
   assert.equal(result.retreat.wet, false);
-  assert.ok(result.retreat.x < 2976);
+  assert.ok(result.retreat.x < wx(2976));
   assert.equal(result.wall.wet, true);
   assert.equal(result.wall.clip, 'swim_blocked');
   assert.equal(result.exit.wet, false);
   assert.equal(result.exit.clip, 'water_exit');
-  assert.ok(result.exit.x > 3168);
+  assert.ok(result.exit.x > wx(3168));
   assert.equal(result.exit.seconds, 0);
   assert.ok(result.note && result.reachedMower);
   assert.deepEqual(errors, []);

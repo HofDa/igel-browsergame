@@ -8,6 +8,7 @@ import { setSpriteWorldScale } from '../art/spriteFrameHelper';
 import type { Direction8 } from '../config/gameConfig';
 import type { WorldPoint, WorldRect } from '../config/worldData';
 import { isPointInsideRect } from './FoxAI';
+import { wx } from '../config/worldLayout';
 
 const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 
@@ -108,8 +109,8 @@ export class RobotMowerHazard {
       .strokeCircle(x, y, 23 + 3.5 * pulse);
     if (b.phase !== 'escape') {
       // Mark the closed wooden slats on the passage and the subtle mown strip the mower will sweep next.
-      g.fillStyle(0x4d3423).fillRect(3872, 486, 10, 44);
-      for (let j = 0; j < 4; j++) g.fillStyle(0x9a754f).fillRect(3873, 489 + j * 11, 8, 4);
+      g.fillStyle(0x4d3423).fillRect(wx(3872), 486, 10, 44);
+      for (let j = 0; j < 4; j++) g.fillStyle(0x9a754f).fillRect(wx(3873), 489 + j * 11, 8, 4);
       g.fillStyle(0xc95a3d, 0.09).fillRect(b.lane - this.def.hitRadius, 410, this.def.hitRadius * 2, 310);
       const dir = b.direction;
       for (let j = 0; j < 7; j++) {

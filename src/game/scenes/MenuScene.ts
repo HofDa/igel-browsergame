@@ -40,6 +40,7 @@ export class MenuScene extends Phaser.Scene {
       for (const [label, mode] of modes) {
         button(label, () => this.scene.start(SCENE_KEYS.REFERENCE, {mode}));
       }
+      button('Tiersprachen', () => { window.location.search = '?scene=voices'; });
       button('Zurück', home);
     };
     const home = () => {
@@ -60,6 +61,7 @@ export class MenuScene extends Phaser.Scene {
         return preview.narration;
       }));
       button('Testgärten', labs);
+      if (import.meta.env.DEV) button('Welt gestalten', () => { location.search = '?scene=editor'; });
     };
     home();
     document.body.appendChild(menu);

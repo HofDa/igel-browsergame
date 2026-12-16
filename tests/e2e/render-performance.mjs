@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -17,7 +18,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?touch=qa');
   await page.getByText('Neues Spiel').click();
   await page.locator('.journey-bar').waitFor();
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate((spots) => {
     const game = window.__igelGame;
     game.loop.stop();
     const scene = game.scene.getScene('GameScene');
@@ -56,8 +57,7 @@ try {
     const originalPaints = paints(original);
     const optimizedPaints = paints(optimized);
     const views = [];
-    for (const [x, y] of [[320,750], [820,450], [2080,550], [3072,725], [3600,450],
-      [4350,560], [5000,540], [6208,512], [0,0]]) {
+    for (const [x, y] of spots) {
       camera.centerOn(x, y);
       const before = pixels(original);
       const after = pixels(optimized);
@@ -85,7 +85,7 @@ try {
     const b = frames(optimized, 60);
     const c = frames(original, 30);
     return { views, split, originalPaints, optimizedPaints, originalMs: (a+c)/2, optimizedMs: b };
-  });
+  }, [[320,750], [820,450], [2080,550], [3072,725], [3600,450], [4350,560], [5000,540], [6208,512], [0,0]].map(wxy));
   console.table(result.views);
   console.log('Canvas paint calls before and after', result.originalPaints, result.optimizedPaints);
   console.log('Mean ms/frame before and after', result.originalMs, result.optimizedMs);

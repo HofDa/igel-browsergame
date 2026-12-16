@@ -40,7 +40,8 @@ export function journeyHud(send: (action: ModalAction) => void) {
       <div class="weather"></div>
     </div>
     <button class="journal-button" aria-label="Notizen">${statIcon('book')}<b></b></button>
-    <button class="pause-button" aria-label="Pause">${statIcon('pause')}</button>`;
+    <button class="pause-button" aria-label="Pause">${statIcon('pause')}</button>
+    <div class="place-card" aria-live="polite"><small></small><strong></strong><span></span></div>`;
   const find = (selector: string) => bar.querySelector<HTMLElement>(selector)!;
   const hero = bar.querySelector('img')!;
   const energy = find('.energy'), weight = find('.weight');
@@ -63,11 +64,24 @@ export function journeyHud(send: (action: ModalAction) => void) {
   open(notes, 'open_notes');
   open(pause, 'open_pause');
   tooltip(pause, hud.tooltips.pause);
+  const card = find('.place-card'), cardKicker = find('.place-card small');
+  const cardTitle = find('.place-card strong'), cardSubtitle = find('.place-card span');
+  let cardTimer = 0;
   let previous: HudSnapshot | undefined;
   function update(s: HudSnapshot) {
     const old = previous;
     previous = s;
     if (s.hero !== old?.hero) hero.src = s.hero;
+    if (s.placeCard && s.placeCard.key !== old?.placeCard?.key) {
+      text(cardKicker, formatText(hud.nightLabel, {night: s.night}));
+      text(cardTitle, s.placeCard.title);
+      text(cardSubtitle, s.placeCard.subtitle);
+      card.classList.remove('shown');
+      void card.offsetWidth;
+      card.classList.add('shown');
+      window.clearTimeout(cardTimer);
+      cardTimer = window.setTimeout(() => card.classList.remove('shown'), 4200);
+    }
     const power = Math.round(s.energy / s.maxEnergy * 100);
     if (!old || power !== Math.round(old.energy / old.maxEnergy * 100) || s.isLowEnergy !== old.isLowEnergy || s.isExhausted !== old.isExhausted) {
       energyFill.style.width = power + '%';

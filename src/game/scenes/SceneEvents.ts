@@ -103,6 +103,8 @@ export interface HudSnapshot {
   nightProgress: number;
   zoneId: ZoneId;
   landscape: string;
+  /** Title card shown on arriving in a new stretch of the journey; the key changes per arrival. */
+  placeCard?: { key: number; title: string; subtitle: string } | null;
   /** 0..1 overall West->East journey progress across the connected neighborhood! */
   journeyProgress: number;
   coopShot: { caption: string; left: number; top: number; width: number; height: number } | null;

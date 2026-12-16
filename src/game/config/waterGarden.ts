@@ -1,9 +1,10 @@
 import type { WorldPoint, WorldRect } from './worldData';
 import type { BarrierDefinition, BarrierFace } from '../systems/BarrierSystem';
 import type { Direction4 } from './gameConfig';
+import { remapLegacy } from './worldLayout';
 
 export type ShoreSide = 'north' | 'south' | 'east' | 'west';
-export type ShoreMaterial = 'silt' | 'stone' | 'tile' | 'concrete' | 'wood';
+export type ShoreMaterial = 'silt' | 'stone' | 'tile' | 'concrete' | 'wood' | 'mud';
 export interface ShoreSection {
   id: string;
   side: ShoreSide;
@@ -34,15 +35,16 @@ export const TOWARD_WATER: Readonly<Record<ShoreSide, Direction4>> = {
   north: 'down', south: 'up', east: 'left', west: 'right'
 };
 
-interface ShorePort {
+export interface ShorePort {
   id: string;
   side: ShoreSide;
   from: number;
   to: number;
-  kind: 'bank' | 'drop' | 'rough' | 'ramp' | 'optional';
+  /** 'mud' looks like a bank and is easy to enter, but too slippery to climb out of. */
+  kind: 'bank' | 'drop' | 'rough' | 'ramp' | 'optional' | 'mud';
 }
 
-function waterBody(
+export function waterBody(
   id: string, type: WaterBody['type'], label: string, geometry: WorldRect, ports: readonly ShorePort[]
 ): WaterBody {
   const { x, y, width, height } = geometry;
@@ -58,6 +60,7 @@ function waterBody(
     const bank: BarrierFace = { heightCm: 3, surfaceGrip: 0.74, slope: 15 };
     const ramp: BarrierFace = { heightCm, surfaceGrip: 0.93, slope: 20 };
     const rough: BarrierFace = { heightCm: 9, surfaceGrip: 0.84, slope: 58 };
+    const mud: BarrierFace = { heightCm: 9, surfaceGrip: 0.25, slope: 50 };
     const make = (from: number, to: number, port?: ShorePort): void => {
       if (to <= from) return;
       const thickness = 4;
@@ -68,10 +71,11 @@ function waterBody(
         ? { x: x + from - extraStart, y: side === 'north' ? y - thickness : y + height,
           width: to - from + extraStart + extraEnd, height: thickness }
         : { x: side === 'west' ? x - thickness : x + width, y: y + from, width: thickness, height: to - from };
-      const profile = port?.kind === 'bank' ? bank : port?.kind === 'rough' ? rough : port?.kind === 'ramp' ? ramp : wall;
+      const profile = port?.kind === 'bank' ? bank : port?.kind === 'rough' ? rough : port?.kind === 'ramp' ? ramp
+        : port?.kind === 'mud' ? mud : wall;
       const entry = port?.kind === 'drop' ? { heightCm: 4, surfaceGrip: 0.3, slope: 66 }
-        : profile === wall ? blockedEntry : profile;
-      const material = port?.kind === 'bank' ? 'silt' : port?.kind === 'ramp' ? 'wood' : sideMaterial;
+        : port?.kind === 'mud' ? bank : profile === wall ? blockedEntry : profile;
+      const material = port?.kind === 'bank' ? 'silt' : port?.kind === 'ramp' ? 'wood' : port?.kind === 'mud' ? 'mud' : sideMaterial;
       const aid = port?.kind === 'optional' ? 'optional' : port?.kind === 'ramp' ? 'fixed' : undefined;
       shores.push({ id: port?.id ?? `${id}-${side}-${from}`, side, geometry: rect, material, entry, exit: profile, aid });
     };
@@ -87,19 +91,23 @@ function waterBody(
 }
 
 // Offsetting the two banks makes the player read the far shoreline instead of swimming straight across.
-export const GARDEN_POND = waterBody('garden_pond', 'stone-pond', 'Der Seerosenteich',
+export const LEGACY_GARDEN_POND = waterBody('garden_pond', 'stone-pond', 'Der Seerosenteich',
   { x: 2976, y: 544, width: 192, height: 320 }, [
     { id: 'pond-entry', side: 'west', from: 148, to: 224, kind: 'bank' },
     { id: 'pond-exit', side: 'east', from: 40, to: 104, kind: 'bank' }
   ]);
 
 // Garden 2 (Stage 1) Waal-fed vineyard pond: wide horizontal swimming challenge with a wooden exit ramp.
-export const TERRACE_POND = waterBody('terrace_pond', 'stone-pond', 'Der Weinbergteich',
+export const LEGACY_TERRACE_POND = waterBody('terrace_pond', 'stone-pond', 'Der Weinbergteich',
   { x: 1952, y: 476, width: 304, height: 140 }, [
     { id: 'terrace-pond-west', side: 'west', from: 22, to: 82, kind: 'bank' },
     { id: 'terrace-pond-south', side: 'south', from: 32, to: 96, kind: 'bank' },
     { id: 'terrace-pond-ramp', side: 'east', from: 34, to: 96, kind: 'ramp' }
   ]);
+
+/** In world coordinates, after the journey stretches (worldLayout.ts). */
+export const GARDEN_POND = remapLegacy(LEGACY_GARDEN_POND);
+export const TERRACE_POND = remapLegacy(LEGACY_TERRACE_POND);
 
 export const WATER_BODIES: readonly WaterBody[] = [
   waterBody('natural', 'natural-pond', 'Naturnaher Teich', { x: 131, y: 76, width: 140, height: 84 }, [

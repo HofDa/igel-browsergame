@@ -233,78 +233,159 @@ body {
   justify-items: center;
 }
 
+/* Buttons: round medallions in the HUD frame style (journey-stats.css): dark pine rim, a gold ring,
+   a raised lip below. Icons are 20px pixel art shown at 2x (the curl icon at 2.5x, whole pixels on 2x screens). */
 .igel-touch-btn {
+  --ring: #c9a46a;
+  --core-hi: #2f5a4e;
+  --core-lo: #0f241e;
+  --icon: 40px;
+  position: relative;
   pointer-events: auto;
   touch-action: none;
   border-radius: 50%;
-  border: 2px solid #223029;
-  background: radial-gradient(circle at 35% 28%, rgba(42, 78, 68, 0.92), rgba(15, 37, 30, 0.94) 80%);
+  border: 2px solid #17231e;
+  background: radial-gradient(circle at 50% 28%, var(--core-hi), var(--core-lo) 78%);
   box-shadow:
-    inset 0 0 0 1.5px rgba(190, 154, 96, 0.86),
-    inset 0 3px 4px rgba(255, 255, 255, 0.12),
-    0 3px 8px rgba(6, 17, 13, 0.62);
+    inset 0 0 0 2px var(--ring),
+    inset 0 0 0 3.5px #1c2a24,
+    inset 0 7px 9px rgba(255, 246, 214, 0.13),
+    inset 0 -7px 10px rgba(0, 0, 0, 0.34),
+    0 3px 0 #0b1612,
+    0 6px 12px rgba(6, 17, 13, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.08s ease, box-shadow 0.14s ease, opacity 0.16s ease, background 0.14s ease;
+  transition: transform 0.08s ease, box-shadow 0.12s ease, opacity 0.16s ease, filter 0.16s ease;
 }
 
 .igel-touch-btn-icon {
-  width: 62%;
-  height: 62%;
+  width: var(--icon);
+  height: var(--icon);
   background: center / contain no-repeat;
   image-rendering: pixelated;
-  filter: drop-shadow(0 1.5px 1px rgba(8, 18, 15, 0.72));
+  /* Lifted a little: the caption plate covers the lower rim. */
+  margin-bottom: 5px;
+  filter: drop-shadow(0 2px 0 rgba(8, 18, 15, 0.55));
+  transition: transform 0.08s ease;
+}
+
+/* What the button does, on a small plate across the lower rim. */
+.igel-touch-btn-label {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 2px 6px 3px;
+  border: 1px solid var(--ring);
+  border-radius: 7px;
+  background: #0e1e1b;
+  box-shadow: 0 2px 0 #08120e;
+  color: #ffe7b0;
+  font: 700 10px/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.igel-touch-btn-label:empty {
+  display: none;
 }
 
 .igel-touch-btn.is-pressed {
-  transform: scale(0.91);
-  background: radial-gradient(circle at 35% 28%, rgba(86, 132, 78, 0.96), rgba(40, 74, 46, 0.96) 82%);
+  transform: translateY(2px) scale(0.95);
   box-shadow:
-    inset 0 0 0 1.5px #ffe396,
-    0 1px 4px rgba(6, 17, 13, 0.7);
+    inset 0 0 0 2px #ffe396,
+    inset 0 0 0 3.5px #1c2a24,
+    inset 0 -4px 10px rgba(255, 246, 214, 0.12),
+    inset 0 6px 10px rgba(0, 0, 0, 0.38),
+    0 1px 0 #0b1612,
+    0 2px 5px rgba(6, 17, 13, 0.6);
 }
 
+.igel-touch-btn.is-pressed .igel-touch-btn-icon {
+  transform: translateY(1px);
+}
+
+/* A ring that breathes outward: senses held, or something to do within reach. */
+.igel-touch-btn::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--ring);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Senses: night-blue core, the scent glows while held. */
 .igel-btn-sense {
+  --core-hi: #2c5462;
+  --core-lo: #0e2128;
   grid-column: 2;
   grid-row: 1;
   width: var(--sense-size);
   height: var(--sense-size);
 }
 
+.igel-btn-sense.is-toggled {
+  --ring: #ffdc7a;
+  --core-hi: #3d7282;
+  --core-lo: #132f36;
+}
+
+.igel-btn-sense.is-toggled::after {
+  animation: igel-btn-ripple 1.1s ease-out infinite;
+}
+
+/* Action: dim and wordless until something is in reach, then it lights and names the action. */
 .igel-btn-interact {
   grid-column: 1;
   grid-row: 2;
   width: var(--interact-size);
   height: var(--interact-size);
-  opacity: 0.34;
+  opacity: 0.4;
+  filter: saturate(0.4);
 }
 
 .igel-btn-interact.is-ready {
+  --ring: #ffe494;
+  --core-hi: #4a7a44;
+  --core-lo: #173a24;
   opacity: 1;
-  background: radial-gradient(circle at 35% 28%, rgba(74, 120, 68, 0.95), rgba(29, 63, 42, 0.96) 80%);
-  box-shadow:
-    inset 0 0 0 2px #ffe494,
-    inset 0 3px 5px rgba(255, 255, 255, 0.18),
-    0 0 12px rgba(255, 218, 122, 0.42),
-    0 3px 8px rgba(6, 17, 13, 0.65);
+  filter: none;
 }
 
+.igel-btn-interact.is-ready::after {
+  animation: igel-btn-ripple 1.8s ease-out infinite;
+}
+
+/* Curl: the big one, moss green; warm chestnut while rolled up. */
 .igel-btn-curl {
+  --core-hi: #3a5a34;
+  --core-lo: #132516;
+  --icon: 50px;
   grid-column: 2;
   grid-row: 2;
   width: var(--curl-size);
   height: var(--curl-size);
 }
 
-.igel-btn-sense.is-toggled,
 .igel-btn-curl.is-toggled {
-  background: radial-gradient(circle at 35% 28%, rgba(132, 95, 42, 0.95), rgba(66, 44, 21, 0.96) 82%);
-  box-shadow:
-    inset 0 0 0 2px #ffe494,
-    inset 0 3px 5px rgba(255, 245, 205, 0.2),
-    0 0 12px rgba(255, 210, 114, 0.44),
-    0 3px 8px rgba(6, 17, 13, 0.68);
+  --ring: #ffd27a;
+  --core-hi: #8a5a30;
+  --core-lo: #34200e;
+}
+
+@keyframes igel-btn-ripple {
+  0% { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .igel-touch-btn::after { animation: none !important; }
+  .igel-btn-sense.is-toggled::after,
+  .igel-btn-interact.is-ready::after { opacity: 0.7; transform: scale(1.08); }
 }
 
 /* QA view: ?touch=qa */

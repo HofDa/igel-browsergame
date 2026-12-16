@@ -1,3 +1,4 @@
+import { WORLD_TILES_X } from './worldLayout';
 export type Direction4 = 'down' | 'up' | 'left' | 'right';
 
 export type Direction8 = 's' | 'sw' | 'w' | 'nw' | 'n' | 'ne' | 'e' | 'se';
@@ -29,7 +30,26 @@ export type ZoneId =
   | 'area_i_suburb_shelter'
   | 'village_road'
   | 'woodland'
-  | 'winter_garden';
+  | 'winter_garden'
+  | 'journey_field_margin'
+  | 'journey_linden_meadow'
+  | 'journey_wet_meadow'
+  | 'journey_vegetable_field'
+  | 'journey_dry_slope'
+  | 'journey_waal_path'
+  | 'journey_tappeiner_path'
+  | 'journey_kaltern_lake'
+  | 'journey_alm_meadow'
+  | 'journey_saeben_path'
+  | 'journey_apple_rows'
+  | 'journey_gravel_bed'
+  | 'journey_farm_orchard'
+  | 'journey_village_edge'
+  | 'journey_larch_hollow'
+  | 'journey_windthrow'
+  | 'journey_cow_pasture'
+  | 'journey_vineyard_terrace'
+  | 'journey_chestnut_path';
 
 export type NoteId =
   | 'note_birth_nest'
@@ -104,7 +124,8 @@ export const GAME_CONFIG = {
   },
 
   world: {
-    tilesX: 204,
+    // Gardens plus the journey stretches between them (see worldLayout.ts).
+    tilesX: WORLD_TILES_X,
     tilesY: 32,
     get width(): number {
       return this.tilesX * GAME_CONFIG.display.tileSize;
@@ -239,7 +260,8 @@ export const GAME_CONFIG = {
     startHour: 20,
     endHour: 6,
     totalSimulatedMinutes: 600,
-    nightDurationRealSeconds: 240,
+    // Five minutes: the journey between the gardens takes a minute or more each night.
+    nightDurationRealSeconds: 300,
     duskEndMinutes: 75,
     dawnStartMinutes: 480,
     sunriseWarningMinutes: 555,

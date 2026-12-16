@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { trailCoverage } from '../src/game/config/gardenTrails';
 import { createGardenWorldDefinition } from '../src/game/config/worldData';
 import { GARDEN_POND } from '../src/game/config/waterGarden';
+import { wx } from '../src/game/config/worldLayout';
 
 const world = createGardenWorldDefinition();
 const width = world.tilesX * world.tileSize;
@@ -34,9 +35,9 @@ function follow(x: number, y: number, targetX: number, targetY: number) {
 const [west, east] = GARDEN_POND.shores.filter(s => s.material === 'silt').sort((a,b) => a.geometry.x - b.geometry.x);
 const bank = ({ geometry: r }: typeof west) => [r.x + r.width / 2, r.y + r.height / 2] as const;
 const orchard = follow(208, 794, ...bank(west));
-const yard = follow(...bank(east), 4200, 560);
+const yard = follow(...bank(east), wx(4200), 560);
 assert.equal(orchard[index(...bank(east))], 0, 'No dry shortcut across the pond');
-follow(4488, 560, 6198, 538);
+follow(wx(4488), 560, wx(6198), 538);
 
 for (const barrier of world.barriers) {
   const gate = barrier.passageGeometry?.geometry;

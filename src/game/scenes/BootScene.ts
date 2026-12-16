@@ -59,6 +59,7 @@ export class BootScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       console.error(`[ART] Fehler beim Laden von "${file.key}" (${file.url})`);
     });
+    this.load.json('created-world', './created/world.json');
     queueScenerySprites(this);
     this.queueSheet(HEDGEHOG_OPT_SHEET);
     this.queueSheet(HEDGEHOG_CURL_SHEET);
@@ -119,6 +120,10 @@ export class BootScene extends Phaser.Scene {
       requested === 'predator-badger'
     ) {
       this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
+      return;
+    }
+    if (import.meta.env.DEV && requested === 'editor') {
+      this.scene.start(SCENE_KEYS.GAME);
       return;
     }
     if (requested === 'showcase') {

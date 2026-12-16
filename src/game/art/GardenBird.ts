@@ -2,22 +2,19 @@ import * as Phaser from 'phaser';
 import type { Direction8 } from '../config/gameConfig';
 import { snapToScreenPixel } from '../config/renderResolution';
 import { resolveAsepriteFiles } from './artFiles';
+import { BIRD_FRAMES, birdSheet, type BirdName } from './birdSpecies';
 import { setSpriteWorldScale } from './spriteFrameHelper';
 
-/** Common garden birds of South Tyrol (drawn by `tools/animation/birds.py`). */
-export const GARDEN_BIRDS = {
-  blackbird: { key: 'art_bird_blackbird', path: 'creatures/bird_blackbird', title: 'Amsel', hop: 11 },
-  great_tit: { key: 'art_bird_great_tit', path: 'creatures/bird_great_tit', title: 'Kohlmeise', hop: 8 },
-  robin: { key: 'art_bird_robin', path: 'creatures/bird_robin', title: 'Rotkehlchen', hop: 9 },
-  chaffinch: { key: 'art_bird_chaffinch', path: 'creatures/bird_chaffinch', title: 'Buchfink', hop: 8 },
-  sparrow: { key: 'art_bird_sparrow', path: 'creatures/bird_sparrow', title: 'Italiensperling', hop: 8 }
-} as const;
+const GARDEN_BIRD_NAMES = ['blackbird', 'great_tit', 'robin', 'chaffinch', 'sparrow'] as const;
+export type GardenBirdName = typeof GARDEN_BIRD_NAMES[number];
 
-export type GardenBirdName = keyof typeof GARDEN_BIRDS;
+/** The five common garden birds on the lawn; every other species is in BIRD_SPECIES. */
+export const GARDEN_BIRDS = Object.fromEntries(GARDEN_BIRD_NAMES.map(name => [name, birdSheet(name)])) as
+  Record<GardenBirdName, ReturnType<typeof birdSheet>>;
 
-/** Frame size and ground anchor of every bird sheet. */
-export const BIRD_FRAME: [number, number] = [96, 88];
-export const BIRD_ANCHOR: [number, number] = [48, 68];
+/** Frame size and ground anchor of the small bird sheets, which all garden birds use. */
+export const BIRD_FRAME = BIRD_FRAMES.small.frame;
+export const BIRD_ANCHOR = BIRD_FRAMES.small.anchor;
 
 /** Frames of the hop in which the bird is in the air. */
 const HOP_FRAMES: readonly [number, number] = [2, 5];
@@ -26,8 +23,8 @@ const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne']
 
 interface Point { x: number; y: number }
 
-export function queueGardenBirds(scene: Phaser.Scene): void {
-  for (const bird of Object.values(GARDEN_BIRDS)) {
+export function queueGardenBirds(scene: Phaser.Scene, names: readonly BirdName[] = GARDEN_BIRD_NAMES): void {
+  for (const bird of names.map(birdSheet)) {
     const [png, json] = resolveAsepriteFiles({ png: `${bird.path}.png`, json: `${bird.path}.json` });
     if (png && json && !scene.textures.exists(bird.key)) scene.load.aseprite(bird.key, png, json);
   }
@@ -45,24 +42,26 @@ export class GardenBird {
   private clip = '';
   /** Remaining hops in a row. */
   private hops = 0;
+  private readonly hopDistance: number;
   private flight: { from: Point; to: Point; t: number; seconds: number; height: number } | null = null;
 
   constructor(
     scene: Phaser.Scene,
-    private readonly name: GardenBirdName,
+    name: BirdName,
     /** Places where the bird likes to land; it starts at the first one. */
     private readonly spots: readonly Point[],
     /** Whether the bird may stand here. */
     private readonly free: (x: number, y: number) => boolean = () => true,
     private readonly random: () => number = Math.random
   ) {
-    const bird = GARDEN_BIRDS[name];
+    const bird = birdSheet(name);
+    this.hopDistance = bird.hop;
     this.ground = { ...spots[0]! };
     this.sprite = scene.add.sprite(this.ground.x, this.ground.y, bird.key);
-    this.sprite.setOrigin(BIRD_ANCHOR[0] / BIRD_FRAME[0], BIRD_ANCHOR[1] / BIRD_FRAME[1]);
+    this.sprite.setOrigin(bird.anchor[0] / bird.frame[0], bird.anchor[1] / bird.frame[1]);
     setSpriteWorldScale(this.sprite);
     this.sprite.anims.createFromAseprite(bird.key);
-    const width = name === 'blackbird' ? 18 : 13;
+    const width = name === 'blackbird' ? 18 : bird.large ? 22 : 13;
     this.shadow = scene.add.ellipse(this.ground.x, this.ground.y, width, 5, 0x0c1317, 0.3).setDepth(-5e4);
     this.play('idle');
     this.place(0);
@@ -117,7 +116,7 @@ export class GardenBird {
     const frame = (this.sprite.anims.currentFrame?.index ?? 1) - 1;
     if (frame < HOP_FRAMES[0] || frame > HOP_FRAMES[1]) return;
     // The hop covers its distance in the 200 ms that the bird is in the air.
-    const step = GARDEN_BIRDS[this.name].hop * Math.min(1, deltaMs / 200);
+    const step = this.hopDistance * Math.min(1, deltaMs / 200);
     const angle = DIRS.indexOf(this.facing) * (Math.PI / 4);
     const x = this.ground.x + Math.cos(angle) * step;
     const y = this.ground.y + Math.sin(angle) * step * 0.75;

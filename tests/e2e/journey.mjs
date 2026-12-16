@@ -1,6 +1,7 @@
 /** Run against the production build with the same Playwright setup as mobile-controls.mjs. */
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
+import { wx, wxy } from './worldLayout.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const server = await preview({
@@ -40,21 +41,21 @@ try {
   await page.locator('.journey-bar').waitFor();
   await tap('Pause');
   await tap('Weiterspielen');
-  for (const [x, y] of [[1328, 610], [2480, 520], [4032, 485], [5456, 548]]) {
+  for (const [x, y] of [[1328, 610], [2480, 520], [4032, 485], [5456, 548]].map(wxy)) {
     await approach(x, y);
     await tap('Bis zum Abend');
     await tap(/Nacht .* beginnen/);
   }
   assert.equal((await state())[0], 5);
-  for (const [x, y] of [[6020, 460], [6110, 612], [6300, 415]]) {
+  for (const [x, y] of [[6020, 460], [6110, 612], [6300, 415]].map(wxy)) {
     await approach(x, y);
     await page.waitForFunction(() => window.__igelGame.scene.getScene('GameScene').journey.carrying >= 0);
-    await approach(6208, 512);
+    await approach(wx(6208), 512);
     await page.waitForFunction(() => window.__igelGame.scene.getScene('GameScene').journey.carrying < 0);
   }
   assert.equal((await state())[2], 3);
   const hibernate = async () => {
-    await approach(6208, 512);
+    await approach(wx(6208), 512);
     await tap('Winterschlaf beginnen');
     await tap('Zur Bilanz');
   };

@@ -1,5 +1,6 @@
 import type { ShelterId } from '../config/gameConfig';
 import type { GameStats, MissionProgress } from './SaveSystem';
+import { wx } from '../config/worldLayout';
 
 export const names = ['Fips', 'Lotti', 'Keks', 'Pino'] as const;
 
@@ -27,20 +28,20 @@ export const memories = [
     familiar: 'Rosi klopft unser Zeichen! Ich klopfe zurück. Diesmal öffnet sie die Augen gar nicht mehr. Haselmäuse schlafen noch länger als wir.'
   },
   {
-    x: 2072, y: 642, clue: 'Am Rand des Gemüsebeets', title: 'Ein sehr kleiner Gärtner',
+    x: wx(2072), y: 642, clue: 'Am Rand des Gemüsebeets', title: 'Ein sehr kleiner Gärtner',
     text: 'Eine Waldmaus versteckt eine Nuss unter dem Kohl. Wenn sie die vergisst, wächst hier vielleicht ein ganzer Haselstrauch.',
     familiar: 'Pippa! Sie hat ihre Nuss wiedergefunden. Jetzt vergräbt sie sie direkt unter dem Kohl. Ich merke mir die Stelle.'
   },
   {
-    x: 2830, y: 822, clue: 'Im Moos vor dem Teich', title: 'Zweimal geschnauft',
+    x: wx(2830), y: 822, clue: 'Im Moos vor dem Teich', title: 'Zweimal geschnauft',
     text: 'Im Moos sind Abdrücke, genau wie meine. Ich schnaufe zweimal. Ein anderer Igel schnauft zweimal zurück und verschwindet im Schilf.'
   },
   {
-    x: 3960, y: 607, clue: 'Hinter dem Igeltor', title: 'Ein stilles Licht',
+    x: wx(3960), y: 607, clue: 'Hinter dem Igeltor', title: 'Ein stilles Licht',
     text: 'Ein Falter taumelt um die Laterne. Hinter der Hecke fliegt er auf einmal schnurgerade. Dort ist es dunkel.'
   },
   {
-    x: 5880, y: 558, clue: 'Zwischen den Kürbissen', title: 'Das Blatt auf der Nase',
+    x: wx(5880), y: 558, clue: 'Zwischen den Kürbissen', title: 'Das Blatt auf der Nase',
     text: 'Ein kleiner Igel trägt ein Blatt auf der Nase. Er niest. Das Blatt segelt vor meine Füße. Das nehme ich mit ins Nest.',
     familiar: 'Toni schleppt Laub zu seiner Kastanienwurzel. Er niest so laut, dass ihm ein Blatt von der Nase fällt. „Behalt es, für dein Nest“, sagt er. Als wäre das Absicht gewesen.'
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { GARDEN_POND, TERRACE_POND } from '../src/game/config/waterGarden';
 import { createGardenWorldDefinition } from '../src/game/config/worldData';
+import { wx } from '../src/game/config/worldLayout';
 import {
   PondSwimChallenge,
   TERRACE_POND_MAX_STAMINA_S,
@@ -34,11 +35,11 @@ ch.onEnter('terrace-pond-west');
 assert.equal(ch.entrySide, 'west');
 
 // Mid-pond current pushes gently west-southwest
-const vel = ch.currentVelocity({ x: 2100, y: 540 });
+const vel = ch.currentVelocity({ x: wx(2100), y: 540 });
 assert.ok(vel.vx < 0 && vel.vy > 0, 'Waal-fed current pushes west-southwest');
 
 // Step 6s away from treats -> remaining drops by 6s
-const s1 = ch.step(6, { x: 1980, y: 525 });
+const s1 = ch.step(6, { x: wx(1980), y: 525 });
 assert.equal(s1.timedOut, false);
 assert.equal(s1.collected, undefined);
 assert.ok(Math.abs(ch.remainingSeconds - (TERRACE_POND_MAX_STAMINA_S - 6)) < 0.01);
@@ -55,12 +56,12 @@ assert.equal(s3.collected, undefined);
 
 // Swim near resting frog -> leaps into the reeds
 assert.equal(ch.frogSnapshot().visible, true);
-const sFrog = ch.step(0.2, { x: 2105, y: 528 });
+const sFrog = ch.step(0.2, { x: wx(2105), y: 528 });
 assert.equal(sFrog.frogLeaped, true);
 assert.ok(ch.frogSnapshot().jumpHeight > 0);
 
 // HUD guides player cleanly onto the east wooden ramp
-const rampHud = ch.hud({ x: 2224, y: 540 });
+const rampHud = ch.hud({ x: wx(2224), y: 540 });
 assert.match(rampHud.name, /Weinbergteich/);
 assert.match(rampHud.cue, /Holzrampe/);
 
@@ -70,8 +71,8 @@ assert.equal(ch.crossed, true);
 
 // Timeout resets safely to entry shore
 ch.onEnter('terrace-pond-south');
-const sOut = ch.step(TERRACE_POND_MAX_STAMINA_S + 1, { x: 2050, y: 560 });
+const sOut = ch.step(TERRACE_POND_MAX_STAMINA_S + 1, { x: wx(2050), y: 560 });
 assert.equal(sOut.timedOut, true);
-assert.deepEqual(sOut.retryPoint, { x: 2016, y: 642 });
+assert.deepEqual(sOut.retryPoint, { x: wx(2016), y: 642 });
 
 console.log('Garden 2 Terrace Pond geometry, current, lily-pad breath treats, frog leap and exit passed.');

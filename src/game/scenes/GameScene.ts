@@ -1,5 +1,14 @@
+import { barrier, GroundPaint, readWorld } from '../editor/Landscape';
+import { drawPlacement, Encounters, memoryStory, moods, sheets, type Line, type Placement, type Story } from '../editor/Encounters';
+import { Pickups } from '../editor/Pickups';
+import { footprint, portrait } from '../editor/Portraits';
+import { Gates } from '../editor/Gates';
+import { Lakes, TREAT_BREATH_S, TREAT_GRAMS } from '../editor/Lakes';
+import { decorateWalls, lakeBody } from '../editor/Landscape';
+import { WorldEditor } from '../editor/WorldEditor';
 import { gardenVisibleChildren } from '../world/GardenCulling';
 import { landscapeAt, wading } from '../config/valleyHabitats';
+import { wx } from '../config/worldLayout';
 import { chapterTitles } from '../systems/AutumnChapters';
 import { owlPerch } from '../config/owlOak';
 import { activeRainPuddles, puddleDrunkFlag, RAIN_PUDDLE, type RainPuddle } from '../systems/RainPuddles';
@@ -108,6 +117,7 @@ import { WildlifeStoryEventManager } from '../systems/WildlifeStoryEvents';
 import { WindSystem, WindVisualOverlay } from '../systems/WindSystem';
 import { AtmosphereRenderer } from '../world/AtmosphereRenderer';
 import { buildGardenWorld, type BuiltGardenWorld } from '../world/GardenWorldBuilder';
+import { JourneyMoments } from '../systems/JourneyMoments';
 import {
   GAME_EVENTS,
   SCENE_KEYS,
@@ -136,6 +146,7 @@ const WORLD_FOX_PROFILE: Readonly<GroundPredatorProfile> = {
 export class GameScene extends Phaser.Scene {
   private worldDef!: WorldDefinition;
   private builtWorld!: BuiltGardenWorld;
+  private readonly journeyMoments = new JourneyMoments();
   private atmosphere!: AtmosphereRenderer;
   private inputController!: InputController;
 
@@ -208,6 +219,14 @@ export class GameScene extends Phaser.Scene {
   private isPlayerIlluminated = false;
 
   private journey!: AutumnJourney;
+  private editor?: WorldEditor;
+  private paint!: GroundPaint;
+  private encounters?: Encounters;
+  private pickups?: Pickups;
+  private placedImages = new Map<Placement, Phaser.GameObjects.Image>();
+  private gates?: Gates;
+  private lakes = new Lakes([]);
+  private placedWalls: import('../editor/Landscape').Wall[] = [];
   private observations = new ObservationTracker();
   private heroPortrait = '';
   private coopView?: Phaser.Cameras.Scene2D.Camera;
@@ -294,7 +313,8 @@ export class GameScene extends Phaser.Scene {
     this.climbController.reset();
     this.foragingController.reset();
 
-    this.saveSystem = new SaveSystem();
+    const editing = import.meta.env.DEV && new URLSearchParams(location.search).get('scene') === 'editor';
+    this.saveSystem = new SaveSystem(editing ? null : undefined);
     const loadedSave = data?.loadSaved ? this.saveSystem.load() : null;
     this.gameState = loadedSave ? GameState.fromSaveData(loadedSave) : GameState.createFresh();
     this.foodCollectedThisNight =
@@ -308,6 +328,13 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.getVisibleChildren = gardenVisibleChildren;
     this.worldDef = createGardenWorldDefinition();
+    const { items, land } = readWorld(structuredClone(this.cache.json.get('created-world') ?? []));
+    this.paint = new GroundPaint(this, land, this.worldDef);
+    if (!editing) this.worldDef.barriers.push(...land.walls.map(barrier).filter((_, i) => land.walls[i]!.type !== 'gate'));
+    this.placedWalls = editing ? [] : land.walls;
+    // Editor lakes join the garden's water bodies, so shores, swimming and drawing all work as usual.
+    const placedLakes = editing ? [] : land.lakes ?? [];
+    this.worldDef.waterBodies.push(...placedLakes.map(lakeBody));
     const worldWidth = this.worldDef.tilesX * this.worldDef.tileSize;
     const worldHeight = this.worldDef.tilesY * this.worldDef.tileSize;
     const worldBounds: WorldRect = { x: 0, y: 0, width: worldWidth, height: worldHeight };
@@ -415,6 +442,9 @@ export class GameScene extends Phaser.Scene {
     this.martenCoopRenderer = new MartenChickenCoopRenderer(this, this.worldDef.martenCoopEvent);
     this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
     this.gardenGate = new GardenGate(this, this.builtWorld.solidGroup);
+    this.lakes = new Lakes(placedLakes, this);
+    decorateWalls(this, this.placedWalls);
+    this.gates = new Gates(this, this.placedWalls, this.builtWorld.solidGroup, flag => !!this.gameState.missions.flags?.includes(flag));
     this.balsamPlants = this.microHabitats.balsam.map(plant =>
       this.add.image(plant.x, plant.y, 'balsam').setName(plant.id).setOrigin(0.5, 1).setDepth(plant.y));
     this.microEventRenderer = new MicroEventRenderer(this);
@@ -464,6 +494,53 @@ export class GameScene extends Phaser.Scene {
       .map((b) => b.geometry);
     this.foxSprite = new GroundPredatorSprite(this, FOX_SPECIES, jumpWalls, 46, 12);
     this.foxSprite.draw(this.foxController.snapshot(), WORLD_FOX_PROFILE.attackSeconds);
+
+    const scheduler = this.wildlifeManager.microScheduler;
+    const previewStory = memoryStory(() => this.editor?.message('Vorschau · Merker gesetzt: ' +
+      [...previewStory.flags].join(', ') + '. Im Spiel öffnen sich passende Tore.'));
+    this.encounters = new Encounters(items, item => {
+      const foot = this.hedgehog.getFootPosition();
+      const ctx = this.buildMicroEvalContext(foot, this.hedgehog.isInCover());
+      const result = scheduler.isRunning(item.event)
+        ? { started: false, reason: 'Ereignis läuft bereits' } : scheduler.forceStart(item.event, ctx);
+      if (result.sounds?.length) this.storyAudio.playEvents(result.sounds, foot);
+      this.editor?.message(item.event + ' · ' + (result.started ? 'Gestartet' : result.reason));
+    }, () => this.storyAudio.dialogueVolume, editing ? previewStory : this.savedStory(), {
+      portrait: id => portrait(this, id),
+      speak: (line, item) => this.speakCue(line, item)
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.encounters?.destroy();
+      this.paint.reset();
+      this.editor?.destroy();
+      this.editor = undefined;
+    });
+    if (editing) {
+      this.cameras.main.setBounds(0, 0, worldWidth, worldHeight).centerOn(spawnShelter.spawnX, spawnShelter.spawnY);
+      scheduler.setEnabled(false);
+      this.editor = new WorldEditor(this, items, this.paint, worldWidth, worldHeight, microRegistry.getAll(), item => {
+        const previous = this.hedgehog.getFootPosition();
+        scheduler.abortAll('editor', this.buildMicroEvalContext(previous, false));
+        this.hedgehog.setFootPosition(item.x, item.y);
+        this.waterSystem.place(item, 'n');
+        this.currentZone = getZoneAtPoint(this.worldDef.zones, item.x, item.y);
+        void this.encounters?.play(structuredClone(item));
+      });
+      return;
+    }
+    this.placedImages = new Map(items.map(item => [item, drawPlacement(this, item)]));
+    for (const [item, image] of this.placedImages) {
+      if (!item.solid || sheets.has(item.asset)) continue;
+      const r = footprint(item, image.displayWidth, image.displayHeight);
+      const zone = this.add.rectangle(r.x + r.width / 2, r.y + r.height / 2, r.width, r.height).setVisible(false);
+      this.physics.add.existing(zone, true);
+      this.builtWorld.solidGroup.add(zone);
+    }
+    this.pickups = new Pickups(this, items, this.placedImages, this.savedStory(), (message, done) => {
+      if (done) this.storyAudio.encounter('clear');
+      else this.storyAudio.forage('collect');
+      this.emitToast({message, tone: 'good', durationMs: 2200});
+    });
 
     // Arcade Physics collisions
     this.physics.add.collider(this.hedgehog.sprite, this.builtWorld.solidGroup);
@@ -528,6 +605,17 @@ export class GameScene extends Phaser.Scene {
 
   public update(_time: number, deltaMs: number): void {
     const deltaSeconds = Math.min(0.05, Math.max(0, deltaMs / 1000));
+    const view = this.cameras.main.worldView;
+    this.builtWorld.streamGround(view.x, view.width);
+    this.paint.sync(view);
+    if (this.editor) {
+      const foot = this.hedgehog.getFootPosition();
+      const tick = this.wildlifeManager.microScheduler.update(deltaSeconds, this.buildMicroEvalContext(foot, false));
+      if (tick.sounds.length) this.storyAudio.playEvents(tick.sounds, foot);
+      this.syncGardenProps(tick.visuals, foot);
+      this.microEventRenderer.sync(tick.visuals, this.fallenApples, this.getRainPuddles());
+      return;
+    }
     if (this.modalLockRemaining > 0) {
       this.modalLockRemaining = Math.max(0, this.modalLockRemaining - deltaSeconds);
     }
@@ -637,9 +725,9 @@ export class GameScene extends Phaser.Scene {
     } else {
       const baseSpeed = this.waterSystem.isWet
         ? GAME_CONFIG.player.swimSpeed
-        : GAME_CONFIG.player.moveSpeed * (wading(footBefore) ? .68 : 1);
+        : GAME_CONFIG.player.moveSpeed * ((wading(footBefore) || this.paint.sample(footBefore.x,footBefore.y) === 'w') ? .68 : 1);
       // Smelling and listening needs a slow walk.
-      const cap = footBefore.x > 4530 && footBefore.x < 4920 ? 0.25 : MOBILE_CONTROLS.senseSpeedCap;
+      const cap = footBefore.x > wx(4530) && footBefore.x < wx(4920) ? 0.25 : MOBILE_CONTROLS.senseSpeedCap;
       const pace = input.senseHeld
         ? Math.min(1, cap / Math.max(1e-3, Math.hypot(input.moveX, input.moveY)))
         : 1;
@@ -682,6 +770,9 @@ export class GameScene extends Phaser.Scene {
         if (!waterTransition && activeBodyId === TERRACE_POND.id) {
           const drift = this.terracePondChallenge.currentVelocity(footBefore);
           swimMovement = { ...movement, vx: movement.vx + drift.vx, vy: movement.vy + drift.vy };
+        } else if (!waterTransition && activeBodyId && this.lakes.owns(activeBodyId)) {
+          const drift = this.lakes.drift(activeBodyId, footBefore);
+          swimMovement = { ...movement, vx: movement.vx + drift.vx, vy: movement.vy + drift.vy };
         }
         this.hedgehog.applyWaterSnapshot(wSnap, waterTransition ? undefined : swimMovement);
         movementRatio = movement.isMoving ? 1 : 0.45;
@@ -708,7 +799,7 @@ export class GameScene extends Phaser.Scene {
           } else {
             const step = this.terracePondChallenge.step(deltaSeconds, this.hedgehog.getFootPosition());
             if (step.frogLeaped) {
-              this.terracePondRipples.push({ x: 2110, y: 524, age: 0, color: 0xb9f0d4 });
+              this.terracePondRipples.push({ x: wx(2110), y: 524, age: 0, color: 0xb9f0d4 });
               this.storyAudio.splash();
             }
             if (step.collected) {
@@ -747,6 +838,39 @@ export class GameScene extends Phaser.Scene {
               return;
             }
           }
+        } else if (activeBodyId && this.lakes.owns(activeBodyId)) {
+          if (waterTransition?.clip === 'water_enter') {
+            this.lakes.enter(activeBodyId, waterTransition.plan.start);
+          } else if (waterTransition?.clip === 'water_exit') {
+            if (waterTransition.complete) {
+              const exit = this.lakes.exit(activeBodyId, waterTransition.plan.barrierId);
+              if (exit?.goal) {
+                this.storyAudio.encounter('clear');
+                if (exit.lake.sets) this.savedStory().set(exit.lake.sets);
+              }
+              this.emitToast({
+                message: exit?.goal ? '„Geschafft! Das war der richtige Ausstieg.“' : 'Wieder an Land.',
+                tone: exit?.goal ? 'good' : 'info', durationMs: 3000
+              });
+            }
+          } else if (!waterTransition) {
+            const step = this.lakes.step(activeBodyId, deltaSeconds, this.hedgehog.getFootPosition());
+            if (step.collected) {
+              this.energySystem.setValues(this.energySystem.getEnergy(), this.energySystem.getWeightGrams() + TREAT_GRAMS);
+              this.gameState.syncResources(this.energySystem.getEnergy(), this.energySystem.getWeightGrams());
+              this.terracePondRipples.push({ ...step.collected, age: 0, color: 0xffe08a });
+              this.storyAudio.forage('collect');
+              this.emitToast({ message: `Käfer erschnappt! +${TREAT_GRAMS} g · ${TREAT_BREATH_S} s mehr Atem`, tone: 'good', durationMs: 2200 });
+            }
+            if (step.timedOut && step.retry) {
+              this.waterSystem.place(step.retry, this.hedgehog.getFacing8());
+              this.hedgehog.setFootPosition(step.retry.x, step.retry.y);
+              this.nearWaterContact = null;
+              this.prevFootPos = step.retry;
+              this.emitToast({ message: 'Zu müde zum Schwimmen. Kurz verschnaufen und noch einmal vom Ufer!', tone: 'warn', durationMs: 2800 });
+              return;
+            }
+          }
         } else if (activeBodyId === GARDEN_POND.id) {
           if (waterTransition?.clip === 'water_enter') {
             this.pondFromWest = waterTransition.plan.barrierId === 'pond-entry';
@@ -766,7 +890,7 @@ export class GameScene extends Phaser.Scene {
           } else {
             this.pondSeconds += deltaSeconds;
             if (this.pondSeconds >= 25) {
-              const bank = this.pondFromWest ? {x:2948,y:730} : {x:3196,y:616};
+              const bank = this.pondFromWest ? {x:wx(2948),y:730} : {x:wx(3196),y:616};
               this.waterSystem.place(bank, this.pondFromWest ? 'e' : 'w');
               this.hedgehog.setFootPosition(bank.x, bank.y);
               this.nearWaterContact = null;
@@ -781,7 +905,9 @@ export class GameScene extends Phaser.Scene {
           if (waterTransition.clip === 'swim_blocked' && this.waterBlockedHintCooldown <= 0) {
             this.waterBlockedHintCooldown = 2.6;
             this.emitToast({
-              message: wSnap.bodyId === TERRACE_POND.id
+              message: this.lakes.owns(wSnap.bodyId)
+                ? 'Hier komme ich nicht hinaus. Ein anderes Ufer suchen!'
+                : wSnap.bodyId === TERRACE_POND.id
                 ? 'Zu steil! Schwimm zur frisch gesägten Holzrampe am rechten Ufer.'
                 : wSnap.bodyId === GARDEN_POND.id
                   ? 'Zu hoch! Suche den flachen Sand zwischen den Schilfbüscheln.'
@@ -789,7 +915,7 @@ export class GameScene extends Phaser.Scene {
               tone: 'warn',
               durationMs: 3200
             });
-            if (wSnap.bodyId !== GARDEN_POND.id && wSnap.bodyId !== TERRACE_POND.id) {
+            if (wSnap.bodyId !== GARDEN_POND.id && wSnap.bodyId !== TERRACE_POND.id && !this.lakes.owns(wSnap.bodyId)) {
               const unlocked = this.gameState.unlockNote('note_water_ramp');
               if (unlocked) this.notifyUnlockedNote(unlocked);
               this.persistState();
@@ -857,7 +983,7 @@ export class GameScene extends Phaser.Scene {
     const nearOak = Phaser.Math.Clamp((320 - Math.abs(foot.x - owlPerch.x)) / 140, 0, 1);
     const lift = Phaser.Math.Clamp(foot.y - owlPerch.y - 15, 0, Math.min(130, camera.displayHeight * .36));
     camera.setFollowOffset(0, nearOak * lift);
-    this.storyAudio.update(foot, this.playerSpeed, weather.kind === 'rain_night');
+    this.storyAudio.update(foot, this.playerSpeed, weather.kind === 'rain_night', this.timeSystem.getPhase());
     const crossing = this.journey.crossing;
     const previousPhase = crossing.phase;
     const cleared = crossing.cleared;
@@ -879,6 +1005,17 @@ export class GameScene extends Phaser.Scene {
     );
     const visited = this.gameState.missions.landscapes ?? 0;
     this.gameState.missions.landscapes = visited | landscapeAt(foot).bit;
+    const lived = this.journeyMoments.update(deltaSeconds, foot, this.gameState.missions.moments ?? 0,
+      line => this.journey.think(line, 8));
+    if (lived) {
+      this.gameState.missions.moments = (this.gameState.missions.moments ?? 0) | lived.bit;
+      const rest = lived.moment.rest;
+      if (rest) {
+        const gained = this.energySystem.restoreEnergy(rest.energy);
+        if (gained > 0) this.emitToast({ message: `${rest.label} · +${Math.round(gained)} Energie`, tone: 'good', durationMs: 2600 });
+      }
+      this.persistState();
+    }
     const knownTutorial = this.gameState.missions.tutorial ?? 0;
     if (this.journey.stage === 0) {
       this.gameState.missions.tutorial = advanceTutorialMask({
@@ -902,7 +1039,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (crossing.passingCar) {
       this.storyAudio.car(crossing.passingCar.pan, 0.24 * crossing.passingCar.intensity);
-      const onOpenAsphalt = foot.x > 4215 && foot.x < 4475 && !(foot.x >= 4310 && foot.x <= 4378);
+      const onOpenAsphalt = foot.x > wx(4215) && foot.x < wx(4475) && !(foot.x >= wx(4310) && foot.x <= wx(4378));
       if (onOpenAsphalt && crossing.passingCar.intensity > 0.72) {
         this.hedgehog.triggerStartled();
       }
@@ -958,8 +1095,8 @@ export class GameScene extends Phaser.Scene {
         else if (event === 'sweep') this.storyAudio.encounter('alert');
         else if (event === 'refuge' || event === 'escape') this.storyAudio.encounter('clear');
 
-        if (boss.hud && boss.phase !== 'escape' && foot.x > 3860) {
-          foot.x = 3860;
+        if (boss.hud && boss.phase !== 'escape' && foot.x > wx(3860)) {
+          foot.x = wx(3860);
           this.hedgehog.setFootPosition(foot.x, foot.y);
         }
       }
@@ -1133,8 +1270,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Check if near the chemical blue slug-pellet beet!
-    const poisonSpot = this.worldDef.inspectableSpots.find((s) => s.kind === 'poison_beet');
-    if (poisonSpot && Math.hypot(poisonSpot.x - foot.x, poisonSpot.y - foot.y) <= 150) {
+    const poisonSpot = this.worldDef.inspectableSpots.find((s) =>
+      s.kind === 'poison_beet' && Math.hypot(s.x - foot.x, s.y - foot.y) <= 150);
+    if (poisonSpot) {
       this.emitToast({
         message: getDictionary().food.poisonSniffWarn,
         tone: 'warn',
@@ -1349,6 +1487,8 @@ export class GameScene extends Phaser.Scene {
 
     // Unified Wildlife Events (Story Event 001 + Repeatable Ambient & Reactive Micro Events!)
     // Player keeps full control & camera, zero modal interruption!
+    this.encounters?.update(foot.x, foot.y);
+    this.pickups?.update(foot.x, foot.y, this.time.now);
     const microCtx = this.buildMicroEvalContext(foot, inCover);
     const unifiedTick = this.wildlifeManager.update(
       deltaSeconds,
@@ -1946,6 +2086,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleInteraction(footX: number, footY: number): void {
+    if (this.encounters?.interact(footX, footY)) return;
     const index = this.journey.storyAt({x: footX, y: footY});
     if (index >= 0) {
       // Meeting Toni is separate from solving his puzzle and earning a reward.
@@ -2952,6 +3093,9 @@ export class GameScene extends Phaser.Scene {
             ? 'Holzrampe / Sandufer · Weiter ans Land'
             : 'Flaches Ufer · Weiter ans Land';
       }
+      if (this.lakes.owns(this.waterSystem.getSnapshot().bodyId)) {
+        return this.nearWaterContact ? '[F] Ufer prüfen' : 'Schwimmt …';
+      }
       return this.nearWaterContact ? '[F] Über Ufer / Holzrampe aussteigen' : 'Schwimmt … (Holzrampe im Osten!)';
     }
     if (this.climbController.getSnapshot()) {
@@ -3146,11 +3290,12 @@ export class GameScene extends Phaser.Scene {
 
   private pondHud(foot: WorldPoint): EncounterHud | null {
     const bodyId = this.waterSystem.getSnapshot().bodyId;
+    if (bodyId && this.lakes.owns(bodyId)) return this.lakes.hud(bodyId);
     if (bodyId === TERRACE_POND.id) {
       return this.terracePondChallenge.hud(foot);
     }
     if (bodyId !== GARDEN_POND.id) return null;
-    const nearFarBank = this.pondFromWest ? foot.x > 3130 : foot.x < 3014;
+    const nearFarBank = this.pondFromWest ? foot.x > wx(3130) : foot.x < wx(3014);
     const seconds = Math.ceil(25 - this.pondSeconds);
     const atSand = nearFarBank && (this.pondFromWest ? Math.abs(foot.y - 616) < 24 : Math.abs(foot.y - 730) < 30);
     const cue = atSand ? (this.pondFromWest ? 'Flaches Ufer · Nach rechts schwimmen' : 'Flaches Ufer · Nach links schwimmen')
@@ -3204,6 +3349,7 @@ export class GameScene extends Phaser.Scene {
       nightProgress: this.timeSystem.getProgress(),
       zoneId: this.currentZone,
       landscape: landscapeAt(foot).title,
+      placeCard: this.journeyMoments.card,
       coopShot: this.coopShot,
       discovery: this.journey.discovery,
       encounter: this.pondHud(foot) ?? this.robotMowers[0]?.boss.hud ?? this.journey.crossing.hud,
@@ -3279,6 +3425,45 @@ export class GameScene extends Phaser.Scene {
       tone: 'good',
       durationMs: 3600
     });
+  }
+
+  /** While a dialog line plays: the speaker hops and shows its mood above its head. */
+  private speakCue(line: Line, item: Placement): void {
+    const image = line.speaker === item.asset ? this.placedImages.get(item) : undefined;
+    const foot = this.hedgehog.getFootPosition();
+    const [x, y] = line.speaker === 'hedgehog' ? [foot.x, foot.y - 30]
+      : [item.x, item.y - (image?.displayHeight ?? 40) * .7];
+    if (image && !this.tweens.isTweening(image)) {
+      this.tweens.add({targets: image, y: item.y - 4, duration: 110, yoyo: true, ease: 'Sine.easeOut'});
+    }
+    const glyph = line.mood ? moods[line.mood][1] : '';
+    if (!glyph) return;
+    const bubble = this.add.text(x, y, glyph, {
+      fontFamily: 'system-ui, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#7a2e1c',
+      backgroundColor: '#fff4d9', padding: {x: 5, y: 1}
+    }).setOrigin(.5, 1).setDepth(9000).setResolution(2);
+    this.tweens.add({targets: bubble, y: y - 10, alpha: {from: 1, to: 0}, delay: 900, duration: 700,
+      onComplete: () => bubble.destroy()});
+  }
+
+  /** Story flags and finished editor encounters, kept in the save game. */
+  private savedStory(): Story {
+    const m = () => this.gameState.missions;
+    return {
+      has: flag => !!m().flags?.includes(flag),
+      set: flag => {
+        if (m().flags?.includes(flag)) return;
+        m().flags = [...(m().flags ?? []), flag];
+        if (this.gates?.sync()) this.emitToast({message: 'Ein Tor öffnet sich.', tone: 'good', durationMs: 2600});
+        this.persistState();
+      },
+      finished: id => !!m().encounters?.includes(id),
+      finish: id => {
+        if (m().encounters?.includes(id)) return;
+        m().encounters = [...(m().encounters ?? []), id];
+        this.persistState();
+      }
+    };
   }
 
   private emitToast(payload: ToastPayload): void {

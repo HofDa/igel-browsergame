@@ -1,12 +1,13 @@
 import type { WorldPoint } from '../config/worldData';
 import type { EncounterHud } from './NightCrossing';
+import { wx } from '../config/worldLayout';
 
 export const MOWER_CLEAR = 4;
-export const gate = {x: 3894, y: 508};
+export const gate = {x: wx(3894), y: 508};
 export const refuges = [
-  {x: 3335, y: 730}, {x: 3510, y: 580}, {x: 3680, y: 630}, {x: 3824, y: 610}
+  {x: wx(3335), y: 730}, {x: wx(3510), y: 580}, {x: wx(3680), y: 630}, {x: wx(3824), y: 610}
 ];
-const lanes = [3420, 3590, 3750];
+const lanes = [wx(3420), wx(3590), wx(3750)];
 const north = 410, south = 720;
 const name = 'Ein Brummen im Gras';
 const distance = (a: WorldPoint, b: WorldPoint) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -49,7 +50,7 @@ export class MowerBoss {
 
   step(dt: number, p: WorldPoint): MowerEvent | undefined {
     if (this.phase === 'clear') return;
-    if (p.x < 3290 || p.x > 3910) {
+    if (p.x < wx(3290) || p.x > wx(3910)) {
       if (this.phase !== 'idle') this.reset();
       return;
     }
@@ -62,7 +63,7 @@ export class MowerBoss {
     this.remaining -= dt;
     if (this.phase === 'intro' && this.remaining <= 0) this.prepare();
     if (this.phase === 'escape') {
-      if (p.x >= 3888 && Math.abs(p.y - gate.y) <= 27) {
+      if (p.x >= wx(3888) && Math.abs(p.y - gate.y) <= 27) {
         this.phase = 'clear';
         this.hud = null;
         return 'clear';
