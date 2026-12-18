@@ -445,7 +445,7 @@ export class ShowcaseScene extends Phaser.Scene {
     // In between: the climbers, the hen and the salamander, with fireflies behind them
     const row15: Array<[SheetName, number, string, string, string, number]> = [
       ['hen', 100, 'walk', 'idle', 'Huhn', 26], ['squirrel', 245, 'hop', 'idle', 'Eichhörnchen', 18],
-      ['dormouse', 340, 'hop', 'idle', 'Siebenschläfer', 18], ['woodMouse', 425, 'hop', 'idle', 'Waldmaus', 12],
+      ['dormouse', 340, 'hop', 'idle', 'Haselmaus', 18], ['woodMouse', 425, 'hop', 'idle', 'Waldmaus', 12],
       ['salamander', 510, 'crawl', 'idle', 'Feuersalamander', 18]
     ];
     for (const [name, x, moveClip, idleClip, title, shadowW] of row15) {
@@ -645,7 +645,7 @@ export class ShowcaseScene extends Phaser.Scene {
       ['woodlouse', 725, 405, 'scuttle_s', 'Assel'], ['lizard', 830, 546, 'dart_e', 'Mauereidechse'],
       ['caterpillar', 470, 478, 'crawl_w', 'Raupe'], ['earwig', 610, 470, 'scuttle_w', 'Ohrwurm'],
       ['salamander', 735, 478, 'crawl_w', 'Feuersalamander'], ['squirrel', 420, 400, 'hop_e', 'Eichhörnchen'],
-      ['dormouse', 500, 350, 'hop_e', 'Siebenschläfer']
+      ['dormouse', 500, 350, 'hop_e', 'Haselmaus']
     ];
     // Stride in px per cycle and the size of each animal's small round.
     const rounds: Partial<Record<SheetName, { stride: number; rx: number; ry: number; moveFrames?: readonly [number, number] }>> = {
