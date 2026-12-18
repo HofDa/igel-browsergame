@@ -27,8 +27,11 @@ try {
     };
   });
   await page.goto(server.resolvedUrls.local[0] + '?touch=qa');
-  assert.equal(await select.inputValue(),'text');
+  assert.equal(await select.inputValue(),'both');
+  await select.selectOption('text');
   assert.ok(await narrator.isHidden());
+  await page.reload();
+  assert.equal(await select.inputValue(),'text', 'A saved text choice is kept');
   await select.selectOption('both');
   assert.equal(await narrator.inputValue(),'thorsten');
   await narrator.selectOption('kerstin');
@@ -71,7 +74,7 @@ try {
   const visit = async () => {
     await page.evaluate(() => {
       const g = window.__igelGame.scene.getScene('GameScene');
-      g.hedgehog.setFootPosition(323,742);
+      g.hedgehog.setFootPosition(725,660); // Rosi at the big apple tree
     });
     await page.waitForFunction(() => {
       const g = window.__igelGame.scene.getScene('GameScene');
@@ -83,9 +86,9 @@ try {
   await visit();
   await played();
   assert.match(clips.at(-1), /\/voice\/de\/[a-f0-9]+\.mp3$/);
-  await page.locator('.story-card p.voiced').waitFor({state:'attached'});
-  assert.ok(await page.locator('.story-card p').isHidden());
-  await tap('Helfen');
+  await page.locator('.story-card .story-beats.voiced').waitFor({state:'attached'});
+  assert.ok(await page.locator('.story-card .story-beats').isHidden());
+  await tap('Puls runter');
   assert.ok(await page.locator('.story-board').isVisible());
   await tap('Zurück in den Garten');
   await page.evaluate(() => {
@@ -100,7 +103,7 @@ try {
   await page.route('**/voice/de/**', r=>r.abort());
   await visit();
   await page.waitForFunction(() => !window.__igelGame.scene.getScene('GameScene').storyAudio.narration.request);
-  assert.ok(await page.locator('.story-card p').isVisible());
+  assert.ok(await page.locator('.story-card .story-beats').isVisible());
   await tap('Später');
   await tap('Pause');
   await select.selectOption('text');

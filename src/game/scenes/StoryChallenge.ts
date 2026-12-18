@@ -1,6 +1,45 @@
-import type { Narration } from '../systems/Narration';
-import { storyIntro } from '../systems/AutumnChapters';
-import { stories, switchLamp } from '../systems/GardenStories';
+import { getNarrationMode, type Narration } from '../systems/Narration';
+import { stories, storyIntroScene, switchLamp } from '../systems/GardenStories';
+import { CAST, prose, scene as scriptScene, type Beat } from '../story/Script';
+import '../story/comic-bubbles.css';
+
+/** Rosi's Ruhepuls: the pulse steps, one slower breath per step, and what she says at each. */
+export const RUHEPULS = {
+  pulse: [200, 130, 70, 30, 12],
+  breathMs: [1400, 2200, 3100, 4000],
+  says: [
+    'Du klingst wie ein defekter Rasenmäher.',
+    'Besser. Immer noch viel zu lebendig.',
+    'Langsamer. Denk an gar nichts. Fällt dir bestimmt leicht.',
+    'Fast scheintot. Gleich bist du mir sympathisch.'
+  ],
+  early: 'Nicht hetzen. Wir üben Koma, keinen Sprint.',
+  decoys: [
+    ['Laufkäfer (+40 g!)', 'Für einen Käfer riskierst du den Herztod. Typisch.'],
+    ['Rascheln! Einrollen!', 'Das war ein Blatt, du Nervenbündel.']
+  ]
+} as const;
+
+/** A scene as comic bubbles on the story card: left/right speech balloons, thought clouds, captions and sound words. */
+function beatsInto(parent: HTMLElement, beats: readonly Beat[]): HTMLElement {
+  const stack = document.createElement('div');
+  stack.className = 'story-beats';
+  for (const beat of beats) {
+    const p = document.createElement('p');
+    p.className = 'story-beat story-beat-' + beat.kind;
+    if (beat.kind === 'say' || beat.kind === 'memory') {
+      if (beat.kind === 'say' && beat.who === 'Ich') p.dataset.self = 'true';
+      const who = document.createElement('b');
+      who.textContent = (beat.kind === 'memory' ? '☁️ ' : '') + (beat.who ?? '') + ': ';
+      p.append(who, '„' + beat.text + '“');
+    } else {
+      p.textContent = (beat.kind === 'think' ? '💭 ' : '') + beat.text;
+    }
+    stack.append(p);
+  }
+  parent.append(stack);
+  return stack;
+}
 
 export function storyChallenge(card: HTMLElement, index: number, portrait: string, trails: number, answered: number,
   narration: Narration, finish: (moss: boolean) => void, leave: () => void) {
@@ -26,17 +65,32 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
   node('strong', story.place);
   node('h2', story.title);
   const scene = node('div');
-  const intro = storyIntro(index, story.intro, trails, answered);
-  void narration.read(intro, node('p', intro, scene));
-  button('Helfen', play, scene);
+  void answered;
+  const intro = scriptScene(storyIntroScene(index, trails));
+  const introBox = beatsInto(scene, intro);
+  const voiceBeats = (beats: readonly Beat[], container: HTMLElement) => {
+    if (getNarrationMode() === 'animal') {
+      const spoken = beats.filter(b => b.kind === 'say');
+      if (spoken.length) {
+        void narration.playAnimalConversation(
+          spoken.slice(0, 3).map(b => ({ speaker: (b.who ? CAST[b.who]?.voice : undefined) ?? 'hedgehog', text: b.text }))
+        );
+        return;
+      }
+    }
+    void narration.read(prose(beats), container);
+  };
+  voiceBeats(intro, introBox);
+  button(index === 0 ? 'Puls runter' : 'Helfen', play, scene);
   button('Später', leave, scene);
   function win() {
     clear();
     scene.replaceChildren();
-    void narration.read(story.ending, node('p', story.ending, scene));
+    const ending = scriptScene(story.ending);
+    voiceBeats(ending, beatsInto(scene, ending));
     const fact = node('p', story.fact, scene);
     fact.className = 'story-fact';
-    node('p', 'Du kannst sofort fressen oder Moos für dein Winternest mitnehmen. Was wählst du?', scene);
+    node('p', 'Käfer jetzt oder Moos fürs Winternest. Beides geht nicht, das wäre ja Wohlstand.', scene);
     button('Käfer fressen', () => finish(false), scene);
     button('Moos sammeln · 10 g weniger Verlust', () => finish(true), scene);
     card.scrollTop = 0;
@@ -57,28 +111,59 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
       Array.from({length:n}, (_, i) => button('?', () => click(i), board));
 
     if (index === 0) {
-      const pattern = Array.from({length: 4}, () => Math.floor(Math.random() * 3));
-      let step = -1;
-      const keys = cells(3, i => {
-        if (i !== pattern[step]) {
-          status.textContent = 'Anders geklopft! Hör noch einmal hin.';
-          keys.forEach(k => k.disabled = true);
-          timer = window.setTimeout(play, 1100);
-        } else if (++step === pattern.length) win();
-        else status.textContent = 'Richtig · ' + step + '/4';
-      });
-      keys.forEach((key, i) => { key.textContent = ['Links','Mitte','Rechts'][i]!; key.disabled = true; });
-      status.textContent = 'Rosi klopft …';
-      timer = window.setInterval(() => {
-        step++;
-        keys.forEach(k => k.classList.remove('lit'));
-        if (step === pattern.length * 2) {
-          clear();
-          step = 0;
-          keys.forEach(k => k.disabled = false);
-          status.textContent = 'Du bist dran · 0/4';
-        } else if (step % 2 === 0) keys[pattern[step / 2]!]!.classList.add('lit');
-      }, 430);
+      // Ruhepuls: tap once while breathing out at each step. Every breath is slower than the last,
+      // so the impatient tap too early; from the second step decoys flash up and must be ignored.
+      board.style.gridTemplateColumns = '1fr';
+      const {pulse, breathMs, says, early, decoys} = RUHEPULS;
+      const rosi = node('p', '', board);
+      rosi.className = 'story-rosi';
+      const breathe = button('Einatmen', tap, board);
+      const decoy = button('', () => {
+        decoy.hidden = true;
+        setback(decoyLine);
+      }, board);
+      decoy.hidden = true;
+      let level = 0, start = performance.now(), breathed = false, decoyLine = '', decoyAt = 0;
+      const say = (line: string) => { rosi.textContent = 'Rosi: „' + line + '“'; };
+      const exhaling = (now: number) => (now - start) % breathMs[level]! >= breathMs[level]! / 2;
+      function setback(line: string) {
+        level = Math.max(0, level - 1);
+        start = performance.now();
+        breathed = false;
+        say(line);
+        draw(start);
+      }
+      function tap() {
+        const now = performance.now();
+        if (!exhaling(now) || breathed) return setback(early);
+        breathed = true;
+        if (++level === breathMs.length) {
+          status.textContent = 'Puls ' + pulse[level] + ' · scheintot';
+          return win();
+        }
+        start = now;
+        breathed = false;
+        say(says[level]!);
+        draw(now);
+      }
+      function draw(now: number) {
+        const out = exhaling(now);
+        status.textContent = 'Puls ' + pulse[level] + ' · ' + (out ? 'Ausatmen' : 'Einatmen');
+        breathe.textContent = out ? 'Ausatmen' : 'Einatmen';
+        breathe.classList.toggle('lit', out && !breathed);
+        if (Math.floor((now - start) / breathMs[level]!) > 0 && !out) breathed = false;
+        if (!decoy.hidden && now > decoyAt + 1300) decoy.hidden = true;
+        if (level >= 1 && decoy.hidden && now > decoyAt + 2600 && Math.random() < .03) {
+          const [label, line] = decoys[Math.floor(Math.random() * decoys.length)]!;
+          decoy.textContent = label;
+          decoyLine = line;
+          decoyAt = now;
+          decoy.hidden = false;
+        }
+      }
+      say(says[0]);
+      draw(start);
+      timer = window.setInterval(() => draw(performance.now()), 80);
     } else if (index === 1) {
       const path = [0];
       const stones = cells(9, i => {
@@ -131,6 +216,7 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
         lamps.forEach((lamp, i) => {
           const lit = Boolean(lights & (1 << i));
           lamp.textContent = lit ? 'An' : 'Aus';
+          lamp.title = 'Kontakt ' + (i + 1);
           lamp.classList.toggle('lit', lit);
         });
       }
@@ -171,7 +257,7 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
         if (tries === 8) {
           clear();
           busy = true;
-          status.textContent = 'Der Wind verwischt die Spuren. Versuch es erneut.';
+          status.textContent = 'Der Wind verwischt die Spuren. Igel Pop findet das lustig. Versuch es erneut.';
         }
       });
     }

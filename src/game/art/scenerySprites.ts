@@ -99,6 +99,9 @@ export const SCENERY_SPRITES = {
   rootPlate: 'root-plate',
   foxglove: 'foxglove',
   sleepingCow: 'sleeping-cow',
+  standingCow: 'standing-cow',
+  hedgehogSkin: 'hedgehog-skin',
+  marmotBurrow: 'marmot-burrow',
   larchFence: 'larch-fence',
   // Gardens along the journey (tools/art/make_landmarks.py)
   cabbageRow: 'cabbage-row',
@@ -165,6 +168,8 @@ export const SCENERY_SPRITES = {
   recyclingBins: 'recycling-bins',
   hailNetRow: 'hail-net-row',
   modernWinery: 'modern-winery',
+  avsMarker: 'avs-marker',
+  dogWarningSign: 'dog-warning-sign',
   // Editor mini-game props (tools/art/make_game_props.py)
   acorn: 'acorn',
   hazelnut: 'hazelnut',

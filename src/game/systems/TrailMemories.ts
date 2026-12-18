@@ -1,16 +1,29 @@
 import type { ShelterId } from '../config/gameConfig';
 import type { GameStats, MissionProgress } from './SaveSystem';
 import { wx } from '../config/worldLayout';
+import { sceneProse } from '../story/Script';
 
-export const names = ['Fips', 'Lotti', 'Keks', 'Pino'] as const;
+export const names = ['Fips', 'Lotti', 'Keks', 'Pino', 'Keschtn', 'Lois'] as const;
+/** The hedgehog's one comment on the name the player picks (master script, Namenswahl). */
+export const nameComments = [
+  'Fips. Mit dem Namen nimmt mich nicht mal ein Regenwurm für voll.',
+  'Lotti. Klingt wie Lotterie. Passt zu meinen Überlebenschancen.',
+  'Keks. Klingt nach Beute. Danke, Mama.',
+  'Pino. Klingt nach Südtiroler Weißwein. Ich wohne im Kompost.',
+  'Keschtn. Stachelig, braun, und im Herbst treten alle auf mich drauf. Treffer.',
+  'Lois. Klingt nach Lodenmantel und Wanderstock. Ich hab nur Stacheln.'
+] as const;
 
 export const LIVED_FLAGS = {
   MILK_BOWL: 1,
   NET_ENTANGLED: 2,
   DOG_CURL_SURVIVED: 4,
   ROAD_QUILL: 8,
-  POISON_PREY: 16
+  POISON_PREY: 16,
+  /** Watched the fox raid the chicken coop (the fox's only appearance). */
+  FOX_COOP: 32
 } as const;
+export const LIVED_MASK = 63;
 
 export interface LivedSpringMemory {
   metToni?: boolean;
@@ -21,79 +34,64 @@ export interface LivedSpringMemory {
   lived?: number;
 }
 
+/** Trail memories, sniffed out along the way (master script 1.7, 2.12, 3.5, 3.12, 5.2). */
 export const memories = [
   {
-    x: 682, y: 614, clue: 'Unter dem Apfelbaum', title: 'Klopf, klopf',
-    text: 'Im Apfelbaum raschelt es. Eine Haselmaus schaut heraus und klopft zweimal. Ich stupse mit der Nase gegen den Stamm.',
-    familiar: 'Rosi klopft unser Zeichen! Ich klopfe zurück. Diesmal öffnet sie die Augen gar nicht mehr. Haselmäuse schlafen noch länger als wir.'
+    // The apple tree by the deadwood pile (orchard_d_sw_apple): Rosi, already officially absent.
+    x: 1236, y: 858, clue: 'Am Apfelbaum beim Totholz', title: 'Offiziell abwesend',
+    text: sceneProse('1.7')
   },
   {
     x: wx(2072), y: 642, clue: 'Am Rand des Gemüsebeets', title: 'Ein sehr kleiner Gärtner',
-    text: 'Eine Waldmaus versteckt eine Nuss unter dem Kohl. Wenn sie die vergisst, wächst hier vielleicht ein ganzer Haselstrauch.',
-    familiar: 'Pippa! Sie hat ihre Nuss wiedergefunden. Jetzt vergräbt sie sie direkt unter dem Kohl. Ich merke mir die Stelle.'
+    text: sceneProse('2.12')
   },
   {
     x: wx(2830), y: 822, clue: 'Im Moos vor dem Teich', title: 'Zweimal geschnauft',
-    text: 'Im Moos sind Abdrücke, genau wie meine. Ich schnaufe zweimal. Ein anderer Igel schnauft zweimal zurück und verschwindet im Schilf.'
+    text: sceneProse('3.5')
   },
   {
     x: wx(3960), y: 607, clue: 'Hinter dem Igeltor', title: 'Ein stilles Licht',
-    text: 'Ein Falter taumelt um die Laterne. Hinter der Hecke fliegt er auf einmal schnurgerade. Dort ist es dunkel.'
+    text: sceneProse('3.12')
   },
   {
     x: wx(5880), y: 558, clue: 'Zwischen den Kürbissen', title: 'Das Blatt auf der Nase',
-    text: 'Ein kleiner Igel trägt ein Blatt auf der Nase. Er niest. Das Blatt segelt vor meine Füße. Das nehme ich mit ins Nest.',
-    familiar: 'Toni schleppt Laub zu seiner Kastanienwurzel. Er niest so laut, dass ihm ein Blatt von der Nase fällt. „Behalt es, für dein Nest“, sagt er. Als wäre das Absicht gewesen.'
+    text: sceneProse('5.2')
   }
-] as const;
+] as const satisfies readonly { x: number; y: number; clue: string; title: string; text: string; familiar?: string }[];
 
-export function memoryText(index: number, stories: number) {
-  const entry = memories[index]!;
-  return 'familiar' in entry && (stories & (1 << index)) ? entry.familiar : entry.text;
+export function memoryText(index: number, _stories = 0): string {
+  return memories[index]!.text;
 }
 
+/** Night 3 at the hedgehog house: the fox dream, with the egg sentence only if there was an egg. */
+const houseThought = (egg: boolean) => sceneProse(egg ? '3.13' : '3.13-ohne-ei');
+
+/** The thought before falling asleep in each shelter (master script 1.8, 2.17, 3.13, 4.12, 5.9, 6.7). */
 export function nightThought(
   id: ShelterId,
   m: MissionProgress,
-  meals: number,
+  _meals: number,
   stats?: Pick<GameStats, 'foxDeterred' | 'climbsCompleted' | 'eggsEaten'>
 ) {
-  const trails = m.trails ?? 0;
-  const stories = m.stories ?? 0;
   const lived = m.lived ?? 0;
   switch (id) {
-    case 'shelter_deadwood_pile':
-      if ((m.answeredCalls ?? 0) & 1) return 'Ich hatte mir das Alleinschlafen viel stiller vorgestellt. Hinter der Hecke hat mir jemand gute Nacht gesagt.';
-      if (trails & 1) return 'Klopf, klopf. Ich antworte im Halbschlaf. Erst dann merke ich, dass nur der Tau vom Holz tropft.';
-      if (stories & 1) return 'Ich übe Rosis Klopfzeichen mit der Pfote, bis ich einschlafe.';
-      if (stats?.foxDeterred) return 'Meine Stacheln kribbeln noch. Der Fuchs hat direkt über mir geschnuppert – und ist doch weitergezogen.';
-      return meals ? 'Zum ersten Mal schlafe ich allein. Mein Bauch gluckert so laut, dass ich kurz denke, jemand liegt neben mir.'
-        : 'Mein Bauch knurrt. Gestern lagen noch drei andere warme Bäuche neben mir. Morgen folge ich mit der Nase den kleinen Spuren im Laub.';
-    case 'shelter_shed_hollow':
-      if ((m.answeredCalls ?? 0) & 2) return 'Durch den Spalt unter der Hütte höre ich Wasser. Dazwischen zweimal unser Zeichen. Morgen suche ich am Teich weiter.';
-      if (trails & 2) return 'Unter der Hütte riecht es nach Haselnüssen. Wie viele hat die kleine Maus wohl schon vergessen?';
-      if (stories & 2) return 'Ich höre noch das Plätschern im Waal. Gut, dass Pippa es ans Ufer geschafft hat.';
-      if (stats?.climbsCompleted) return 'Meine Pfoten spüren noch den rauen Stein der Trockenmauer. Oben zwischen den Kräutern roch es nach Würmern.';
-      return 'Im Schlaf laufe ich noch einmal durch den Zaun. Auf der anderen Seite wartet eine Nase wie meine.';
+    case 'shelter_deadwood_pile': return sceneProse('1.8');
+    case 'shelter_shed_hollow': return sceneProse('2.17');
     case 'shelter_hedgehog_house':
-      if (stats?.eggsEaten) return 'Das zerbrochene Ei vom Hühnerstall war das größte Festmahl meines Lebens. Und hier im Igelhaus riecht es nach frisch gesägtem Holz.';
-      if (lived & LIVED_FLAGS.DOG_CURL_SURVIVED) return 'Der Hofhund hat mich herumgerollt, aber meine Stacheln haben gehalten. Hinter dem frisch gesägten Igeltor kommt er nicht herein.';
-      if (lived & LIVED_FLAGS.MILK_BOWL) return 'Mein Bauch beruhigt sich endlich wieder. Milch rühre ich nie wieder an – die Wasserschale war so viel besser.';
-      if (lived & LIVED_FLAGS.NET_ENTANGLED) return 'Ein paar Grashalme kleben noch vom tiefen Gartennetz an meinen Stacheln. Gut, dass ich mich freigerüttelt habe.';
-      return trails & 4 ? 'Zwei kurze Schnaufer. Ich probiere es vor dem Einschlafen noch einmal. Ob mich der andere Igel hört?'
-        : 'Meine Pfoten sind trocken. Im Igelhaus riecht es nach frischem Holz, und an meiner Nase hängt noch ein Tropfen vom Teich.';
+      if (lived & LIVED_FLAGS.FOX_COOP) return houseThought(Boolean(stats?.eggsEaten));
+      if (stats?.eggsEaten) return 'Das zerbrochene Ei vom Hühnerstall war das Beste, was mir je passiert ist. Das sagt einiges über mein Leben. Im Igelhaus riecht es nach frisch gesägtem Holz.';
+      return 'Im Igelhaus riecht es nach frisch gesägtem Holz. Jemand hat das für Igel gebaut. Ich warte noch auf den Haken.';
     case 'shelter_roots':
-      if (m.metToni && !(stories & 16)) return 'Heute hat das Schnaufen endlich einen Namen bekommen. Toni. Ob er wohl schon einen trockenen Platz gefunden hat?';
-      if ((lived & LIVED_FLAGS.ROAD_QUILL) && (stories & 16)) {
-        return 'Am Straßenrand lag ein einzelner Stachel, da wurde mir ganz kalt. Aber hier drüben raschelt Toni im Kastanienlaub – bis zur Apfelblüte!';
-      }
-      return stories & 16 ? 'Toni hat „bis zur Apfelblüte“ gesagt. Ich stelle mir vor, wie wir uns unter all den weißen Blüten wiederfinden.'
-        : trails & 4 ? 'Da war es wieder, dieses doppelte Schnaufen. Vielleicht finde ich morgen die zweite Spur.'
-        : 'Die Wurzeln knacken im Wind. Ich ziehe ein Blatt über die Nase. So soll sich mein Winternest anfühlen.';
+      if (m.stories && (m.stories & 16)) return sceneProse('4.12');
+      if (m.metToni) return 'Heute hat das Schnaufen einen Namen bekommen. Igel Pop. Ob er schon einen trockenen Platz gefunden hat? Wahrscheinlich hat er einfach Glück. Leute wie er haben das.';
+      return 'Die Wurzeln knacken im Wind. Ich ziehe ein Blatt über die Nase. So ungefähr soll sich ein Winternest anfühlen. Glaube ich.';
+    case 'shelter_windthrow': return sceneProse('5.9');
+    case 'shelter_tappeiner_wall': return sceneProse('6.7');
     default: return 'Hier kenne ich jedes Blatt. Beim nächsten Sonnenuntergang traue ich mich ein Stück weiter.';
   }
 }
 
+/** Spring (master script 7.8 to 7.11). */
 export function springLines(
   _name: string,
   trails: number,
@@ -101,31 +99,15 @@ export function springLines(
   answered = 0,
   extra?: LivedSpringMemory
 ) {
-  const lines = ['Eine Blüte landet auf meiner Nase. Hatschi!'];
-  if (stories & 16) lines.push(trails & 4
-    ? 'Zweimal schnaufen. Zweimal Antwort. „Ich hab dich schon damals am Teich gehört!“, sagt Toni. Wir schnuppern einander ab. Dann zieht jeder in sein eigenes Revier. Igel sind eben Einzelgänger, aber unser Zeichen bleibt.'
-    : '„Du bist spät dran!“ Toni sitzt schon unter der Kastanie. Er hat sein Versprechen gehalten. Wir schnuppern uns kurz ab, dann trottet jeder seiner Nase nach.');
-  else if (extra?.metToni) lines.push('Zweimal schnauft es in der Hecke. „Toni?“ Eine schwarze Nase schiebt sich durch die Blüten. „Du hast mich wiedererkannt!“');
-  else if (answered) lines.push('Einmal schnaufen. Noch einmal. Aus der blühenden Hecke kommt die Antwort. Eine kleine Nase schiebt sich durch die Zweige. „Ich bin Toni. Und du?“');
-  else if (trails & 4) lines.push('Ein vertrautes Schnaufen aus der Hecke. Diesmal gehe ich der zweiten Spur nach.');
-  else lines.push('Wieder schnauft es hinter der Hecke, genau wie in der ersten Nacht. Diesmal stecke ich die Nase hindurch. Eine andere Nase stupst zurück.');
-  if (trails & 2) lines.push('Zwischen den Kohlblättern steckt ein winziger grüner Trieb. Genau da, wo die Nuss lag.');
-  if (trails & 1 || stories & 1) lines.push('Ich klopfe zweimal auf eine Wurzel. Weit hinten am alten Apfelbaum wacht jetzt bestimmt auch Rosi auf.');
-  if ((extra?.observedCount ?? 0) >= 6) {
-    lines.push('Im Gras kenne ich jetzt Kröten, Blindschleichen und all die stillen Nachbarn.');
-  }
-  if (extra?.eggsEaten) {
-    lines.push('Und das zerbrochene Ei vom Hühnerstall vergesse ich nie.');
-  } else if (extra?.foxDeterred) {
-    lines.push('Selbst vor dem Fuchs halte ich stand – meine Stachelkugel hält.');
-  }
-  if (extra?.lived && (extra.lived & LIVED_FLAGS.MILK_BOWL)) {
-    lines.push('Um Milchschalen mache ich ab jetzt einen großen Bogen.');
-  }
-  if (extra?.usedPassage || (stories & 8)) {
-    lines.push('An den Zäunen riecht es wieder nach frisch gesägtem Holz und kleinen Händen.');
-  }
-  lines.push('Irgendwo schnaufen jetzt sicher auch meine Geschwister.');
+  const lines = [sceneProse('7.8')];
+  if (stories & 16 || extra?.metToni) lines.push(sceneProse('7.9'));
+  else if (answered || trails & 4) lines[0] = 'HATSCHI! Eine Blüte auf der Nase. „Schnauf. Schnauf.“ Aus der blühenden Hecke kommt die Antwort. Eine fremde Nase, gut gelaunt. Ich hätte es wissen müssen.';
+  else lines[0] = 'HATSCHI! Eine Blüte auf der Nase. Hinter der Hecke schnauft es. Ich schnaufe zurück. Mehr Gesellschaft brauche ich nicht. Glaube ich.';
+  if (extra?.lived && (extra.lived & LIVED_FLAGS.FOX_COOP)) lines.push(sceneProse(extra.eggsEaten ? '7.10-ei' : '7.10'));
+  else if (extra?.eggsEaten) lines.push('Das zerbrochene Ei vom Hühnerstall vergesse ich nicht. Es war die beste Mahlzeit meines Lebens, und ich habe sie einem Fuchs zu verdanken.');
+  if (extra?.lived && (extra.lived & LIVED_FLAGS.MILK_BOWL)) lines.push('Um Milchschalen mache ich ab jetzt einen großen Bogen. Laktoseintolerant und nachtragend.');
+  if ((extra?.observedCount ?? 0) >= 6) lines.push('Im Gras kenne ich jetzt Kröten, Blindschleichen und all die stillen Nachbarn. Grüßen tue ich trotzdem keinen.');
+  lines.push(sceneProse('7.11'));
   return lines;
 }
 

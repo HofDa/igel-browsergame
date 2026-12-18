@@ -1,0 +1,859 @@
+/* Handcrafted comic-book speech bubbles, thought clouds, memory clouds, narrator captions & SFX bursts. */
+
+.encounter-caption {
+  --bubble-ink: #201912;
+  --bubble-fill: #fffaf0;
+  --bubble-fill-lo: #f5e8cc;
+  --tail-x: 50%;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  width: max-content;
+  max-width: min(368px, 86vw);
+  padding: 11px 15px 12px;
+  color: #1f1810;
+  background: linear-gradient(180deg, var(--bubble-fill) 0%, var(--bubble-fill-lo) 100%);
+  border: 2.5px solid var(--bubble-ink);
+  border-radius: 18px;
+  box-shadow:
+    3px 4px 0 rgba(14, 20, 16, 0.58),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+  font: 600 15.5px/1.4 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  white-space: pre-line;
+  text-wrap: pretty;
+  user-select: none;
+  touch-action: manipulation;
+  transform-origin: var(--tail-x) 100%;
+  animation: comic-bubble-pop 0.17s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.encounter-caption[hidden] {
+  display: none;
+}
+
+.encounter-caption[data-placement='below'] {
+  transform-origin: var(--tail-x) 0%;
+}
+
+.encounter-caption[data-asking='true'] {
+  max-width: min(420px, 90vw);
+  cursor: default;
+}
+
+.encounter-caption .comic-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+}
+
+.encounter-caption .comic-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.encounter-caption .encounter-face {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+  background: radial-gradient(circle at 50% 35%, #f2e2bd, #d6be8d);
+  border: 2px solid var(--bubble-ink);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 232, 0.75);
+}
+
+.encounter-caption .encounter-face[hidden] {
+  display: none;
+}
+
+.encounter-caption .encounter-name {
+  color: #7c3f16;
+  font: 800 12px/1.2 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.encounter-caption .encounter-name[hidden] {
+  display: none;
+}
+
+.encounter-caption .encounter-text {
+  color: inherit;
+  overflow-wrap: break-word;
+}
+
+.encounter-caption .encounter-answers {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  white-space: normal;
+}
+
+.encounter-caption .encounter-answers:empty {
+  display: none;
+}
+
+.encounter-caption .encounter-answers button {
+  font: 650 14.5px/1.3 system-ui, -apple-system, sans-serif;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid #201912;
+  background: linear-gradient(180deg, #274f43, #18362d);
+  color: #fff5db;
+  box-shadow: 0 2px 0 #17120d;
+  cursor: pointer;
+  transition: transform 0.07s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.encounter-caption .encounter-answers button:hover,
+.encounter-caption .encounter-answers button:focus-visible {
+  background: linear-gradient(180deg, #326656, #20463b);
+  border-color: #c9862c;
+  outline: none;
+}
+
+.encounter-caption .encounter-answers button:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+/* Jitter-free character-paced text reveal: full layout stays locked from frame 1. */
+.encounter-caption .reveal-rest {
+  visibility: hidden;
+}
+
+.encounter-caption[data-vibe='slow'] .encounter-text {
+  letter-spacing: 0.02em;
+}
+
+.encounter-caption[data-vibe='airy'] .encounter-text {
+  font-weight: 500;
+  letter-spacing: 0.015em;
+}
+
+.encounter-caption[data-vibe='heavy'] .encounter-text {
+  font-weight: 700;
+}
+
+/* Reader pacing micro-bar: Back, Replay, Beat Counter, Next (uses role="button" spans, never <button>). */
+.encounter-caption .comic-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 6px;
+  line-height: 1;
+}
+
+.encounter-caption[data-asking='true'] .comic-bar,
+.encounter-caption[data-kind='sound'] .comic-bar {
+  display: none;
+}
+
+.encounter-caption .comic-ctrl {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(32, 25, 18, 0.28);
+  background: rgba(32, 25, 18, 0.07);
+  color: currentColor;
+  font: 800 12px/1 system-ui, sans-serif;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background 0.12s ease, transform 0.08s ease;
+}
+
+.encounter-caption .comic-ctrl[hidden],
+.encounter-caption .comic-counter[hidden] {
+  display: none;
+}
+
+.encounter-caption .comic-ctrl:hover,
+.encounter-caption .comic-ctrl:focus-visible {
+  opacity: 1;
+  background: rgba(32, 25, 18, 0.15);
+  outline: none;
+}
+
+.encounter-caption .comic-ctrl:active {
+  transform: translateY(1px);
+}
+
+.encounter-caption .comic-next {
+  animation: comic-next-bob 1.1s ease-in-out infinite alternate;
+}
+
+.encounter-caption .comic-counter {
+  margin-right: auto;
+  font: 700 10.5px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  letter-spacing: 0.03em;
+}
+
+/* Auto-advance progress hairline along the bottom rim of the bubble. */
+.encounter-caption .comic-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(32, 25, 18, 0.1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.encounter-caption .comic-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: rgba(145, 92, 32, 0.55);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.encounter-caption[data-asking='true'] .comic-progress,
+.encounter-caption[data-kind='sound'] .comic-progress {
+  display: none;
+}
+
+/* --- Two-bubble comic ping-pong: dimmed echo of the previous speaker --- */
+.encounter-echo {
+  --bubble-ink: #342b21;
+  --bubble-fill: #faf4e6;
+  --bubble-fill-lo: #eee3ca;
+  --tail-x: 50%;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 88;
+  width: max-content;
+  max-width: min(268px, 42vw);
+  padding: 7px 11px 8px;
+  color: #342a20;
+  background: linear-gradient(180deg, var(--bubble-fill) 0%, var(--bubble-fill-lo) 100%);
+  border: 2px solid var(--bubble-ink);
+  border-radius: 14px;
+  box-shadow: 2px 3px 0 rgba(14, 20, 16, 0.34);
+  font: 550 13px/1.32 system-ui, -apple-system, sans-serif;
+  white-space: pre-line;
+  opacity: 0.78;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: var(--tail-x) 100%;
+  animation: comic-echo-settle 0.18s ease-out;
+}
+
+.encounter-echo[hidden] {
+  display: none;
+}
+
+.encounter-echo[data-kind='say'][data-self='true'] {
+  --bubble-fill: #f2f8e4;
+  --bubble-fill-lo: #dfecc8;
+}
+
+.encounter-echo[data-kind='think'] {
+  --bubble-ink: #2c4057;
+  --bubble-fill: #f1f7ff;
+  --bubble-fill-lo: #dce9f8;
+  border-radius: 22px;
+  font-style: italic;
+}
+
+.encounter-echo .echo-name {
+  color: #7c441c;
+  font: 800 10.5px/1.15 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.encounter-echo[data-kind='say'][data-self='true'] .echo-name {
+  color: #3a5d26;
+}
+
+.encounter-echo[data-kind='think'] .echo-name {
+  color: #3c5d82;
+  font-style: normal;
+}
+
+.encounter-echo .echo-name[hidden] {
+  display: none;
+}
+
+.encounter-echo .comic-tail {
+  position: absolute;
+  left: var(--tail-x);
+  bottom: -15px;
+  width: 24px;
+  height: 17px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.encounter-echo[data-tail-dir='left'] .comic-tail {
+  transform: translateX(-50%) scaleX(-1);
+}
+
+.encounter-echo[data-placement='below'] .comic-tail {
+  bottom: auto;
+  top: -15px;
+  transform: translateX(-50%) scaleY(-1);
+}
+
+.encounter-echo[data-placement='below'][data-tail-dir='left'] .comic-tail {
+  transform: translateX(-50%) scale(-1, -1);
+}
+
+.encounter-echo[data-placement='none'] .comic-tail {
+  display: none;
+}
+
+.encounter-echo .comic-tail .tail-thought {
+  display: none;
+}
+
+.encounter-echo .comic-tail .tail-speech-fill {
+  fill: var(--bubble-fill-lo);
+}
+
+.encounter-echo .comic-tail .tail-speech-stroke {
+  fill: none;
+  stroke: var(--bubble-ink);
+}
+
+.encounter-echo[data-placement='below'] .comic-tail .tail-speech-fill {
+  fill: var(--bubble-fill);
+}
+
+.encounter-echo[data-kind='think'] .comic-tail {
+  bottom: -21px;
+  height: 22px;
+}
+
+.encounter-echo[data-kind='think'][data-placement='below'] .comic-tail {
+  bottom: auto;
+  top: -21px;
+}
+
+.encounter-echo[data-kind='think'] .comic-tail .tail-speech-fill,
+.encounter-echo[data-kind='think'] .comic-tail .tail-speech-stroke {
+  display: none;
+}
+
+.encounter-echo[data-kind='think'] .comic-tail .tail-thought {
+  display: block;
+}
+
+.encounter-echo[data-kind='think'] .comic-tail .tail-thought circle {
+  fill: var(--bubble-fill-lo);
+  stroke: var(--bubble-ink);
+}
+
+/* --- Speech tail & thought-cloud trail (SVG) --- */
+.encounter-caption .comic-tail {
+  position: absolute;
+  left: var(--tail-x);
+  bottom: -16px;
+  width: 28px;
+  height: 18px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+
+.encounter-caption[data-tail-dir='left'] .comic-tail {
+  transform: translateX(-50%) scaleX(-1);
+}
+
+.encounter-caption[data-placement='below'] .comic-tail {
+  bottom: auto;
+  top: -16px;
+  transform: translateX(-50%) scaleY(-1);
+}
+
+.encounter-caption[data-placement='below'][data-tail-dir='left'] .comic-tail {
+  transform: translateX(-50%) scale(-1, -1);
+}
+
+.encounter-caption[data-placement='none'] .comic-tail,
+.encounter-caption[data-kind='caption'] .comic-tail,
+.encounter-caption[data-kind='sound'] .comic-tail {
+  display: none;
+}
+
+.encounter-caption .comic-tail .tail-thought {
+  display: none;
+}
+
+.encounter-caption .comic-tail .tail-speech-fill {
+  fill: var(--bubble-fill-lo);
+}
+
+.encounter-caption .comic-tail .tail-speech-stroke {
+  fill: none;
+  stroke: var(--bubble-ink);
+}
+
+.encounter-caption[data-placement='below'] .comic-tail .tail-speech-fill {
+  fill: var(--bubble-fill);
+}
+
+.encounter-caption[data-kind='think'] .comic-tail .tail-speech-fill,
+.encounter-caption[data-kind='think'] .comic-tail .tail-speech-stroke,
+.encounter-caption[data-kind='memory'] .comic-tail .tail-speech-fill,
+.encounter-caption[data-kind='memory'] .comic-tail .tail-speech-stroke {
+  display: none;
+}
+
+/* --- Hedgehog speech: subtle warm sage-parchment tint to distinguish Ich from other animals --- */
+.encounter-caption[data-kind='say'][data-self='true'] {
+  --bubble-fill: #f7fce9;
+  --bubble-fill-lo: #e5f2cf;
+}
+
+.encounter-caption[data-kind='say'][data-self='true'] .encounter-name {
+  color: #365c22;
+}
+
+/* --- Thought cloud (💭) --- */
+.encounter-caption[data-kind='think'] {
+  --bubble-ink: #22344a;
+  --bubble-fill: #f7fbff;
+  --bubble-fill-lo: #e3eefb;
+  border-radius: 28px;
+  padding: 11px 17px 12px;
+  color: #1c2c3f;
+  font-style: italic;
+  box-shadow:
+    3px 4px 0 rgba(12, 22, 36, 0.48),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+}
+
+.encounter-caption[data-kind='think'] .encounter-name {
+  color: #37577d;
+  font-style: normal;
+}
+
+.encounter-caption[data-kind='think'] .comic-tail {
+  bottom: -23px;
+  height: 24px;
+}
+
+.encounter-caption[data-kind='think'][data-placement='below'] .comic-tail {
+  bottom: auto;
+  top: -23px;
+}
+
+.encounter-caption[data-kind='think'] .comic-tail .tail-thought {
+  display: block;
+}
+
+.encounter-caption[data-kind='think'] .comic-tail .tail-thought circle {
+  fill: var(--bubble-fill-lo);
+  stroke: var(--bubble-ink);
+}
+
+/* Hide portrait when thought cloud is anchored right above the hedgehog: the trail already shows who thinks. */
+.encounter-caption[data-kind='think'][data-placement='above'] .encounter-face,
+.encounter-caption[data-kind='think'][data-placement='below'] .encounter-face {
+  display: none;
+}
+
+/* --- Sepia memory cloud (☁️ Mama) --- */
+.encounter-caption[data-kind='memory'] {
+  --bubble-ink: #5a3c1f;
+  --bubble-fill: #fcf2df;
+  --bubble-fill-lo: #ecd7b2;
+  border-style: dashed;
+  border-radius: 26px;
+  padding: 11px 17px 12px;
+  color: #382411;
+  font-style: italic;
+  box-shadow:
+    3px 4px 0 rgba(42, 26, 12, 0.45),
+    inset 0 0 12px rgba(176, 130, 72, 0.25);
+}
+
+.encounter-caption[data-kind='memory'] .encounter-name {
+  color: #7b4a1e;
+  font-style: normal;
+}
+
+.encounter-caption[data-kind='memory'] .comic-tail {
+  bottom: -23px;
+  height: 24px;
+}
+
+.encounter-caption[data-kind='memory'][data-placement='below'] .comic-tail {
+  bottom: auto;
+  top: -23px;
+}
+
+.encounter-caption[data-kind='memory'] .comic-tail .tail-thought {
+  display: block;
+}
+
+.encounter-caption[data-kind='memory'] .comic-tail .tail-thought circle {
+  fill: var(--bubble-fill-lo);
+  stroke: var(--bubble-ink);
+}
+
+/* --- Yellow comic narrator caption box (🟨) --- */
+.encounter-caption[data-kind='caption'] {
+  --bubble-ink: #221a08;
+  --bubble-fill: #fbe27c;
+  --bubble-fill-lo: #ebc148;
+  max-width: min(460px, 90vw);
+  border-radius: 4px;
+  padding: 9px 16px 10px;
+  color: #241b07;
+  font: 700 15.5px/1.36 Georgia, 'Times New Roman', serif;
+  box-shadow:
+    3px 4px 0 rgba(16, 12, 5, 0.62),
+    inset 0 1.5px 0 rgba(255, 252, 224, 0.78);
+  transform-origin: 50% 0%;
+}
+
+.encounter-caption[data-kind='caption'] .encounter-name {
+  color: #5a420b;
+}
+
+/* --- Comic sound-word starburst (💥) --- */
+.encounter-caption .comic-burst {
+  display: none;
+  position: absolute;
+  inset: -16px -22px;
+  width: calc(100% + 44px);
+  height: calc(100% + 32px);
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(3px 4px 0 rgba(18, 12, 6, 0.62));
+}
+
+.encounter-caption[data-kind='sound'] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 20px;
+  max-width: min(300px, 80vw);
+  color: #291005;
+  text-align: center;
+  transform: rotate(-3deg);
+  transform-origin: 50% 60%;
+  animation: comic-burst-pop 0.2s cubic-bezier(0.2, 1.55, 0.35, 1);
+}
+
+.encounter-caption[data-kind='sound'] .comic-burst {
+  display: block;
+}
+
+.encounter-caption[data-kind='sound'] .encounter-text {
+  font: 900 21px/1.15 system-ui, -apple-system, sans-serif;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 1.5px 0 #fff7c7,
+    0 -1px 0 rgba(255, 245, 195, 0.65);
+}
+
+/* --- Interaction hint pill ([F] Sprechen / Lesen) --- */
+.encounter-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  width: max-content;
+  padding: 6px 14px;
+  background: linear-gradient(175deg, #214038f5, #0e241ef5 88%);
+  border: 1.5px solid #e6bf78;
+  border-radius: 12px;
+  box-shadow: 0 3px 10px rgba(6, 14, 10, 0.6);
+  z-index: 90;
+  color: #fff4d9;
+  font: 600 14px/1.4 system-ui, -apple-system, sans-serif;
+  pointer-events: none;
+}
+
+.encounter-hint[hidden] {
+  display: none;
+}
+
+/* --- Inline comic speech bubbles inside story challenge modal cards & journal log --- */
+.story-card .story-beats,
+.comic-log .story-beats {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 10px 0 14px;
+}
+
+.comic-log .comic-log-entry {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 224, 155, 0.18);
+}
+
+.comic-log .comic-log-entry h4 {
+  margin: 0 0 6px;
+  color: #ffdf98;
+  font: 700 14px/1.2 Georgia, serif;
+}
+
+.story-card p.story-beat,
+.comic-log p.story-beat {
+  position: relative;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font: 500 14.5px/1.38 system-ui, -apple-system, sans-serif;
+  max-width: 92%;
+}
+
+.story-card p.story-beat-say,
+.comic-log p.story-beat-say,
+.story-card p.story-rosi {
+  position: relative;
+  align-self: flex-start;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5e9cc 100%);
+  color: #1f1810;
+  border: 2px solid #201912;
+  border-radius: 14px;
+  box-shadow: 2px 3px 0 rgba(6, 14, 11, 0.55);
+  border-bottom-left-radius: 5px;
+  margin-bottom: 3px;
+}
+
+.story-card p.story-rosi {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  font: 600 14.5px/1.35 system-ui, -apple-system, sans-serif;
+}
+
+.story-card p.story-beat-say::before,
+.story-card p.story-beat-say::after,
+.comic-log p.story-beat-say::before,
+.comic-log p.story-beat-say::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 14px;
+  border-style: solid;
+  pointer-events: none;
+}
+
+.story-card p.story-beat-say::before,
+.comic-log p.story-beat-say::before {
+  border-width: 8px 10px 0 0;
+  border-color: #201912 transparent transparent transparent;
+}
+
+.story-card p.story-beat-say::after,
+.comic-log p.story-beat-say::after {
+  bottom: -5px;
+  left: 16px;
+  border-width: 6px 7px 0 0;
+  border-color: #f5e9cc transparent transparent transparent;
+}
+
+.story-card p.story-beat-say b,
+.comic-log p.story-beat-say b {
+  color: #7c3f16;
+  font-weight: 800;
+}
+
+.story-card p.story-beat-say[data-self='true'],
+.comic-log p.story-beat-say[data-self='true'] {
+  align-self: flex-end;
+  background: linear-gradient(180deg, #f6fce8 0%, #e1f0c8 100%);
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 5px;
+}
+
+.story-card p.story-beat-say[data-self='true']::before,
+.comic-log p.story-beat-say[data-self='true']::before {
+  left: auto;
+  right: 14px;
+  border-width: 8px 0 0 10px;
+  border-color: #201912 transparent transparent transparent;
+}
+
+.story-card p.story-beat-say[data-self='true']::after,
+.comic-log p.story-beat-say[data-self='true']::after {
+  left: auto;
+  right: 16px;
+  border-width: 6px 0 0 7px;
+  border-color: #e1f0c8 transparent transparent transparent;
+}
+
+.story-card p.story-beat-say[data-self='true'] b,
+.comic-log p.story-beat-say[data-self='true'] b {
+  color: #355a21;
+}
+
+.story-card p.story-beat-think,
+.comic-log p.story-beat-think {
+  align-self: center;
+  max-width: 96%;
+  background: linear-gradient(180deg, #f3f8ff 0%, #dfecfa 100%);
+  color: #1d2d40;
+  border: 2px solid #263950;
+  border-radius: 22px;
+  font-style: italic;
+  box-shadow: 2px 3px 0 rgba(6, 14, 22, 0.45);
+}
+
+.story-card p.story-beat-memory,
+.comic-log p.story-beat-memory {
+  align-self: center;
+  max-width: 96%;
+  background: linear-gradient(180deg, #fbf0db 0%, #ebd6b0 100%);
+  color: #362210;
+  border: 2px dashed #5d3f22;
+  border-radius: 22px;
+  font-style: italic;
+}
+
+.story-card p.story-beat-memory b,
+.comic-log p.story-beat-memory b {
+  color: #78471c;
+  font-style: normal;
+}
+
+.story-card p.story-beat-caption,
+.comic-log p.story-beat-caption {
+  align-self: stretch;
+  max-width: 100%;
+  background: linear-gradient(180deg, #fae078 0%, #eab942 100%);
+  color: #241b07;
+  border: 2px solid #211909;
+  border-radius: 4px;
+  font: 700 14px/1.35 Georgia, 'Times New Roman', serif;
+  box-shadow: 2px 3px 0 rgba(10, 8, 3, 0.55);
+}
+
+.story-card p.story-beat-sound,
+.comic-log p.story-beat-sound {
+  align-self: center;
+  background: linear-gradient(180deg, #fff099 0%, #ffbe4d 100%);
+  color: #2b1105;
+  border: 2px solid #21170e;
+  border-radius: 10px;
+  padding: 5px 14px;
+  font: 900 16px/1.2 system-ui, -apple-system, sans-serif;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  transform: rotate(-2deg);
+  box-shadow: 2px 3px 0 rgba(12, 8, 4, 0.55);
+}
+
+/* --- Animations & responsive tuning --- */
+@keyframes comic-bubble-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes comic-burst-pop {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(0.68);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+@keyframes comic-echo-settle {
+  from {
+    opacity: 0.96;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+}
+
+@keyframes comic-next-bob {
+  from { opacity: 0.58; }
+  to { opacity: 0.96; }
+}
+
+@media (max-width: 680px), (max-height: 480px) {
+  .encounter-caption {
+    max-width: min(306px, 84vw);
+    padding: 8px 12px 9px;
+    font-size: 13.5px;
+    line-height: 1.32;
+    border-width: 2px;
+    border-radius: 15px;
+  }
+
+  .encounter-caption[data-asking='true'] {
+    max-width: min(350px, 88vw);
+  }
+
+  .encounter-caption .comic-row {
+    gap: 8px;
+  }
+
+  .encounter-caption .encounter-face {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .encounter-caption .encounter-name {
+    font-size: 11px;
+  }
+
+  .encounter-caption .encounter-answers button {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+
+  .encounter-caption[data-kind='sound'] .encounter-text {
+    font-size: 17px;
+  }
+
+  .encounter-caption[data-kind='caption'] {
+    font-size: 13.5px;
+    padding: 7px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .encounter-caption,
+  .encounter-echo,
+  .encounter-caption[data-kind='sound'],
+  .encounter-caption .comic-next {
+    animation: none;
+  }
+}

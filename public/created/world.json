@@ -11,7 +11,7 @@
     "x": 4330,
     "y": 452,
     "trigger": "interact",
-    "note": "Lindenwiese. Wer Minka unter der großen Linde besucht, erfährt, wo es im Winter warm und trocken ist."
+    "note": "Lindenwiese · Prato del Tiglio · Naturschutzgebiet / Zona protetta. Bitte auf den Wegen bleiben, keinen Müll liegen lassen und die Katze unter der Linde nicht füttern. Sie tut nur so, als hätte sie kein Zuhause."
   },
   {
     "scale": 1,
@@ -22,32 +22,49 @@
     "lines": [
       {
         "speaker": "hedgehog",
-        "mood": "curious",
-        "text": "Hallo! Wohnst du hier unter der großen Linde?",
-        "audio": "01319110a11e47ae3932aba2eab032baac093131506dd83d7e942fb3115c6f5e.wav"
+        "who": "Ich",
+        "text": "Äh … du bist ziemlich groß. Frisst du Igel?"
       },
       {
         "speaker": "cat",
-        "mood": "warm",
-        "text": "Miau. Seit vielen Wintern, Kleiner. Ich weiß, wo es im Winter warm und trocken ist.",
-        "audio": "373b735b027f5ba78b6e6efa47848186a043aa3f93bb95a2d8e7020b662575fa.wav"
+        "who": "Katzy Perry",
+        "text": "Bitte. Ich habe Standards. Und einen vollen Napf zu Hause."
+      },
+      {
+        "speaker": "cat",
+        "who": "Katzy Perry",
+        "text": "Katzy Perry. Den Namen haben meine Menschen ausgesucht. Ich hatte keinen Einfluss."
       },
       {
         "speaker": "hedgehog",
-        "mood": "excited",
-        "text": "Wirklich? Genau so ein Versteck suche ich!",
-        "audio": "f918f1f28a1f0b02f68dae1e5fee67d9d297df1fa2eb9c117b11950762aa100f.wav"
+        "who": "Ich",
+        "text": "Was machst du dann nachts unter der Linde?"
       },
       {
         "speaker": "cat",
-        "mood": "curious",
-        "text": "Dann bring mir drei Eicheln. Ich verstecke sie für die Eichhörnchen, die vergessen ja alles.",
-        "audio": "52f485abc553a4a5c0c9e91c8caec4b81f9253f497fc0cc80ca3d556de88759c.wav"
+        "who": "Katzy Perry",
+        "text": "Hobby. Mäuse erschrecken, Vögel nerven, Stachelkugeln beim Verzweifeln zusehen."
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "Ich",
+        "text": "Laut dem Schild weißt du, wo man den Winter überlebt."
       },
       {
         "speaker": "cat",
-        "text": "Eine liegt in Fritzis Heckenlabyrinth, eine auf der Steinterrasse und eine hinter dem Teich.",
-        "audio": "b1e789d770536ca3f7dbd1649da4a5bcf0c095e7761c4f701b60c49531417904.wav"
+        "who": "Katzy Perry",
+        "text": "Ich weiß, wer es weiß. Hinter dem Tor da drüben. Und nur ich krieg es auf."
+      },
+      {
+        "speaker": "cat",
+        "who": "Katzy Perry",
+        "text": "Für drei Eicheln. Heckenlabyrinth, Steinterrasse, hinter dem Teich."
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "",
+        "kind": "think",
+        "text": "Eine Hauskatze, die mir Arbeitsaufträge erteilt. Der Wald geht vor die Hunde."
       }
     ],
     "id": "minka-1",
@@ -67,9 +84,8 @@
     "lines": [
       {
         "speaker": "cat",
-        "mood": "curious",
-        "text": "Noch nicht alle drei? Labyrinth, Steinterrasse und Teich, Kleiner.",
-        "audio": "577f19b960b7a6c1d5caf6e40332a5b11e80bc654e5bee8a84b4728ebdc08fb8.wav"
+        "who": "Katzy Perry",
+        "text": "Das sind keine drei Eicheln, Stachelfreund. Labyrinth, Steinterrasse, Teich. Lauf ein bisschen, tut der Figur gut."
       }
     ],
     "id": "minka-warten",
@@ -90,20 +106,29 @@
     "lines": [
       {
         "speaker": "hedgehog",
-        "mood": "excited",
-        "text": "Hier sind drei Eicheln! Für eine musste ich sogar durch den Teich schwimmen.",
-        "audio": "a80b7e33a00feb3c160b97cd48658df9e49d3376606e1eb04401bbb75077bb47.wav"
+        "who": "Ich",
+        "text": "Hier. Drei Eicheln. Für eine musste ich durch einen Teich schwimmen."
       },
       {
         "speaker": "cat",
-        "mood": "warm",
-        "text": "Schnurr… du bist mutiger, als du aussiehst. Das Tor neben der Linde steht dir jetzt offen.",
-        "audio": "645dc6595795f1b438cd1e981398cf11364b8d0fe05e832980f720cfbfa7dabb.wav"
+        "who": "Katzy Perry",
+        "text": "Beeindruckend. Wirklich."
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "",
+        "kind": "think",
+        "text": "Sie stupst eine Eichel zwei Zentimeter weit und schaut mich gelangweilt an."
       },
       {
         "speaker": "cat",
-        "text": "Dort wohnt Lotte. Sie kennt den besten Platz für den Winter.",
-        "audio": "f9b1faa1200e0e59ead6de0e0fba5415a3078d1784ca7e8d6ce8bd3aad8ad615.wav"
+        "who": "Katzy Perry",
+        "text": "Ich esse keine Eicheln. Ich wollte nur sehen, wie weit ein Igel für eine Adresse geht."
+      },
+      {
+        "speaker": "cat",
+        "who": "Katzy Perry",
+        "text": "Das Tor ist offen. Dahinter sitzt Dalai Lahm. Bring Zeit mit. Viel Zeit."
       }
     ],
     "id": "minka-2",
@@ -122,16 +147,31 @@
     "after": false,
     "lines": [
       {
-        "speaker": "sparrow",
-        "mood": "excited",
-        "text": "Tschilp! Das ist mein Labyrinth. Hinein kommt nur, wer mein Rätsel löst!",
-        "audio": "06d3d735c81dd915854cddac5cbff989385f099875e9c40aa793ee3536661fbc.wav"
+        "speaker": "hedgehog",
+        "who": "",
+        "kind": "sound",
+        "face": "",
+        "text": "TSCHILP!"
       },
       {
         "speaker": "sparrow",
-        "mood": "curious",
-        "text": "Ich habe viele Zähne, aber ich beiße nie. Im Herbst kämme ich das Laub zusammen. Was bin ich?",
-        "audio": "c24632fa90863d98387664530571060aaaae5790fd58249cd435b80ff9c071af.wav"
+        "who": "Käpt’n Jack Spatz",
+        "text": "Halt! Privatlabyrinth! Käpt’n Jack Spatz, Herr dieser Hecke. Zutritt nur gegen Gehirnleistung!"
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "Ich",
+        "text": "Ein Spatz, der Türsteher spielt. Ich brauche nur eine Eichel da drin."
+      },
+      {
+        "speaker": "sparrow",
+        "who": "Käpt’n Jack Spatz",
+        "text": "Und ich brauche Unterhaltung! Also:"
+      },
+      {
+        "speaker": "sparrow",
+        "who": "Käpt’n Jack Spatz",
+        "text": "Zwanzig Zähne, kein Gewissen, und im Oktober räum ich dein Schlafzimmer leer. Was bin ich?"
       }
     ],
     "id": "fritzi",
@@ -141,46 +181,44 @@
     "trigger": "interact",
     "choices": [
       {
-        "text": "Ein Rechen!",
+        "text": "Ein Rechen",
         "set": "fritzi-raetsel",
         "again": false,
         "lines": [
           {
             "speaker": "sparrow",
-            "mood": "excited",
-            "text": "Richtig! Das Tor ist offen. Viel Glück da drin!",
-            "audio": "f56f1241f3ae1504f9f77d2225de4f27360be8035a63c721473abd8871a978c3.wav"
+            "who": "Käpt’n Jack Spatz",
+            "text": "Treffer! Tor ist auf. Wenn du drinnen verhungerst, erbe ich deine Käfer!"
           }
         ]
       },
       {
-        "text": "Ein Fuchs?",
+        "text": "Ein Fuchs",
         "set": "",
         "again": true,
         "lines": [
           {
             "speaker": "hedgehog",
-            "mood": "cautious",
-            "text": "Oh nein, hoffentlich nicht…",
-            "audio": "df6d3e8d43a887d9add6ffb9d28c7814b4e5355cd75b9c052a223f959e886644.wav"
+            "who": "",
+            "kind": "think",
+            "text": "Hoffentlich nicht."
           },
           {
             "speaker": "sparrow",
-            "text": "Ein Fuchs beißt sehr wohl! Versuch es nochmal.",
-            "audio": "02cffe755de4239d4239ef63fff191b0dc3950b53e544fd8725527167cff35db.wav"
+            "who": "Käpt’n Jack Spatz",
+            "text": "Ein Fuchs frisst dich einfach. Der hier räumt dich nur sauber auf den Kompost. Nochmal!"
           }
         ]
       },
       {
-        "text": "Ein Kamm?",
+        "text": "Ein Kamm",
         "set": "",
         "again": true,
         "lines": [
           {
             "speaker": "sparrow",
-            "mood": "curious",
-            "text": "Fast! Aber ein Kamm ist für Federn, nicht für Laub. Nochmal!",
-            "audio": "edc5a2c12101a743e29c0cec4515fd6ee47fb4a88088137adb1de92fee3f4e0a.wav"
+            "who": "Käpt’n Jack Spatz",
+            "text": "Für Federn vielleicht. Nicht für deinen gesamten Immobilienbestand. Nochmal!"
           }
         ]
       }
@@ -214,7 +252,7 @@
     "y": 205,
     "trigger": "interact",
     "solid": true,
-    "note": "Glatter Stein lässt dich rutschen. Moos hält, doch die Stufe ist zu hoch. Nur rauer Fels trägt dich hinauf."
+    "note": "Bauabnahme Steinterrasse (Igel-Bauamt / Ufficio Ricci): Oben glatt (Absturzgefahr). Mitte bemoost, aber 18 cm (Igel-Bauordnung überschritten). Unten rau, 13 cm (begehbar). Gezeichnet: die Schwerkraft."
   },
   {
     "scale": 1,
@@ -254,28 +292,51 @@
     "after": false,
     "lines": [
       {
-        "speaker": "snail",
-        "mood": "sleepy",
-        "text": "Oh… Besuch… Hat Minka… dich geschickt?",
-        "audio": "5e596dd02dcb4387abd9403396fcfe3ce0cbe78e24716c4dc3221d03b34b6b52.wav"
+        "speaker": "hedgehog",
+        "who": "",
+        "kind": "think",
+        "text": "Auf einem Stein sitzt eine Weinbergschnecke. Augen halb eingefahren, völlig im Frieden mit sich."
       },
       {
         "speaker": "hedgehog",
-        "mood": "warm",
-        "text": "Ja! Sie sagt, du kennst den besten Platz für den Winter.",
-        "audio": "7c0bb2d1e449da80127acfe3e8f4f3d2bfa84947956796c0bbf53f7f8f6b74dd.wav"
+        "who": "Ich",
+        "text": "Weißt du, wo man den Winter überlebt?"
       },
       {
         "speaker": "snail",
-        "mood": "warm",
-        "text": "Am Ende des Tals… liegt ein dicker Laubhaufen… Dort ist es warm. Geh langsam… so wie ich.",
-        "audio": "21a7fa70645d8ff45af7aed9d89ec4d9b0a4bef4bd75a862abf5de6bd1acb2df.wav"
+        "who": "Dalai Lahm",
+        "text": "Ich bin … Dalai Lahm."
       },
       {
         "speaker": "hedgehog",
-        "mood": "excited",
-        "text": "Danke, Lotte! Dann mache ich mich auf den Weg.",
-        "audio": "a6323ab6596ef57dad3868eb05faca00a456b57628731a28f3a6ba2ec0c23b7f.wav"
+        "who": "",
+        "kind": "think",
+        "text": "Erleuchtet ist er vielleicht. Schnell nicht."
+      },
+      {
+        "speaker": "snail",
+        "who": "Dalai Lahm",
+        "text": "Hat die Katze … dich wieder … durch den Teich gejagt?"
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "Ich",
+        "text": "Woher weißt du … egal. Wo ist ein guter Platz für den Winter?"
+      },
+      {
+        "speaker": "snail",
+        "who": "Dalai Lahm",
+        "text": "Am Ende des Tals … liegt ein Laubhaufen … Tief … trocken … keine Menschen."
+      },
+      {
+        "speaker": "hedgehog",
+        "who": "Ich",
+        "text": "Und wie komme ich am schnellsten hin?"
+      },
+      {
+        "speaker": "snail",
+        "who": "Dalai Lahm",
+        "text": "Gar nicht … schnell. Wer rennt … kommt nur früher … an die falsche Stelle."
       }
     ],
     "id": "lotte",

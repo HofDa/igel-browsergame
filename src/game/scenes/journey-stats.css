@@ -282,6 +282,8 @@
   align-items:center;
   gap:0 6px;
 }
+.narrator-row.animal-only:not([hidden]) { grid-template-columns:1fr; }
+.narrator-row label[hidden] { display:none; }
 .narrator-row small { grid-column:1/-1; color:#ffe7bd; }
 .narrator-row small:empty { display:none; }
 .title-screen nav:not(.labs) .narrator-row button, .journey-dialog .narrator-row button {

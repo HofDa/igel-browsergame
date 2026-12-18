@@ -48,7 +48,7 @@ export interface StretchDef {
 const T = 32;
 
 /** Stored with saves; positions in saves without a layout are legacy pixels. */
-export const WORLD_LAYOUT_VERSION = 8;
+export const WORLD_LAYOUT_VERSION = 9;
 
 export const LEGACY_TILES_X = 204;
 export const LEGACY_WIDTH = LEGACY_TILES_X * T;
@@ -74,14 +74,14 @@ export const STRETCHES: readonly StretchDef[] = [
   { id: 'kaltern_lake', at: 129 * T, gap: 72 * T, entryY: 543, exitY: 543 },
   { id: 'farm_orchard', at: 129 * T, gap: 56 * T, entryY: 543, exitY: 543 },
   { id: 'village_edge', at: 129 * T, gap: 64 * T, entryY: 543, exitY: 560 },
-  // Night 4: between the owl's clearing and the badger's glade, a sunken path under larches,
-  // up over a high Alm and down a slope of storm-felled spruce.
-  { id: 'larch_hollow', at: 154 * T, gap: 48 * T, entryY: 558, exitY: 529 },
-  { id: 'alm_meadow', at: 154 * T, gap: 72 * T, entryY: 529, exitY: 529 },
-  { id: 'windthrow', at: 154 * T, gap: 48 * T, entryY: 529, exitY: 529 },
-  // Night 5: from the root hollow across the cow pasture, up the vineyard terraces past the
-  // wine tavern, along the Tappeinerweg high above Meran and up the chestnut path to the wild
-  // winter corner.
+  // Night 4 then runs straight from the owl's clearing to the badger's glade and the chestnuts,
+  // where Toni waits. Night 5: from the root hollow up a sunken path under larches, over a high
+  // Alm and down a slope of storm-felled spruce, across the cow pasture, up the vineyard terraces
+  // past the wine tavern, along the Tappeinerweg high above Meran and up the chestnut path to the
+  // wild winter corner.
+  { id: 'larch_hollow', at: 175 * T, gap: 48 * T, entryY: 524, exitY: 529 },
+  { id: 'alm_meadow', at: 175 * T, gap: 72 * T, entryY: 529, exitY: 529 },
+  { id: 'windthrow', at: 175 * T, gap: 48 * T, entryY: 529, exitY: 524 },
   { id: 'cow_pasture', at: 175 * T, gap: 56 * T, entryY: 524, exitY: 524 },
   { id: 'vineyard_terrace', at: 175 * T, gap: 64 * T, entryY: 524, exitY: 524 },
   { id: 'tappeiner_path', at: 175 * T, gap: 72 * T, entryY: 524, exitY: 524 },
@@ -196,7 +196,14 @@ const LAYOUT_HISTORY: Record<number, readonly (readonly [StretchId, number, numb
     ['gravel_bed', 82 * T, 48 * T], ['kaltern_lake', 129 * T, 72 * T], ['farm_orchard', 129 * T, 56 * T],
     ['village_edge', 129 * T, 64 * T], ['larch_hollow', 154 * T, 48 * T], ['alm_meadow', 154 * T, 72 * T],
     ['windthrow', 154 * T, 48 * T], ['cow_pasture', 175 * T, 56 * T], ['vineyard_terrace', 175 * T, 64 * T],
-    ['tappeiner_path', 175 * T, 72 * T], ['saeben_path', 175 * T, 64 * T], ['chestnut_path', 175 * T, 72 * T]]
+    ['tappeiner_path', 175 * T, 72 * T], ['saeben_path', 175 * T, 64 * T], ['chestnut_path', 175 * T, 72 * T]],
+  8: [['field_margin', 46 * T, 80 * T], ['linden_meadow', 46 * T, 88 * T], ['wet_meadow', 46 * T, 56 * T],
+    ['vegetable_field', 46 * T, 56 * T], ['dry_slope', 82 * T, 48 * T], ['waal_path', 82 * T, 72 * T],
+    ['apple_rows', 82 * T, 80 * T], ['gravel_bed', 82 * T, 48 * T], ['kaltern_lake', 129 * T, 72 * T],
+    ['farm_orchard', 129 * T, 56 * T], ['village_edge', 129 * T, 64 * T], ['larch_hollow', 154 * T, 48 * T],
+    ['alm_meadow', 154 * T, 72 * T], ['windthrow', 154 * T, 48 * T], ['cow_pasture', 175 * T, 56 * T],
+    ['vineyard_terrace', 175 * T, 64 * T], ['tappeiner_path', 175 * T, 72 * T], ['saeben_path', 175 * T, 64 * T],
+    ['chestnut_path', 175 * T, 72 * T]]
 };
 
 /** An x saved under an older layout → world x now. A point in a stretch stays in that stretch. */

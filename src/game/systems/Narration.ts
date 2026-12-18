@@ -1,15 +1,20 @@
-import { narrationFile, narrationSample } from './NarrationLines';
+import { lineFile, narrationFile, narrationSample, narratorSpeaks } from './NarrationLines';
+import { ANIMAL_VOICES, renderConversation, renderUtterance, type AnimalVoiceId, type VoiceMood } from './AnimalVoices';
 
-export type NarrationMode = 'text' | 'voice' | 'both';
+export type NarrationMode = 'text' | 'voice' | 'both' | 'animal';
 const key = 'igel.narration';
 const narratorKey = 'igel.narrator';
-let mode: NarrationMode = 'text';
+let mode: NarrationMode = 'both';
 let narrator: 'thorsten' | 'kerstin' = 'thorsten';
 try {
   const saved = localStorage.getItem(key);
-  if (saved === 'voice' || saved === 'both') mode = saved;
+  if (saved === 'text' || saved === 'voice' || saved === 'both' || saved === 'animal') mode = saved;
   if (localStorage.getItem(narratorKey) === 'kerstin') narrator = 'kerstin';
 } catch { /* Settings also work without storage. */ }
+
+export function getNarrationMode(): NarrationMode {
+  return mode;
+}
 
 export function narrationPicker(getPlayer: () => Narration) {
   const controls = document.createElement('div');
@@ -18,13 +23,17 @@ export function narrationPicker(getPlayer: () => Narration) {
   label.className = 'narration-picker';
   label.textContent = 'Erzählung';
   const select = document.createElement('select');
-  select.append(new Option('Text', 'text'), new Option('Sprache', 'voice'), new Option('Sprache + Text', 'both'));
+  select.append(
+    new Option('Hörspiel + Blasen', 'both'),
+    new Option('Tierisch + Blasen', 'animal'),
+    new Option('Nur Hörspiel', 'voice'),
+    new Option('Leise (nur Text)', 'text')
+  );
   select.value = mode;
   label.append(select);
 
   const row = document.createElement('div');
   row.className = 'narrator-row';
-  row.hidden = mode === 'text';
   const voiceLabel = document.createElement('label');
   voiceLabel.textContent = 'Stimme';
   const voice = document.createElement('select');
@@ -36,6 +45,12 @@ export function narrationPicker(getPlayer: () => Narration) {
   sample.textContent = 'Hörprobe';
   const message = document.createElement('small');
   message.setAttribute('role', 'status');
+  const syncRow = () => {
+    row.hidden = mode === 'text';
+    voiceLabel.hidden = mode === 'animal';
+    row.classList.toggle('animal-only', mode === 'animal');
+  };
+  syncRow();
   let playing: { player: Narration } | undefined;
   const stop = () => {
     playing?.player.stop();
@@ -53,7 +68,9 @@ export function narrationPicker(getPlayer: () => Narration) {
     const attempt = playing = { player };
     sample.textContent = 'Stopp';
     message.textContent = '';
-    const done = await player.read(narrationSample);
+    const done = mode === 'animal'
+      ? await player.playAnimal('hedgehog', narrationSample, 'warm')
+      : await player.read(narrationSample);
     if (playing !== attempt) return;
     playing = undefined;
     sample.textContent = 'Hörprobe';
@@ -67,12 +84,19 @@ export function narrationPicker(getPlayer: () => Narration) {
   select.onchange = () => {
     stop();
     mode = select.value as NarrationMode;
-    row.hidden = mode === 'text';
+    syncRow();
     try { localStorage.setItem(key, mode); } catch { /* Session only. */ }
   };
   row.append(voiceLabel, sample, message);
   controls.append(label, row);
   return controls;
+}
+
+/** The recording of one comic scene line, or none in text/animal mode. Captions and editor dialogues (no `who`) stay text. */
+export function lineRecording(line: { text: string; who?: string; kind?: string }): string | undefined {
+  if (mode === 'text' || mode === 'animal' || line.who === undefined || line.kind === 'caption') return undefined;
+  const folder = narrator === 'kerstin' && narratorSpeaks(line.who) ? './voice/de/kerstin/' : './voice/de/';
+  return folder + lineFile(line.who, line.text);
 }
 
 /** Play one scene at a time. The cast and narrator are already mixed into each clip. */
@@ -87,6 +111,9 @@ export class Narration {
   get enabled() {
     return mode !== 'text' && !!this.output();
   }
+
+  /** A recording is loading or playing. */
+  get reading() { return !!this.request; }
 
   stop() {
     this.request?.abort();
@@ -134,10 +161,108 @@ export class Narration {
     });
   }
 
+  /** Synthesizes and plays a procedural species voice (Tierisch / Animalese) via Web Audio. */
+  async playAnimal(speaker: AnimalVoiceId, text: string, mood: VoiceMood = 'neutral'): Promise<boolean> {
+    this.stop();
+    const bus = this.output();
+    if (!bus || !text.trim()) return false;
+    const voiceId: AnimalVoiceId = speaker in ANIMAL_VOICES ? speaker : 'hedgehog';
+    if (bus.context.state !== 'running') {
+      void (bus.context as AudioContext).resume?.().catch(() => {});
+    }
+    const controller = this.request = new AbortController();
+    const { signal } = controller;
+    try {
+      // Keep procedural utterances crisp and lively (~1–2.8 s) even for long comic paragraphs.
+      const clipped = text.length > 92 ? text.slice(0, 92) : text;
+      const utt = renderUtterance(voiceId, clipped, { mood });
+      if (signal.aborted || !utt.samples.length) return false;
+      if (bus.context.state !== 'running') {
+        await (bus.context as AudioContext).resume?.().catch(() => {});
+      }
+      if (signal.aborted) return false;
+      const buffer = bus.context.createBuffer(1, utt.samples.length, utt.sampleRate);
+      buffer.copyToChannel(new Float32Array(utt.samples), 0);
+      const source = this.source = bus.context.createBufferSource();
+      const gain = bus.context.createGain();
+      gain.gain.value = 0.82;
+      source.buffer = buffer;
+      source.connect(gain);
+      gain.connect(bus);
+      const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });
+      source.start();
+      await ended;
+      source.disconnect();
+      gain.disconnect();
+      return !signal.aborted;
+    } catch {
+      return false;
+    } finally {
+      if (this.request === controller) {
+        this.request = undefined;
+        this.source = undefined;
+      }
+    }
+  }
+
+  /** Synthesizes and plays a multi-speaker stereo Animalese exchange (used on story cards in Tierisch mode). */
+  async playAnimalConversation(turns: readonly { speaker: AnimalVoiceId; text: string; mood?: VoiceMood }[]): Promise<boolean> {
+    this.stop();
+    const bus = this.output();
+    const valid = turns
+      .filter(t => t.text.trim())
+      .slice(0, 3)
+      .map(t => ({
+        speaker: (t.speaker in ANIMAL_VOICES ? t.speaker : 'hedgehog') as AnimalVoiceId,
+        text: t.text.length > 64 ? t.text.slice(0, 64) : t.text,
+        mood: t.mood ?? 'neutral'
+      }));
+    if (!bus || !valid.length) return false;
+    if (bus.context.state !== 'running') {
+      void (bus.context as AudioContext).resume?.().catch(() => {});
+    }
+    const controller = this.request = new AbortController();
+    const { signal } = controller;
+    try {
+      const mix = renderConversation(valid);
+      if (signal.aborted || !mix.left.length) return false;
+      if (bus.context.state !== 'running') {
+        await (bus.context as AudioContext).resume?.().catch(() => {});
+      }
+      if (signal.aborted) return false;
+      const buffer = bus.context.createBuffer(2, mix.left.length, mix.sampleRate);
+      buffer.copyToChannel(new Float32Array(mix.left), 0);
+      buffer.copyToChannel(new Float32Array(mix.right), 1);
+      const source = this.source = bus.context.createBufferSource();
+      const gain = bus.context.createGain();
+      gain.gain.value = 0.82;
+      source.buffer = buffer;
+      source.connect(gain);
+      gain.connect(bus);
+      const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });
+      source.start();
+      await ended;
+      source.disconnect();
+      gain.disconnect();
+      return !signal.aborted;
+    } catch {
+      return false;
+    } finally {
+      if (this.request === controller) {
+        this.request = undefined;
+        this.source = undefined;
+      }
+    }
+  }
+
   async read(lines: string | string[], caption?: HTMLElement): Promise<boolean> {
     this.stop();
     const bus = this.output();
     if (mode === 'text' || !bus) return false;
+    if (mode === 'animal') {
+      const first = typeof lines === 'string' ? lines : lines[0] ?? '';
+      return this.playAnimal('hedgehog', first, 'warm');
+    }
     // Kick AudioContext synchronously while still inside any user gesture (critical on iOS Safari).
     if (bus.context.state !== 'running') {
       void (bus.context as AudioContext).resume?.().catch(() => {});

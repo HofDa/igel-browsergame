@@ -8,7 +8,7 @@ import { VOICE_TRANSFORMS } from '../src/game/systems/VoiceTransformer';
 // Every speaker in the editor has a voice and an animal effect, and every voice has a sprite.
 assert.deepEqual([...animals.keys()].sort(), [...ANIMAL_VOICE_IDS].sort());
 for (const id of ANIMAL_VOICE_IDS) assert.ok(VOICE_TRANSFORMS[id], id);
-for (const id of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat', 'mole']) assert.ok(animals.has(id), id);
+for (const id of ['cat', 'marten', 'hen', 'sparrow', 'snail', 'bat', 'mole', 'marmot', 'raven', 'burying_beetle', 'salamander', 'lizard', 'squirrel', 'spider']) assert.ok(animals.has(id), id);
 // Animals already in the game but not preloaded are placeable too, birds under their own key.
 for (const id of ['squirrel', 'salamander', 'garden_frog', 'hen_white', 'chick', 'bird_robin', 'bird_kingfisher']) assert.ok(sheets.has(id), id);
 assert.equal(sheets.get('bird_robin')!.key, 'art_bird_robin');
@@ -29,10 +29,21 @@ for (const [id, expected] of [['fox', 'animals'], ['ladybird', 'animals'], ['aco
 }
 for (const id of [...collectibles, ...readables]) assert.ok(!/-/.test(label(id)) || label(id).includes(' '), 'German label for ' + id);
 assert.equal(label('acorn'), 'Eichel');
-assert.equal(label('cat'), 'Minka · Katze');
+assert.equal(label('cat'), 'Katzy Perry · Katze');
 assert.equal(label('fox'), 'Rotfuchs');
 assert.equal(label('ladybird'), 'Marienkäfer');
-assert.equal(label('mole'), 'Mo · Maulwurf');
+assert.equal(label('mole'), 'Buddel Spencer · Maulwurf');
+assert.equal(label('burying_beetle'), 'Grab Pitt · Totengräber');
+assert.equal(label('marmot'), 'Bill Murmel · Alpenmurmeltier');
+assert.equal(label('raven'), 'Stefan Rabe · Kolkrabe');
+assert.equal(label('salamander'), 'Salamandra Bullock · Feuersalamander');
+assert.equal(label('lizard'), 'Echsl Rose · Mauereidechse');
+assert.equal(label('sparrow'), 'Käpt’n Jack Spatz · Spatz');
+assert.equal(label('marten'), 'Marder Moroder · Steinmarder');
+assert.equal(label('squirrel'), 'Reinhold Eichhörner · Eichhörnchen');
+assert.equal(label('spider'), 'Jannik Spinner · Kreuzspinne');
+assert.equal(label('avs-marker'), 'AVS-Markierungsstein');
+assert.equal(label('dog-warning-sign'), 'Hundewarnschild');
 assert.equal(label('bird_robin'), 'Rotkehlchen');
 assert.equal(label('insect-hotel'), 'Insektenhotel');
 for (const id of solidByDefault) assert.ok(assets.includes(id), 'solid default ' + id);

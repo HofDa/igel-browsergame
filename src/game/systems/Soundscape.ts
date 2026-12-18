@@ -2,7 +2,7 @@ import { birdRate, morningBirds, nightBirds, renderBird, type BirdSong } from '.
 import type { NightPhase } from './TimeSystem';
 import { waalDistance, lindenWaterDistance, waalPathDistance, wading } from '../config/valleyHabitats';
 import { owlPerch } from '../config/owlOak';
-import { wx } from '../config/worldLayout';
+import { stretchAt, stretchById, wx } from '../config/worldLayout';
 import { GARDEN_POND } from '../config/waterGarden';
 import type { WorldPoint } from '../config/worldData';
 import type { MicroSoundKind } from './WildlifeMicroEvents';
@@ -36,6 +36,7 @@ export class Soundscape {
   private nextBreath = 0;
   private nextOwl = 0;
   private nextCar = 0;
+  private nextLocal = 0;
   private waterLevel = 0;
   private woods = 0;
 
@@ -90,10 +91,10 @@ export class Soundscape {
     }
   }
 
-  play(kind: Cue, volume: number, pan = 0, delay = 0) {
+  play(kind: Cue, volume: number, pan = 0, delay = 0, steadyPitch = false) {
     const source = this.ctx.createBufferSource();
     source.buffer = this.sample(kind);
-    source.playbackRate.value = .94 + Math.random()*.12;
+    source.playbackRate.value = steadyPitch ? 1 : .94 + Math.random()*.12;
     const gain = this.ctx.createGain();
     gain.gain.value = volume;
     source.connect(gain);
@@ -136,6 +137,7 @@ export class Soundscape {
     this.mix();
     this.nextCall = t + 1.6;
     this.nextBird = t + 2;
+    this.nextLocal = t + 2.4;
     if (scene === 'nest') {
       this.nextPulse = this.nextBreath = t;
     } else if (scene === 'spring') {
@@ -196,6 +198,40 @@ export class Soundscape {
     if (woods > .3 && speed > 3 && t >= this.nextStep) {
       this.play('step', .067*woods, pan()*.15);
       this.nextStep = t + Math.max(.19, 17/speed);
+    }
+    // South Tyrolean local soundmarks along the stretches: Waalschelle, cowbells, distant church bell, Törggelen Stube.
+    if (t >= this.nextLocal) {
+      const s = stretchAt(p.x);
+      if (s?.id === 'waal_path') {
+        const wheelX = s.left + s.gap * .59;
+        const prox = Math.max(0, 1 - Math.abs(p.x - wheelX) / 560);
+        if (prox > .08) {
+          this.play('waal_bell', .06 + .12 * prox, (wheelX - p.x) / 460, 0, true);
+          this.nextLocal = t + 3.4;
+        }
+      } else if (s?.id === 'cow_pasture') {
+        this.play('cowbell', .09 + Math.random() * .04, pan() * .65);
+        this.nextLocal = t + 5.5 + Math.random() * 5.5;
+      } else if (s?.id === 'village_edge' || s?.id === 'saeben_path') {
+        const bellX = s.left + s.gap * (s.id === 'saeben_path' ? .48 : .62);
+        this.play('church_bell', .085, (bellX - p.x) / 700, 0, true);
+        this.nextLocal = t + 14 + Math.random() * 9;
+      } else if (s?.id === 'vineyard_terrace') {
+        const hutX = s.left + s.gap * .5;
+        const prox = Math.max(0, 1 - Math.abs(p.x - hutX) / 520);
+        if (prox > .1) {
+          this.play('stube_murmur', .07 + .09 * prox, (hutX - p.x) / 420, 0, true);
+          this.nextLocal = t + 6 + Math.random() * 5;
+        }
+      } else {
+        const waal = stretchById('waal_path');
+        const wheelX = waal.left + waal.gap * .59;
+        if (Math.abs(p.x - wheelX) < 560) {
+          const prox = Math.max(0, 1 - Math.abs(p.x - wheelX) / 560);
+          this.play('waal_bell', .05 + .09 * prox, (wheelX - p.x) / 460, 0, true);
+          this.nextLocal = t + 3.4;
+        }
+      }
     }
     // A long nighttime pause should never swallow the start of the dawn chorus.
     if (phase === 'DAWN') this.nextBird = Math.min(this.nextBird, t + 3);

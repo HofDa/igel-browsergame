@@ -98,6 +98,8 @@ export interface TranslationDictionary {
     shelter_shed_hollow_desc: string;
     shelter_hedgehog_house_desc: string;
     shelter_roots_desc: string;
+    shelter_windthrow_desc: string;
+    shelter_tappeiner_wall_desc: string;
     topShelterBonus: string;
     inspectPrompt: string;
     unsuitableInspectPrompt: string;

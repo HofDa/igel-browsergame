@@ -94,7 +94,7 @@ try {
   // Preview the cat: portrait and mood in the caption.
   await page.click('#we-play');
   await page.waitForFunction(() => document.querySelector('.encounter-name')?.textContent.includes('Katze'));
-  assert.match(await page.textContent('.encounter-name'), /Minka · Katze !/);
+  assert.match(await page.textContent('.encounter-name'), /Katzy Perry · Katze !/);
   assert.equal(await page.getAttribute('.encounter-face', 'data-speaker'), 'cat');
   assert.match(await page.getAttribute('.encounter-face', 'src'), /^data:image\/png/);
 

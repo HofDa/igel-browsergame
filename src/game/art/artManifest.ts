@@ -968,6 +968,97 @@ export const MOLE_SHEET: SpriteSheetSpec = {
   ]
 };
 
+/** Alpine marmot (Bill Murmel) from tools/animation/marmot.py. */
+export const MARMOT_SHEET: SpriteSheetSpec = {
+  key: 'art_marmot',
+  files: { png: 'creatures/marmot.png', json: 'creatures/marmot.json' },
+  priority: 'optional',
+  frame: { width: 144, height: 112 },
+  anchor: { x: 72, y: 90 },
+  footprint: { x: -10, y: -5, width: 20, height: 10 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 11, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Aufrichten und die Alm sichern' },
+    { name: 'whistle', frames: 10, fps: 6, loop: true, perDirection: true, priority: 'optional', description: 'Warnpfiff mit zuckendem Schwanz' },
+    { name: 'eat', frames: 10, fps: 7, loop: true, perDirection: true, priority: 'optional', description: 'Alpengras knabbern' },
+    { name: 'hop', frames: 10, fps: 18, loop: true, perDirection: true, priority: 'optional', description: 'Gedrungener Galopp' }
+  ]
+};
+
+/** Hasi Hilton, a brown hare (Feldhase): sandy, sleek, long black-tipped ears (script 3.2c). */
+export const HARE_SHEET: SpriteSheetSpec = {
+  key: 'art_hare',
+  files: { png: 'creatures/hare.png', json: 'creatures/hare.json' },
+  priority: 'optional',
+  frame: { width: 160, height: 136 },
+  anchor: { x: 80, y: 112 },
+  footprint: { x: -10, y: -5, width: 20, height: 10 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 11, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Geduckt in der Sasse, Ohren spielen' },
+    { name: 'box', frames: 10, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Aufrecht boxen: links, rechts, ducken' },
+    { name: 'hop', frames: 10, fps: 22, loop: true, perDirection: true, priority: 'optional', description: 'Weite Sprünge, Ohren angelegt' }
+  ]
+};
+
+/** Bad Bunny, the buck: bigger, greyer, a nick out of the right ear. Same rig as HARE_SHEET. */
+export const HARE_BUCK_SHEET: SpriteSheetSpec = {
+  key: 'art_hare_buck',
+  files: { png: 'creatures/hare_buck.png', json: 'creatures/hare_buck.json' },
+  priority: 'optional',
+  frame: { width: 160, height: 136 },
+  anchor: { x: 80, y: 112 },
+  footprint: { x: -10, y: -5, width: 20, height: 10 },
+  mirrorWestFromEast: false,
+  groundTolerance: 8,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 11, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Geduckt in der Sasse, Ohren spielen' },
+    { name: 'box', frames: 10, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Aufrecht boxen und verfehlen' },
+    { name: 'hop', frames: 10, fps: 22, loop: true, perDirection: true, priority: 'optional', description: 'Weite Sprünge, Ohren angelegt' }
+  ]
+};
+
+/** Rehhanna, a roe doe (Reh) in her grey winter coat, from tools/animation/ungulates.py (script 4.2b). */
+export const ROE_DEER_SHEET: SpriteSheetSpec = {
+  key: 'art_roe_deer',
+  files: { png: 'creatures/roe_deer.png', json: 'creatures/roe_deer.json' },
+  priority: 'optional',
+  frame: { width: 160, height: 168 },
+  anchor: { x: 80, y: 150 },
+  footprint: { x: -16, y: -6, width: 32, height: 12 },
+  mirrorWestFromEast: false,
+  groundTolerance: 12,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 12, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Stehen, Ohren drehen, sichern' },
+    { name: 'graze', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'optional', description: 'Kopf runter, äsen, aufschauen' },
+    { name: 'walk', frames: 12, fps: 12, loop: true, perDirection: true, priority: 'optional', description: 'Vorsichtiger Schritt' }
+  ]
+};
+
+/** Sau’l Goodman, a wild boar (Keiler) with bristle mane and tusks, from tools/animation/ungulates.py (script 6.3b). */
+export const BOAR_SHEET: SpriteSheetSpec = {
+  key: 'art_boar',
+  files: { png: 'creatures/boar.png', json: 'creatures/boar.json' },
+  priority: 'optional',
+  frame: { width: 176, height: 128 },
+  anchor: { x: 88, y: 104 },
+  footprint: { x: -24, y: -10, width: 48, height: 20 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 10, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Stehen, schnaufen, Schwanz schlägt' },
+    { name: 'root', frames: 10, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Mit dem Rüssel den Boden umpflügen' },
+    { name: 'trot', frames: 10, fps: 16, loop: true, perDirection: true, priority: 'optional', description: 'Schwerer Trab' }
+  ]
+};
+
 export const SPRITE_SHEETS: readonly SpriteSheetSpec[] = [
   HEDGEHOG_SHEET,
   EARTHWORM_SHEET,

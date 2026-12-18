@@ -1,3 +1,5 @@
+import type { PanelId } from '../story/scriptPanels';
+
 export const TUTORIAL_FLAGS = {
   SNIFF: 1,
   EAT: 2,
@@ -20,6 +22,8 @@ export interface TutorialGuide {
   title: string;
   instruction: string;
   urgent?: boolean;
+  /** Mama's lesson for this step (master script T.1 to T.6), played once as a memory. */
+  memory?: PanelId;
 }
 
 export interface TutorialEvalContext {
@@ -89,8 +93,8 @@ export function evaluateFirstGardenTutorial(ctx: TutorialEvalContext): TutorialG
       completedMask: mask,
       title: 'Fuchs in der Nähe!',
       instruction: ctx.touch
-        ? 'Schnell ins Gebüsch oder auf Einrollen tippen – Stacheln schützen dich.'
-        : 'Schnell ins Gebüsch oder [C] zum Einrollen – Stacheln schützen dich.',
+        ? 'Ins Gebüsch oder Einrollen tippen. Stacheln sind alles, was du hast.'
+        : 'Ins Gebüsch oder [C] einrollen. Stacheln sind alles, was du hast.',
       urgent: true
     };
   }
@@ -100,76 +104,27 @@ export function evaluateFirstGardenTutorial(ctx: TutorialEvalContext): TutorialG
       stepIndex: currentStepIndex,
       totalSteps,
       completedMask: mask,
-      title: 'Zweimal geschnauft!',
-      instruction: ctx.touch
-        ? 'Halte kurz die Nase, um durch die Hecke zu antworten.'
-        : 'Drücke [E] zum Schnüffeln, um durch die Hecke zu antworten.',
-      urgent: false
+      title: 'Mama hat gesagt',
+      instruction: ctx.touch ? 'Nase halten, um zu antworten.' : '[E] schnüffeln, um zu antworten.',
+      urgent: false,
+      memory: 'T.6'
     };
   }
 
-  const header = `Erster Garten · ${currentStepIndex + 1}/${totalSteps}`;
+  // Each step is one of Mama's lessons, remembered; the caption keeps the controls until it is done.
+  const header = `Mama hat gesagt · ${currentStepIndex + 1}/${totalSteps}`;
+  const step = (stepIndex: number, memory: PanelId, desktop: string, touch: string): TutorialGuide =>
+    ({ stepIndex, totalSteps, completedMask: mask, title: header, instruction: ctx.touch ? touch : desktop, memory });
 
   switch (currentStepIndex) {
-    case 0:
-      return {
-        stepIndex: 0,
-        totalSteps,
-        completedMask: mask,
-        title: header,
-        instruction: ctx.touch
-          ? 'Links ziehen zum Laufen · Nase halten, um Beute zu erschnüffeln.'
-          : 'Mit [WASD] laufen · [E] zum Schnüffeln – so findest du versteckte Beute.'
-      };
-    case 1:
-      return {
-        stepIndex: 1,
-        totalSteps,
-        completedMask: mask,
-        title: header,
-        instruction: ctx.touch
-          ? 'Geh zum Wurm oder Erdloch und tippe auf Aktion – das gibt Energie & Winterspeck.'
-          : 'Geh zum Wurm oder Erdloch und drücke [F] zum Fressen – für Energie & Winterspeck.'
-      };
-    case 2:
-      return {
-        stepIndex: 2,
-        totalSteps,
-        completedMask: mask,
-        title: header,
-        instruction: ctx.touch
-          ? 'Über die niedrige Beetkante kletterst du mit Aktion – hinaus in die Wiese.'
-          : 'Über die niedrige Beetkante kletterst du mit [F] – hinaus in die Streuobstwiese.'
-      };
-    case 3:
-      return {
-        stepIndex: 3,
-        totalSteps,
-        completedMask: mask,
-        title: header,
-        instruction: ctx.touch
-          ? 'Im Gebüsch bist du getarnt · Bei Gefahr tippst du auf Einrollen.'
-          : 'Im Gebüsch bist du getarnt · Vor dem Fuchs rollst du dich mit [C] ein.'
-      };
+    case 0: return step(0, 'T.1', '[WASD] laufen · [E] schnüffeln', 'Links ziehen: laufen · Nase halten: schnüffeln');
+    case 1: return step(1, 'T.2', 'Zum Wurm oder Erdloch · [F] fressen: Energie und Winterspeck', 'Zum Wurm oder Erdloch · Aktion: fressen, für Energie und Winterspeck');
+    case 2: return step(2, 'T.3', '[F] an der niedrigen Beetkante: hinaus in die Streuobstwiese', 'Aktion an der niedrigen Beetkante: hinaus in die Streuobstwiese');
+    case 3: return step(3, 'T.4', 'Im Gebüsch bist du getarnt · [C] einrollen', 'Im Gebüsch bist du getarnt · Einrollen tippen');
     default:
       if (!(mask & TUTORIAL_FLAGS.HEDGE_PASSAGE) && ctx.playerX < 1090) {
-        return {
-          stepIndex: 4,
-          totalSteps,
-          completedMask: mask,
-          title: header,
-          instruction:
-            'Folge der Hecke nach Osten – durch das 13-cm-Loch passt nur du, der Fuchs nicht.'
-        };
+        return step(4, 'T.5a', 'Der Hecke nach Osten folgen, durch die Lücke', 'Der Hecke nach Osten folgen, durch die Lücke');
       }
-      return {
-        stepIndex: 4,
-        totalSteps,
-        completedMask: mask,
-        title: header,
-        instruction: ctx.touch
-          ? 'Schlaf vor Sonnenaufgang im Totholz-Versteck, um deinen Winterspeck zu sichern.'
-          : 'Drücke [F] am Totholz-Versteck, um vor Sonnenaufgang sicher zu schlafen.'
-      };
+      return step(4, 'T.5b', '[F] am Totholz: schlafen, bevor die Sonne aufgeht', 'Aktion am Totholz: schlafen, bevor die Sonne aufgeht');
   }
 }

@@ -27,7 +27,7 @@ assert.equal(parsed[0]!.phraseEndPunct, '…');
 assert.equal(parsed.at(-1)!.phraseEndPunct, '?');
 
 // 2. Every animal species renders clean, bounded, non-silent, click-free audio with synced timings.
-assert.equal(ANIMAL_VOICE_IDS.length, 10);
+assert.equal(ANIMAL_VOICE_IDS.length, 28);
 for (const id of ANIMAL_VOICE_IDS) {
   const profile = ANIMAL_VOICES[id];
   const utt = renderUtterance(id, profile.sampleLine, { mood: 'curious' });

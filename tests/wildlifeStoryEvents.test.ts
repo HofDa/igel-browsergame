@@ -5,10 +5,14 @@ import { GameState } from '../src/game/state/GameState';
 import { EnergySystem } from '../src/game/systems/EnergySystem';
 import { HearingDetectionSystem, type SoundSource } from '../src/game/systems/HearingDetectionSystem';
 import {
+  FOX_COOP_EVENT_ID,
   MARTEN_COOP_EVENT_ID,
   MartenChickenCoopEvent,
+  type CoopRaider,
   type MartenCoopPhase
 } from '../src/game/systems/MartenChickenCoopEvent';
+import { MicroEventRegistry } from '../src/game/systems/WildlifeMicroEvents';
+import { registerDefaultMicroEvents } from '../src/game/systems/MicroEventCatalog';
 import { migrateSaveData, SaveSystem, type StorageLike } from '../src/game/systems/SaveSystem';
 import type { DogStoryPose, StoryDogController } from '../src/game/systems/SuburbanHazards';
 import { WildlifeStoryEventManager, type StorySoundKind } from '../src/game/systems/WildlifeStoryEvents';
@@ -90,10 +94,10 @@ class MemoryStorage implements StorageLike {
   }
 }
 
-function makeHarness(overrides?: ConstructorParameters<typeof MartenChickenCoopEvent>[2]) {
+function makeHarness(overrides?: ConstructorParameters<typeof MartenChickenCoopEvent>[2], raider: CoopRaider = 'marten') {
   const world = createGardenWorldDefinition();
   const dog = new MockDogController(world.martenCoopEvent.dogId, world.martenCoopEvent.waypoints.dogRestPoint);
-  const event = new MartenChickenCoopEvent(world.martenCoopEvent, dog, overrides);
+  const event = new MartenChickenCoopEvent(world.martenCoopEvent, dog, overrides, raider);
   const manager = new WildlifeStoryEventManager(0.5);
   manager.register(event);
   return { world, dog, event, manager };
@@ -116,7 +120,8 @@ function stepSim(
   const dt = opts.dt ?? 0.05;
   const phasesVisited: MartenCoopPhase[] = [];
   const soundsEmitted = new Set<StorySoundKind>();
-  const ev = manager.getEvent<MartenChickenCoopEvent>(MARTEN_COOP_EVENT_ID)!;
+  const ev = (manager.getEvent<MartenChickenCoopEvent>(MARTEN_COOP_EVENT_ID) ??
+    manager.getEvent<MartenChickenCoopEvent>(FOX_COOP_EVENT_ID))!;
   const colliders = opts.extraColliders
     ? [...world.solidColliders, ...opts.extraColliders]
     : world.solidColliders;
@@ -461,6 +466,75 @@ test('13. Normales Tierverhalten (inkl. späterer Ambient-Marder) & räumliche H
   const reading = hearing.update(0.2, { x: coop.x - 360, y: coop.y + 40, facing: 'e' }, [source]);
   assert.ok(reading.readings[0] && reading.readings[0].level !== 'silent', 'Hühneralarm muss auch außerhalb des Sichtfelds hörbar sein');
   assert.equal(reading.readings[0]!.bearing, 'e', 'Hörrichtung muss nach Osten zum Stall zeigen');
+});
+
+// TEST 14: The fox raids the coop once: same choreography, no climbing, gone into the hedge
+test('14. Fuchs am Hühnerstall – vollständiger Ablauf, Flucht in die Hecke statt auf den Baum', () => {
+  const { world, dog, event, manager } = makeHarness(undefined, 'fox');
+  assert.equal(event.id, FOX_COOP_EVENT_ID);
+  assert.equal(event.title, 'Der Fuchs am Hühnerstall');
+  let maxLift = 0;
+  let sawFox = false;
+  const { phasesVisited } = stepSim(manager, world, 90, {
+    onTick: () => {
+      const fox = event.getRenderState().marten;
+      maxLift = Math.max(maxLift, fox.climbLiftPx);
+      if (fox.visible) {
+        sawFox = true;
+        assert.equal(fox.raider, 'fox');
+        assert.notEqual(fox.anim, 'jump', 'Ein Fuchs klettert nicht');
+      }
+    }
+  });
+  for (const ph of ['MARTEN_APPROACH', 'CHICKEN_ALARM', 'DOG_CHASE', 'EGG_DROP', 'MARTEN_REACH_REFUGE', 'DOG_BARK', 'COMPLETE'] as const) {
+    assert.ok(phasesVisited.includes(ph), `Phase ${ph} fehlt (${phasesVisited.join(' -> ')})`);
+  }
+  assert.ok(sawFox, 'Der Fuchs muss zu sehen sein');
+  assert.equal(maxLift, 0, 'Der Fuchs hebt nie vom Boden ab');
+  assert.equal(event.isCompleted(), true);
+  assert.equal(event.getEggQuery().available, true, 'Der Fuchs verliert sein Ei auf der Flucht');
+  assert.equal(dog.isUnderStoryOverride(), false);
+  assert.equal(event.getRenderState().marten.visible, false);
+});
+
+// TEST 15: The fox appears exactly once: never again that night, the next nights or after a reload
+test('15. Der Fuchs erscheint nur ein einziges Mal', () => {
+  const { world, dog, event, manager } = makeHarness(undefined, 'fox');
+  stepSim(manager, world, 90);
+  assert.equal(event.isCompleted(), true);
+  for (const nightPhase of ['NIGHT', 'DUSK', 'NIGHT'] as const) {
+    stepSim(manager, world, 120, {
+      nightPhase,
+      onTick: () => assert.equal(event.getRenderState().marten.visible, false, 'Kein zweiter Auftritt des Fuchses')
+    });
+  }
+  assert.equal(event.isCompleted(), true);
+  assert.equal(event.start(false), false);
+  manager.onDaybreak();
+  assert.equal(event.isCoopClosed(), true);
+
+  const saved = event.serialize();
+  assert.equal(saved.id, FOX_COOP_EVENT_ID);
+  const reloaded = new MartenChickenCoopEvent(world.martenCoopEvent, dog, undefined, 'fox');
+  reloaded.restore(saved);
+  assert.equal(reloaded.isCompleted(), true);
+  assert.equal(reloaded.isCoopClosed(), true);
+  const again = new WildlifeStoryEventManager(0.5);
+  again.register(reloaded);
+  stepSim(again, world, 60, {
+    onTick: () => assert.equal(reloaded.getRenderState().marten.visible, false)
+  });
+});
+
+// TEST 16: The fox micro event can be left out of the game's registry
+test('16. Mikro-Ereignis ME-030 (Fuchssprung) lässt sich ausschließen', () => {
+  const all = new MicroEventRegistry();
+  registerDefaultMicroEvents(all);
+  const game = new MicroEventRegistry();
+  registerDefaultMicroEvents(game, ['ME-030']);
+  assert.ok(all.get('ME-030'));
+  assert.equal(game.get('ME-030'), undefined);
+  assert.equal(game.getAll().length, all.getAll().length - 1);
 });
 
 console.log(`\nALL ${passed} WILDLIFE STORY EVENT TESTS PASSED!`);

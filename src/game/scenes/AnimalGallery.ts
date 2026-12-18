@@ -17,7 +17,7 @@ const animals: Entry[] = [
   ['Steinmarder', 'characters/marten', 'carry_sw', 59.0, 62.0, 1.7],
   ['Uhu', 'characters/owl_v9', 'owl_scan_sw', 68.0, 66.5, 0.69],
   ['Eichhörnchen', 'creatures/squirrel', 'hop_sw', 81.0, 71.5, 1.24],
-  ['Siebenschläfer', 'creatures/dormouse', 'eat_sw', 82.0, 76.5, 1.84],
+  ['Haselmaus', 'creatures/dormouse', 'eat_sw', 82.0, 76.5, 1.84],
   ['Waldmaus', 'creatures/wood_mouse', 'hop_sw', 79.5, 83.5, 2.4],
   ['Zwergfledermaus', 'creatures/bat', 'fly_sw', 35.0, 36.0, 1.55],
   ['Huhn', 'characters/hen', 'walk_sw', 83.5, 86.5, 0.84],

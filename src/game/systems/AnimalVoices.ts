@@ -26,7 +26,18 @@ export type AnimalVoiceId =
   | 'sparrow'
   | 'snail'
   | 'bat'
-  | 'mole';
+  | 'mole'
+  | 'marmot'
+  | 'raven'
+  | 'burying_beetle'
+  | 'salamander'
+  | 'lizard'
+  | 'squirrel'
+  | 'spider'
+  | 'roe_deer'
+  | 'boar'
+  | 'hare'
+  | 'hare_buck';
 
 export type VoiceMood = 'neutral' | 'curious' | 'excited' | 'cautious' | 'sleepy' | 'warm';
 
@@ -139,7 +150,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   hedgehog: {
     id: 'hedgehog',
     name: 'Igel',
-    characterHint: 'Toni · warm & schnaufend',
+    characterHint: 'Igel Pop · warm & schnaufend',
     baseHz: 215,
     pitchRange: 0.24,
     tractScale: 1.08,
@@ -161,8 +172,8 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   },
   dormouse: {
     id: 'dormouse',
-    name: 'Siebenschläfer',
-    characterHint: 'Rosi · verschlafen-fiepig',
+    name: 'Haselmaus',
+    characterHint: 'Rosi Haselhoff · verschlafen-fiepig',
     baseHz: 560,
     pitchRange: 0.34,
     tractScale: 1.48,
@@ -180,12 +191,12 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signatureVowel: 'i',
     signaturePull: 0.26,
     gain: 0.96,
-    sampleLine: 'Klopf noch einmal, sonst glaube ich, der Marder schleicht noch ums Dach!'
+    sampleLine: 'Ich rede nicht mit Leuten über hundertachtzig. Bring erst mal deinen Puls runter.'
   },
   wood_mouse: {
     id: 'wood_mouse',
     name: 'Waldmaus',
-    characterHint: 'Pippa · flink & hell',
+    characterHint: 'Elon Maus · visionär & hell',
     baseHz: 940,
     pitchRange: 0.38,
     tractScale: 1.78,
@@ -203,12 +214,12 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signatureVowel: 'i',
     signaturePull: 0.35,
     gain: 0.92,
-    sampleLine: 'Schnell, über den flachen Stein! Unter dem Zaun ist ein kleiner Durchschlupf!'
+    sampleLine: 'Das war kein Stolpern, das war ein erfolgreicher Testflug! Und mein Nuss-Depot wächst trotzdem!'
   },
   owl: {
     id: 'owl',
     name: 'Uhu',
-    characterHint: 'rund & beschwingt',
+    characterHint: 'Uhu Lindenberg · rund & beschwingt',
     baseHz: 182,
     pitchRange: 0.19,
     tractScale: 0.78,
@@ -254,7 +265,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   badger: {
     id: 'badger',
     name: 'Dachs',
-    characterHint: 'knuffig & näselnd',
+    characterHint: 'Adi Dax · grantig & näselnd',
     baseHz: 126,
     pitchRange: 0.17,
     tractScale: 0.76,
@@ -277,7 +288,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   dog: {
     id: 'dog',
     name: 'Hund',
-    characterHint: 'Bruno · warm & verspielt',
+    characterHint: 'Kläff Bezos · eifrig & geschäftig',
     baseHz: 185,
     pitchRange: 0.32,
     tractScale: 0.92,
@@ -295,12 +306,12 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signatureVowel: 'o',
     signaturePull: 0.28,
     gain: 1.08,
-    sampleLine: 'Wuff? Da raschelt doch was im Gras! Willst du spielen, oder schläfst du schon?'
+    sampleLine: 'Wuff! Ich hab klein angefangen, mit einem Buch neben der Hütte. Heute liefere ich alles bis zur Hecke!'
   },
   frog: {
     id: 'frog',
-    name: 'Grasfrosch',
-    characterHint: 'quakend & rhythmisch',
+    name: 'Erdkröte',
+    characterHint: 'Herbert Krötemeyer · nuschelnd & rhythmisch',
     baseHz: 235,
     pitchRange: 0.28,
     tractScale: 1.05,
@@ -318,7 +329,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signatureVowel: 'a',
     signaturePull: 0.34,
     gain: 1.15,
-    sampleLine: 'Quak – das Ufer hier ist flach und warm! Heute Nacht wimmelt es vor Mücken.'
+    sampleLine: 'Mmhrrmm… der Winter ist nicht das Problem. Das Problem kommt erst im Frühling auf der Straße.'
   },
   blackbird: {
     id: 'blackbird',
@@ -346,7 +357,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   moth: {
     id: 'moth',
     name: 'Nachtfalter',
-    characterHint: 'Leni · luftig & zart',
+    characterHint: 'Falter White · luftig & zart',
     baseHz: 760,
     pitchRange: 0.28,
     tractScale: 1.72,
@@ -369,7 +380,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   cat: {
     id: 'cat',
     name: 'Katze',
-    characterHint: 'Minka · schnurrend & schlau',
+    characterHint: 'Katzy Perry · schnurrend & schlau',
     baseHz: 420,
     pitchRange: 0.42,
     tractScale: 1.3,
@@ -392,7 +403,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   marten: {
     id: 'marten',
     name: 'Steinmarder',
-    characterHint: 'Mats · flink & frech',
+    characterHint: 'Marder Moroder · flink & disco-frech',
     baseHz: 470,
     pitchRange: 0.36,
     tractScale: 1.36,
@@ -415,7 +426,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   hen: {
     id: 'hen',
     name: 'Henne',
-    characterHint: 'Berta · gackernd & mütterlich',
+    characterHint: 'Hennifer Lopez · gackernd & nachtragend',
     baseHz: 390,
     pitchRange: 0.46,
     tractScale: 1.22,
@@ -438,7 +449,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   sparrow: {
     id: 'sparrow',
     name: 'Spatz',
-    characterHint: 'Fritzi · frech & zwitschernd',
+    characterHint: 'Käpt’n Jack Spatz · frech & zwitschernd',
     baseHz: 1050,
     pitchRange: 0.44,
     tractScale: 1.86,
@@ -461,7 +472,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   snail: {
     id: 'snail',
     name: 'Schnecke',
-    characterHint: 'Lotte · langsam & bedächtig',
+    characterHint: 'Dalai Lahm · langsam & erleuchtet',
     baseHz: 300,
     pitchRange: 0.18,
     tractScale: 1.24,
@@ -484,7 +495,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   bat: {
     id: 'bat',
     name: 'Fledermaus',
-    characterHint: 'Flora · hoch & flatternd',
+    characterHint: 'Fledi Mercury · hoch & flatternd',
     baseHz: 1180,
     pitchRange: 0.3,
     tractScale: 1.9,
@@ -507,7 +518,7 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
   mole: {
     id: 'mole',
     name: 'Maulwurf',
-    characterHint: 'Mo · brummelig & kurzsichtig',
+    characterHint: 'Buddel Spencer · brummelig & handfest',
     baseHz: 148,
     pitchRange: 0.14,
     tractScale: 0.82,
@@ -525,7 +536,260 @@ export const ANIMAL_VOICES: Record<AnimalVoiceId, AnimalVoiceProfile> = {
     signatureVowel: 'u',
     signaturePull: 0.34,
     gain: 1.1,
-    sampleLine: 'Hm? Wer trampelt da auf meinem Dach herum? Ich seh nix, aber ich riech dich, Kleiner.'
+    sampleLine: 'Runter von meiner Decke. Alles hier ist meins, bis einen Meter runter.'
+  },
+  marmot: {
+    id: 'marmot',
+    name: 'Alpenmurmeltier',
+    characterHint: 'Bill Murmel · pfeifend & trocken',
+    baseHz: 680,
+    pitchRange: 0.34,
+    tractScale: 1.42,
+    syllableSec: 0.088,
+    gapSec: 0.036,
+    spectralTilt: 1.85,
+    formantMix: 0.66,
+    breath: 0.14,
+    growl: 0.04,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 10.5,
+    vibratoDepth: 0.022,
+    onsetGain: 0.54,
+    signatureVowel: 'i',
+    signaturePull: 0.34,
+    gain: 0.98,
+    sampleLine: 'Pfiiiff! Zu zehnt in einem Loch, sechs Monate lang, dieselben Witze von Onkel Ferdl.'
+  },
+  raven: {
+    id: 'raven',
+    name: 'Kolkrabe',
+    characterHint: 'Stefan Rabe · krächzend & bissig',
+    baseHz: 142,
+    pitchRange: 0.22,
+    tractScale: 0.8,
+    syllableSec: 0.132,
+    gapSec: 0.052,
+    spectralTilt: 0.78,
+    formantMix: 0.94,
+    breath: 0.22,
+    growl: 0.48,
+    pulseHz: 21,
+    pulseDepth: 0.24,
+    vibratoHz: 5.5,
+    vibratoDepth: 0.016,
+    onsetGain: 0.72,
+    signatureVowel: 'o',
+    signaturePull: 0.38,
+    gain: 1.12,
+    sampleLine: 'Krok! Für mich ist Winter Buffet. Und uns nennen sie Rabenmütter.'
+  },
+  burying_beetle: {
+    id: 'burying_beetle',
+    name: 'Totengräber',
+    characterHint: 'Grab Pitt · schnarrend & eitel',
+    baseHz: 320,
+    pitchRange: 0.28,
+    tractScale: 1.28,
+    syllableSec: 0.104,
+    gapSec: 0.044,
+    spectralTilt: 1.12,
+    formantMix: 0.84,
+    breath: 0.24,
+    growl: 0.12,
+    pulseHz: 28,
+    pulseDepth: 0.22,
+    vibratoHz: 7.5,
+    vibratoDepth: 0.018,
+    onsetGain: 0.64,
+    signatureVowel: 'a',
+    signaturePull: 0.26,
+    gain: 1.04,
+    sampleLine: 'Bitte Abstand, keine Fotos. Hier wird nachhaltig beerdigt, von meiner Schokoladenseite.'
+  },
+  salamander: {
+    id: 'salamander',
+    name: 'Feuersalamander',
+    characterHint: 'Salamandra Bullock · ruhig & uralt',
+    baseHz: 260,
+    pitchRange: 0.18,
+    tractScale: 1.14,
+    syllableSec: 0.145,
+    gapSec: 0.06,
+    spectralTilt: 1.55,
+    formantMix: 0.82,
+    breath: 0.28,
+    growl: 0.04,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 4.8,
+    vibratoDepth: 0.014,
+    onsetGain: 0.38,
+    signatureVowel: 'u',
+    signaturePull: 0.28,
+    gain: 1.04,
+    sampleLine: 'Nicht anfassen, nicht ablecken. Ich habe zwanzig Winter überlebt und alle anderen gehen sehen.'
+  },
+  lizard: {
+    id: 'lizard',
+    name: 'Mauereidechse',
+    characterHint: 'Echsl Rose · heiser & gedrosselt',
+    baseHz: 380,
+    pitchRange: 0.24,
+    tractScale: 1.32,
+    syllableSec: 0.14,
+    gapSec: 0.062,
+    spectralTilt: 1.05,
+    formantMix: 0.8,
+    breath: 0.42,
+    growl: 0.2,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 5.2,
+    vibratoDepth: 0.016,
+    onsetGain: 0.56,
+    signatureVowel: 'e',
+    signaturePull: 0.26,
+    gain: 1.05,
+    sampleLine: 'Tagsüber bin ich auf dieser Mauer eine Legende. Nachts ist Rock ’n’ Roll pausiert.'
+  },
+  squirrel: {
+    id: 'squirrel',
+    name: 'Eichhörnchen',
+    characterHint: 'Reinhold Eichhörner · keckernd & entschlossen',
+    baseHz: 860,
+    pitchRange: 0.36,
+    tractScale: 1.68,
+    syllableSec: 0.072,
+    gapSec: 0.028,
+    spectralTilt: 1.35,
+    formantMix: 0.72,
+    breath: 0.16,
+    growl: 0.06,
+    pulseHz: 24,
+    pulseDepth: 0.18,
+    vibratoHz: 11.5,
+    vibratoDepth: 0.022,
+    onsetGain: 0.82,
+    signatureVowel: 'i',
+    signaturePull: 0.3,
+    gain: 0.96,
+    sampleLine: 'Alle vierzehn Zirben, ohne Vorratsnetz! Und oben im Schnee hab ich die Spuren gesehen!'
+  },
+  spider: {
+    id: 'spider',
+    name: 'Kreuzspinne',
+    characterHint: 'Jannik Spinner · präzise & trocken',
+    baseHz: 620,
+    pitchRange: 0.2,
+    tractScale: 1.56,
+    syllableSec: 0.078,
+    gapSec: 0.032,
+    spectralTilt: 1.5,
+    formantMix: 0.7,
+    breath: 0.44,
+    growl: 0.04,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 9,
+    vibratoDepth: 0.014,
+    onsetGain: 0.78,
+    signatureVowel: 'e',
+    signaturePull: 0.26,
+    gain: 1.02,
+    sampleLine: 'Drei Sätze, kein Satzverlust. Im Herbst leg ich goldene Seide ab und gehe in Rente.'
+  },
+  roe_deer: {
+    id: 'roe_deer',
+    name: 'Reh',
+    characterHint: 'Rehhanna · samtig & unbeeindruckt',
+    baseHz: 300,
+    pitchRange: 0.2,
+    tractScale: 1.12,
+    syllableSec: 0.15,
+    gapSec: 0.06,
+    spectralTilt: 1.6,
+    formantMix: 0.86,
+    breath: 0.34,
+    growl: 0.03,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 4.6,
+    vibratoDepth: 0.014,
+    onsetGain: 0.4,
+    signatureVowel: 'ae',
+    signaturePull: 0.3,
+    gain: 1.04,
+    sampleLine: 'Ich schalte auf Sparflamme und sehe dabei gut aus. Das Grau ist Absicht.'
+  },
+  boar: {
+    id: 'boar',
+    name: 'Wildschwein',
+    characterHint: 'Sau’l Goodman · grunzend & redselig',
+    baseHz: 112,
+    pitchRange: 0.26,
+    tractScale: 0.72,
+    syllableSec: 0.09,
+    gapSec: 0.032,
+    spectralTilt: 0.8,
+    formantMix: 0.92,
+    breath: 0.2,
+    growl: 0.52,
+    pulseHz: 18,
+    pulseDepth: 0.16,
+    vibratoHz: 5,
+    vibratoDepth: 0.014,
+    onsetGain: 0.7,
+    signatureVowel: 'o',
+    signaturePull: 0.34,
+    gain: 1.12,
+    sampleLine: 'Alles sau gut, Mann. Hattest du einen Unfall? Da ist Geld drin.'
+  },
+  hare: {
+    id: 'hare',
+    name: 'Feldhase',
+    characterHint: 'Hasi Hilton · mondän & schlagfertig',
+    baseHz: 330,
+    pitchRange: 0.3,
+    tractScale: 1.18,
+    syllableSec: 0.095,
+    gapSec: 0.04,
+    spectralTilt: 1.32,
+    formantMix: 0.88,
+    breath: 0.24,
+    growl: 0.05,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 6.4,
+    vibratoDepth: 0.018,
+    onsetGain: 0.62,
+    signatureVowel: 'ae',
+    signaturePull: 0.28,
+    gain: 1.03,
+    sampleLine: 'Wir daten, Schatz. Bau ist was für Kaninchen – ich hab Präsenz.'
+  },
+  hare_buck: {
+    id: 'hare_buck',
+    name: 'Feldhase (Rammler)',
+    characterHint: 'Bad Bunny · forsch & raufbereit',
+    baseHz: 228,
+    pitchRange: 0.34,
+    tractScale: 0.98,
+    syllableSec: 0.088,
+    gapSec: 0.036,
+    spectralTilt: 1.02,
+    formantMix: 0.9,
+    breath: 0.26,
+    growl: 0.19,
+    pulseHz: 0,
+    pulseDepth: 0,
+    vibratoHz: 7.2,
+    vibratoDepth: 0.02,
+    onsetGain: 0.74,
+    signatureVowel: 'a',
+    signaturePull: 0.26,
+    gain: 1.06,
+    sampleLine: 'Hast du das gesehen? Linke Gerade! Runde vier – Apfelrinde ist Fine Dining.'
   }
 };
 
@@ -1120,12 +1384,12 @@ export const SAMPLE_CONVERSATIONS: readonly SampleConversation[] = [
   {
     id: 'rosi_apple',
     title: 'Am Apfelbaum',
-    subtitle: 'Igel & Siebenschläfer',
+    subtitle: 'Igel & Haselmaus',
     turns: [
-      { speaker: 'dormouse', mood: 'cautious', text: 'Klopf genauso zurück! Bist du der Marder?' },
-      { speaker: 'hedgehog', mood: 'warm', text: 'Nein, nein – ich bin nur ein kleiner Igel aus der Hecke.' },
-      { speaker: 'dormouse', mood: 'curious', text: 'Oh! Du bist ja noch kleiner als der Apfel!' },
-      { speaker: 'hedgehog', mood: 'excited', text: 'Riechst du die Laufkäfer unter der Rinde?' }
+      { speaker: 'dormouse', mood: 'cautious', text: 'Stopp! Ich rede nicht mit Leuten über hundertachtzig.' },
+      { speaker: 'hedgehog', mood: 'warm', text: 'Zwanzig Gramm Maus schicken mich in eine Atemübung.' },
+      { speaker: 'dormouse', mood: 'curious', text: 'Na bitte, geht doch. Du siehst jetzt fast aus wie tot.' },
+      { speaker: 'hedgehog', mood: 'excited', text: 'Danke. Glaube ich. War vorhin eins meiner Geschwister hier?' }
     ]
   },
   {
@@ -1133,18 +1397,18 @@ export const SAMPLE_CONVERSATIONS: readonly SampleConversation[] = [
     title: 'Am Bewässerungsgraben',
     subtitle: 'Waldmaus & Igel',
     turns: [
-      { speaker: 'wood_mouse', mood: 'excited', text: 'Hey! Das Wasser steigt! Siehst du die flachen Steine?' },
-      { speaker: 'hedgehog', mood: 'curious', text: 'Ganz ruhig, Pippa. Spring zuerst nach links, dann geradeaus!' },
-      { speaker: 'wood_mouse', mood: 'excited', text: 'Geschafft! Meine Haselnuss! Komm mit, da ist ein Loch im Zaun!' }
+      { speaker: 'wood_mouse', mood: 'excited', text: 'Mmpf! Das Wasser steigt! Mein Nuss-Depot ist in Gefahr!' },
+      { speaker: 'hedgehog', mood: 'curious', text: 'Lass einfach die Nuss los, Elon Maus, dann kannst du springen.' },
+      { speaker: 'wood_mouse', mood: 'excited', text: 'Niemals! Zeig mir jeden Stein, das wird ein historischer Testflug!' }
     ]
   },
   {
     id: 'pond_dusk',
     title: 'Abendtratsch am Teich',
-    subtitle: 'Amsel, Grasfrosch & Nachtfalter',
+    subtitle: 'Amsel, Erdkröte & Nachtfalter',
     turns: [
       { speaker: 'blackbird', mood: 'warm', text: 'Die Sonne sinkt hinter die Lärchen. Zeit für das letzte Lied!' },
-      { speaker: 'frog', mood: 'neutral', text: 'Quak… für mich fängt die Nacht gerade erst an.' },
+      { speaker: 'frog', mood: 'neutral', text: 'Mmhrrmm… für mich fängt die Nacht gerade erst an.' },
       { speaker: 'moth', mood: 'sleepy', text: 'Vorsicht vor der hellen Lampe am Weg… die dreht mir den Kopf.' }
     ]
   },

@@ -20,6 +20,9 @@ Run: uv run --with pillow --with numpy python tools/art/make_landmarks.py [name 
 - root-plate: a storm-felled spruce, trunk on the ground and its root plate on edge (Windwurf)
 - foxglove: a purple Fingerhut spire (Windwurf)
 - sleeping-cow: a Pinzgauer cow, chestnut with a white back, lying in the grass with her bell (Kuhweide)
+- standing-cow: the same Pinzgauer standing about, chewing, lashes down (the Kuhdashians, Kuhweide)
+- hedgehog-skin: the inside-out skin an eagle owl leaves of a hedgehog (under the linden)
+- marmot-burrow: a scree mound with the burrow entrance and a lookout stone (Alm)
 - larch-fence: one segment of a diagonal larch fence, a Schrägzaun (Kuhweide)
 Gardens along the way:
 - cabbage-row, leek-row: segments of vegetable rows on a bed of dark soil (Gemüseacker)
@@ -993,6 +996,132 @@ def sleeping_cow():
     sp.export(OUT / 'sleeping-cow.png')
 
 
+def standing_cow():
+    """A Kuhdashian: the same Pinzgauer, standing about and looking good. Chestnut with the white
+    back stripe and belly, horns up, lashes down, chewing, the bell hanging under the throat."""
+    sp = Sprite(122, 88, seed=83)
+    coat = ('#3e1a0c', '#64280f', '#8c3c1a', '#b05428', '#cc7240')
+    far = ('#2e1208', '#4a1e0c', '#6a2e14', '#8a4020')
+    white = ('#9a9286', '#c8c0b2', '#e4ded0', '#f6f2e8')
+    horn = ('#8a7a5a', '#c8b88e', '#ece2c4')
+    hoof = ('#14100c', '#2a221a', '#463a2e')
+    ground = 82
+    sp.shade(sp.mask().ellipse(60, ground + 1, 50, 4.6), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
+    # Far legs, in the body's shadow
+    sp.shade(sp.mask().taper([(36, 52), (37, 66), (36, ground - 2)], 7, 4.4), far, radius=2)
+    sp.shade(sp.mask().taper([(76, 52), (77, 68), (77, ground - 2)], 6.4, 4.2), far, radius=2)
+    for x in (36, 77):
+        sp.shade(sp.mask().ellipse(x, ground - 1, 3.2, 2), hoof, radius=1)
+    # Far horn and ear behind the head
+    sp.shade(sp.mask().taper(curve((95, 21), (90, 13), (94, 8)), 2.6, 1.2), horn, radius=1.2, bias=-.12)
+    sp.shade(sp.mask().poly([(95, 25), (85, 21.5), (84, 24.5), (92, 29)]), far, radius=1.5)
+    # Tail hanging down with the white switch
+    sp.shade(sp.mask().taper(curve((14, 27), (8, 40), (10, 58)), 2.4, 1.4), white, radius=1.4)
+    sp.shade(sp.mask().ellipse(10, 61, 2.8, 4.2), white, radius=1.5, bias=-.05)
+    # Body: rump, barrel, chest; a little udder between the hind legs
+    body = sp.mask().ellipse(30, 38, 17, 17).ellipse(55, 40, 30, 16.5).ellipse(78, 38, 13, 15.5)
+    sp.shade(sp.mask().ellipse(46, 56.5, 6, 4), ('#9a5a52', '#c8867a', '#e8b0a2'), radius=2)
+    sp.shade(body, coat, radius=7)
+    stripe = sp.mask().poly([(10, 26), (36, 21), (60, 23), (84, 22), (90, 26), (80, 29.5), (60, 30), (38, 30.5),
+                             (24, 34), (16, 42), (11, 42)]).get() & body.get()
+    sp.shade(stripe, white, radius=4, ink=False, bias=.05)
+    belly = sp.mask().poly([(34, 52), (76, 52), (76, 58), (34, 58)]).get() & body.get()
+    sp.shade(belly, white, radius=2, ink=False, bias=-.15)
+    # Near legs: hind leg with its hock, straight foreleg
+    sp.shade(sp.mask().ellipse(28, 46, 12, 10), coat, radius=4)
+    sp.shade(sp.mask().taper([(27, 52), (31, 66), (28, ground - 2)], 7.4, 4.6), coat, radius=2)
+    sp.shade(sp.mask().taper([(84, 48), (85, 66), (85, ground - 2)], 7, 4.6), coat, radius=2)
+    for x in (28, 85):
+        sp.shade(sp.mask().ellipse(x + .5, ground - 1, 3.4, 2.1), hoof, radius=1)
+    # Neck and head, turned a little toward us
+    sp.shade(sp.mask().poly([(74, 26), (90, 19), (99, 27), (100, 43), (93, 53), (80, 51), (72, 42)]), coat, radius=5)
+    head = sp.mask().poly([(94, 21), (103, 18), (108, 25), (115, 41), (114, 49), (107, 52), (101, 48), (96, 35)])
+    sp.shade(head, coat, radius=4, bias=.04)
+    sp.shade(sp.mask().ellipse(110, 47.5, 4.6, 4.2), ('#5a3a2e', '#8a5e4a', '#b4846a'), radius=2, ink=False)
+    sp.paint(sp.mask().ellipse(112.5, 46.5, 1.4, 1.2), '#3a2620')
+    sp.shade(sp.mask().poly([(104, 23), (114, 19.5), (116, 22.5), (107, 27)]), coat, radius=1.5, bias=.05)
+    sp.pixel(112, 21.5, '#d89a80')
+    sp.pixel(113, 21.5, '#d89a80')
+    sp.shade(sp.mask().taper(curve((101, 20), (106, 13), (102, 8)), 2.6, 1.2), horn, radius=1.2)
+    for x, y in ((94, 8), (102, 8)):
+        sp.pixel(x, y, '#3a2e22')
+    # Half-closed eye, long lashes: bored and beautiful. A chewing mouth.
+    for x, y in ((101, 30), (102, 31), (103, 31), (104, 31), (105, 30)):
+        sp.pixel(x, y, '#1e0c06')
+    for x, y in ((102, 32), (104, 32), (106, 31)):
+        sp.pixel(x, y, '#1e0c06')
+    sp.pixel(103, 30, '#f2e6d4')
+    for x in (106, 107, 108):
+        sp.pixel(x, 51, '#4a3830')
+    sp.pixel(109, 50, '#4a3830')
+    # Strap and bell
+    sp.shade(sp.mask().line([(88, 30), (91, 42), (92, 52)], 1.8), ('#1e1208', '#3a2412', '#5a3a1e'), radius=1)
+    sp.shade(sp.mask().ellipse(92.5, 56, 3.4, 3.8), ('#6a4a1a', '#a87a2e', '#d8a84a', '#f4d488'), radius=2)
+    sp.pixel(92, 59, '#2a1a0a')
+    r = random.Random(11)
+    for _ in range(40):
+        x = 4 + r.random() * 112
+        h = 2 + r.random() * 4
+        for k in range(int(h)):
+            sp.pixel(x + (k * .25 if r.random() < .5 else -k * .25), ground - k, r.choice(('#3e5e24', '#5a7a30', '#7a9a44')))
+    sp.export(OUT / 'standing-cow.png')
+
+
+def hedgehog_skin():
+    """What an eagle owl leaves of a hedgehog: the skin, turned inside out, spines down, licked clean."""
+    sp = Sprite(46, 26, seed=97)
+    cx, cy = 23, 14
+    sp.shade(sp.mask().ellipse(cx, 20, 20, 3.8), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
+    # A dense brush of dark, pale-tipped spines all round the rim, splayed out flat.
+    r = random.Random(5)
+    for back in (True, False):
+        dark, tips = sp.mask(), sp.mask()
+        for k in range(84):
+            a = (k + r.random() * .6) / 84 * math.tau
+            if (math.sin(a) < 0) != back:
+                continue
+            ln = 6 + r.random() * 3.5
+            x0, y0 = cx + math.cos(a) * 8, cy + math.sin(a) * 3.4
+            x1, y1 = cx + math.cos(a) * (8 + ln), cy + math.sin(a) * (3.4 + ln * .42) + (1.2 if not back else -.4)
+            xm, ym = x0 + (x1 - x0) * .72, y0 + (y1 - y0) * .72
+            dark.line([(x0, y0), (xm, ym)], .9)
+            tips.line([(xm, ym), (x1, y1)], .8)
+        sp.shade(dark, ('#1a120a', '#2e2216', '#4a3826') if back else ('#22180e', '#3e2e1e', '#5e4a34'), radius=.8)
+        sp.shade(tips, ('#8a7a60', '#c8b898', '#eee2cc'), radius=.6, ink=False)
+    # The bowl: dry leathery underside of the skin, pale and creased, darker deep inside.
+    sp.shade(sp.mask().ellipse(cx, cy, 9.4, 4.2), ('#7a5442', '#a87e66', '#cca488', '#e4c4a6'), radius=2.5)
+    sp.shade(sp.mask().ellipse(cx + .5, cy - .3, 6.2, 2.4), ('#4a3024', '#6e4a36', '#8a6248'), radius=1.6, ink=False, bias=-.1)
+    for x, y in ((19, 14), (21, 13), (26, 14), (27, 13)):
+        sp.pixel(x, y, '#3a261a')
+    sp.export(OUT / 'hedgehog-skin.png')
+
+
+def marmot_burrow():
+    """Bill Murmel's roof: a mound of dug-out scree and earth, the dark entrance, a lookout stone."""
+    sp = Sprite(70, 38, seed=101)
+    earth = ('#3a2618', '#5a3e26', '#7a5838', '#9a7a52', '#b89a6e')
+    stone = ('#4a4a46', '#6e6c66', '#94918a', '#bcb8ae')
+    sp.shade(sp.mask().ellipse(35, 33, 32, 4.2), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
+    mound = sp.mask().ellipse(35, 27, 30, 9).ellipse(30, 23, 16, 8).ellipse(44, 25, 13, 6.5)
+    mound.poly([(0, 33), (70, 33), (70, 38), (0, 38)], on=False)
+    sp.shade(mound, earth, radius=5, texture=.08)
+    r = random.Random(13)
+    for _ in range(16):
+        x, y = 8 + r.random() * 54, 20 + r.random() * 11
+        sp.shade(sp.mask().ellipse(x, y, 1.2 + r.random() * 1.4, .9 + r.random() * .8), stone, radius=1)
+    # The way in: a dark mouth under a lip of turf.
+    sp.shade(sp.mask().ellipse(34, 28, 8.4, 5.2), ('#0c0806', '#140c08', '#1e140c'), radius=2, ink=False)
+    sp.shade(sp.mask().ellipse(34, 22.4, 9.6, 1.4), ('#2e4a1c', '#4a6e2a', '#6a8e3a'), radius=1)
+    # A flat lookout stone on the far side, worn smooth by a fat backside.
+    sp.shade(sp.mask().ellipse(54, 21, 8, 4.2), stone, radius=3, bias=.05)
+    for _ in range(46):
+        x = 2 + r.random() * 66
+        h = 2 + r.random() * 4
+        for k in range(int(h)):
+            sp.pixel(x + (k * .25 if r.random() < .5 else -k * .25), 33 - k, r.choice(('#3e5e24', '#5a7a30', '#7a9a44')))
+    sp.export(OUT / 'marmot-burrow.png')
+
+
 def larch_fence():
     """One bay of a Schrägzaun: paired split-larch uprights, rails leaning between them, a wire tie."""
     c = Canvas(64, 32)
@@ -1154,6 +1283,12 @@ def torggl_hut():
     planks(c, [(xm - 7.5, 104), (xm + 7.5, 104), (xm + 7.5, ground), (xm - 7.5, ground)], 4, ('#4a2a12', '#7a4a22', '#a06a36'), r)
     c.poly([(xm - 7.5, 104), (xm - 5, 101.5), (xm, 101.5), (xm + 5, 101.5), (xm + 7.5, 104)], hexc('#5a3418'))
     c.disc(xm + 4, 116, .8, '#e8c060')
+    # Buschenschank-Buschen: green pine bough & red ribbon above the door, showing new wine is served.
+    c.line([(xm - 10, 99), (xm + 1, 93)], 1.2, '#4a2c14')
+    for bx, by, ang in ((xm - 9, 98, -2.5), (xm - 7, 96.5, -2.0), (xm - 5, 95, -1.6), (xm - 10, 95.5, -2.8), (xm - 6, 98.5, -1.2)):
+        leaf(c, bx, by, 4.4, 2.2, ang, ('#1d3a18', '#2f5d24', '#4e8438'))
+    c.line([(xm - 4.5, 95.2), (xm - 5.2, 100.5)], .9, '#d62a2a')
+    c.line([(xm - 3.6, 95.0), (xm - 2.4, 99.8)], .8, '#f4efe2')
     c.line([(xm + 11, 104), (xm + 15, 104)], .9, '#2a1a10')
     c.blob(xm + 15, 108, 2.4, 3.2, 0, ('#8a5a1a', '#f2c24a', '#fff4b0'), shift=.2)
     shut = ('#26422a', '#3e6a3e')
@@ -3357,6 +3492,49 @@ def modern_winery():
     finish(c, 'modern-winery')
 
 
+def avs_marker():
+    """South Tyrolean AVS trail stone: mossy porphyry boulder painted with the red-white-red stripe."""
+    c = Canvas(28, 26)
+    r = random.Random(404)
+    c.blob(14, 21.5, 10.5, 2.8, 0, ('#1c1d17', '#26281e', '#303226'), shift=.02)
+    stone(c, 14, 14, 9.5, 7.6, r, 1)
+    # Moss cap on the left shoulder.
+    for mx, my, rx, ry in ((9.5, 8.8, 3.2, 1.8), (12.2, 8.0, 2.5, 1.4)):
+        c.blob(mx, my, rx, ry, -.2, ('#314c22', '#4c7432', '#729e4c'), shift=.15)
+    # Iconic AVS red-white-red trail mark painted across the stone face.
+    for dy, col in ((0, '#c8282a'), (2.2, '#f6f2e6'), (4.4, '#c8282a')):
+        rect(c, 9.5, 11.4 + dy, 19.5, 13.5 + dy, col)
+    # Tiny dark trail number on the white band.
+    c.line([(13.8, 14.0), (13.8, 15.3)], .7, '#262624')
+    c.line([(15.2, 14.0), (15.2, 15.3)], .7, '#262624')
+    for _ in range(8):
+        x = 6 + r.random() * 16
+        c.line([(x, 22), (x + r.uniform(-1, 1), 22 - r.uniform(2, 4.5))], .7, r.choice(('#466628', '#608236')))
+    finish(c, 'avs-marker')
+
+
+def dog_warning_sign():
+    """Bilingual South Tyrolean yard sign ('Vorsicht Hund / Attenti al cane') on a wooden post."""
+    c = Canvas(32, 42)
+    r = random.Random(405)
+    c.blob(16, 38.5, 8.5, 2.2, 0, ('#1c1d17', '#26281e', '#303226'), shift=.02)
+    pole(c, 16, 16, 16, 38, 2.6, ('#3e2814', '#6a4a2a', '#9a7448'), r, grain=3)
+    # Yellow warning board with dark border and two bilingual lines + tiny book doodle.
+    rect(c, 4.5, 5.5, 27.5, 21.5, '#2b2416')
+    rect(c, 5.5, 6.5, 26.5, 20.5, '#e8be3a')
+    rect(c, 6.2, 7.2, 25.8, 8.4, '#f8dc6a')
+    # Tiny red top accent bar + dog silhouette dot + two bilingual text rules.
+    rect(c, 7, 8.5, 25, 10.0, '#c8282a')
+    c.line([(8, 12.2), (24, 12.2)], 1.0, '#2a2216')
+    c.line([(8, 15.0), (22, 15.0)], .9, '#2a2216')
+    # Little scribbled note underneath ("Bücher").
+    c.line([(10, 18.2), (20, 18.2)], .7, '#5a3a1e')
+    for _ in range(9):
+        x = 10 + r.random() * 12
+        c.line([(x, 38.5), (x + r.uniform(-1, 1), 38.5 - r.uniform(2, 4.5))], .7, r.choice(('#466628', '#608236')))
+    finish(c, 'dog-warning-sign')
+
+
 LANDMARKS = {
     'stone-heap': stone_heap,
     'hay-stack': hay_stack,
@@ -3375,6 +3553,9 @@ LANDMARKS = {
     'root-plate': root_plate,
     'foxglove': foxglove,
     'sleeping-cow': sleeping_cow,
+    'standing-cow': standing_cow,
+    'hedgehog-skin': hedgehog_skin,
+    'marmot-burrow': marmot_burrow,
     'larch-fence': larch_fence,
     'cabbage-row': cabbage_row,
     'leek-row': leek_row,
@@ -3429,6 +3610,8 @@ LANDMARKS = {
     'recycling-bins': recycling_bins,
     'hail-net-row': hail_net_row,
     'modern-winery': modern_winery,
+    'avs-marker': avs_marker,
+    'dog-warning-sign': dog_warning_sign,
     'elder-bush': lambda: single_shrub('elder-bush', 'elder', 54, 72, 70, 82),
 }
 

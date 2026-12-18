@@ -72,7 +72,18 @@ const colours: Record<AnimalVoiceId, Colour> = {
   sparrow:   { ratio: 4,    level: 0.3,  vibratoHz: 14, depth: 0.06,  air: 0.012 },
   snail:     { ratio: 2,    level: 0.12, vibratoHz: 4,  depth: 0.012, air: 0.12 },
   bat:       { ratio: 4.5,  level: 0.2,  vibratoHz: 18, depth: 0.04,  air: 0.08 },
-  mole:      { ratio: 2,    level: 0.2,  vibratoHz: 5,  depth: 0.02,  air: 0.06 }
+  mole:      { ratio: 2,    level: 0.2,  vibratoHz: 5,  depth: 0.02,  air: 0.06 },
+  marmot:    { ratio: 3.5,  level: 0.24, vibratoHz: 11, depth: 0.036, air: 0.025 },
+  raven:     { ratio: 2,    level: 0.26, vibratoHz: 5,  depth: 0.024, air: 0.055 },
+  burying_beetle: { ratio: 3, level: 0.18, vibratoHz: 8, depth: 0.024, air: 0.07 },
+  salamander:{ ratio: 2,    level: 0.16, vibratoHz: 4,  depth: 0.014, air: 0.09 },
+  lizard:    { ratio: 2.5,  level: 0.14, vibratoHz: 5,  depth: 0.018, air: 0.13 },
+  squirrel:  { ratio: 3.5,  level: 0.22, vibratoHz: 13, depth: 0.038, air: 0.03 },
+  spider:    { ratio: 4,    level: 0.12, vibratoHz: 11, depth: 0.02,  air: 0.16 },
+  roe_deer:  { ratio: 2.5,  level: 0.15, vibratoHz: 5,  depth: 0.016, air: 0.11 },
+  boar:      { ratio: 2,    level: 0.25, vibratoHz: 6,  depth: 0.022, air: 0.05 },
+  hare:      { ratio: 3,    level: 0.17, vibratoHz: 7,  depth: 0.02,  air: 0.08 },
+  hare_buck: { ratio: 2.5,  level: 0.22, vibratoHz: 8,  depth: 0.024, air: 0.07 }
 };
 
 export function colourPerformance(out: Float32Array, frames: Frame[], id: AnimalVoiceId,
@@ -118,7 +129,18 @@ const accents: Record<AnimalVoiceId, readonly number[]> = {
   sparrow: [0.17, -0.12],
   snail: [-0.05, 0.03],
   bat: [0.14, -0.1],
-  mole: [-0.1, 0.07, -0.05]
+  mole: [-0.1, 0.07, -0.05],
+  marmot: [0.16, -0.11, 0.08],
+  raven: [0.15, -0.12, 0.06],
+  burying_beetle: [0.11, -0.08, 0.09],
+  salamander: [-0.07, 0.04],
+  lizard: [-0.08, 0.06, -0.04],
+  squirrel: [0.16, -0.1, 0.12],
+  spider: [0.11, -0.09],
+  roe_deer: [-0.08, 0.05, -0.04],
+  boar: [0.17, -0.12, 0.1],
+  hare: [0.13, -0.09, 0.06],
+  hare_buck: [0.16, -0.11, 0.12]
 };
 
 export function bounceVowels(out: Float32Array, frames: Frame[], id: AnimalVoiceId,

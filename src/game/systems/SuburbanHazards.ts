@@ -277,6 +277,12 @@ export class GardenDogHazard implements StoryDogController {
         .setScale(0.62)
         .setDepth(def.doghouseY);
     }
+    if (scene.textures.exists(SCENERY_SPRITES.dogWarningSign)) {
+      scene.add
+        .image(def.doghouseX - 58, def.doghouseY + 14, SCENERY_SPRITES.dogWarningSign)
+        .setOrigin(0.5, 0.92)
+        .setDepth(def.doghouseY + 14);
+    }
 
     this.shadow = scene.add.ellipse(this.x, this.y + 4, 42, 13, 0x0c1416, 0.36);
     this.barkRings = scene.add.graphics().setDepth(1960);

@@ -1781,8 +1781,8 @@ export const ALL_IMPLEMENTED_MICRO_EVENTS: readonly MicroEventDefinition[] = [
   ...DOG_PUDDLE_MICRO_EVENTS
 ];
 
-export function registerDefaultMicroEvents(registry: MicroEventRegistry): void {
+export function registerDefaultMicroEvents(registry: MicroEventRegistry, exclude: readonly string[] = []): void {
   for (const def of ALL_IMPLEMENTED_MICRO_EVENTS) {
-    registry.register(def);
+    if (!exclude.includes(def.id)) registry.register(def);
   }
 }
