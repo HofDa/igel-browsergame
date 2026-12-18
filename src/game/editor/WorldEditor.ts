@@ -1,5 +1,5 @@
 import { LandscapeTools } from './LandscapeTools';
-import { readWorld, type GroundPaint } from './Landscape';
+import { CUSTOM_WORLD_KEY, loadWorldData, readWorld, type GroundPaint } from './Landscape';
 import type Phaser from 'phaser';
 import type { MicroEventDefinition } from '../systems/WildlifeMicroEvents';
 import type { AnimalVoiceId } from '../systems/AnimalVoices';
@@ -36,7 +36,7 @@ export class WorldEditor {
 
   constructor(private scene: Phaser.Scene, private items: Placement[], private paint: GroundPaint, private width: number, private height: number,
               private events: MicroEventDefinition[], private preview: (item: Placement) => void) {
-    this.previous = JSON.stringify(scene.cache.json.get('created-world') ?? []);
+    this.previous = JSON.stringify(loadWorldData(scene.cache.json.get('created-world')));
     this.camera = scene.cameras.main;
     this.ring = scene.add.graphics().setDepth(4000);
     this.panel.className = 'world-editor';
@@ -517,8 +517,10 @@ export class WorldEditor {
       this.detail();
       this.message('Eulenrätsel eingefügt. Unter Barrieren ein Tor mit Merker „eulentor“ setzen, dann im Spiel mit [F] ansprechen.');
     };
-    this.el<HTMLButtonElement>('voice').disabled = this.working || !allLines(p).length;
-    this.el('voice').onclick = () => void this.voices(p);
+    const voiceBtn = this.el<HTMLButtonElement>('voice');
+    voiceBtn.hidden = !import.meta.env.DEV;
+    voiceBtn.disabled = this.working || !allLines(p).length;
+    voiceBtn.onclick = () => void this.voices(p);
     this.el('play').onclick = () => {
       this.camera.centerOn(p.x,p.y);
       this.message('Vorschau · Unvertonte Zeilen erscheinen als Text.');
@@ -555,10 +557,15 @@ export class WorldEditor {
     this.saving = true;
     const snapshot = this.snapshot();
     try {
-      await post('save',{items:JSON.parse(snapshot), previous:this.previous});
+      if (import.meta.env.DEV) {
+        await post('save', { items: JSON.parse(snapshot), previous: this.previous });
+        this.message('Gespeichert. Im Spiel startet die Begegnung beim Betreten des Kreises.');
+      } else {
+        localStorage.setItem(CUSTOM_WORLD_KEY, snapshot);
+        this.message('Im Browser gespeichert. Zurück im Menü kannst du deine Welt direkt spielen.');
+      }
       this.previous = snapshot;
       if (snapshot === this.snapshot()) this.el('save').textContent = 'Speichern';
-      this.message('Gespeichert. Im Spiel startet die Begegnung beim Betreten des Kreises.');
     } catch (e) { this.message(String(e)); }
     finally { this.saving = false; }
   }

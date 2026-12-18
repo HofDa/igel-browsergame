@@ -1,4 +1,5 @@
 import { queueSheets, sheets } from '../editor/Encounters';
+import { loadWorldData } from '../editor/Landscape';
 import { WINTER_ACTOR_ASSETS } from '../systems/WinterQuestion';
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles } from '../art/artFiles';
@@ -65,8 +66,8 @@ export class BootScene extends Phaser.Scene {
     // Animal sheets of the editor library that the game does not preload: all of them in the editor,
     // otherwise only those the created world places.
     this.load.once('filecomplete-json-created-world', (_key: string, _type: string, world: unknown) => {
-      const editor = import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'editor';
-      const items = Array.isArray(world) ? world as { asset?: unknown }[] : [];
+      const editor = new URLSearchParams(window.location.search).get('scene') === 'editor';
+      const items = loadWorldData(world) as { asset?: unknown }[];
       queueSheets(this, editor ? sheets.keys() : [...items.map(item => String(item.asset ?? '')), ...WINTER_ACTOR_ASSETS]);
     });
     queueScenerySprites(this);
@@ -131,7 +132,7 @@ export class BootScene extends Phaser.Scene {
       this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
       return;
     }
-    if (import.meta.env.DEV && requested === 'editor') {
+    if (requested === 'editor') {
       this.scene.start(SCENE_KEYS.GAME);
       return;
     }

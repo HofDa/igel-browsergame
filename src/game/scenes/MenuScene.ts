@@ -60,8 +60,8 @@ export class MenuScene extends Phaser.Scene {
         preview ??= new StoryEventAudio(StoryEventAudio.startContext(), false);
         return preview.narration;
       }));
+      button('Welt gestalten', () => { location.search = '?scene=editor'; });
       button('Testgärten', labs);
-      if (import.meta.env.DEV) button('Welt gestalten', () => { location.search = '?scene=editor'; });
     };
     home();
     document.body.appendChild(menu);

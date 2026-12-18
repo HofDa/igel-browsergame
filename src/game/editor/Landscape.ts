@@ -58,6 +58,22 @@ export function lakeBody(lake: Lake): WaterBody {
     lake.ports.map((port, i) => ({id: portId(lake, i), side: port.side, from: port.from, to: port.to, kind: port.kind})));
 }
 
+export const CUSTOM_WORLD_KEY = 'igel.customWorld';
+
+/** Returns the browser-saved custom world in production builds if present, else the bundled `world.json`. */
+export function loadWorldData(bundled: unknown): (Placement | Landscape)[] {
+  if (!import.meta.env.DEV) {
+    try {
+      const stored = localStorage.getItem(CUSTOM_WORLD_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed as (Placement | Landscape)[];
+      }
+    } catch { /* Fall back to bundled world. */ }
+  }
+  return Array.isArray(bundled) ? structuredClone(bundled) as (Placement | Landscape)[] : [];
+}
+
 export function readWorld(data: (Placement | Landscape)[]) {
   const items = data.filter((entry): entry is Placement => !('kind' in entry));
   const land = data.find((entry): entry is Landscape => 'kind' in entry) ??

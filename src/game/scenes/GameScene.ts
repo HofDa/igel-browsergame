@@ -1,4 +1,4 @@
-import { barrier, GroundPaint, readWorld } from '../editor/Landscape';
+import { barrier, GroundPaint, loadWorldData, readWorld } from '../editor/Landscape';
 import { drawPlacement, Encounters, memoryStory, moods, sheets, type ConversationLogEntry, type Line, type Placement, type Story } from '../editor/Encounters';
 import { isSelfSound, worldToViewport, type BubbleAnchor, type BubbleBounds } from '../story/ComicBubble';
 import { Pickups } from '../editor/Pickups';
@@ -299,7 +299,7 @@ export class GameScene extends Phaser.Scene {
     this.climbController.reset();
     this.foragingController.reset();
 
-    const editing = import.meta.env.DEV && new URLSearchParams(location.search).get('scene') === 'editor';
+    const editing = new URLSearchParams(location.search).get('scene') === 'editor';
     this.saveSystem = new SaveSystem(editing ? null : undefined);
     const loadedSave = data?.loadSaved ? this.saveSystem.load() : null;
     this.gameState = loadedSave ? GameState.fromSaveData(loadedSave) : GameState.createFresh();
@@ -314,7 +314,7 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.getVisibleChildren = gardenVisibleChildren;
     this.worldDef = createGardenWorldDefinition();
-    const { items, land } = readWorld(structuredClone(this.cache.json.get('created-world') ?? []));
+    const { items, land } = readWorld(loadWorldData(this.cache.json.get('created-world')));
     this.paint = new GroundPaint(this, land, this.worldDef);
     if (!editing) this.worldDef.barriers.push(...land.walls.map(barrier).filter((_, i) => land.walls[i]!.type !== 'gate'));
     this.placedWalls = editing ? [] : land.walls;
