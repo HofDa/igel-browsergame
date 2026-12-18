@@ -10,7 +10,8 @@ const ctx = {
 
 const sounds: NatureSound[] = [
   'sniff', 'scent_hit', 'discover', 'collect', 'scratch', 'rummage', 'wood_rustle', 'pull',
-  'step', 'branch', 'uhu', 'breath', 'pulse', 'ripple', 'frog', 'reeds', 'car'
+  'step', 'branch', 'uhu', 'breath', 'pulse', 'ripple', 'frog', 'reeds', 'car',
+  'waal_bell', 'cowbell', 'church_bell', 'stube_murmur'
 ];
 function check(name: string, data: Float32Array) {
   const rms = Math.sqrt(data.reduce((sum, n) => sum + n*n, 0) / data.length);

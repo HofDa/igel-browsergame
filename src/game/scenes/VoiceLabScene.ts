@@ -46,7 +46,18 @@ const SPRITE_SPECS: Record<AnimalVoiceId, SpriteSpec> = {
   sparrow: { path: 'creatures/bird_sparrow', clip: 'hop_sw', cx: 52, cy: 50.5, scale: 1.42 },
   snail: { path: 'creatures/garden_snail_v9', clip: 'crawl_sw', cx: 32, cy: 42, scale: 1.7 },
   bat: { path: 'creatures/bat', clip: 'fly_sw', cx: 36, cy: 34, scale: 1.4 },
-  mole: { path: 'creatures/mole', clip: 'walk_sw', cx: 36, cy: 38, scale: 2.2 }
+  mole: { path: 'creatures/mole', clip: 'walk_sw', cx: 36, cy: 38, scale: 2.2 },
+  marmot: { path: 'creatures/marmot', clip: 'idle_sw', cx: 72, cy: 76, scale: 1.2 },
+  raven: { path: 'creatures/bird_raven', clip: 'hop_sw', cx: 52, cy: 50, scale: 1.15 },
+  burying_beetle: { path: 'creatures/burying_beetle', clip: 'dig_sw', cx: 34, cy: 40, scale: 2.3 },
+  salamander: { path: 'creatures/salamander', clip: 'crawl_sw', cx: 40, cy: 38, scale: 1.65 },
+  lizard: { path: 'creatures/lizard', clip: 'idle_sw', cx: 40, cy: 38, scale: 1.65 },
+  squirrel: { path: 'creatures/squirrel', clip: 'eat_sw', cx: 81, cy: 72, scale: 1.1 },
+  spider: { path: 'creatures/garden_spider', clip: 'crawl_sw', cx: 14, cy: 17, scale: 2.6 },
+  roe_deer: { path: 'creatures/roe_deer', clip: 'idle_sw', cx: 80, cy: 104, scale: 0.62 },
+  boar: { path: 'creatures/boar', clip: 'idle_sw', cx: 88, cy: 82, scale: 0.72 },
+  hare: { path: 'creatures/hare', clip: 'idle_sw', cx: 80, cy: 84, scale: 0.72 },
+  hare_buck: { path: 'creatures/hare_buck', clip: 'idle_sw', cx: 80, cy: 84, scale: 0.72 }
 };
 
 const MOOD_LABELS: ReadonlyArray<readonly [VoiceMood, string]> = [
@@ -60,8 +71,8 @@ const MOOD_LABELS: ReadonlyArray<readonly [VoiceMood, string]> = [
 
 type VoiceSourceMode = 'synth' | 'voice_direct' | 'voice_syllables';
 
-const COLUMNS = 9;
-const CARD = { w: 128, h: 146, gapX: 8, gapY: 12 };
+const COLUMNS = 14;
+const CARD = { w: 82, h: 146, gapX: 5, gapY: 12 };
 const cardCenter = (i: number) => ({
   x: 28 + CARD.w / 2 + (i % COLUMNS) * (CARD.w + CARD.gapX),
   y: 86 + CARD.h / 2 + Math.floor(i / COLUMNS) * (CARD.h + CARD.gapY)
@@ -187,8 +198,8 @@ export class VoiceLabScene extends Phaser.Scene {
       card.fillStyle(bgColor).fillRoundedRect(x - CARD.w / 2, y - CARD.h / 2, CARD.w, CARD.h, 12);
       card.fillStyle(night ? 0x0f1f27 : 0x435f37, night ? 0.34 : 0.14).fillEllipse(x, y + 16, 92, 11);
 
-      addText(x, y + 38, profile.name, 16, night ? '#fff5ce' : '#203b30');
-      addText(x, y + 57, profile.characterHint.split(' · ').at(-1)!, 11, night ? '#c6d9dc' : '#4a6453', false);
+      addText(x, y + 38, profile.name, 13, night ? '#fff5ce' : '#203b30');
+      addText(x, y + 57, profile.characterHint.split(' · ').at(-1)!, 10, night ? '#c6d9dc' : '#4a6453', false);
 
       const baseY = y - 14;
       const sprite = this.add.sprite(x, baseY, spec.path, 0).setDepth(500);
