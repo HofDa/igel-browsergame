@@ -82,6 +82,7 @@ export function stretchWorld(legacy: WorldDefinition): WorldDefinition {
     def.leafZones.push(...content.leafZones);
     def.lightSources.push(...content.lightSources);
     def.inspectableSpots.push(...content.inspectableSpots);
+    def.shelters.push(...content.shelters);
     stretchZones.push({ id: STRETCH_INFO[s.id].zone, bounds: { x: s.left, y: 0, width: s.gap, height: legacy.tilesY * T } });
   }
 

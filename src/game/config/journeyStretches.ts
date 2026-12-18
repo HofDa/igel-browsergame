@@ -1,9 +1,10 @@
 import { PLACED_STRETCHES, type PlacedStretch, type StretchId } from './worldLayout';
 import type { FoodType, ZoneId } from './gameConfig';
 import type {
-  FoodSpawnDef, GroundTileKind, InspectableSpotDef, TreeSpecies, WorldLightSourceDef, WorldPropDef, WorldRect
+  ShelterDef, FoodSpawnDef, GroundTileKind, InspectableSpotDef, TreeSpecies, WorldLightSourceDef, WorldPropDef, WorldRect
 } from './worldData';
 import type { HiddenFoodSourceDef } from '../systems/ScentDetectionSystem';
+import { sceneProse } from '../story/Script';
 
 /**
  * The open country between the gardens. Each stretch has one landscape, a path that
@@ -72,7 +73,7 @@ export const STRETCH_INFO: Record<StretchId, StretchInfo> = {
   linden_meadow: {
     zone: 'journey_linden_meadow',
     title: 'Lindenwiese',
-    subtitle: 'Wo das Himmelsvolk wohnt',
+    subtitle: 'Unter der alten Linde',
     landscapeBit: 134217728,
     story: 'Hier ist die Wiese nass, bunt und hoch. Kleine Bäche schlängeln sich durch das Gras hinunter zum Fluss. Auf einem Hügel steht eine riesige Linde, älter als jedes Haus im Dorf. In so einer Wiese wohnen mehr Tiere und Pflanzen, als ich zählen kann.',
     guide: 'Über die Bäche, an der Linde vorbei ins Moos',
@@ -193,7 +194,7 @@ export const STRETCH_INFO: Record<StretchId, StretchInfo> = {
     guide: 'Durch den Hohlweg hinauf zur Alm',
     ground: 'forest',
     pathRadius: 17,
-    profile: [[0, 558], [.3, 470], [.62, 640], [1, 529]]
+    profile: [[0, 524], [.3, 470], [.62, 640], [1, 529]]
   },
   alm_meadow: {
     zone: 'journey_alm_meadow',
@@ -212,11 +213,10 @@ export const STRETCH_INFO: Record<StretchId, StretchInfo> = {
     subtitle: 'Nach dem großen Sturm',
     landscapeBit: 131072,
     story: 'Vor ein paar Jahren hat ein Sturm hier den ganzen Wald umgeworfen. Überall liegen Stämme. Dazwischen wachsen junge Fichten, Birken und Fingerhut. Für Käfer und für mich ist das ein gutes Versteck.',
-    guide: 'Über die Stämme zur Lichtung des Dachses',
-    arrival: { title: 'Die Dachslichtung', subtitle: 'Kastanien am Waldrand' },
+    guide: 'Über die Stämme hinunter zur Kuhweide',
     ground: 'clearing',
     pathRadius: 16,
-    profile: [[0, 529], [.3, 630], [.62, 480], [1, 529]]
+    profile: [[0, 529], [.3, 630], [.62, 480], [1, 524]]
   },
   cow_pasture: {
     zone: 'journey_cow_pasture',
@@ -328,6 +328,8 @@ export interface StretchContent {
   lightSources: WorldLightSourceDef[];
   inspectableSpots: InspectableSpotDef[];
   moments: MomentPlan[];
+  /** Day shelters out in the open country: the windthrow (night 5) and the Tappeinerweg wall (night 6). */
+  shelters: ShelterDef[];
 }
 
 function rng(seed: number) {
@@ -771,7 +773,7 @@ function appleRows(p: Placer, c: StretchContent) {
   for (const rowY of [214, 840]) p.runWhereFree('hail-net-row', s.left + 60, s.right - 60, rowY, 80, false, 70, false, 128);
   const netX = at(s, .12);
   c.moments.push({ id: 'apple_hailnets', x: netX, y: Math.round(p.pathY(netX) + 40), radius: 100, title: 'Hagelnetze',
-    text: 'Die Apfelbäume hier sind schmal wie Besen und stehen an Drähten. Oben hängen schwarze Netze, zusammengerollt. Im Sommer spannen die Menschen sie über die Bäume, damit der Hagel die Äpfel nicht kaputt macht.' });
+    text: 'Tausend Apfelbäume mit dem Lineal gepflanzt, kein einziger Ast schief. Oben hängen schwarze Hagelnetze zusammengerollt. Monokultur mit Bergpanorama.' });
   // Between them straight rows of young apple trees with a gap wherever the path crosses.
   for (const rowY of [350, 610]) {
     for (let x = s.left + 70; x < s.right - 60; x += 86) {
@@ -881,6 +883,8 @@ function villageEdge(p: Placer, c: StretchContent) {
 
 function larchHollow(p: Placer, c: StretchContent) {
   const s = p.s, info = STRETCH_INFO[s.id];
+  const avsX = at(s, .16);
+  p.landmark('avs-marker', avsX, Math.round(p.pathY(avsX) + 34), null, 20);
   const moundX = at(s, .46), moundY = Math.round(p.pathY(moundX) + 92);
   p.landmark('ant-mound', moundX, moundY, { w: 58, h: 16 }, 48);
   c.moments.push({ id: 'larch_ant_mound', x: moundX, y: moundY - 30, radius: 96, title: 'Der Ameisenhügel',
@@ -911,6 +915,8 @@ function larchHollow(p: Placer, c: StretchContent) {
 
 function chestnutPath(p: Placer, c: StretchContent) {
   const s = p.s, info = STRETCH_INFO[s.id];
+  const avsX = at(s, .14);
+  p.landmark('avs-marker', avsX, Math.round(p.pathY(avsX) + 34), null, 20);
   const crossX = at(s, .88), crossY = Math.round(p.pathY(crossX) + 96);
   p.landmark('wayside-cross', crossX, crossY, { w: 26, h: 10 }, 34);
   c.moments.push({ id: 'chestnut_cross', x: crossX, y: crossY - 44, radius: 100, title: 'Ein Blick zurück',
@@ -1049,6 +1055,11 @@ function windthrow(p: Placer, c: StretchContent) {
   const rootX = at(s, .44), rootY = Math.round(p.pathY(rootX) + 120);
   // The sprite carries its own trunk lying off to the right; the footprint covers plate and trunk.
   p.landmark('root-plate', rootX, rootY, { w: 118, h: 18 }, 76);
+  // Night 5 ends in the dry pit under the root plate: a heap of broken branches marks the way in.
+  const pitX = rootX - 104, pitY = rootY - 14;
+  p.claim(pitX, pitY, 46);
+  c.shelters.push({ id: 'shelter_windthrow', x: pitX, y: pitY, spawnX: pitX, spawnY: pitY + 48, interactionRadius: 64,
+    zone: info.zone, isPrimaryNight1Goal: false, isTopShelter: true });
   c.moments.push({ id: 'windthrow_roots', x: rootX, y: rootY - 66, radius: 100, title: 'Nach dem Sturm',
     text: 'Ein riesiger Wurzelteller steht senkrecht in der Luft. Die ganze Fichte ist mitsamt der Erde umgekippt. Darunter ist eine Grube, trocken und windstill. Hier ruhe ich kurz.' });
   // Fallen trunks lie every which way; young spruce and birch grow up between them.
@@ -1081,6 +1092,10 @@ function cowPasture(p: Placer, c: StretchContent) {
   p.landmark('sleeping-cow', cowX, cowY, { w: 96, h: 20 }, 66);
   p.landmark('sleeping-cow', cowX + 160, cowY + 64, { w: 96, h: 20 }, 66);
   p.landmark('sleeping-cow', cowX - 170, cowY + 110, { w: 96, h: 20 }, 66);
+  // The Kuhdashians on their feet: standing about and looking good, which is the whole job.
+  const herdX = at(s, .56);
+  p.landmark('standing-cow', herdX, Math.round(p.pathY(herdX) + 104), { w: 92, h: 16 }, 66);
+  p.landmark('standing-cow', herdX + 150, Math.round(p.pathY(herdX + 150) - 92), { w: 92, h: 16 }, 66);
   c.moments.push({ id: 'pasture_cows', x: cowX, y: cowY - 62, radius: 100, title: 'Die Kühe schlafen',
     text: 'Da liegt eine Kuh, groß wie ein Haus. Sie atmet tief und langsam. Wenn sie den Kopf bewegt, klingt ihre Glocke. Ich schleiche ganz leise vorbei.' });
   // Fences on both sides of the lane, open where the path wanders: a diagonal Schrägzaun first,
@@ -1223,7 +1238,7 @@ function vineyardTerrace(p: Placer, c: StretchContent) {
   c.lightSources.push({ id: 'light_torggl_lantern', x: hutX - 7, y: hutY - 28, radius: 60, color: 0xffd79a,
     baseAlpha: .36, flickerAmplitude: .1, flickerSpeed: 5, kind: 'lantern' });
   c.moments.push({ id: 'vineyard_torggl', x: hutX, y: hutY - 132, radius: 104, title: 'Törggelen',
-    text: 'Aus der Stube kommen Lachen und Gesang. Es riecht nach gerösteten Kastanien und neuem Wein. Die Menschen feiern das Ende der Ernte. Ich bleibe im Schatten und höre zu.' });
+    text: sceneProse('6.4') });
   const wineryX = at(s, .88), wineryY = Math.round(p.pathY(wineryX) - 96);
   p.landmark('modern-winery', wineryX, wineryY, { w: 172, h: 26 }, 92);
   for (let cx = wineryX - 88; cx <= wineryX + 88; cx += 22) for (let dy = 0; dy <= 120; dy += 24) p.claim(cx, wineryY - dy, 16);
@@ -1231,7 +1246,7 @@ function vineyardTerrace(p: Placer, c: StretchContent) {
     baseAlpha: .34, flickerAmplitude: .03, flickerSpeed: 1.4, kind: 'lantern' });
   const tastingX = at(s, .9);
   c.moments.push({ id: 'vineyard_winery', x: tastingX, y: Math.round(p.pathY(tastingX) - 8), radius: 100, title: 'Die neue Kellerei',
-    text: 'Ein großer Block aus rostrotem Stahl, mit Löchern in Form von Weinblättern. Hinter dem Glas sitzen Menschen und probieren den neuen Wein. Auf dem Dach wachsen sogar Reben. Alt und neu liegen hier ganz nah beieinander.' });
+    text: 'Direkt neben dem urigen Buschenschank steht ein Kubus aus rostrotem Stahl, mit Weinblatt-Ausschnitten und Reben auf dem Dach. Drinnen schwenken Menschen Designer-Gläser. Speck und Hochglanz, Wand an Wand.' });
   const tubX = at(s, .26);
   p.landmark('grape-tub', tubX, Math.round(p.pathY(tubX) + 84), { w: 36, h: 10 }, 30);
   // Narrow terraces held up by dry stone walls, a Pergl of vines above each.
@@ -1254,17 +1269,19 @@ function vineyardTerrace(p: Placer, c: StretchContent) {
 
 function waalPath(p: Placer, c: StretchContent) {
   const s = p.s, info = STRETCH_INFO[s.id], waal = WAAL_PATH;
+  const avsX = at(s, .12);
+  p.landmark('avs-marker', avsX, Math.round(p.pathY(avsX) - 34), null, 20);
   // The Kandel over the gully: the water in its trough is level with the Waal at both ends.
   const flumeX = waal.flumeX;
   p.landmark('waal-flume', flumeX, waal.y(flumeX) + 47, { w: 104, h: 8 }, 80);
   c.moments.push({ id: 'waal_flume', x: flumeX, y: Math.round(p.pathY(flumeX) + 60), radius: 100, title: 'Der Kandel',
     rest: { energy: 10, label: 'Frisches Waalwasser' },
-    text: 'Über eine steinige Rinne fließt das Wasser in einer Holzrinne, dem Kandel. Aus den Fugen tropft es. Ich lecke die Tropfen von den Steinen. Das Wasser ist kalt und frisch.' });
+    text: 'Oben am Hang staubtrocken wie im Vinschgau, zehn Zentimeter weiter plätschert der Waal durch eine Holzrinne, den Kandel. Ich lecke die Tropfen von den Steinen. Kalt und frisch.' });
   // The Waalschelle stands in the Waal, its bell post on the far bank.
   const wheelX = at(s, WAAL_AT.wheel);
   p.landmark('waalschelle', wheelX, waal.y(wheelX) + 9, null, 44);
   c.moments.push({ id: 'waal_bell', x: wheelX, y: Math.round(p.pathY(wheelX) + 50), radius: 96, title: 'Die Waalschelle',
-    text: 'Klong … klong … Im Waal dreht sich ein kleines Wasserrad. Bei jeder Drehung schlägt ein Hammer an eine Glocke. So hört der Waaler von Weitem, dass das Wasser fließt. Wird es still, muss er nachsehen.' });
+    text: sceneProse('3.2') });
   // The sluice gate stands across the ditch the Waal turns into.
   p.landmark('waal-sluice', waal.sluice.x, waal.sluice.y + 6, null, 26);
   // The Waaler's hut right by the path, looking down over the Waal he tends.
@@ -1322,9 +1339,14 @@ function tappeinerPath(p: Placer, c: StretchContent) {
   // A bench facing the view, a lamp beside it.
   const benchX = at(s, .74), benchY = Math.round(p.pathY(benchX) - 44);
   p.landmark('promenade-bench', benchX, benchY, null, 40);
+  // Night 6 ends in the old dry-stone wall on the uphill side, near the end of the promenade.
+  const wallX = at(s, .9), wallY = Math.round(p.pathY(wallX) - 34);
+  p.landmark('stone-heap', wallX, wallY, null, 46);
+  c.shelters.push({ id: 'shelter_tappeiner_wall', x: wallX, y: wallY, spawnX: wallX, spawnY: wallY + 44, interactionRadius: 64,
+    zone: info.zone, isPrimaryNight1Goal: false, isTopShelter: true });
   c.moments.push({ id: 'tappeiner_bench', x: benchX, y: benchY + 20, radius: 96, title: 'Über Meran',
     rest: { energy: 8, label: 'Rast unter der Bank' },
-    text: 'Unter mir liegt Meran mit seinen vielen Lichtern. Hier oben wachsen Palmen und Agaven, fast wie am Meer. Unter der Bank ist es trocken. Ich ruhe mich kurz aus und schaue ins Tal.' });
+    text: sceneProse('6.5') });
   // Cast-iron lamps along the uphill side.
   for (let i = 0; i < 6; i++) {
     const x = at(s, .06 + i * .175) + (i === 4 ? 56 : 0);
@@ -1405,7 +1427,7 @@ function kalternLake(p: Placer, c: StretchContent) {
   p.barrier(j.x - j.half - 8, j.x + j.half + 8, j.y1, j.y1 + 12);
   c.moments.push({ id: 'lake_jetty', x: j.x, y: Math.round(p.pathY(j.x) + 56), radius: 100, title: 'Der Steg',
     rest: { energy: 6, label: 'Kühles Seewasser' },
-    text: 'Ein Holzsteg führt hinaus aufs Wasser. Im Mondlicht glitzert der See. Draußen schläft ein Schwan, den Kopf unter dem Flügel. Ich trinke einen Schluck. Das Wasser schmeckt nach Schilf.' });
+    text: sceneProse('4.2') });
   // The boathouse on its piles, a rowing boat tied up beside it, swans asleep further out.
   const bx = at(s, .7);
   p.landmark('boathouse', bx, lake.y(bx) + 40, null, 70);
@@ -1448,6 +1470,8 @@ function kalternLake(p: Placer, c: StretchContent) {
 
 function almMeadow(p: Placer, c: StretchContent) {
   const s = p.s, info = STRETCH_INFO[s.id];
+  const avsX = at(s, .18);
+  p.landmark('avs-marker', avsX, Math.round(p.pathY(avsX) + 34), null, 20);
   // The treeline along the north edge: Zirben and larches standing close, rocks between them.
   for (let x = s.left + 40; x < s.right - 40; x += 70 + p.random() * 50) {
     const y = Math.round(p.pathY(x) - 190 - p.random() * 110);
@@ -1496,6 +1520,8 @@ function almMeadow(p: Placer, c: StretchContent) {
 
 function saebenPath(p: Placer, c: StretchContent) {
   const s = p.s, info = STRETCH_INFO[s.id];
+  const avsX = at(s, .14);
+  p.landmark('avs-marker', avsX, Math.round(p.pathY(avsX) + 34), null, 20);
   const span = (x0: number, x1: number) => Array.from({ length: 7 }, (_, i) => p.pathY(x0 + (x1 - x0) * i / 6));
   // The little chapel at the top of the Kreuzweg, just above the path.
   const chapelX = at(s, .48), chapelY = Math.round(Math.min(...span(chapelX - 60, chapelX + 60)) - 66);
@@ -1526,7 +1552,7 @@ function saebenPath(p: Placer, c: StretchContent) {
   }
   const klausenX = at(s, .84);
   c.moments.push({ id: 'saeben_klausen', x: klausenX, y: Math.round(p.pathY(klausenX) + 40), radius: 100, title: 'Über Klausen',
-    text: 'Unten im Tal liegt Klausen. Seine Lichter spiegeln sich im Eisack. Früher zogen hier Händler und Pilger zum Brenner hinauf. Heute fährt ein Zug durch die Nacht. Sein Brummen höre ich bis hier oben.' });
+    text: sceneProse('7.1') });
   edgeTrees(p, ['chestnut', 'chestnut', 'valley_oak', 'cherry'], 300, 150, [.92, 1.04]);
   sprinkle(p, 260, (x, y) => p.bush(x, y), 46, 34);
   sprinkle(p, 130, (x, y) => p.decor(p.random() < .4 ? 'leaf_pile_decor' : 'grass_tuft', x, y), 34, 16);
@@ -1562,7 +1588,7 @@ function lindenMeadow(p: Placer, c: StretchContent) {
   p.landmark('giant-linden', L.x, L.y, { w: 92, h: 26 }, 120);
   c.moments.push({ id: 'linden_tree', x: L.x, y: L.y + 44, radius: 110, title: 'Die alte Linde',
     rest: { energy: 10, label: 'Rast zwischen den Wurzeln' },
-    text: 'Die Linde ist so dick, dass zehn Menschen sie nicht umarmen könnten. Ihre Wurzeln kriechen wie Schlangen über den Hügel. Ein Dichter hat einmal ein Märchen vom Himmelsvolk geschrieben, von Blumen, Tieren und kleinen Elfen. Hier zwischen den Wurzeln glaube ich fast daran.' });
+    text: sceneProse('2.2') });
   c.hiddenFoodSources.push({
     id: `${s.id}_hideout_hollow`, x: L.x - 74, y: L.y + 14, foodType: 'beetle_larva', foodLabel: 'Käferlarve',
     hideoutType: 'deadwood', hideoutLabel: 'Morsches Holz an der Linde', detectionRadius: 150, inspectRadius: 34,
@@ -1664,7 +1690,7 @@ export function buildStretchContent(s: PlacedStretch): StretchContent {
   const p = new Placer(s, rng(s.left * 31 + s.gap));
   const content: StretchContent = {
     stretch: s, props: p.props, foodSpawns: [], hiddenFoodSources: [], leafZones: [], lightSources: [],
-    inspectableSpots: [], moments: []
+    inspectableSpots: [], moments: [], shelters: []
   };
   BUILDERS[s.id](p, content);
   return content;
@@ -1674,6 +1700,9 @@ let cached: StretchContent[] | null = null;
 export function allStretchContent(): readonly StretchContent[] {
   return cached ??= PLACED_STRETCHES.map(buildStretchContent);
 }
+
+/** The day shelters out in the open country (night 5 and night 6). */
+export const STRETCH_SHELTERS = (): ShelterDef[] => allStretchContent().flatMap(c => c.shelters);
 
 export const STRETCH_MOMENTS = (): StretchMoment[] => allStretchContent().flatMap(c => c.moments)
   .map(m => ({ ...m, bit: 1 << MOMENT_ORDER.indexOf(m.id) }));

@@ -50,7 +50,7 @@ export const de: TranslationDictionary = {
     daybreak: 'Tagesanbruch'
   },
   goals: {
-    stage1Start: 'Etappe 1 (→): Friss dich satt, meide den Fuchs und finde den Totholzhaufen im Osten.',
+    stage1Start: 'Etappe 1 (→): Friss dich satt, bleib nah an der Deckung und finde den Totholzhaufen im Osten.',
     stage1ShelterFound: 'Totholzhaufen entdeckt! Schlaf hier [F] oder zieh weiter rechts in den Terrassengarten.',
     stage2Terrace: 'Etappe 2 (→): Meistere Trockenmauer & 13-cm-Igeltore bis zur Gartenhütten-Höhle.',
     stage2ShelterFound: 'Gartenhütten-Höhle entdeckt! Schlaf hier [F] oder schlüpf durchs Igeltor zum Teich.',
@@ -105,7 +105,7 @@ export const de: TranslationDictionary = {
     fallenApplePrompt: '[F] Fallobst untersuchen',
     fallenAppleToast: 'Den Apfel mag ich gar nicht. Aber darunter krabbeln Laufkäfer und Würmer, die mag ich sehr.',
     milkBowlPrompt: '[F] Milchschale probieren',
-    milkBowlToast: 'Mein Bauch grummelt (-18 Energie). Milch vertrage ich nicht. Wasser wäre viel besser gewesen.',
+    milkBowlToast: 'Laktoseintolerant (-18 Energie). Danke für die liebevoll hingestellte Schale Durchfall, Nachbar.',
     waterBowlPrompt: '[F] Aus der Wasserschale trinken',
     waterBowlToast: 'Frisches Wasser (+{energy} Energie). Die flache Schale riecht nach kleinen Händen – derselbe gute Nachbar wie an den Igeltoren.',
     puddlePrompt: '[F] Aus der Pfütze trinken',
@@ -135,7 +135,11 @@ export const de: TranslationDictionary = {
     shelter_shed_hollow: 'Hohlraum unter der Gartenhütte',
     shelter_shed_hollow_desc: 'Stockdunkel, knochentrocken und eng unter den Holzbalken – ein erstklassiges Tagesversteck hinter der Mauer.',
     shelter_roots: 'Wurzelhöhle',
-    shelter_roots_desc: 'Unter den alten Wurzeln ist es ruhig und trocken. Morgen geht es durch die Hecke zum Winternest.',
+    shelter_roots_desc: 'Unter den alten Wurzeln ist es ruhig und trocken. Morgen geht es hinauf, durch den Lärchenhohlweg auf die Alm.',
+    shelter_windthrow: 'Wurzelteller im Windwurf',
+    shelter_windthrow_desc: 'Unter dem umgekippten Wurzelteller ist es trocken und still. Morgen geht es nur noch bergab. Endlich eine Richtung, die mir liegt.',
+    shelter_tappeiner_wall: 'Trockenmauer am Tappeinerweg',
+    shelter_tappeiner_wall_desc: 'In der alten Trockenmauer halten die Steine die Wärme des Tages. Morgen ist das Ziel nah: über Klausen hinauf zum Laubhaufen am Ende des Tals.',
     shelter_hedgehog_house: 'Igelhaus an der Benjeshecke',
     shelter_hedgehog_house_desc: 'Hier riecht es nach frisch gesägtem Fichtenholz und trockener Streu – dieselben helfenden Hände wie an den Zaunlücken. Ein sicheres Igelhaus an der Benjeshecke.',
     topShelterBonus: 'Top-Versteck: Am nächsten Abend starte ich mit voller Energie (100/100)!',
@@ -157,13 +161,13 @@ export const de: TranslationDictionary = {
     foxCatchContinue: '[Enter / Leertaste] Weiter',
     mowerHitTitle: 'Vorsicht, Mähroboter!',
     mowerHitBody:
-      'Gegen die Messer hilft Einrollen nicht! Ich entkomme knapp zurück zum letzten Versteck (-{penalty} Energie, -{weightPenalty} g).',
+      'Vierzig Millionen Jahre Evolution: zur Kugel rollen. Zweitausend Euro Gartentechnik: fährt trotzdem drüber. Knapp entkommen, zurück ins letzte Versteck (-{penalty} Energie, -{weightPenalty} g).',
     dogCatchTitle: 'Vom Hofhund vertrieben!',
     dogCatchBody:
       'Der Hofhund hat mich aufgespürt und verjagt! Ich flüchte zurück ins letzte Versteck (-{penalty} Energie, -{weightPenalty} g). Lieber leise im Schatten bleiben!',
     hazardContinue: '[Enter / Leertaste] Weiter',
-    motionLightToast: 'Grelles Licht! Jetzt sieht mich jeder. Ich bleibe lieber im Dunkeln an der Hecke.',
-    gravelDesertToast: 'Hier knirscht jeder Schritt, und es riecht nach gar nichts. Kein Käfer, kein Wurm, nur Steine.',
+    motionLightToast: 'Flutlicht. Jetzt sieht mich jeder im ganzen Tal. Zurück ins Dunkle an der Hecke.',
+    gravelDesertToast: 'Kein Wurm, kein Käfer, nur Geröll. Ein Garten für Leute, die lieber einen Parkplatz hätten.',
     netEntangledToast: 'Meine Stacheln hängen im Netz fest! [F] mehrmals drücken zum Freirütteln.',
     netEscapedToast: 'Frei (-6 Energie)! Netze so dicht am Boden sind gefährlich für mich.',
     raisedNetToast: 'Dieses Netz hängt hoch genug. Ich schlüpfe einfach darunter durch.',
@@ -274,7 +278,11 @@ export const de: TranslationDictionary = {
       },
       note_marten_egg: {
         title: 'Gelegenheitsfund: Zerbrochenes Ei',
-        body: 'Steinmarder nutzen unverschlossene Hühnerställe. Verlieren sie bei der Flucht vor einem Hund ein Ei, profitieren Igel opportunistisch davon.'
+        body: 'Füchse und Steinmarder nutzen unverschlossene Hühnerställe. Verlieren sie bei der Flucht vor einem Hund ein Ei, profitieren Igel opportunistisch davon.'
+      },
+      note_fox_coop: {
+        title: 'Der Fuchs am Hühnerstall',
+        body: 'Der Rotfuchs frisst fast alles: Mäuse, Regenwürmer, Käfer, Fallobst und auch Eier und Hühner aus offenen Ställen. Er jagt vor allem in der Dämmerung und nachts. Wer die Hühnerklappe abends schließt, schützt seine Hühner.'
       },
       note_young_dispersal: {
         title: 'Allein in den ersten Herbst',

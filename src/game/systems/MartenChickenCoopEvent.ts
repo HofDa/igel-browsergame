@@ -17,6 +17,11 @@ import type {
 } from './WildlifeStoryEvents';
 
 export const MARTEN_COOP_EVENT_ID = 'marten_chicken_coop';
+/** The fox raid at the same coop: the fox's only appearance in the whole journey. */
+export const FOX_COOP_EVENT_ID = 'fox_chicken_coop';
+
+/** Which animal raids the coop. Both follow the same choreography; the fox cannot climb. */
+export type CoopRaider = 'marten' | 'fox';
 
 export const MARTEN_COOP_PHASES = [
   'MARTEN_APPROACH',
@@ -49,6 +54,7 @@ export interface MartenActorState {
   climbLiftPx: number;
   alpha: number;
   mode: 'hidden' | 'scripted' | 'ambient';
+  raider: CoopRaider;
 }
 
 export interface HenActorState {
@@ -263,9 +269,14 @@ function stepActorWithAvoidance(
  * briefly and returns home -> all NPCs reliably restore normal AI -> coop closes next morning.
  */
 export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
-  public readonly id = MARTEN_COOP_EVENT_ID;
-  public readonly title = 'Der nächtliche Eierdieb';
+  public readonly id: string;
+  public readonly title: string;
   public readonly incompatibleEventIds: readonly string[] = [];
+  /**
+   * The fox variant slips into the hedge instead of climbing a tree and never comes back,
+   * so the fox appears exactly once in the journey.
+   */
+  public readonly raider: CoopRaider;
 
   private readonly map: MartenCoopMapConfig;
   private readonly cfg: MartenCoopTimingConfig;
@@ -286,6 +297,8 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
   private martenReachedTree = false;
   private dogReachedStop = false;
   private eggFallOrigin: WorldPoint;
+  /** Height the egg falls from: the raider's mouth above the ground. */
+  private eggFallHeight = 14;
   private martenStuckSeconds = 0;
   private dogStuckSeconds = 0;
 
@@ -316,8 +329,12 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
   constructor(
     map: MartenCoopMapConfig,
     dog: StoryDogController | null,
-    configOverrides?: Partial<MartenCoopTimingConfig>
+    configOverrides?: Partial<MartenCoopTimingConfig>,
+    raider: CoopRaider = 'marten'
   ) {
+    this.raider = raider;
+    this.id = raider === 'fox' ? FOX_COOP_EVENT_ID : MARTEN_COOP_EVENT_ID;
+    this.title = raider === 'fox' ? 'Der Fuchs am Hühnerstall' : 'Der nächtliche Eierdieb';
     this.map = map;
     this.dog = dog;
     const defaults = GAME_CONFIG.storyEvents.martenChickenCoop;
@@ -594,7 +611,7 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
     if (!this.isRunning()) {
       this.activeNpcTargets = [];
       this.updateHens(dt, 0, false, sounds);
-      if (this.completed) {
+      if (this.completed && this.raider === 'marten') {
         this.updatePostEventAmbientMarten(dt, ctx, sounds);
       }
       return { sounds, stateChanged, persistRequested };
@@ -879,7 +896,6 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
         this.updateHens(dt, 0.45, false, sounds);
 
         if (mmv.arrived || this.phaseElapsed >= this.cfg.phaseTimeouts.DOG_CHASE) {
-          this.eggFallOrigin = { x: this.marten.x, y: this.marten.y };
           this.enterPhase('EGG_DROP');
           persistRequested = true;
         }
@@ -926,7 +942,7 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
           this.egg.state = 'falling';
           this.egg.x = this.eggFallOrigin.x + (wp.eggDropPoint.x - this.eggFallOrigin.x) * arcT;
           this.egg.y = this.eggFallOrigin.y + (wp.eggDropPoint.y - this.eggFallOrigin.y) * arcT;
-          this.egg.heightPx = Math.max(0, (1 - arcT) * 14 + Math.sin(arcT * Math.PI) * 9);
+          this.egg.heightPx = Math.max(0, (1 - arcT) * this.eggFallHeight + Math.sin(arcT * Math.PI) * 9);
           this.egg.rotation = arcT * Math.PI * 1.4;
         } else {
           if (this.egg.state === 'falling' || this.egg.state === 'carried' || this.egg.state === 'none') {
@@ -991,9 +1007,18 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
             this.martenReachedTree = true;
             this.marten.x = wp.martenEscapePoint.x;
             this.marten.y = wp.martenEscapePoint.y;
-            this.marten.facing = 'n';
-            this.marten.anim = 'jump';
+            this.marten.facing = this.raider === 'fox' ? 'w' : 'n';
+            this.marten.anim = this.raider === 'fox' ? 'run' : 'jump';
             emit('marten_escape_rustle', wp.martenEscapePoint, 0.74, 420, 'interesting', 'prey_rustle');
+          }
+        } else if (this.raider === 'fox') {
+          // The fox cannot climb: it slips on into the hedge behind the tree and is gone.
+          this.marten.anim = 'run';
+          this.marten.facing = 'w';
+          this.marten.x -= this.cfg.martenEscapeSpeed * 0.8 * dt;
+          this.marten.alpha = Math.max(0, this.marten.alpha - 1.7 * dt);
+          if (this.marten.alpha <= 0.02) {
+            this.marten.visible = false;
           }
         } else {
           // Agile leap & climb up into the tree canopy, fading smoothly out of sight
@@ -1343,7 +1368,8 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
         carryingEgg: Boolean(d.martenCarryingEgg),
         climbLiftPx: 0,
         alpha: d.martenVisible ? 1 : 0,
-        mode: 'scripted'
+        mode: 'scripted',
+        raider: this.raider
       };
 
       const dx = typeof d.dogX === 'number' ? d.dogX : this.map.waypoints.dogRestPoint.x;
@@ -1444,7 +1470,13 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
         break;
       case 'EGG_DROP':
         this.marten.carryingEgg = false;
-        this.eggFallOrigin = { x: this.marten.x, y: this.marten.y };
+        if (this.raider === 'fox' && this.egg.state === 'carried') {
+          this.eggFallOrigin = { x: this.egg.x, y: this.marten.y };
+          this.eggFallHeight = Math.max(14, this.marten.y - this.egg.y);
+        } else {
+          this.eggFallOrigin = { x: this.marten.x, y: this.marten.y };
+          this.eggFallHeight = 14;
+        }
         this.egg.state = 'falling';
         break;
       case 'MARTEN_REACH_REFUGE':
@@ -1506,7 +1538,7 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
       npcId: 'dog',
       from: { ...this.dogPos },
       to: { x: target.x, y: target.y },
-      label: 'Verfolgt Steinmarder'
+      label: this.raider === 'fox' ? 'Verfolgt Rotfuchs' : 'Verfolgt Steinmarder'
     });
     const dmv = stepActorWithAvoidance(
       this.dogPos,
@@ -1546,7 +1578,18 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
       n: { x: 0, y: -16 },
       ne: { x: 12, y: -15 }
     };
-    const off = offsets[this.marten.facing] ?? { x: 0, y: -10 };
+    // The fox is far bigger: its mouth, measured on the `fox_run` frames, sits just behind the snout tip.
+    const foxMouth: Record<Direction8, WorldPoint> = {
+      e: { x: 53, y: -40 },
+      se: { x: 36, y: -41 },
+      s: { x: -2, y: -50 },
+      sw: { x: -36, y: -41 },
+      w: { x: -53, y: -40 },
+      nw: { x: -36, y: -47 },
+      n: { x: 0, y: -58 },
+      ne: { x: 36, y: -47 }
+    };
+    const off = (this.raider === 'fox' ? foxMouth : offsets)[this.marten.facing] ?? { x: 0, y: -10 };
     this.egg.state = 'carried';
     this.egg.x = this.marten.x + off.x;
     this.egg.y = this.marten.y + off.y;
@@ -1642,7 +1685,8 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
           carryingEgg: false,
           climbLiftPx: 0,
           alpha: 1,
-          mode: 'ambient'
+          mode: 'ambient',
+          raider: this.raider
         };
       }
       return;
@@ -1728,7 +1772,8 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
       carryingEgg: false,
       climbLiftPx: 0,
       alpha: 0,
-      mode: 'hidden'
+      mode: 'hidden',
+      raider: this.raider
     };
   }
 
@@ -1747,7 +1792,8 @@ export class MartenChickenCoopEvent implements IWildlifeStoryEvent {
       carryingEgg,
       climbLiftPx: 0,
       alpha: 1,
-      mode: 'scripted'
+      mode: 'scripted',
+      raider: this.raider
     };
   }
 

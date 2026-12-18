@@ -15,8 +15,8 @@ import { setSpriteWorldScale } from '../art/spriteFrameHelper';
 import { ATLAS_KEYS, FX_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { GameState } from '../state/GameState';
 import type { WorldPoint } from '../config/worldData';
-import { stretchAt, wp, wx, type StretchId } from '../config/worldLayout';
-import { LINDEN_MEADOW, STRETCH_INFO, WAAL_PATH, stretchPathY } from '../config/journeyStretches';
+import { stretchAt, stretchById, wp, wx, type StretchId } from '../config/worldLayout';
+import { LINDEN_MEADOW, STRETCH_INFO, STRETCH_SHELTERS, WAAL_PATH, stretchPathY } from '../config/journeyStretches';
 
 // Legacy pixels go through wx/wp (see worldLayout.ts).
 const nest = wp({ x: 6208, y: 512 });
@@ -33,16 +33,20 @@ const leaves = [
   { x: 6020, y: 460 }, { x: 6110, y: 612 },
   { x: 6300, y: 415 }, { x: 6360, y: 585 }
 ].map(wp);
+// One shelter per chapter: the stage is the index of the last shelter slept in.
 const stops = ['shelter_birth_nest', 'shelter_deadwood_pile', 'shelter_shed_hollow',
-  'shelter_hedgehog_house', 'shelter_roots'] as const;
+  'shelter_hedgehog_house', 'shelter_roots', 'shelter_windthrow', 'shelter_tappeiner_wall'] as const;
+/** The last chapter: from the Tappeinerweg wall to the winter nest. */
+export const NEST_STAGE = stops.length - 1;
 // A stage ends at its shelter. Until then the hedgehog cannot wander into the next stretch.
-const exits = [1460, 2620, 4120, 5580].map(wx).concat(Infinity);
+const exits = [...[1460, 2620, 4120, 5580].map(wx), stretchById('windthrow').right, stretchById('tappeiner_path').right, Infinity];
 // The night in which each journey stretch is walked.
 const stretchStage: Record<StretchId, number> = {
   field_margin: 1, linden_meadow: 1, wet_meadow: 1, vegetable_field: 1, dry_slope: 2, waal_path: 2, apple_rows: 2, gravel_bed: 2,
-  farm_orchard: 3, village_edge: 3, larch_hollow: 3, windthrow: 3, cow_pasture: 4, vineyard_terrace: 4, tappeiner_path: 4, saeben_path: 4, kaltern_lake: 3, alm_meadow: 3,
-  chestnut_path: 4
+  kaltern_lake: 3, farm_orchard: 3, village_edge: 3, larch_hollow: 4, alm_meadow: 4, windthrow: 4,
+  cow_pasture: 5, vineyard_terrace: 5, tappeiner_path: 5, saeben_path: 6, chestnut_path: 6
 };
+
 const distance = (a: WorldPoint, b: WorldPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class AutumnJourney {
@@ -223,13 +227,12 @@ export class AutumnJourney {
     this.leniStars = scene.add.graphics().setDepth(1060);
 
     // Visible world echoes after each of the 5 garden stories:
-    // 1. Rosi: fallen red-gold apples & warm leaves beneath her apple tree
-    this.rosiEcho = scene.add.graphics().setPosition(315, 704).setDepth(704);
-    this.rosiEcho.fillStyle(0x2a1e16, 0.48).fillEllipse(-6, 5, 14, 5).fillEllipse(7, 3, 12, 4);
-    this.rosiEcho.fillStyle(0xc97b32).fillEllipse(-11, 2, 9, 5).fillStyle(0xa85525).fillEllipse(12, 1, 8, 4);
-    this.rosiEcho.fillStyle(0xb93c34).fillCircle(-5, 1, 4).fillCircle(6, 0, 3.5);
-    this.rosiEcho.fillStyle(0xe6ba5c).fillRect(-7, -1, 2, 2).fillRect(5, -2, 2, 1);
-    this.rosiEcho.fillStyle(0x4d3421).fillRect(-5, -4, 1, 2).fillRect(6, -4, 1, 2);
+    // 1. Rosi: once her pulse lesson is over, a ball of moss by the apple tree with a tail sticking out.
+    this.rosiEcho = scene.add.graphics().setPosition(stories[0].x + 18, stories[0].y + 6).setDepth(stories[0].y + 6);
+    this.rosiEcho.fillStyle(0x1c2414, 0.45).fillEllipse(0, 5, 20, 6);
+    this.rosiEcho.fillStyle(0x4f6b2a).fillEllipse(0, 0, 17, 12).fillStyle(0x6f8f3a).fillEllipse(-2, -2, 11, 7);
+    this.rosiEcho.fillStyle(0x8ba84a).fillRect(-4, -4, 2, 2).fillRect(2, -3, 2, 1);
+    this.rosiEcho.lineStyle(2, 0xb08a5a, 1).lineBetween(8, 2, 13, 0);
     this.rosiEcho.setVisible(Boolean(this.knownDoneStories & 1));
 
     // 2. Pippa: a tucked hazelnut beside the fresh-sawed 13-cm southern fence gate
@@ -312,6 +315,29 @@ export class AutumnJourney {
   get name() { return names[this.state.missions.nameIndex ?? 0]!; }
   get hasNearbyCall() { return Boolean(this.call); }
 
+  /** Live world anchor for one of the 5 story animals, the oak owl or the glade badger. */
+  actorAnchor(asset: string, who?: string): { x: number; y: number; height: number } | null {
+    if (who === 'Igel Pop') {
+      const e = this.encounters[4]!;
+      if (e.actor.visible) return { x: e.actor.x, y: e.actor.y, height: e.actor.displayHeight || 36 };
+      if (this.toniDenHedgehog.visible) {
+        return { x: this.toniDenHedgehog.x, y: this.toniDenHedgehog.y, height: this.toniDenHedgehog.displayHeight || 36 };
+      }
+      return { x: e.home.x, y: e.home.y, height: 34 };
+    }
+    const byAsset: Record<string, number> = { dormouse: 0, wood_mouse: 1, dog: 2, moth: 3 };
+    const idx = byAsset[asset];
+    if (idx !== undefined) {
+      const e = this.encounters[idx]!;
+      if (e.actor.visible) return { x: e.actor.x, y: e.actor.y, height: e.actor.displayHeight || 36 };
+      if (idx === 0 && this.rosiEcho.visible) return { x: this.rosiEcho.x, y: this.rosiEcho.y, height: 22 };
+      return { x: e.home.x, y: e.home.y, height: 34 };
+    }
+    if (asset === 'owl') return { x: this.owl.x, y: this.owl.y, height: this.owl.displayHeight || 56 };
+    if (asset === 'badger') return { x: this.badger.x, y: this.badger.y, height: this.badger.displayHeight || 44 };
+    return null;
+  }
+
   private thoughtTitle(title: string) {
     return this.state.missions.nameIndex !== undefined ? `${this.name} · ${title}` : title;
   }
@@ -344,7 +370,18 @@ export class AutumnJourney {
     this.call = undefined;
     this.ripples.clear();
     this.line = chapterOpening(this.stage, this.state.missions);
-    this.lineTime = 9;
+    this.lineTime = 5;
+    this.chapter = this.stage;
+  }
+
+  /** A chapter just opened whose opening scene has not been handed to the comic caption yet. */
+  private chapter: number | null = null;
+  get chapterPending() { return this.chapter !== null; }
+  /** The chapter whose opening scene should play now, once. */
+  takeChapter(): number | null {
+    const chapter = this.chapter;
+    this.chapter = null;
+    return chapter;
   }
 
   private snort(origin: WorldPoint, listener: WorldPoint) {
@@ -457,6 +494,13 @@ export class AutumnJourney {
     return true;
   }
 
+  /** A line that must be heard now (the first snowflake): replaces any passing thought. */
+  tell(line: StoryLine, seconds = 8) {
+    this.reveal = null;
+    this.line = {title: this.thoughtTitle(line.title), text: line.text};
+    this.lineTime = seconds;
+  }
+
   get discovery(): StoryLine | null {
     if (!this.reveal) return this.line ?? null;
     const i = this.reveal.index;
@@ -464,7 +508,8 @@ export class AutumnJourney {
   }
 
   private updateTrails(dt: number) {
-    if (this.reveal && (this.reveal.age += dt) > 6) this.reveal = null;
+    // Long enough to read the memory; the visitor itself is gone after six seconds.
+    if (this.reveal && (this.reveal.age += dt) > Math.max(6, memoryText(this.reveal.index).length / 16)) this.reveal = null;
     this.tracks.forEach(({prints, visitor}, i) => {
       prints.setVisible(!((this.state.missions.trails ?? 0) & (1 << i)))
         .setAlpha(0.72 + Math.sin(this.elapsed * 3 + i) * 0.23);
@@ -475,7 +520,7 @@ export class AutumnJourney {
       const dx = i === 2 ? t * 21 : i === 3 ? Math.sin(t * 2) * 32 : 22;
       const dy = i === 3 ? -t * 15 : i === 0 ? -32 : -10;
       visitor.setPosition(x + dx, y + dy).setDepth(1052)
-        .setAlpha(Math.min(1, t * 4, (6 - t) * 2));
+        .setAlpha(Math.max(0, Math.min(1, t * 4, (6 - t) * 2)));
     });
   }
 
@@ -532,7 +577,7 @@ export class AutumnJourney {
   }
 
   prompt(p: WorldPoint): string | null {
-    if (this.stage < 4) return null;
+    if (this.stage < NEST_STAGE) return null;
     if (distance(p, nest) < 54) {
       if (this.carrying >= 0) return 'Laub ins Nest legen';
       if (this.insulation >= 3) return 'Winterschlaf beginnen';
@@ -564,6 +609,12 @@ export class AutumnJourney {
     };
     if (this.call) return way(this.call.x, this.call.y, 'Zweimal geschnauft! Schnüffle, um zu antworten.');
     const stretch = stretchAt(p.x);
+    // Nights 5 and 6 end in a shelter out in the open country: once in its stretch, head for it.
+    const shelter = STRETCH_SHELTERS().find(s => s.id === stops[this.stage + 1]);
+    if (shelter && stretch && stretchAt(shelter.x)?.id === stretch.id) {
+      return way(shelter.x, shelter.y, shelter.id === 'shelter_windthrow'
+        ? 'Unter dem Wurzelteller im Windwurf schlafen' : 'In der Trockenmauer am Tappeinerweg schlafen');
+    }
     if (stretch && this.stage >= stretchStage[stretch.id]) {
       // Across open country the arrow follows the path a little way ahead.
       const x = Math.min(stretch.right + 60, p.x + 240);

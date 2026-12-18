@@ -1,12 +1,13 @@
 import { boundDrawing } from '../world/GardenCulling';
 import * as Phaser from 'phaser';
-import { HEN_SHEET, loopingAsepriteTags, MARTEN_SHEET } from './artManifest';
+import { FOX_SHEET, HEN_SHEET, loopingAsepriteTags, MARTEN_SHEET } from './artManifest';
 import { setSpriteWorldScale } from './spriteFrameHelper';
 import { FX_KEYS } from '../assets/AssetRegistry';
 import type { Direction8 } from '../config/gameConfig';
 import type { MartenCoopMapConfig } from '../config/worldData';
 import type {
   BrokenEggState,
+  CoopRaider,
   HenAnimClip,
   MartenAnimClip,
   MartenCoopRenderState
@@ -48,7 +49,7 @@ export class MartenChickenCoopRenderer {
   private lastEggState: BrokenEggState = 'none';
   private pulseTime = 0;
 
-  constructor(scene: Phaser.Scene, map: MartenCoopMapConfig) {
+  constructor(scene: Phaser.Scene, map: MartenCoopMapConfig, private readonly raider: CoopRaider = 'marten') {
     this.scene = scene;
     this.map = map;
 
@@ -60,21 +61,22 @@ export class MartenChickenCoopRenderer {
     boundDrawing(this.coopDoorGraphics, map.coopCollider, 48);
     this.drawCoopStructure();
 
-    // 2. Stone marten (Martes foina) using real `marten` Aseprite sheet
+    // 2. The raider: stone marten (Martes foina) or red fox (Vulpes vulpes), real Aseprite sheets
     const start = map.waypoints.martenEntryPoint;
+    const sheet = raider === 'fox' ? FOX_SHEET : MARTEN_SHEET;
     this.martenShadow = scene.add
-      .ellipse(start.x, start.y + 4, 30, 10, 0x0c1416, 0.38)
+      .ellipse(start.x, start.y + 4, raider === 'fox' ? 42 : 30, raider === 'fox' ? 12 : 10, 0x0c1416, 0.38)
       .setVisible(false);
 
-    if (scene.textures.exists(MARTEN_SHEET.key)) {
-      this.martenSprite = scene.add.sprite(start.x, start.y, MARTEN_SHEET.key);
+    if (scene.textures.exists(sheet.key)) {
+      this.martenSprite = scene.add.sprite(start.x, start.y, sheet.key);
       this.martenSprite.setOrigin(
-        MARTEN_SHEET.anchor.x / MARTEN_SHEET.frame.width,
-        MARTEN_SHEET.anchor.y / MARTEN_SHEET.frame.height
+        sheet.anchor.x / sheet.frame.width,
+        sheet.anchor.y / sheet.frame.height
       );
       setSpriteWorldScale(this.martenSprite);
-      this.martenSprite.anims.createFromAseprite(MARTEN_SHEET.key);
-      for (const tag of loopingAsepriteTags(MARTEN_SHEET)) {
+      this.martenSprite.anims.createFromAseprite(sheet.key);
+      for (const tag of loopingAsepriteTags(sheet)) {
         const anim = this.martenSprite.anims.get(tag);
         if (anim) anim.repeat = -1;
       }
@@ -159,9 +161,10 @@ export class MartenChickenCoopRenderer {
           .setVisible(true);
         this.playMartenClip(m.anim, m.facing);
       } else if (this.martenFallback) {
+        const fox = this.raider === 'fox';
         this.martenFallback.clear().setVisible(true).setDepth(my);
-        this.martenFallback.fillStyle(0x5c4334, m.alpha).fillEllipse(mx, drawY - 8, 28, 13);
-        this.martenFallback.fillStyle(0xeee5d2, m.alpha).fillCircle(mx + 8, drawY - 10, 4);
+        this.martenFallback.fillStyle(fox ? 0xc0602a : 0x5c4334, m.alpha).fillEllipse(mx, drawY - 8, fox ? 38 : 28, 13);
+        this.martenFallback.fillStyle(0xeee5d2, m.alpha).fillCircle(mx + (fox ? 13 : 8), drawY - 10, 4);
       }
     } else {
       this.martenShadow.setVisible(false);
@@ -469,7 +472,11 @@ export class MartenChickenCoopRenderer {
 
   private playMartenClip(clip: MartenAnimClip, dir: Direction8): void {
     if (!this.martenSprite) return;
-    const key = `${clip}_${dir}`;
+    // The fox sneaks crouched (approach), and has no climbing jump: it keeps running.
+    const foxClips: Record<MartenAnimClip, string> = {
+      idle: 'fox_idle', walk: 'fox_approach', run: 'fox_run', jump: 'fox_run', lie: 'fox_lie', rest: 'fox_rest'
+    };
+    const key = `${this.raider === 'fox' ? foxClips[clip] : clip}_${dir}`;
     if (key === this.martenActiveClip) return;
     if (this.martenSprite.anims.exists(key)) {
       this.martenActiveClip = key;

@@ -1,12 +1,15 @@
 import { narrationPicker } from '../systems/Narration';
+import { FOX_COOP_CHAPTER, foxCoopJournal } from '../systems/FoxCoopStory';
 import { roadQuill, winterDreams, winterThoughts } from '../systems/NarrationLines';
+import { MAMA_WARNING, WINTER_JOURNAL_SIZE, winterJournal } from '../systems/WinterQuestion';
 import { journeyHud } from './JourneyHud';
 import { friends, nestStats, reserves, statRow } from './TravelStats';
 import { landscapes } from '../config/valleyHabitats';
 import { resolveArtFile } from '../art/artFiles';
 import { invasiveMask, valleyFlora } from '../config/valleyFlora';
 import type { StoryEventAudio } from '../systems/StoryEventAudio';
-import { answerText, chapterOpening } from '../systems/AutumnChapters';
+import { answerText, chapterJournal, chapterOpening } from '../systems/AutumnChapters';
+import { sceneProse } from '../story/Script';
 import { LIVED_FLAGS, memories, memoryText, names, springLines } from '../systems/TrailMemories';
 import { stories, completedStories, winterMinimum } from '../systems/GardenStories';
 import { storyChallenge } from './StoryChallenge';
@@ -304,9 +307,10 @@ export class JourneyPanel {
           const heading = document.createElement('h3');
           heading.textContent = chapter.title;
           journal.append(heading);
-          const passages = [chapter.text];
+          const passages = [chapterJournal(i)];
           if (p.answered & (1 << i)) passages.push(answerText(i, p.answered));
           if (i === 3 && (p.lived & LIVED_FLAGS.ROAD_QUILL)) passages.push(roadQuill);
+          if (i === FOX_COOP_CHAPTER && (p.lived & LIVED_FLAGS.FOX_COOP)) passages.push(foxCoopJournal);
           for (const text of passages) {
             const page = document.createElement('p');
             page.textContent = text;
@@ -328,6 +332,63 @@ export class JourneyPanel {
         }
         journal.ontoggle = () => { if (!journal.open) this.audio.narration.stop(); };
         card.append(journal);
+        {
+          // „Wer ist der Winter?“ One line per answer, in the order the hedgehog heard them.
+          const known = winterJournal(p.winter ?? 0, p.winter2 ?? 0);
+          const page = document.createElement('details');
+          page.className = 'chapter-journal';
+          const head = document.createElement('summary');
+          head.textContent = `Was ich über den Winter weiß · ${known.length}/${WINTER_JOURNAL_SIZE}`;
+          const intro = document.createElement('p');
+          intro.textContent = MAMA_WARNING;
+          page.append(head, intro);
+          if (!known.length) {
+            const hint = document.createElement('p');
+            hint.textContent = 'Frag die Tiere unterwegs. Irgendwer hat ihn bestimmt schon gesehen.';
+            page.append(hint);
+          }
+          for (const text of known) {
+            const item = document.createElement('p');
+            item.textContent = '✓ ' + text;
+            page.append(item);
+          }
+          card.append(page);
+        }
+        if (p.conversations?.length) {
+          const comicLog = document.createElement('details');
+          comicLog.className = 'chapter-journal comic-log';
+          const logHead = document.createElement('summary');
+          logHead.textContent = `Gespräche unterwegs · ${p.conversations.length}`;
+          comicLog.append(logHead);
+          for (const convo of p.conversations) {
+            const block = document.createElement('div');
+            block.className = 'comic-log-entry';
+            const heading = document.createElement('h4');
+            heading.textContent = convo.title;
+            const stack = document.createElement('div');
+            stack.className = 'story-beats';
+            for (const beat of convo.beats) {
+              const b = document.createElement('p');
+              b.className = 'story-beat story-beat-' + beat.kind;
+              if (beat.kind === 'say' || beat.kind === 'memory') {
+                if (beat.kind === 'say' && beat.self) b.dataset.self = 'true';
+                if (beat.who) {
+                  const whoEl = document.createElement('b');
+                  whoEl.textContent = (beat.kind === 'memory' ? '☁️ ' : '') + beat.who + ': ';
+                  b.append(whoEl, '„' + beat.text + '“');
+                } else {
+                  b.textContent = beat.text;
+                }
+              } else {
+                b.textContent = (beat.kind === 'think' ? '💭 ' : '') + beat.text;
+              }
+              stack.append(b);
+            }
+            block.append(heading, stack);
+            comicLog.append(block);
+          }
+          card.append(comicLog);
+        }
         const walk = document.createElement('details');
         walk.className = 'chapter-journal';
         const route = document.createElement('summary');
@@ -445,7 +506,7 @@ export class JourneyPanel {
       case 'winter': {
         const possessive = /[sßxz]$/i.test(p.name) ? `${p.name}’` : `${p.name}s`;
         title(`${possessive} Winternest`);
-        narrate(winterThoughts[p.stories & 16 ? 0 : p.trails & 4 ? 1 : p.answered ? 2 : 3]!, true);
+        narrate(winterThoughts.join(' '), true);
         card.append(reserves(p.grams, p.moss), nestStats(p.insulation, p.moss));
         const short = p.grams < winterMinimum(p.moss);
         if (short) line('Unter Laub und morschem Holz finde ich auch bei Frost noch Futter.');
@@ -496,7 +557,8 @@ export class JourneyPanel {
             epilogue.className = 'epilogue';
             epilogue.append(meadow, caption);
           } else {
-            line('„Ich bin noch so müde.“ ' + p.name + ' braucht mehr Futter. Dein Laub bleibt im Nest.');
+            narrate(sceneProse('7.12'));
+            line(p.name + ' braucht mehr Winterspeck. Das Laub bleibt im Nest.');
           }
           card.append(statRow(
             ['moon', p.night, p.night === 1 ? 'Nacht' : 'Nächte'],
@@ -516,7 +578,7 @@ export class JourneyPanel {
           line('Lass Laub liegen, schaffe Lücken im Zaun, schalte Mähroboter nachts aus und stelle Wasser bereit.');
           const recap = line('', 'section');
           recap.append(...card.querySelectorAll(':scope > :is(div, p, details)'));
-          if (p.grams < minimum) action('Ab der Wurzelhöhle versuchen', 'retry_winter');
+          if (p.grams < minimum) action('Noch eine Nacht Futter suchen', 'retry_winter');
           else action('Neue Reise', 'reset_save');
           action('Hauptmenü', 'return_to_menu');
           const controls = line('', 'footer');

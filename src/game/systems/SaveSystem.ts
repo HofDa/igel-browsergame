@@ -1,7 +1,12 @@
 import { WORLD_LAYOUT_VERSION, fromLayout } from '../config/worldLayout';
 import { landscapeMask } from '../config/valleyHabitats';
 import { floraMask } from '../config/valleyFlora';
+import { MOMENT_MASK } from '../config/journeyStretches';
+import { LIVED_MASK, names } from './TrailMemories';
+import { WINTER2_MASK, WINTER_MASK } from './WinterQuestion';
 import { ALL_NOTE_IDS, GAME_CONFIG, type NoteId, type ShelterId } from '../config/gameConfig';
+import type { ConversationLogEntry } from '../story/ComicBubble';
+import type { BeatKind } from '../story/Script';
 import type { FallenAppleObject, MicroEventPersistenceData } from './WildlifeMicroEvents';
 import type {
   StoryEventLifecycle,
@@ -46,6 +51,10 @@ export interface MissionProgress {
   moments?: number;
   /** Story flags set by encounters made in the world editor, e.g. 'eulentor'. */
   flags?: string[];
+  /** Bitmask of „Wer ist der Winter?“ answers and thoughts already told (WinterQuestion.ts). */
+  winter?: number;
+  /** Second bitmask for WinterQuestion beats beyond 31 bits. */
+  winter2?: number;
   /** World-editor encounters that are finished for good. */
   encounters?: string[];
   nightsCompleted: number;
@@ -81,6 +90,8 @@ export interface SaveDataV2 {
   stats: GameStats;
   storyEvents: Record<string, StoryEventPersistenceRecord>;
   microEvents: MicroEventPersistenceData;
+  /** Recent comic-strip conversations shown in the Journal's „Gespräche unterwegs“. */
+  conversations?: ConversationLogEntry[];
 }
 
 export type SaveData = SaveDataV2;
@@ -90,7 +101,9 @@ const VALID_SHELTER_IDS: readonly ShelterId[] = [
   'shelter_deadwood_pile',
   'shelter_shed_hollow',
   'shelter_hedgehog_house',
-  'shelter_roots'
+  'shelter_roots',
+  'shelter_windthrow',
+  'shelter_tappeiner_wall'
 ];
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -202,16 +215,19 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     answeredCalls: readInt(rawMissions.answeredCalls) & 3,
     metToni: rawMissions.metToni === true || !!(readInt(rawMissions.stories) & 16),
     trails: readInt(rawMissions.trails) & 31,
-    nameIndex: Math.min(3, readInt(rawMissions.nameIndex)),
+    nameIndex: Math.min(names.length - 1, readInt(rawMissions.nameIndex)),
     stories: readInt(rawMissions.stories) & 31,
     moss: readInt(rawMissions.moss) & readInt(rawMissions.stories) & 31,
     observed: Array.isArray(rawMissions.observed)
       ? [...new Set(rawMissions.observed.filter((id): id is string => typeof id === 'string' && /^ME-\d{3}$/.test(id)))].slice(0, 120)
       : [],
-    lived: readInt(rawMissions.lived) & 31,
+    lived: readInt(rawMissions.lived) & LIVED_MASK,
     tutorial: readInt(rawMissions.tutorial) & 31,
-    moments: readInt(rawMissions.moments) & 0xffff,
+    moments: readInt(rawMissions.moments) & MOMENT_MASK,
     flags: readIds(rawMissions.flags),
+    // Undefined in saves from before the Winter question: GameScene then skips the answers already due.
+    winter: rawMissions.winter === undefined ? undefined : readInt(rawMissions.winter) & WINTER_MASK,
+    winter2: readInt(rawMissions.winter2) & WINTER2_MASK,
     encounters: readIds(rawMissions.encounters),
     nightsCompleted: readInt(rawMissions.nightsCompleted)
   };
@@ -308,6 +324,32 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     cooldownsRemaining
   };
 
+  const validKinds: readonly BeatKind[] = ['say', 'think', 'memory', 'caption', 'sound'];
+  const conversations: ConversationLogEntry[] = Array.isArray(raw.conversations)
+    ? raw.conversations
+        .filter(isObjectRecord)
+        .map((entry): ConversationLogEntry | null => {
+          const title = typeof entry.title === 'string' ? entry.title.trim().slice(0, 60) : '';
+          const beats = Array.isArray(entry.beats)
+            ? entry.beats
+                .filter(isObjectRecord)
+                .map((b) => {
+                  const kind = typeof b.kind === 'string' && (validKinds as readonly string[]).includes(b.kind)
+                    ? (b.kind as BeatKind)
+                    : 'say';
+                  const text = typeof b.text === 'string' ? b.text.trim().slice(0, 360) : '';
+                  const who = typeof b.who === 'string' ? b.who.trim().slice(0, 48) : '';
+                  return text ? { kind, who, text, self: Boolean(b.self) } : null;
+                })
+                .filter((b): b is ConversationLogEntry['beats'][number] => b !== null)
+                .slice(0, 28)
+            : [];
+          return title && beats.length ? { title, beats } : null;
+        })
+        .filter((e): e is ConversationLogEntry => e !== null)
+        .slice(0, 16)
+    : [];
+
   return {
     version: 2,
     layout: WORLD_LAYOUT_VERSION,
@@ -323,7 +365,8 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     missions,
     stats,
     storyEvents,
-    microEvents
+    microEvents,
+    ...(conversations.length ? { conversations } : {})
   };
 }
 

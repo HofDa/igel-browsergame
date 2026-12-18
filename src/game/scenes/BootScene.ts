@@ -1,4 +1,5 @@
 import { queueSheets, sheets } from '../editor/Encounters';
+import { WINTER_ACTOR_ASSETS } from '../systems/WinterQuestion';
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles } from '../art/artFiles';
 import { queueScenerySprites } from '../art/scenerySprites';
@@ -66,7 +67,7 @@ export class BootScene extends Phaser.Scene {
     this.load.once('filecomplete-json-created-world', (_key: string, _type: string, world: unknown) => {
       const editor = import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'editor';
       const items = Array.isArray(world) ? world as { asset?: unknown }[] : [];
-      queueSheets(this, editor ? sheets.keys() : items.map(item => String(item.asset ?? '')));
+      queueSheets(this, editor ? sheets.keys() : [...items.map(item => String(item.asset ?? '')), ...WINTER_ACTOR_ASSETS]);
     });
     queueScenerySprites(this);
     this.queueSheet(HEDGEHOG_OPT_SHEET);

@@ -147,13 +147,16 @@ export class Shelter {
       this.sprite.setOrigin(0.5, 0.88);
     } else {
       const frameKey =
-        def.id === 'shelter_deadwood_pile' || def.id === 'shelter_roots'
+        def.id === 'shelter_deadwood_pile' || def.id === 'shelter_roots' || def.id === 'shelter_windthrow' ||
+        def.id === 'shelter_tappeiner_wall'
           ? PROP_FRAMES.SHELTER_DEADWOOD_PILE
           : PROP_FRAMES.SHELTER_BIRTH_NEST;
       this.sprite = scene.add.image(def.x, def.y, ATLAS_KEYS.PROPS, frameKey);
       this.sprite.setOrigin(0.5, 0.88);
     }
     this.sprite.setDepth(def.y);
+    // The Tappeinerweg wall is the stone heap the stretch draws; no branches on top of it.
+    if (def.id === 'shelter_tappeiner_wall') this.sprite.setVisible(false);
   }
 
   public setHighlight(active: boolean): void {

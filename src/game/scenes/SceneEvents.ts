@@ -1,4 +1,5 @@
 import type { NoteId, ShelterId, ZoneId } from '../config/gameConfig';
+import type { ConversationLogEntry } from '../editor/Encounters';
 import type { InteractionAction } from '../systems/InteractionTargets';
 import type { NightPhase } from '../systems/TimeSystem';
 
@@ -153,7 +154,7 @@ export type ModalPayload =
       usedPassage?: boolean;
     }
   | { type: 'pause'; discoveredNotes: NoteId[]; goalText: string }
-  | { type: 'notes'; lived: number; landscapes: number; flora: number; stage: number; answered: number; trails: number; name: string; hero: string; stories: number; moss: number; discoveredNotes: NoteId[]; observed?: readonly string[] }
+  | { type: 'notes'; lived: number; landscapes: number; flora: number; stage: number; answered: number; trails: number; name: string; hero: string; stories: number; moss: number; discoveredNotes: NoteId[]; observed?: readonly string[]; winter?: number; winter2?: number; conversations?: readonly ConversationLogEntry[] }
   | {
       type: 'shelter';
       shelterId: ShelterId;

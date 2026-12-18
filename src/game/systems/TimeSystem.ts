@@ -145,6 +145,11 @@ export class TimeSystem {
     return this.timeScale;
   }
 
+  /** A longer night runs the same clock (dusk, dawn, sunrise warning) more slowly. */
+  public setNightDurationRealSeconds(seconds: number): void {
+    this.config.nightDurationRealSeconds = Math.max(1, seconds);
+  }
+
   public cycleDebugTimeScale(): number {
     const scales = GAME_CONFIG.time.debugTimeScales;
     const currentIndex = scales.findIndex((s) => s === this.timeScale);

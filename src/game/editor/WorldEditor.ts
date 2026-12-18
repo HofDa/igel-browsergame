@@ -381,7 +381,7 @@ export class WorldEditor {
       <h4>Antworten</h4><small class="we-note">Der Igel wählt eine Antwort. Danach folgen ihre Zeilen.</small>
       <div id="we-choices"></div><button id="we-add-choice">+ Antwort</button>
       <button id="we-voice">Mit Qwen vertonen</button>
-      <div class="we-tools" id="we-examples"><button id="we-example">Beispiel · Toni und Pippa</button><button id="we-riddle">Beispiel · Eulenrätsel</button></div>
+      <div class="we-tools" id="we-examples"><button id="we-example">Beispiel · Igel Pop und Elon Maus</button><button id="we-riddle">Beispiel · Eulenrätsel</button></div>
       <h4>Mikroereignis</h4><select id="we-event"></select><small id="we-help"></small>
       <select id="we-when"><option>Bei Annäherung</option><option>Nach dem Dialog</option></select>
       <button id="we-play">▶ Begegnung testen</button></div>`;
@@ -505,8 +505,8 @@ export class WorldEditor {
     this.el('example').onclick = () => {
       this.remember();
       p.lines.push(
-        {speaker:'hedgehog', text:'Pippa, hast du meinen Apfel gesehen?'},
-        {speaker:'wood_mouse', text:'Den roten? Mit dem kleinen Wurm drin?'}
+        {speaker:'hedgehog', who:'Igel Pop', text:'Elon Maus, hast du meinen Apfel gesehen?'},
+        {speaker:'wood_mouse', who:'Elon Maus', text:'Den roten? Den hab ich in mein Vorrats-Portfolio aufgenommen.'}
       );
       this.detail();
       this.message('Mit Qwen vertonen erzeugt die Stimmen. Das Beispiel ist bereits im Zwischenspeicher.');

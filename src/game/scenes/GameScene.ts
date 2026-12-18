@@ -1,5 +1,6 @@
 import { barrier, GroundPaint, readWorld } from '../editor/Landscape';
-import { drawPlacement, Encounters, memoryStory, moods, sheets, type Line, type Placement, type Story } from '../editor/Encounters';
+import { drawPlacement, Encounters, memoryStory, moods, sheets, type ConversationLogEntry, type Line, type Placement, type Story } from '../editor/Encounters';
+import { isSelfSound, worldToViewport, type BubbleAnchor, type BubbleBounds } from '../story/ComicBubble';
 import { Pickups } from '../editor/Pickups';
 import { footprint, portrait } from '../editor/Portraits';
 import { Gates } from '../editor/Gates';
@@ -9,7 +10,8 @@ import { WorldEditor } from '../editor/WorldEditor';
 import { gardenVisibleChildren } from '../world/GardenCulling';
 import { landscapeAt, wading } from '../config/valleyHabitats';
 import { wx } from '../config/worldLayout';
-import { chapterTitles } from '../systems/AutumnChapters';
+import { chapterScene, chapterTitles } from '../systems/AutumnChapters';
+import { getNarrationMode, lineRecording } from '../systems/Narration';
 import { owlPerch } from '../config/owlOak';
 import { activeRainPuddles, puddleDrunkFlag, RAIN_PUDDLE, type RainPuddle } from '../systems/RainPuddles';
 import { DOG_CURL_ENCOUNTER } from '../systems/DogCurlEncounter';
@@ -20,7 +22,7 @@ import {
   evaluateFirstGardenTutorial,
   TUTORIAL_FLAGS
 } from '../systems/FirstGardenTutorial';
-import { LIVED_FLAGS, names, nightThought } from '../systems/TrailMemories';
+import { LIVED_FLAGS, nameComments, names, nightThought } from '../systems/TrailMemories';
 import { HEDGEHOG_OPT_SHEET } from '../art/artManifest';
 import { stories, winterMinimum } from '../systems/GardenStories';
 import { GARDEN_POND, TERRACE_POND } from '../config/waterGarden';
@@ -30,19 +32,16 @@ import {
 } from '../systems/PondSwimChallenge';
 import type { EncounterHud } from '../systems/NightCrossing';
 import { MOWER_CLEAR } from '../systems/MowerBoss';
-import { AutumnJourney } from '../systems/AutumnJourney';
+import { AutumnJourney, NEST_STAGE } from '../systems/AutumnJourney';
 import { journeyNotes, ObservationTracker } from '../systems/StoryObservations';
 import * as Phaser from 'phaser';
 import { ForagingHabitatRenderer } from '../art/ForagingHabitatRenderer';
-import { FOX_SPECIES } from '../art/groundPredatorAnimation';
-import { GroundPredatorSprite } from '../art/GroundPredatorSprite';
 import { drawHearingDiagnostics, HearingFeedback } from '../art/HearingFeedback';
 import { MartenChickenCoopRenderer } from '../art/MartenChickenCoopRenderer';
 import { GardenGate } from '../art/GardenGate';
 import { burstFlag } from '../systems/MicroEventPaketK';
 import { MicroEventRenderer } from '../art/MicroEventRenderer';
 import { ScentFeedbackRenderer } from '../art/ScentFeedbackRenderer';
-import { FOX_BARRIER_SETTINGS, FOX_FOOTPRINT, FOX_JUMP_HEIGHT_CM, FOX_PROFILE } from '../config/foxGarden';
 import { GAME_CONFIG, type FoodType, type NoteId, type ShelterId, type ZoneId } from '../config/gameConfig';
 import { configureLogicalCamera } from '../config/renderResolution';
 import {
@@ -70,21 +69,18 @@ import { FoodSystem } from '../systems/FoodSystem';
 import { ForagingSequenceController } from '../systems/ForagingSequenceController';
 import { isPointInsideRect } from '../systems/FoxAI';
 import {
-  GroundPredatorController,
-  type GroundPredatorProfile
-} from '../systems/GroundPredatorController';
-import { HabitatCoverSystem, pointInHabitatRect } from '../systems/HabitatCoverSystem';
-import {
   HearingDetectionSystem,
   type HearingReading,
   type SoundSource
 } from '../systems/HearingDetectionSystem';
-import { MARTEN_COOP_EVENT_ID, MartenChickenCoopEvent } from '../systems/MartenChickenCoopEvent';
+import { MartenChickenCoopEvent } from '../systems/MartenChickenCoopEvent';
+import { FOX_COOP_SCENES } from '../systems/FoxCoopStory';
+import { scene as scriptScene, toLines, withoutCaptions, type Beat } from '../story/Script';
+import { LINDEN_MEADOW } from '../config/journeyStretches';
+import { WINTER_BEATS, actorsOf, dueWinterBeat, isWinter2, winterBeat, winterBit, type WinterContext } from '../systems/WinterQuestion';
 import { registerDefaultMicroEvents } from '../systems/MicroEventCatalog';
-import { computePlayerMovement, DIRECTION8_UNIT_VECTORS, resolveFacing8 } from '../systems/MovementSystem';
+import { computePlayerMovement, DIRECTION8_UNIT_VECTORS } from '../systems/MovementSystem';
 import { InteractionSelector, type InteractionAction } from '../systems/InteractionTargets';
-import { PredatorNavigator } from '../systems/PredatorNavigator';
-import type { AnimalNoise } from '../systems/PredatorPerceptionSystem';
 import { SaveSystem } from '../systems/SaveSystem';
 import {
   getSnoutWorldPoint,
@@ -130,19 +126,6 @@ import {
   type TouchAction
 } from './SceneEvents';
 
-interface PendingNoise extends AnimalNoise {
-  remaining: number;
-}
-
-const WORLD_FOX_PROFILE: Readonly<GroundPredatorProfile> = {
-  ...FOX_PROFILE,
-  sightRange: 155,
-  smellRange: 84,
-  chaseSpeed: 136,
-  attackSpeed: 158,
-  curlProtects: true
-};
-
 export class GameScene extends Phaser.Scene {
   private worldDef!: WorldDefinition;
   private builtWorld!: BuiltGardenWorld;
@@ -170,15 +153,6 @@ export class GameScene extends Phaser.Scene {
   private foragingHabitat!: ForagingHabitatRenderer;
   private scentFeedback!: ScentFeedbackRenderer;
 
-  // Zone 1 v9 Rotfuchs AI + Sprite + Habitat cover
-  private habitatCovers!: HabitatCoverSystem;
-  private foxNavigator!: PredatorNavigator;
-  private foxController!: GroundPredatorController;
-  private foxSprite!: GroundPredatorSprite;
-  private foxSounds: PendingNoise[] = [];
-  private foxStepNoiseCooldown = 0;
-  private foxAlertedThisChase = false;
-  private foxUnreachableHinted = false;
   private prevFootPos: WorldPoint = { x: 0, y: 0 };
 
   // Zone 3 Suburban hazards & Wildlife Story Events
@@ -190,8 +164,8 @@ export class GameScene extends Phaser.Scene {
   private wildlifeManager!: WildlifeEventManager;
   private microHabitats!: MicroHabitatIndex;
   private microWorldBridge!: MicroEventWorldBridge;
-  private martenCoopEvent!: MartenChickenCoopEvent;
-  private martenCoopRenderer!: MartenChickenCoopRenderer;
+  private coopEvent!: MartenChickenCoopEvent;
+  private coopRenderer!: MartenChickenCoopRenderer;
   private microEventRenderer!: MicroEventRenderer;
   private gardenGate!: GardenGate;
   private balsamPlants: Phaser.GameObjects.Image[] = [];
@@ -224,6 +198,12 @@ export class GameScene extends Phaser.Scene {
   private encounters?: Encounters;
   private pickups?: Pickups;
   private placedImages = new Map<Placement, Phaser.GameObjects.Image>();
+  private winterActorSprites: { asset: string; sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite }[] = [];
+  private cowLandmarks: { x: number; y: number }[] = [];
+  private talkBadges = new Map<Placement, Phaser.GameObjects.Graphics>();
+  private conversationLog: ConversationLogEntry[] = [];
+  private convCamX = 0;
+  private convCamY = 0;
   private gates?: Gates;
   private lakes = new Lakes([]);
   private placedWalls: import('../editor/Landscape').Wall[] = [];
@@ -262,7 +242,13 @@ export class GameScene extends Phaser.Scene {
   private debugShowMicroOverlay = true;
   private debugShowHabitatOverlay = false;
   private debugSelectedMicroIndex = 0;
-  private lastFoxDistance = 0;
+  /** Comic scenes of the master script waiting for the caption: chapter openings, answers, the fox raid. */
+  private sceneQueue: Beat[][] = [];
+  /** Mama's lessons already remembered this session (tutorial steps). */
+  private rememberedLessons = new Set<string>();
+  private foxArrivalNoted = false;
+  /** The first snowflake is falling at the winter nest; the winter card opens after it melts. */
+  private snowfall = false;
 
   constructor() {
     super(SCENE_KEYS.GAME);
@@ -286,10 +272,10 @@ export class GameScene extends Phaser.Scene {
     this.lastHearingReadings = [];
     this.storyEggScentCues = [];
     this.storySoundSources.clear();
-    this.foxSounds = [];
-    this.foxStepNoiseCooldown = 0;
-    this.foxAlertedThisChase = false;
-    this.foxUnreachableHinted = false;
+    this.sceneQueue = [];
+    this.rememberedLessons.clear();
+    this.foxArrivalNoted = false;
+    this.snowfall = false;
     this.windHintShown = false;
     this.waterBowlUsedThisNight = false;
     this.gravelHintShown = false;
@@ -419,17 +405,20 @@ export class GameScene extends Phaser.Scene {
       this.gardenDogs[0] ??
       null;
     this.storyManager = new WildlifeStoryEventManager(GAME_CONFIG.storyEvents.triggerDelaySeconds);
-    this.martenCoopEvent = new MartenChickenCoopEvent(this.worldDef.martenCoopEvent, storyDog);
-    this.storyManager.register(this.martenCoopEvent);
+    // The fox raids the coop: its one and only appearance on the journey (the marten variant stays for QA).
+    this.coopEvent = new MartenChickenCoopEvent(this.worldDef.martenCoopEvent, storyDog, undefined, 'fox');
+    this.storyManager.register(this.coopEvent);
     this.storyManager.restoreAll(this.gameState.storyEvents);
+    this.foxArrivalNoted = this.coopEvent.isRunning() || this.coopEvent.isCompleted();
 
     this.fallenApples = this.gameState.microEvents.fallenApples.map((a) => ({ ...a }));
     this.consumedBonusPreyIds = new Set(this.gameState.microEvents.consumedBonusPreyIds);
     this.microHabitats = buildMicroHabitatIndex(this.worldDef);
     const microRegistry = new MicroEventRegistry();
-    registerDefaultMicroEvents(microRegistry);
+    // ME-030 shows a hunting fox; the fox appears only once, in the coop raid.
+    registerDefaultMicroEvents(microRegistry, ['ME-030']);
     this.wildlifeManager = new WildlifeEventManager(this.storyManager, microRegistry);
-    this.wildlifeManager.registerStoryActorClaims(MARTEN_COOP_EVENT_ID, [
+    this.wildlifeManager.registerStoryActorClaims(this.coopEvent.id, [
       ...(storyDog ? [storyDog.id] : []),
       'marten_wild',
       'coop_hen_micro'
@@ -439,8 +428,8 @@ export class GameScene extends Phaser.Scene {
     );
     this.microWorldBridge = this.createMicroWorldBridge(storyDog);
 
-    this.martenCoopRenderer = new MartenChickenCoopRenderer(this, this.worldDef.martenCoopEvent);
-    this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+    this.coopRenderer = new MartenChickenCoopRenderer(this, this.worldDef.martenCoopEvent, 'fox');
+    this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
     this.gardenGate = new GardenGate(this, this.builtWorld.solidGroup);
     this.lakes = new Lakes(placedLakes, this);
     decorateWalls(this, this.placedWalls);
@@ -465,6 +454,16 @@ export class GameScene extends Phaser.Scene {
     this.coopShot = null;
     this.watchSeconds = 0;
     this.hedgehog = new Hedgehog(this, spawnShelter.spawnX, spawnShelter.spawnY);
+    if (this.gameState.missions.winter === undefined) {
+      // A save from before the Winter question: answers for encounters long past are not told now.
+      let heard = 0, heard2 = 0;
+      for (let beat; (beat = dueWinterBeat(heard, this.winterContext(), heard2));) {
+        if (isWinter2(beat.id)) heard2 |= winterBit(beat.id);
+        else heard |= winterBit(beat.id);
+      }
+      this.gameState.missions.winter = heard;
+      this.gameState.missions.winter2 = heard2;
+    }
     this.waterSystem.place({ x: spawnShelter.spawnX, y: spawnShelter.spawnY }, 'e');
     this.prevFootPos = { x: spawnShelter.spawnX, y: spawnShelter.spawnY };
     this.currentZone = getZoneAtPoint(
@@ -473,28 +472,16 @@ export class GameScene extends Phaser.Scene {
       spawnShelter.spawnY
     );
 
-    // Zone 1 v9 Rotfuchs AI
-    this.habitatCovers = new HabitatCoverSystem(this.worldDef.habitatCovers);
-    const foxBarriers = new BarrierSystem(
-      this.worldDef.barriers.filter((b) => b.heightCm > FOX_JUMP_HEIGHT_CM || b.hasPassage),
-      FOX_FOOTPRINT,
-      this.worldDef.foxTerritoryBounds,
-      [...this.builtWorld.solidColliders, ...this.habitatCovers.predatorSolids()],
-      FOX_BARRIER_SETTINGS
-    );
-    this.foxNavigator = new PredatorNavigator(foxBarriers, this.worldDef.foxTerritoryBounds, 12);
-    this.foxController = new GroundPredatorController(
-      this.habitatCovers,
-      this.foxNavigator,
-      this.worldDef.foxRoute,
-      WORLD_FOX_PROFILE
-    );
-    const jumpWalls = this.worldDef.barriers
-      .filter((b) => b.heightCm <= FOX_JUMP_HEIGHT_CM && !b.hasPassage)
-      .map((b) => b.geometry);
-    this.foxSprite = new GroundPredatorSprite(this, FOX_SPECIES, jumpWalls, 46, 12);
-    this.foxSprite.draw(this.foxController.snapshot(), WORLD_FOX_PROFILE.attackSeconds);
 
+    this.placedImages = new Map();
+    this.winterActorSprites = [];
+    this.talkBadges = new Map();
+    this.conversationLog = [...this.gameState.conversations];
+    this.convCamX = 0;
+    this.convCamY = 0;
+    this.cowLandmarks = this.worldDef.props
+      .filter(p => p.kind === 'landmark' && p.sprite === 'standing-cow')
+      .map(p => ({ x: p.x, y: p.y }));
     const scheduler = this.wildlifeManager.microScheduler;
     const previewStory = memoryStory(() => this.editor?.message('Vorschau · Merker gesetzt: ' +
       [...previewStory.flags].join(', ') + '. Im Spiel öffnen sich passende Tore.'));
@@ -507,10 +494,21 @@ export class GameScene extends Phaser.Scene {
       this.editor?.message(item.event + ' · ' + (result.started ? 'Gestartet' : result.reason));
     }, () => this.storyAudio.dialogueVolume, editing ? previewStory : this.savedStory(), {
       portrait: id => portrait(this, id),
-      speak: (line, item) => this.speakCue(line, item)
+      speak: (line, item) => this.speakCue(line, item),
+      recording: lineRecording,
+      speakAnimal: line => {
+        if (getNarrationMode() !== 'animal' || !this.storyAudio.narration.enabled) return null;
+        const done = this.storyAudio.narration.playAnimal(line.speaker || 'hedgehog', line.text, line.mood ?? 'neutral');
+        return { stop: () => this.storyAudio.narration.stop(), done };
+      },
+      anchor: (line, item, sceneSpeaker) => this.resolveSpeakerAnchor(line, item, sceneSpeaker),
+      bounds: () => this.comicBubbleBounds(),
+      onLog: entry => this.recordConversation(entry)
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.encounters?.destroy();
+      for (const badge of this.talkBadges.values()) badge.destroy();
+      this.talkBadges.clear();
       this.paint.reset();
       this.editor?.destroy();
       this.editor = undefined;
@@ -529,6 +527,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.placedImages = new Map(items.map(item => [item, drawPlacement(this, item)]));
+    this.drawWinterActors();
     for (const [item, image] of this.placedImages) {
       if (!item.solid || sheets.has(item.asset)) continue;
       const r = footprint(item, image.displayWidth, image.displayHeight);
@@ -614,6 +613,7 @@ export class GameScene extends Phaser.Scene {
       if (tick.sounds.length) this.storyAudio.playEvents(tick.sounds, foot);
       this.syncGardenProps(tick.visuals, foot);
       this.microEventRenderer.sync(tick.visuals, this.fallenApples, this.getRainPuddles());
+      this.encounters?.reposition();
       return;
     }
     if (this.modalLockRemaining > 0) {
@@ -658,8 +658,9 @@ export class GameScene extends Phaser.Scene {
       }
       if (input.notesPressed) {
         this.openModal({
-          type: 'notes', lived: this.gameState.missions.lived ?? 0, landscapes: this.gameState.missions.landscapes ?? 0, flora: this.gameState.missions.flora ?? 0, stage: this.journey.stage, answered: this.gameState.missions.answeredCalls ?? 0, name: this.journey.name, hero: this.heroPortrait, trails: this.gameState.missions.trails ?? 0, stories: this.gameState.missions.stories ?? 0, moss: this.gameState.missions.moss ?? 0, observed: [...(this.gameState.missions.observed ?? [])],
-          discoveredNotes: [...this.gameState.discoveredNotes]
+          type: 'notes', lived: this.gameState.missions.lived ?? 0, landscapes: this.gameState.missions.landscapes ?? 0, flora: this.gameState.missions.flora ?? 0, stage: this.journey.stage, answered: this.gameState.missions.answeredCalls ?? 0, name: this.journey.name, hero: this.heroPortrait, trails: this.gameState.missions.trails ?? 0, stories: this.gameState.missions.stories ?? 0, moss: this.gameState.missions.moss ?? 0, observed: [...(this.gameState.missions.observed ?? [])], winter: this.gameState.missions.winter ?? 0, winter2: this.gameState.missions.winter2 ?? 0,
+          discoveredNotes: [...this.gameState.discoveredNotes],
+          conversations: this.conversationLog
         });
         return;
       }
@@ -978,11 +979,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     const foot = this.hedgehog.getFootPosition();
-    // Ease the framing upward on the approach, keeping room for the player below.
+    // Ease framing upward near the owl oak and into a two-shot midpoint during animal conversations.
     const camera = this.cameras.main;
     const nearOak = Phaser.Math.Clamp((320 - Math.abs(foot.x - owlPerch.x)) / 140, 0, 1);
     const lift = Phaser.Math.Clamp(foot.y - owlPerch.y - 15, 0, Math.min(130, camera.displayHeight * .36));
-    camera.setFollowOffset(0, nearOak * lift);
+    this.updateConversationCamera(foot, deltaSeconds);
+    camera.setFollowOffset(this.convCamX, nearOak * lift + this.convCamY);
     this.storyAudio.update(foot, this.playerSpeed, weather.kind === 'rain_night', this.timeSystem.getPhase());
     const crossing = this.journey.crossing;
     const previousPhase = crossing.phase;
@@ -1006,7 +1008,7 @@ export class GameScene extends Phaser.Scene {
     const visited = this.gameState.missions.landscapes ?? 0;
     this.gameState.missions.landscapes = visited | landscapeAt(foot).bit;
     const lived = this.journeyMoments.update(deltaSeconds, foot, this.gameState.missions.moments ?? 0,
-      line => this.journey.think(line, 8));
+      line => this.journey.think(line, Math.max(8, line.text.length / 16)));
     if (lived) {
       this.gameState.missions.moments = (this.gameState.missions.moments ?? 0) | lived.bit;
       const rest = lived.moment.rest;
@@ -1125,7 +1127,7 @@ export class GameScene extends Phaser.Scene {
         if (this.journey.stage < 2) this.storyAudio.encounter('clear');
         this.persistState();
       }
-      if ((sniff || input.sniffPressed) && this.martenCoopEvent.isRunning()) this.watchSeconds = 7;
+      if ((sniff || input.sniffPressed) && this.coopEvent.isRunning()) this.watchSeconds = 7;
     }
 
     // 6. Interact action [F] (when on dry ground and not climbing/swimming/foraging)
@@ -1146,10 +1148,159 @@ export class GameScene extends Phaser.Scene {
     this.updateHazardsAndWorld(deltaSeconds, foot, inCover, wind, weather, movementRatio);
   }
 
+  /**
+   * The fox raid in the hedgehog's own words: one thought when the fox shows up at the coop and one
+   * when it is gone. Both wait for the thought box, so a chapter or call never swallows them.
+   */
+  private narrateFoxRaid(dt: number): void {
+    if (!this.foxArrivalNoted && this.coopEvent.isRunning()) {
+      this.foxArrivalNoted = true;
+      // The raid itself (3.8) runs as captions in the coop view (watchCoop).
+      this.queueScene(scriptScene(FOX_COOP_SCENES.arrival));
+      const unlocked = this.gameState.recordFoxEncounter();
+      if (unlocked) this.notifyUnlockedNote(unlocked);
+      this.persistState();
+    }
+    const missions = this.gameState.missions;
+    if (this.coopEvent.isCompleted() && !((missions.lived ?? 0) & LIVED_FLAGS.FOX_COOP)) {
+      missions.lived = (missions.lived ?? 0) | LIVED_FLAGS.FOX_COOP;
+      this.queueScene(scriptScene(this.coopEvent.getEggQuery().available ? FOX_COOP_SCENES.aftermathWithEgg : FOX_COOP_SCENES.aftermath));
+      const unlocked = this.gameState.unlockNote('note_fox_coop');
+      if (unlocked) this.notifyUnlockedNote(unlocked);
+      this.persistState();
+    }
+    void dt;
+  }
+
+  /** Queues a comic scene; it plays as soon as no other scene, dialogue or card is showing. */
+  private queueScene(beats: Beat[]): void {
+    if (beats.length) this.sceneQueue.push(beats);
+  }
+
+  /** Plays the next queued scene: chapter openings first, then Mama's lessons, then anything else. */
+  private playScenes(): void {
+    const chapter = this.journey.takeChapter();
+    if (chapter !== null) {
+      // The card starts reading its caption this frame; the scene waits for it.
+      this.sceneQueue.unshift(chapterScene(chapter));
+      return;
+    }
+    if (this.storyAudio.narration.reading) return;
+    if (!this.sceneQueue.length || !this.encounters || this.encounters.talking || this.activeModalOpen || this.snowfall) return;
+    const beats = this.sceneQueue.shift()!;
+    if (beats.length) void this.encounters.scene(toLines(beats), this.hedgehog.getFootPosition());
+  }
+
+  /** A tutorial step's lesson from Mama, remembered once (the HUD keeps the controls). */
+  private rememberLesson(id: string | undefined): void {
+    if (!id || this.rememberedLessons.has(id) || this.journey.chapterPending) return;
+    this.rememberedLessons.add(id);
+    this.queueScene(withoutCaptions(scriptScene(id as Parameters<typeof scriptScene>[0])));
+  }
+
+  private winterContext(): WinterContext {
+    const m = this.gameState.missions;
+    return {
+      stage: this.journey.stage, stories: m.stories ?? 0, lived: m.lived ?? 0, flags: m.flags ?? [],
+      crossed: this.journey.crossing.cleared, foot: this.hedgehog.getFootPosition(), eggs: this.gameState.stats.eggsEaten ?? 0
+    };
+  }
+
+  /**
+   * „Wer ist der Winter?“ Each animal's answer follows its encounter as a comic scene, once the
+   * scenes before it and any editor dialogue are done.
+   */
+  private narrateWinter(): void {
+    this.playScenes();
+    if (this.sceneQueue.length || this.encounters?.talking || this.snowfall) return;
+    const missions = this.gameState.missions;
+    const context = this.winterContext();
+    const beat = dueWinterBeat(missions.winter ?? 0, context, missions.winter2 ?? 0);
+    if (!beat) return;
+    const id = beat.scene(context);
+    if (id) this.queueScene(scriptScene(id));
+    if (isWinter2(beat.id)) missions.winter2 = (missions.winter2 ?? 0) | winterBit(beat.id);
+    else missions.winter = (missions.winter ?? 0) | winterBit(beat.id);
+    this.persistState();
+  }
+
+  /** Everyone the hedgehog asks along the way, standing where they wait (WinterQuestion actors). */
+  private drawWinterActors(): void {
+    for (const actor of WINTER_BEATS.flatMap(actorsOf)) {
+      const sheet = sheets.get(actor.asset);
+      if (!sheet || !this.textures.exists(sheet.key)) continue;
+      const ground = actor.ground;
+      if (ground && this.textures.exists(ground.asset)) {
+        this.add.image(actor.at.x, actor.at.y, ground.asset).setOrigin(ground.origin.x, ground.origin.y).setDepth(actor.at.y - 1);
+      }
+      const still = drawPlacement(this, {asset: actor.asset, x: actor.at.x, y: actor.at.y, scale: actor.scale ?? 1,
+        flip: actor.flip ?? false, radius: 0, event: '', after: false, lines: []});
+      const shown = actor.clip ? (this.animateActor(still, sheet.key, actor.clip) ?? still) : still;
+      this.winterActorSprites.push({ asset: actor.asset, sprite: shown });
+    }
+    // Under the linden: the empty, inside-out skin of a hedgehog. Uhu Lindenberg's old address.
+    const {x, y} = LINDEN_MEADOW.linden;
+    if (this.textures.exists('hedgehog-skin')) this.add.image(x - 58, y + 64, 'hedgehog-skin').setOrigin(.5, .7).setDepth(y + 64);
+  }
+
+  /** Swaps a still winter actor for a sprite looping `clip` (the hares box while they wait). */
+  private animateActor(still: Phaser.GameObjects.Image, key: string, clip: string): Phaser.GameObjects.Sprite | null {
+    const sprite = this.add.sprite(still.x, still.y, key).setOrigin(still.originX, still.originY)
+      .setScale(still.scaleX, still.scaleY).setFlipX(still.flipX).setDepth(still.depth);
+    sprite.anims.createFromAseprite(key);
+    if (!sprite.anims.exists(clip)) {
+      sprite.destroy();
+      return null;
+    }
+    sprite.play({ key: clip, repeat: -1 });
+    still.destroy();
+    return sprite;
+  }
+
+  /** The first time at the finished nest a single snowflake lands on the nose: that is Winter. */
+  private beginWinter(): void {
+    const missions = this.gameState.missions;
+    const bit = winterBit('snow');
+    if ((missions.winter ?? 0) & bit) {
+      this.showWinter('winter');
+      return;
+    }
+    if (this.snowfall) return;
+    this.snowfall = true;
+    missions.winter = (missions.winter ?? 0) | bit;
+    this.persistState();
+    const foot = this.hedgehog.getFootPosition();
+    const nose = getSnoutWorldPoint(foot.x, foot.y, this.hedgehog.getFacing8());
+    const flake = this.add.graphics().setDepth(9000).setPosition(nose.x - 18, nose.y - 150);
+    flake.lineStyle(1.5, 0xffffff, 0.95);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3;
+      flake.lineBetween(-5 * Math.cos(a), -5 * Math.sin(a), 5 * Math.cos(a), 5 * Math.sin(a));
+    }
+    flake.fillStyle(0xffffff, 1).fillCircle(0, 0, 1.6);
+    this.tweens.add({targets: flake, x: nose.x + 14, duration: 900, yoyo: true, repeat: 1, ease: 'Sine.easeInOut'});
+    this.tweens.add({targets: flake, angle: 120, duration: 3600});
+    this.tweens.add({
+      targets: flake, y: nose.y - 4, duration: 3600, ease: 'Sine.easeOut',
+      onComplete: () => this.tweens.add({
+        targets: flake, alpha: 0, scale: 0.3, duration: 700,
+        onComplete: () => {
+          flake.destroy();
+          const context = this.winterContext();
+          const lines = toLines(scriptScene(winterBeat('snow').scene(context)!));
+          void this.encounters!.scene(lines, this.hedgehog.getFootPosition()).then(() => {
+            this.snowfall = false;
+            if (!this.activeModalOpen) this.showWinter('winter');
+          });
+        }
+      })
+    });
+  }
+
   /** Keep the player camera live while a second view follows the commotion. */
   private watchCoop(dt: number) {
     this.watchSeconds = Math.max(0, this.watchSeconds - dt);
-    if (!this.martenCoopEvent.isRunning() || this.watchSeconds <= 0 || this.waterSystem.isWet ||
+    if (!this.coopEvent.isRunning() || this.watchSeconds <= 0 || this.waterSystem.isWet ||
         this.robotMowers[0]?.boss.hud || this.journey.crossing.hud || this.journey.discovery) {
       this.coopShot = null;
       this.coopView?.setVisible(false);
@@ -1160,14 +1311,30 @@ export class GameScene extends Phaser.Scene {
     const w = Math.round(width * (portrait ? 0.72 : 0.29));
     const h = Math.round(Math.min(w * 0.52, height * 0.19));
     const view = this.coopView ??= this.cameras.add();
-    const phase = this.martenCoopEvent.getPhase();
-    const state = this.martenCoopEvent.getRenderState();
+    const phase = this.coopEvent.getPhase();
+    const state = this.coopEvent.getRenderState();
     const focus = phase === 'DOG_WAKE_UP' || phase === 'DOG_RETURN' ? this.gardenDogs[0]!.getPosition()
       : phase === 'CHICKEN_ALARM' || phase === 'MARTEN_ENTER_COOP' ? state.coopPosition
       : phase === 'EGG_DROP' ? state.egg : state.marten;
     view.setViewport(portrait ? (width - w) / 2 : width - w - 12, Math.round(height * 0.225), w, h)
       .setZoom(w / 245).centerOn(focus.x, focus.y - 20).setVisible(true);
-    const caption = {
+    const fox = this.coopEvent.raider === 'fox';
+    // Master script 3.8: what the hedgehog cannot see, as captions and sound words.
+    const caption = fox ? {
+      MARTEN_APPROACH: 'Ein roter Schatten am Zaun',
+      MARTEN_ENTER_COOP: 'Am Hühnerstall. Die Klappe steht offen.',
+      CHICKEN_ALARM: 'GACK GACK GACK!',
+      DOG_WAKE_UP: 'Der Hund wacht auf. In seinem eigenen Tempo.',
+      MARTEN_ESCAPE: 'Der Fuchs flieht. Mit einem Ei.',
+      DOG_CHASE: 'Der Hund jagt ihn, begeistert und völlig planlos.',
+      EGG_DROP: 'KNACK.',
+      MARTEN_REACH_REFUGE: 'Der Schatten verschwindet in der Hecke',
+      DOG_BARK: 'WUFF! WUFF!',
+      DOG_RETURN: 'Der Hund trabt zurück. Sehr zufrieden mit sich.',
+      RESTORE_NPC_BEHAVIOR: 'Wieder Ruhe im Hof. Alle Beteiligten halten sich für Sieger.',
+      COMPLETE: 'Wieder Ruhe im Hof. Alle Beteiligten halten sich für Sieger.',
+      INACTIVE: 'Am Hühnerstall'
+    }[phase] : {
       MARTEN_APPROACH: 'Ein Steinmarder schleicht zum Stall',
       MARTEN_ENTER_COOP: 'Die Klappe steht offen …',
       CHICKEN_ALARM: 'Die Hühner schlagen Alarm!',
@@ -1204,7 +1371,7 @@ export class GameScene extends Phaser.Scene {
     let totalDetected = sniffOutcome.hits.length + visibleMatches.length;
 
     // Check if the opportunistic `brokenChickenEgg` or active Micro-Event scents/bonus prey are within wind-adjusted scent range!
-    const egg = this.martenCoopEvent.getEggQuery();
+    const egg = this.coopEvent.getEggQuery();
     let eggScentStrength = 0;
     const extraCues: ActiveScentCue[] = [];
     if (egg.available) {
@@ -1378,6 +1545,8 @@ export class GameScene extends Phaser.Scene {
       this.journey.stage === 0 &&
       ((this.gameState.missions.tutorial ?? 0) & (TUTORIAL_FLAGS.SNIFF | TUTORIAL_FLAGS.EAT)) !==
         (TUTORIAL_FLAGS.SNIFF | TUTORIAL_FLAGS.EAT);
+    this.timeSystem.setNightDurationRealSeconds(this.journey.stage >= NEST_STAGE
+      ? GAME_CONFIG.time.lastNightDurationRealSeconds : GAME_CONFIG.time.nightDurationRealSeconds);
     const timeEvents = this.timeSystem.update(tutorialGrace ? deltaSeconds * 0.35 : deltaSeconds);
     if (timeEvents.enteredSunriseWarning) {
       this.emitToast({
@@ -1426,13 +1595,6 @@ export class GameScene extends Phaser.Scene {
     // Visible food & shelters
     this.updateFoodAndShelterVisuals(deltaSeconds, foot.x, foot.y);
 
-    // Zone 1 Fox AI
-    const foxHit = this.updateFoxPredator(deltaSeconds, foot, weather.leafNoiseMultiplier);
-    if (foxHit) {
-      this.prevFootPos = { x: foot.x, y: foot.y };
-      this.handleFoxCatch();
-      return;
-    }
 
     // Zone 3 Motion Lights (Lichtverschmutzung!)
     let illuminated = false;
@@ -1488,6 +1650,7 @@ export class GameScene extends Phaser.Scene {
     // Unified Wildlife Events (Story Event 001 + Repeatable Ambient & Reactive Micro Events!)
     // Player keeps full control & camera, zero modal interruption!
     this.encounters?.update(foot.x, foot.y);
+    this.syncTalkBadges(foot, this.time.now);
     this.pickups?.update(foot.x, foot.y, this.time.now);
     const microCtx = this.buildMicroEvalContext(foot, inCover);
     const unifiedTick = this.wildlifeManager.update(
@@ -1498,7 +1661,7 @@ export class GameScene extends Phaser.Scene {
         elapsedNightMinutes: this.timeSystem.getElapsedSimulatedMinutes(),
         playerPosition: foot,
         playerZone: this.currentZone,
-        coopAccessible: !this.martenCoopEvent.isCoopClosed(),
+        coopAccessible: !this.coopEvent.isCoopClosed(),
         npcsAvailable: this.gardenDogs.length > 0
       },
       {
@@ -1559,7 +1722,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Sync Story Event & Micro Event visuals
-    const eggQuery = this.martenCoopEvent.getEggQuery();
+    const eggQuery = this.coopEvent.getEggQuery();
     const eggSniffHighlighted =
       eggQuery.available &&
       this.hedgehog.isSniffing() &&
@@ -1567,12 +1730,14 @@ export class GameScene extends Phaser.Scene {
         eggQuery.scentRadius *
           this.windSystem.getScentMultiplier(eggQuery.x, eggQuery.y, foot.x, foot.y) *
           weather.scentHumidityFactor;
-    this.martenCoopRenderer.sync(
-      this.martenCoopEvent.getRenderState(),
+    this.coopRenderer.sync(
+      this.coopEvent.getRenderState(),
       deltaSeconds,
       eggSniffHighlighted
     );
     this.watchCoop(deltaSeconds);
+    this.narrateFoxRaid(deltaSeconds);
+    this.narrateWinter();
     this.syncGardenProps(unifiedTick.micro.visuals, foot);
     this.microEventRenderer.sync(unifiedTick.micro.visuals, this.fallenApples, this.getRainPuddles());
     this.observeGarden(unifiedTick.micro.visuals, foot, deltaSeconds);
@@ -1668,7 +1833,7 @@ export class GameScene extends Phaser.Scene {
   private alertDogsAt(x: number, y: number, radius: number): void {
     for (const dog of this.gardenDogs) {
       // Acute noise/threat preempts ambient dog micro events (ME-002/ME-013), never Story Event 001!
-      if (!this.martenCoopEvent.isRunning()) {
+      if (!this.coopEvent.isRunning()) {
         this.wildlifeManager.actors.interruptForAcuteThreat(dog.id, 'dog_noise_alert');
       }
       if (dog.alertToNoise(x, y, radius)) {
@@ -1705,100 +1870,6 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
-  private updateFoxPredator(
-    deltaSeconds: number,
-    foot: WorldPoint,
-    leafNoiseMultiplier: number
-  ): boolean {
-    if (deltaSeconds <= 0) return false;
-    const vx = (foot.x - this.prevFootPos.x) / deltaSeconds;
-    const vy = (foot.y - this.prevFootPos.y) / deltaSeconds;
-    const speed = Math.hypot(vx, vy);
-
-    this.foxStepNoiseCooldown = Math.max(0, this.foxStepNoiseCooldown - deltaSeconds);
-    if (speed > 26 && this.foxStepNoiseCooldown <= 0) {
-      if (this.worldDef.leafZones.some((z) => pointInHabitatRect(foot, z))) {
-        this.pushFoxNoise(foot, 'leaves', Math.min(1.2, 0.92 * leafNoiseMultiplier));
-      } else if (speed >= 82) {
-        this.pushFoxNoise(foot, 'running', Math.min(0.8, speed / 145));
-      }
-      this.foxStepNoiseCooldown = 0.25;
-    }
-
-    const foxSnapBefore = this.foxController.snapshot();
-    const windScent = this.windSystem.getScentMultiplier(
-      foot.x,
-      foot.y,
-      foxSnapBefore.position.x,
-      foxSnapBefore.position.y
-    );
-
-    const outcome = this.foxController.update(deltaSeconds, {
-      position: foot,
-      velocity: { x: vx, y: vy },
-      noises: this.foxSounds,
-      scent: windScent,
-      curled: this.hedgehog.isCurled
-    });
-
-    this.foxSounds = this.foxSounds.filter((n) => {
-      n.remaining -= deltaSeconds;
-      return n.remaining > 0;
-    });
-
-    const snap = this.foxController.snapshot();
-    this.foxSprite.draw(snap, WORLD_FOX_PROFILE.attackSeconds);
-    this.lastFoxDistance = Math.round(
-      Math.hypot(snap.position.x - foot.x, snap.position.y - foot.y)
-    );
-
-    if (snap.state === 'alert' || snap.state === 'chasing' || snap.state === 'approaching') {
-      if (!this.foxAlertedThisChase && this.lastFoxDistance < 280) {
-        this.foxAlertedThisChase = true;
-        const threatDir = resolveFacing8(
-          snap.position.x - foot.x,
-          snap.position.y - foot.y,
-          this.hedgehog.getFacing8()
-        );
-        this.hedgehog.triggerStartled(threatDir);
-        const unlocked = this.gameState.recordFoxEncounter();
-        this.emitToast({
-          message: getDictionary().events.foxAlertToast,
-          tone: 'warn',
-          durationMs: 3200
-        });
-        if (unlocked) this.notifyUnlockedNote(unlocked);
-        this.persistState();
-      }
-    } else if (snap.state === 'patrol' || snap.state === 'idle' || snap.state === 'resting') {
-      this.foxAlertedThisChase = false;
-    }
-
-    if (outcome === 'deterred') {
-      const unlocked = this.gameState.recordFoxDeterred();
-      this.emitToast({
-        message: getDictionary().events.foxDeterredToast,
-        tone: 'good',
-        durationMs: 3200
-      });
-      if (unlocked) this.notifyUnlockedNote(unlocked);
-      this.persistState();
-    } else if (outcome === 'unreachable' && !this.foxUnreachableHinted) {
-      this.foxUnreachableHinted = true;
-      this.emitToast({
-        message: getDictionary().events.foxUnreachableToast,
-        tone: 'good',
-        durationMs: 3200
-      });
-    }
-
-    return outcome === 'hit';
-  }
-
-  private pushFoxNoise(point: WorldPoint, kind: AnimalNoise['kind'], intensity: number): void {
-    this.foxSounds.push({ point: { ...point }, kind, intensity, remaining: 0.24 });
-  }
-
   private advanceForagingSequence(deltaSeconds: number, footX: number, footY: number): void {
     const tick = this.foragingController.update(deltaSeconds);
     const snap = tick.snapshot;
@@ -1812,8 +1883,6 @@ export class GameScene extends Phaser.Scene {
       ? this.worldDef.hiddenFoodSources.find((s) => s.id === snap.sourceId) ?? null
       : null;
 
-    const leafNoise = this.weatherSystem.getProfile().leafNoiseMultiplier;
-
     for (const fx of tick.triggeredFx) {
       if (!src) continue;
       const [dx, dy] = DIRECTION8_UNIT_VECTORS[snap.facing8];
@@ -1826,11 +1895,6 @@ export class GameScene extends Phaser.Scene {
         dy,
         fx.intensity ?? 1
       );
-      if (fx.kind === 'leaf_part' || fx.kind === 'leaf_flutter') {
-        this.pushFoxNoise({ x: src.x, y: src.y }, 'leaves', Math.min(1.2, 0.96 * leafNoise));
-      } else if (fx.kind === 'wood_rustle') {
-        this.pushFoxNoise({ x: src.x, y: src.y }, 'forage', 0.72);
-      }
     }
 
     if (tick.justRevealed && src) {
@@ -2100,7 +2164,7 @@ export class GameScene extends Phaser.Scene {
     const nestAction = this.journey.interact({x: footX, y: footY});
     if (nestAction) {
       this.persistState();
-      if (nestAction === 'winter') this.showWinter('winter');
+      if (nestAction === 'winter') this.beginWinter();
       return;
     }
     const target = this.interactionSelector.target;
@@ -2123,12 +2187,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 1b. Consume opportunistic `brokenChickenEgg` from Wildlife Story Event 001!
-    const egg = this.martenCoopEvent.getEggQuery();
+    const egg = this.coopEvent.getEggQuery();
     if (kind === 'egg' && egg.available) {
-      if (this.martenCoopEvent.consumeEgg()) {
+      if (this.coopEvent.consumeEgg()) {
         this.storyEggScentCues = [];
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.consumeFoodAndNotify('story_broken_chicken_egg', 'brokenChickenEgg', false);
+        this.queueScene(scriptScene(FOX_COOP_SCENES.egg));
       }
       return;
     }
@@ -2336,25 +2401,6 @@ export class GameScene extends Phaser.Scene {
     this.persistState();
   }
 
-  private handleFoxCatch(): void {
-    const penalty = GAME_CONFIG.energy.foxAttackEnergyPenalty;
-    const weightPenalty = GAME_CONFIG.energy.foxAttackWeightPenaltyGrams;
-    this.energySystem.applyPenalty(penalty, weightPenalty);
-    this.gameState.syncResources(
-      this.energySystem.getEnergy(),
-      this.energySystem.getWeightGrams()
-    );
-    this.hedgehog.clearManualCurl();
-    this.cameras.main.shake(220, 0.008);
-    this.persistState();
-
-    this.openModal({
-      type: 'fox_caught',
-      energyPenalty: penalty,
-      weightPenaltyGrams: weightPenalty
-    });
-  }
-
   private handleHazardHit(source: 'mower' | 'dog'): void {
     const penalty =
       source === 'mower'
@@ -2396,7 +2442,7 @@ export class GameScene extends Phaser.Scene {
     this.netStrugglesLeft = 0;
     const foot = this.hedgehog.getFootPosition();
     this.wildlifeManager.onDaybreak(this.buildMicroEvalContext(foot, this.hedgehog.isInCover()));
-    this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+    this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
     this.microEventRenderer.sync([], this.fallenApples, this.getRainPuddles());
     this.persistState();
 
@@ -2407,6 +2453,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openModal(payload: ModalPayload): void {
+    this.encounters?.stop();
     this.storyAudio.modal(payload.type);
     this.activeModalOpen = true;
     this.modalLockRemaining = 0.2;
@@ -2429,8 +2476,6 @@ export class GameScene extends Phaser.Scene {
     this.waterSystem.place({ x: safeShelter.spawnX, y: safeShelter.spawnY }, 'e');
     this.prevFootPos = { x: safeShelter.spawnX, y: safeShelter.spawnY };
     this.netStrugglesLeft = 0;
-    this.foxController.reset();
-    this.foxSprite.draw(this.foxController.snapshot(), WORLD_FOX_PROFILE.attackSeconds);
     for (const dog of this.gardenDogs) {
       if (!dog.isUnderStoryOverride()) dog.reset();
     }
@@ -2446,6 +2491,7 @@ export class GameScene extends Phaser.Scene {
         if (names[action.index]) {
           this.gameState.missions.nameIndex = action.index;
           this.persistState();
+          this.queueScene([{kind: 'think', text: nameComments[action.index]!}]);
         }
         break;
       case 'story_later':
@@ -2496,8 +2542,9 @@ export class GameScene extends Phaser.Scene {
 
       case 'open_notes':
         this.openModal({
-          type: 'notes', lived: this.gameState.missions.lived ?? 0, landscapes: this.gameState.missions.landscapes ?? 0, flora: this.gameState.missions.flora ?? 0, stage: this.journey.stage, answered: this.gameState.missions.answeredCalls ?? 0, name: this.journey.name, hero: this.heroPortrait, trails: this.gameState.missions.trails ?? 0, stories: this.gameState.missions.stories ?? 0, moss: this.gameState.missions.moss ?? 0, observed: [...(this.gameState.missions.observed ?? [])],
-          discoveredNotes: [...this.gameState.discoveredNotes]
+          type: 'notes', lived: this.gameState.missions.lived ?? 0, landscapes: this.gameState.missions.landscapes ?? 0, flora: this.gameState.missions.flora ?? 0, stage: this.journey.stage, answered: this.gameState.missions.answeredCalls ?? 0, name: this.journey.name, hero: this.heroPortrait, trails: this.gameState.missions.trails ?? 0, stories: this.gameState.missions.stories ?? 0, moss: this.gameState.missions.moss ?? 0, observed: [...(this.gameState.missions.observed ?? [])], winter: this.gameState.missions.winter ?? 0, winter2: this.gameState.missions.winter2 ?? 0,
+          discoveredNotes: [...this.gameState.discoveredNotes],
+          conversations: this.conversationLog
         });
         break;
 
@@ -2510,7 +2557,7 @@ export class GameScene extends Phaser.Scene {
         this.energySystem.applyRestRecovery(Boolean(shelter.isTopShelter));
         const footNow = this.hedgehog.getFootPosition();
         this.wildlifeManager.onDaybreak(this.buildMicroEvalContext(footNow, this.hedgehog.isInCover()));
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.microEventRenderer.sync([], this.fallenApples, this.getRainPuddles());
         const previousStage = this.journey.stage;
         this.journey.restAt(action.shelterId);
@@ -2601,25 +2648,25 @@ export class GameScene extends Phaser.Scene {
         this.debugShowColliders = !this.debugShowColliders;
         break;
       case 'story_force_start': {
-        this.storyManager.forceStart(MARTEN_COOP_EVENT_ID);
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.storyManager.forceStart(this.coopEvent.id);
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.persistState();
         break;
       }
       case 'story_reset': {
-        this.storyManager.resetEvent(MARTEN_COOP_EVENT_ID);
+        this.storyManager.resetEvent(this.coopEvent.id);
         for (const dog of this.gardenDogs) {
       if (!dog.isUnderStoryOverride()) dog.reset();
     }
         this.storyEggScentCues = [];
         this.storySoundSources.clear();
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.persistState();
         break;
       }
       case 'story_skip_phase': {
-        this.storyManager.skipToPhase(MARTEN_COOP_EVENT_ID);
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.storyManager.skipToPhase(this.coopEvent.id);
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.persistState();
         break;
       }
@@ -2627,8 +2674,8 @@ export class GameScene extends Phaser.Scene {
         this.debugShowStoryOverlay = !this.debugShowStoryOverlay;
         break;
       case 'story_spawn_egg': {
-        this.martenCoopEvent.spawnBrokenEggForQa();
-        this.martenCoopRenderer.sync(this.martenCoopEvent.getRenderState(), 0, false);
+        this.coopEvent.spawnBrokenEggForQa();
+        this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
         this.persistState();
         break;
       }
@@ -2790,8 +2837,6 @@ export class GameScene extends Phaser.Scene {
     this.hedgehog.setFootPosition(shelter.spawnX, shelter.spawnY);
     this.waterSystem.place({ x: shelter.spawnX, y: shelter.spawnY }, 'e');
     this.prevFootPos = { x: shelter.spawnX, y: shelter.spawnY };
-    this.foxController.reset();
-    this.foxSprite.draw(this.foxController.snapshot(), WORLD_FOX_PROFILE.attackSeconds);
     for (const dog of this.gardenDogs) {
       if (!dog.isUnderStoryOverride()) dog.reset();
     }
@@ -2845,10 +2890,6 @@ export class GameScene extends Phaser.Scene {
       const pBody = this.hedgehog.sprite.body as Phaser.Physics.Arcade.Body;
       this.debugGraphics.lineStyle(1.5, 0x5ce1ff, 1);
       this.debugGraphics.strokeRect(pBody.x, pBody.y, pBody.width, pBody.height);
-
-      const foxSnap = this.foxController.snapshot();
-      this.debugGraphics.lineStyle(1.5, 0xff9f43, 1);
-      this.debugGraphics.strokeCircle(foxSnap.position.x, foxSnap.position.y, 14);
     }
 
     if (this.debugShowFoodMarkers) {
@@ -2864,7 +2905,7 @@ export class GameScene extends Phaser.Scene {
         this.debugGraphics.lineStyle(2, 0xff9ff3, 0.95);
         this.debugGraphics.strokeRect(src.x - 8, src.y - 8, 16, 16);
       }
-      const egg = this.martenCoopEvent.getEggQuery();
+      const egg = this.coopEvent.getEggQuery();
       if (egg.available) {
         this.debugGraphics.lineStyle(2, 0xffe066, 1);
         this.debugGraphics.strokeCircle(egg.x, egg.y, 14);
@@ -2874,7 +2915,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.debugShowStoryOverlay) {
-      const snap = this.martenCoopEvent.getSnapshot();
+      const snap = this.coopEvent.getSnapshot();
       // 1. All 8 configurable event waypoints
       for (const wp of snap.waypoints) {
         const col = wp.active ? 0xffe066 : 0x5ce1ff;
@@ -2995,7 +3036,7 @@ export class GameScene extends Phaser.Scene {
         hidden.source.y
       );
     }
-    const egg = this.martenCoopEvent.getEggQuery();
+    const egg = this.coopEvent.getEggQuery();
     if (egg.available && Math.hypot(egg.x - foot.x, egg.y - foot.y) <= egg.interactRadius) {
       choice.consider('egg', 'egg', egg.x, egg.y);
     }
@@ -3195,7 +3236,7 @@ export class GameScene extends Phaser.Scene {
     if (p.x < 350 && !this.gameState.missions.foundFirstFood) return isTouchGameplayEnvironment()
       ? 'Links ziehen · Nase halten · Aktion zum Fressen' : 'WASD zum Laufen · [E] Schnüffeln · [F] Fressen';
     if (this.journey.trailAt(p) >= 0) return 'Kleine Spuren! Schnüffle hier.';
-    if (this.martenCoopEvent.isRunning() && !this.coopView?.visible && !this.waterSystem.isWet && !boss?.hud)
+    if (this.coopEvent.isRunning() && !this.coopView?.visible && !this.waterSystem.isWet && !boss?.hud)
       return 'Aufruhr am Hühnerstall · Schnüffeln zum Zuschauen';
     return goal;
   }
@@ -3315,17 +3356,16 @@ export class GameScene extends Phaser.Scene {
     const weather = this.weatherSystem.getProfile();
     const journeyProgress = this.journey.progress(foot.x, this.shelterSystem.getShelterById('shelter_birth_nest').spawnX);
 
-    const foxSnap = this.foxController.snapshot();
-    const foxAlert = foxSnap.state === 'alert' || foxSnap.state === 'chasing' || foxSnap.state === 'approaching';
     const tutorial = evaluateFirstGardenTutorial({
       stage: this.journey.stage,
       mask: this.gameState.missions.tutorial ?? 0,
       touch: isTouchGameplayEnvironment(),
       playerX: foot.x,
       callActive: this.journey.hasNearbyCall,
-      foxAlert,
-      foxDistance: this.lastFoxDistance
+      foxAlert: false,
+      foxDistance: Infinity
     });
+    this.rememberLesson(tutorial?.memory);
 
     const snapshot: HudSnapshot = {
       energy: this.energySystem.getEnergy(),
@@ -3335,7 +3375,7 @@ export class GameScene extends Phaser.Scene {
       moss: this.gameState.missions.moss ?? 0,
       nestLeaves: this.journey.insulation,
       carryingLeaf: this.journey.carryingLeaf,
-      buildingNest: this.journey.stage === 4,
+      buildingNest: this.journey.stage === NEST_STAGE,
       targetWinterWeightGrams: GAME_CONFIG.energy.targetWinterWeightGrams,
       isWinterReady: this.energySystem.isWinterReady(),
       isLowEnergy: this.energySystem.isLowEnergy(),
@@ -3381,14 +3421,15 @@ export class GameScene extends Phaser.Scene {
         timeScale: this.timeSystem.getTimeScale(),
         energy: Math.round(this.energySystem.getEnergy()),
         weightGrams: this.energySystem.getWeightGrams(),
-        foxState: this.foxController.snapshot().state,
-        foxDistance: this.lastFoxDistance,
+        foxState: this.coopEvent.isCompleted() ? 'fort' : `Stall ${this.coopEvent.getPhase()}`,
+        foxDistance: Math.round(Math.hypot(this.coopEvent.getRenderState().marten.x - foot.x,
+          this.coopEvent.getRenderState().marten.y - foot.y)),
         inCover: this.hedgehog.isInCover(),
         windLabel: `${weather.shortLabel} / ${wind.label}`,
         showFoodMarkers: this.debugShowFoodMarkers,
         showColliders: this.debugShowColliders,
         showStoryDebug: this.debugShowStoryOverlay,
-        storyEventState: this.martenCoopEvent.getSnapshot().summary,
+        storyEventState: this.coopEvent.getSnapshot().summary,
         microDebug: this.buildMicroDebugSummary(foot),
         speed: Math.round(this.playerSpeed),
         facing: this.hedgehog.getFacing8(),
@@ -3425,6 +3466,220 @@ export class GameScene extends Phaser.Scene {
       tone: 'good',
       durationMs: 3600
     });
+  }
+
+  /** Safe viewport bounds for comic bubbles: stays inside the displayed canvas, below the HUD bar and clear of mobile thumbs. */
+  private comicBubbleBounds(): BubbleBounds {
+    const rect = this.game.canvas.getBoundingClientRect();
+    const topBar = document.querySelector('.journey-bar');
+    const barBottom = topBar ? topBar.getBoundingClientRect().bottom : 0;
+    const left = Math.max(10, rect.left + 10);
+    const right = Math.max(left + 180, Math.min(window.innerWidth - 10, rect.right - 10));
+    const top = Math.max(rect.top + 10, barBottom > 0 ? barBottom + 8 : 12);
+    let bottom = Math.min(window.innerHeight - 10, rect.bottom - 10);
+    // On portrait touch screens, keep bubbles above the lower thumb joystick & action medallions.
+    if (window.innerHeight > window.innerWidth) {
+      const touchLayer = document.querySelector('.igel-touch-layer.is-active');
+      if (touchLayer) {
+        const cluster = touchLayer.querySelector('.igel-action-cluster');
+        const clusterTop = cluster ? cluster.getBoundingClientRect().top : 0;
+        if (clusterTop > top + 140) bottom = Math.min(bottom, clusterTop - 10);
+      }
+    }
+    bottom = Math.max(top + 120, bottom);
+    return { left, top, right, bottom };
+  }
+
+  /** Projects a world actor's head and feet into CSS viewport pixels for anchoring a comic bubble. */
+  private projectSpeaker(x: number, y: number, headHeight: number): BubbleAnchor {
+    const rect = this.game.canvas.getBoundingClientRect();
+    const head = worldToViewport(x, y - headHeight, this.cameras.main, rect);
+    const foot = worldToViewport(x, y + 4, this.cameras.main, rect);
+    return { x: head.x, y: head.y, footY: foot.y };
+  }
+
+  /** Finds the world position and head height of the speaking character for bubbles and two-shot framing. */
+  private resolveSpeakerWorld(line: Line, item: Placement, sceneSpeaker?: Line): { x: number; y: number; headHeight: number } | null {
+    const kind = line.kind ?? 'say';
+    if (kind === 'caption') return null;
+
+    const foot = this.hedgehog.getFootPosition();
+    const hedgehogWorld = () => ({ x: foot.x, y: foot.y, headHeight: 26 });
+
+    if (kind === 'think' || kind === 'memory') return hedgehogWorld();
+
+    if (kind === 'sound') {
+      if (isSelfSound(line.text)) return hedgehogWorld();
+      if (item.asset && item.asset !== 'hedgehog') return this.placementWorld(item);
+      if (sceneSpeaker) return this.resolveSpeakerWorld(sceneSpeaker, item) ?? hedgehogWorld();
+      return hedgehogWorld();
+    }
+
+    const who = line.who ?? '';
+    const assetId = line.face || line.speaker || item.asset;
+
+    if (who === 'Ich' || who === 'Die Nase' || (assetId === 'hedgehog' && who !== 'Igel Pop')) {
+      return hedgehogWorld();
+    }
+
+    // The Kuhdashians stand on the cow pasture as landmark sprites.
+    if (who === 'Kim Kuhdashian' && this.cowLandmarks[0]) {
+      const cow = this.cowLandmarks[0];
+      if (Math.hypot(cow.x - foot.x, cow.y - foot.y) < 560) return { x: cow.x, y: cow.y, headHeight: 58 };
+    }
+    if (who === 'Milka Kunis' && this.cowLandmarks[1]) {
+      const cow = this.cowLandmarks[1];
+      if (Math.hypot(cow.x - foot.x, cow.y - foot.y) < 560) return { x: cow.x, y: cow.y, headHeight: 58 };
+    }
+
+    // Active placed encounter (editor preview or placed NPC / notice board).
+    if (item.asset && (!line.speaker || line.speaker === item.asset || assetId === item.asset)) {
+      return this.placementWorld(item);
+    }
+
+    const NEAR_LIMIT = 560;
+    // WinterQuestion actors drawn in the world (Buddel Spencer, Fledi, Hasi & Bad Bunny, Rehhanna, Sau'l Goodman, ...).
+    let bestActor: { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; dist: number } | null = null;
+    for (const entry of this.winterActorSprites) {
+      if (entry.asset !== assetId && entry.asset !== line.speaker) continue;
+      if (!entry.sprite.visible) continue;
+      const dist = Math.hypot(entry.sprite.x - foot.x, entry.sprite.y - foot.y);
+      if (dist < NEAR_LIMIT && (!bestActor || dist < bestActor.dist)) {
+        bestActor = { sprite: entry.sprite, dist };
+      }
+    }
+    if (bestActor) {
+      return { x: bestActor.sprite.x, y: bestActor.sprite.y, headHeight: Math.max(24, bestActor.sprite.displayHeight * 0.78) };
+    }
+
+    // Placed world encounters matching this speaker (e.g. Katzy Perry, Käpt'n Jack Spatz, Dalai Lahm follow-up scenes).
+    let bestPlaced: { p: Placement; img: Phaser.GameObjects.Image; dist: number } | null = null;
+    for (const [p, img] of this.placedImages) {
+      if (p.asset !== assetId && p.asset !== line.speaker) continue;
+      if (!img.visible) continue;
+      const dist = Math.hypot(p.x - foot.x, p.y - foot.y);
+      if (dist < NEAR_LIMIT && (!bestPlaced || dist < bestPlaced.dist)) {
+        bestPlaced = { p, img, dist };
+      }
+    }
+    if (bestPlaced) {
+      return { x: bestPlaced.p.x, y: bestPlaced.p.y, headHeight: Math.max(24, bestPlaced.img.displayHeight * 0.78) };
+    }
+
+    // Farmyard dog (Kläff Bezos after the fox raid at the chicken coop).
+    if (assetId === 'dog') {
+      let bestDog: { x: number; y: number; dist: number } | null = null;
+      for (const dog of this.gardenDogs) {
+        const pos = dog.getPosition();
+        const dist = Math.hypot(pos.x - foot.x, pos.y - foot.y);
+        if (dist < NEAR_LIMIT && (!bestDog || dist < bestDog.dist)) bestDog = { x: pos.x, y: pos.y, dist };
+      }
+      if (bestDog) return { x: bestDog.x, y: bestDog.y, headHeight: 44 };
+    }
+
+    // Story animals (Rosi, Elon Maus, Kläff Bezos, Falter White, Igel Pop), the oak owl and the glade badger.
+    const journeyAnchor = this.journey?.actorAnchor(assetId, who);
+    if (journeyAnchor && Math.hypot(journeyAnchor.x - foot.x, journeyAnchor.y - foot.y) < NEAR_LIMIT) {
+      return { x: journeyAnchor.x, y: journeyAnchor.y, headHeight: Math.max(24, journeyAnchor.height * 0.78) };
+    }
+
+    // Fallback to the active placement itself (e.g. silent critter or scenery speaking for another voice).
+    if (item.asset) return this.placementWorld(item);
+    return null;
+  }
+
+  /** Finds the speaking character in the world and returns its screen anchor for the comic bubble. */
+  private resolveSpeakerAnchor(line: Line, item: Placement, sceneSpeaker?: Line): BubbleAnchor | null {
+    const pos = this.resolveSpeakerWorld(line, item, sceneSpeaker);
+    return pos ? this.projectSpeaker(pos.x, pos.y, pos.headHeight) : null;
+  }
+
+  private placementWorld(item: Placement): { x: number; y: number; headHeight: number } {
+    const img = this.placedImages.get(item);
+    const sheet = sheets.get(item.asset);
+    const fallbackH = sheet ? (sheet.frame.height * item.scale) / 2 : 44 * item.scale;
+    const headHeight = Math.max(24, (img?.displayHeight ?? fallbackH) * 0.78);
+    return { x: item.x, y: item.y, headHeight };
+  }
+
+  /** Smoothly eases the camera into a two-shot framing between the hedgehog and its conversation partner. */
+  private updateConversationCamera(foot: { x: number; y: number }, dt: number): void {
+    let targetX = 0;
+    let targetY = 0;
+    const target = this.encounters?.conversationTarget;
+    if (target) {
+      const partnerLine = target.sceneSpeaker ?? target.line;
+      const partner = this.resolveSpeakerWorld(partnerLine, target.item, target.sceneSpeaker);
+      if (partner) {
+        const dx = partner.x - foot.x;
+        const dy = partner.y - foot.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 14 && dist < 300) {
+          targetX = Phaser.Math.Clamp(-dx * 0.44, -108, 108);
+          targetY = Phaser.Math.Clamp(-dy * 0.44 + 20, -60, 62);
+        } else {
+          targetY = 14;
+        }
+      }
+    }
+    const ease = Math.min(1, dt * 4.5);
+    this.convCamX += (targetX - this.convCamX) * ease;
+    this.convCamY += (targetY - this.convCamY) * ease;
+    if (Math.abs(this.convCamX) < 0.15 && targetX === 0) this.convCamX = 0;
+    if (Math.abs(this.convCamY) < 0.15 && targetY === 0) this.convCamY = 0;
+  }
+
+  /** Draws bobbing mini comic speech-bubble badges over nearby interactable NPCs and signs. */
+  private syncTalkBadges(foot: { x: number; y: number }, nowMs: number): void {
+    const talking = Boolean(this.encounters?.talking || this.activeModalOpen);
+    const available = talking || !this.encounters ? [] : this.encounters.availableInteractables();
+    const visibleSet = new Set<Placement>();
+    for (const p of available) {
+      const range = Math.max(p.radius * 2.6, 175);
+      if (Math.hypot(foot.x - p.x, foot.y - p.y) > range) continue;
+      visibleSet.add(p);
+      let badge = this.talkBadges.get(p);
+      if (!badge) {
+        badge = this.add.graphics().setDepth(1520);
+        // Crisp pixel-art mini parchment speech balloon with tail and three conversation dots.
+        badge.fillStyle(0x201912, 0.96);
+        badge.fillRoundedRect(-11, -15, 22, 14, 5);
+        badge.fillTriangle(-3, -2, 3, -2, -1, 3);
+        badge.fillStyle(0xfff9e6, 1);
+        badge.fillRoundedRect(-9.5, -13.5, 19, 11, 4);
+        badge.fillTriangle(-2, -3, 2, -3, -1, 1);
+        const dotColor = p.note?.trim() && !p.lines.length ? 0x5c4218 : 0x7c3f16;
+        badge.fillStyle(dotColor, 1);
+        if (p.note?.trim() && !p.lines.length) {
+          // Tiny reading-lines glyph for readable signs / boards.
+          badge.fillRect(-6, -10.5, 12, 1.5);
+          badge.fillRect(-6, -7.5, 9, 1.5);
+        } else {
+          badge.fillCircle(-4.5, -8, 1.4);
+          badge.fillCircle(0, -8, 1.4);
+          badge.fillCircle(4.5, -8, 1.4);
+        }
+        this.talkBadges.set(p, badge);
+      }
+      const world = this.placementWorld(p);
+      const bob = Math.sin(nowMs / 280 + p.x * 0.03) * 2.5;
+      badge.setPosition(p.x, p.y - world.headHeight - 10 + bob).setVisible(true);
+    }
+    for (const [p, badge] of this.talkBadges) {
+      if (!visibleSet.has(p)) badge.setVisible(false);
+    }
+  }
+
+  /** Keeps the most recent conversations for the Journal's comic-strip transcript and saves them. */
+  private recordConversation(entry: ConversationLogEntry): void {
+    const first = entry.beats[0]?.text ?? '';
+    if (!first) return;
+    this.conversationLog = [
+      entry,
+      ...this.conversationLog.filter(e => !(e.title === entry.title && e.beats[0]?.text === first))
+    ].slice(0, 16);
+    this.gameState.conversations = this.conversationLog;
+    this.persistState();
   }
 
   /** While a dialog line plays: the speaker hops and shows its mood above its head. */
@@ -3519,14 +3774,9 @@ export class GameScene extends Phaser.Scene {
         this.foodItems.get(foodId)?.hideTemporarily(seconds);
       },
       isStoryEventRunning: () => this.storyManager.getActiveEventIds().length > 0,
-      isCoopClosed: () => this.martenCoopEvent.isCoopClosed(),
-      isFoxAlertNearby: (pos, radius) => {
-        const f = this.foxController.snapshot();
-        return (
-          (f.state === 'alert' || f.state === 'chasing' || f.state === 'approaching') &&
-          Math.hypot(f.position.x - pos.x, f.position.y - pos.y) <= radius
-        );
-      },
+      isCoopClosed: () => this.coopEvent.isCoopClosed(),
+      // The only fox is the one raiding the coop; it never turns on the hedgehog.
+      isFoxAlertNearby: () => false,
       getFallenApples: () => this.fallenApples,
       addFallenApple: (apple) => {
         if (this.fallenApples.some((a) => a.id === apple.id)) return false;
@@ -3538,8 +3788,8 @@ export class GameScene extends Phaser.Scene {
         this.consumedBonusPreyIds.add(preyId);
       },
       getRealFoxPosition: () => {
-        const f = this.foxController?.snapshot();
-        return f ? { x: f.position.x, y: f.position.y } : null;
+        const f = this.coopEvent?.getRenderState().marten;
+        return f?.visible ? { x: f.x, y: f.y } : null;
       },
       getWaterBowl: () => {
         const bowl = this.worldDef.inspectableSpots.find((sp) => sp.kind === 'water_bowl');
@@ -3734,7 +3984,7 @@ export class GameScene extends Phaser.Scene {
         ? this.buildMicroEvalContext(this.hedgehog.getFootPosition(), this.hedgehog.isInCover())
         : undefined
     );
-    this.martenCoopRenderer?.destroy();
+    this.coopRenderer?.destroy();
     this.microEventRenderer?.destroy();
     this.storyAudio?.destroy();
     this.hearingFeedback?.destroy();

@@ -19,7 +19,7 @@ Im Entwicklungsserver öffnet **Welt gestalten** den [Karteneditor](http://local
 
 1. Wähle in der Bibliothek ein Tier oder ein Objekt, dann klicke auf der Karte auf den gewünschten Standort. Ziehe das Objekt zum Verschieben. Ziehe eine freie Stelle zum Schwenken oder nutze den oberen Schieberegler für weite Strecken. Das Mausrad zoomt.
 2. Unter **Auswahl** kannst du Größe, Blickrichtung und Reichweite ändern. Unten findest du alle platzierten Objekte, auch wenn sie hinter anderen liegen.
-3. Schreibe pro Zeile einen kurzen deutschen Satz und wähle den Sprecher. **Mit Qwen vertonen** erzeugt die Audiodateien auf dem Entwicklungsrechner. Grün markierte Zeilen sind fertig. Nach Text- oder Sprecheränderungen erneut vertonen. Bis dahin zeigt das Spiel den Untertitel. Für einen schnellen Versuch gibt es bei leerem Dialog das Beispiel mit Toni und Pippa.
+3. Schreibe pro Zeile einen kurzen deutschen Satz und wähle den Sprecher. **Mit Qwen vertonen** erzeugt die Audiodateien auf dem Entwicklungsrechner. Grün markierte Zeilen sind fertig. Nach Text- oder Sprecheränderungen erneut vertonen. Bis dahin zeigt das Spiel den Untertitel. Für einen schnellen Versuch gibt es bei leerem Dialog das Beispiel mit Igel Pop und Elon Maus.
 4. Wähle optional ein Mikroereignis und seinen Zeitpunkt. **Begegnung testen** versetzt den Igel in der Vorschau zum Objekt. Manche Ereignisse brauchen einen passenden Lebensraum oder freie Akteure. Der Editor meldet, wenn der Start scheitert.
 5. Klicke nach dem Vertonen auf **Speichern** und öffne das Spiel neu. Beim ersten Betreten des Kreises pro Spielszene startet die Begegnung. Ein Klick auf den Untertitel überspringt die aktuelle Zeile.
 6. Unter **Boden** malst du mit gedrückter Maustaste Gras, Blumenwiese, Waldboden, Erde, Schlamm, Kies, Sand, Flachwasser, Weg, Straße oder Pflaster. Der Schieberegler ändert die Pinselgröße. Die Pipette übernimmt einen Boden von der Karte. Der Radierer legt den ursprünglichen Untergrund wieder frei. Flachwasser verlangsamt den Igel im Spiel.
@@ -60,10 +60,10 @@ Teiche entfernen keine vorhandene Kulisse. Wähle deshalb eine freie Fläche.
 ### Tiere, Stimmungen, Sammelstücke und Schilder
 
 - **Bibliothek:** Die Knöpfe **Tiere**, **Spiel**, **Pflanzen** und **Dinge** filtern die Auswahl. Die Suche gilt innerhalb der gewählten Gruppe.
-- **Neue Sprecher:** Minka (Katze), Mats (Steinmarder), Berta (Henne), Fritzi (Spatz), Lotte (Schnecke) und Flora (Fledermaus). Sie sprechen wie die übrigen Tiere über Qwen mit Tiereffekt. Käfer, Eidechse, Spinne und andere kleine Tiere lassen sich als stumme Kulisse platzieren.
+- **Sprecher:** Katzy Perry (Katze), Marder Moroder (Steinmarder), Hennifer Lopez (Henne), Käpt’n Jack Spatz (Spatz), Dalai Lahm (Schnecke), Fledi Mercury (Fledermaus), Buddel Spencer (Maulwurf), Bill Murmel (Alpenmurmeltier), Stefan Rabe (Kolkrabe), Grab Pitt (Totengräber), Salamandra Bullock (Feuersalamander), Echsl Rose (Mauereidechse), Reinhold Eichhörner (Eichhörnchen) und Jannik Spinner (Kreuzspinne). Sie sprechen wie die übrigen Tiere über Qwen mit Tiereffekt. Weitere kleine Tiere lassen sich als stumme Kulisse platzieren.
 - **Stimmung:** Jede Dialogzeile hat eine Stimmung: ruhig, neugierig, aufgeregt, ängstlich, müde oder herzlich. Sie färbt die Stimme beim Vertonen. Im Spiel zeigt der Untertitel ein Bild des Sprechers und ein Zeichen für die Stimmung. Über dem Tier erscheint dasselbe Zeichen. Ein Wechsel der Stimmung verlangt ein erneutes Vertonen. Qwen muss dafür nicht neu sprechen, nur der Tiereffekt wird neu berechnet.
 - **Sammelstücke** unter **Spiel**: Eichel, Haselnuss, Eichelhäherfeder, Schneckenhaus, Hagebutte, Glasmurmel, Kastanie, Walnuss, Bucheckern, kleiner Pilz und Käferpanzer. Der Igel hebt sie auf, wenn er darüberläuft. Stücke mit demselben Merker bilden eine Sammelaufgabe. Das letzte gefundene Stück setzt den Merker, der zum Beispiel ein Tor öffnet oder eine Begegnung freischaltet. Mit **Erscheint nur wenn** tauchen Stücke erst auf, wenn ein Tier darum gebeten hat. Gefundene Stücke bleiben im Spielstand gespeichert.
-- **Neu im Herbstpaket:** Mo, der Maulwurf, spricht brummelig und schaut in der Animation aus seinem Hügel. Unter **Tiere** stehen außerdem Eichhörnchen, Feuersalamander, Grasfrosch, weiße Henne, Küken und alle Vogelarten des Tals als stumme Kulisse. Das Spiel lädt diese Bilder nur, wenn die Karte sie verwendet.
+- **Neu im Herbstpaket:** Buddel Spencer, der Maulwurf, spricht brummelig und schaut in der Animation aus seinem Hügel; Bill Murmel, das Alpenmurmeltier, richtet sich auf der Alm auf und pfeift. Unter **Tiere** stehen außerdem Eichhörnchen, Grasfrosch, weiße Henne, Küken und alle Vogelarten des Tals als Kulisse. Das Spiel lädt diese Bilder nur, wenn die Karte sie verwendet.
 - **Herbstkulissen:** Laubhaufen, hohler Baumstamm, Insektenhotel, Reisighaufen, moosiger Baumstumpf, Fliegenpilze, Steinpilze, Hallimasch, Adlerfarn, Herbstzeitlose, Maulwurfshügel, Fallobst, Brennnesseln, Trittsteine, Seerosenblätter, Holzsteg, Vogeltränke, Kastanienpfanne, Weinfass, Fässerstapel, Laubrechen, Gießkanne, Vogelhäuschen, Laterne, Holzkiste und Rampenbrett. Schwere Stücke wie Kiste, Fass und Insektenhotel sind beim Setzen schon **Fest**. Zum Nachzeichnen: `uv run --with pillow --with numpy python tools/art/make_autumn_props.py`.
 - **Aufschrift:** Anschlagbrett, Rätselstein, Wegweiser und andere Kulissen können einen Text tragen. Der Igel liest ihn mit [F]. Danach folgen eventuelle Dialogzeilen. So lassen sich Hinweise für Rätsel verteilen.
 - **Fest:** Eine Kulisse mit diesem Häkchen versperrt den Weg. Der rote Streifen in der Auswahl zeigt die feste Grundfläche.
@@ -72,12 +72,12 @@ Teiche entfernen keine vorhandene Kulisse. Wähle deshalb eine freie Fläche.
 
 `public/created/world.json` enthält ein fertiges Kapitel auf der Lindenwiese. Das Spiel öffnet die Wiese ab der zweiten Nacht. Im Editor ist es sofort zu sehen: Karte zur großen Linde schwenken (etwa x 4300 bis 5900).
 
-1. Das **Anschlagbrett** am Weg verweist auf Minka.
-2. **Minka** wünscht sich drei Eicheln. Erst danach liegen sie aus.
-3. **Fritzi** bewacht das Heckenlabyrinth mit einem Rätsel. Die richtige Antwort öffnet das Tor. Die Eichel liegt im entferntesten Gang.
+1. Das **Anschlagbrett** am Weg verweist auf Katzy Perry.
+2. **Katzy Perry** wünscht sich drei Eicheln. Erst danach liegen sie aus.
+3. **Käpt’n Jack Spatz** bewacht das Heckenlabyrinth mit einem Rätsel. Die richtige Antwort öffnet das Tor. Die Eichel liegt im entferntesten Gang.
 4. Die **Steinterrasse** hat drei Stufen: glatt, zu hoch und rau. Der **Rätselstein** daneben verrät, welche trägt.
 5. Die dritte Eichel liegt in einer Heckentasche hinter dem **Lindenteich**. Hinein geht es über das Flachufer, hinaus über die Rampe. Das Schlammufer ist eine falsche Fährte.
-6. Mit allen drei Eicheln öffnet Minka das Tor zu **Lotte**. Lotte setzt den Merker `kapitel-linde`.
+6. Mit allen drei Eicheln öffnet Katzy Perry das Tor zu **Dalai Lahm**. Dalai Lahm setzt den Merker `kapitel-linde`.
 
 Alle Zeilen sind vertont. Das Kapitel lässt sich im Editor frei umbauen.
 
@@ -87,7 +87,11 @@ Die zusätzlichen Objekte sind Kulissen mit optionalen Begegnungen. Sie haben ke
 
 Folge dem Pfeil durch die Gärten. Friss unterwegs und schlafe nacheinander im Totholz, unter der Hütte, im Igelhaus und in der Wurzelhöhle. Warte an der Straße auf eine Lücke und nutze die Mittelinsel. Im Wintergarten trägst du mindestens drei Laubbüschel einzeln zum Nest. Das Spielziel sind 600 g. Ohne Moos brauchst du zum Überwintern mindestens 480 g. Bei zu wenig Gewicht kannst du ab der Wurzelhöhle erneut auf Futtersuche gehen.
 
-Goldene Ausrufezeichen markieren fünf optionale Geschichten. Klopfe Rosis Muster nach, hilf Pippa über den Waal, schleiche an Bruno vorbei, lösche die Lampen für Leni und sortiere mit Toni die Spuren im Laub. Für jede gelöste Aufgabe gibt es einen Käfer oder Moos. Jedes Stück Moos senkt im Spiel den Gewichtsverlust und das Mindestgewicht um 10 g. Nach „Später“ kannst du die Begegnung erneut starten, wenn du dich ein Stück entfernst und zurückkommst.
+Mama hat gesagt: „Such dir ein Nest, bevor der Winter kommt.“ Dein Igel hat noch nie einen Winter gesehen und hält ihn für jemanden. Darum fragt er unterwegs jedes Tier: „Hast du den Winter gesehen?“ Rosi Haselhoff, Buddel Spencer, Katzy Perry, Käpt’n Jack Spatz, Dalai Lahm, Elon Maus, Fledi Mercury, Salamandra Bullock, Hasi Hilton & Bad Bunny, Kläff Bezos, Hennifer Lopez, Jannik Spinner, Falter White, Herbert Krötemeyer, Adi Dax, Igel Pop, Reinhold Eichhörner, Bill Murmel, Stefan Rabe, Grab Pitt, die Kuhdashians (Kim Kuhdashian & Milka Kunis) und Echsl Rose antworten. Jede Antwort ist eine echte Art, durch den Winter zu kommen. In den Notizen sammelt die Seite „Was ich über den Winter weiß“ alle Antworten. Am Hühnerstall hält der Igel den Fuchs für den Winter, bis Kläff Bezos ihn aufklärt. Am fertigen Nest fällt die erste Schneeflocke auf seine Nase.
+
+Die sieben Kapitel heißen „Das leere Nest“, „Alle wissen Bescheid“, „Ein roter Schatten“, „Zwei Ahnungslose“, „Noch nicht“, „Bergab ist auch eine Richtung“ und „Das war’s schon?“. Die vierte Nacht endet bei Igel Pop unter den Kastanien; Lärchenhohlweg, Almwiese und Windwurf liegen in der fünften Nacht, Kuhweide, Weinleite und Tappeinerweg in der sechsten, der Aufstieg über Säben zum Laubhaufen in der siebten.
+
+Goldene Ausrufezeichen markieren fünf optionale Geschichten. Bring mit Rosi Haselhoff deinen Puls herunter, führe Elon Maus über den Waal, schleiche an Kläff Bezos vorbei, lösche die Laterne für Falter White und sortiere mit Igel Pop die Spuren im Laub. Für jede gelöste Aufgabe gibt es einen Käfer oder Moos. Jedes Stück Moos senkt im Spiel den Gewichtsverlust und das Mindestgewicht um 10 g. Nach „Später“ kannst du die Begegnung erneut starten, wenn du dich ein Stück entfernst und zurückkommst.
 
 Der Spielstand bleibt lokal im Browser. Über „Weiter“ setzt du die Reise fort. Nach dem Winter kannst du die Bilanz öffnen oder neu anfangen.
 
@@ -95,11 +99,11 @@ Die Raute auf der Gewichtsleiste zeigt das aktuelle Mindestgewicht für den Wint
 
 ## Erzählung
 
-Im Hauptmenü und in der Pause kannst du zwischen **Text**, **Sprache** und **Sprache + Text** wählen. Bei eingeschalteter Sprachausgabe kannst du unter **Stimme** zwischen **Thorsten** und **Kerstin** wechseln. Mit **Hörprobe** hörst du jeweils dieselbe kurze Szene mit Rosi. Das Spiel startet mit Text und merkt sich beide Einstellungen in diesem Browser.
+Im Hauptmenü und in der Pause kannst du zwischen **Text**, **Sprache** und **Sprache + Text** wählen. Bei eingeschalteter Sprachausgabe kannst du unter **Stimme** zwischen **Thorsten** und **Kerstin** wechseln. Mit **Hörprobe** hörst du jeweils dieselbe kurze Szene mit Rosi. Das Spiel startet mit Sprache + Text und merkt sich beide Einstellungen in diesem Browser.
 
-Die gewählte Stimme erzählt aus Sicht des Igels. Rosi, Pippa, Leni und Toni behalten ihre eigenen Stimmen. Bedienhinweise, Warnungen und Sachinformationen bleiben lesbar. In den Natur-Notizen unter „Meine Reise“ kannst du die Kapitel erneut anhören.
+Die gewählte Stimme erzählt aus Sicht des Igels. Rosi Haselhoff, Elon Maus, Falter White, Igel Pop und die Tiere, die vom Winter erzählen, behalten ihre eigenen Stimmen. Bedienhinweise, Warnungen und Sachinformationen bleiben lesbar. In den Natur-Notizen unter „Meine Reise“ kannst du die Kapitel erneut anhören.
 
-Im Textmodus lädt das Spiel keine Sprachaufnahmen. Bei ausgeschaltetem Ton oder fehlenden Aufnahmen erscheint der Erzähltext. Jede Szene kommt als fertige MP3-Datei vom Spielserver, einschließlich der Rollenwechsel.
+Im Textmodus lädt das Spiel keine Sprachaufnahmen. Bei ausgeschaltetem Ton oder fehlenden Aufnahmen erscheint der Erzähltext. Karten, Notizen und Gedanken kommen als eine fertige MP3-Datei je Szene vom Spielserver, einschließlich der Rollenwechsel. Comic-Szenen spielen Zeile für Zeile aus `zeilen/`. Ort- und Zeitangaben bleiben dort Text.
 
 ### Stimmen
 
@@ -109,29 +113,39 @@ Die Aufnahmen wurden lokal mit [Piper](https://huggingface.co/rhasspy/piper-voic
 | --- | --- | --- |
 | Thorsten | `de_DE-thorsten-high` | [Thorsten-Voice](https://www.thorsten-voice.de/) |
 | Kerstin | `de_DE-kerstin-medium` | [OHF Voice](https://github.com/OHF-Voice/voice-datasets) |
-| Rosi | `de_DE-eva_k-x_low` | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/eva_k/x_low/MODEL_CARD) |
-| Pippa | `de_DE-kerstin-low`, höhere Tonlage | [Kerstin](https://github.com/rhasspy/dataset-voice-kerstin) |
-| Leni | `de_DE-ramona-low` | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/ramona/low/MODEL_CARD) |
-| Toni | `de_DE-karlsson-low` | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/karlsson/low/MODEL_CARD) |
+| Rosi Haselhoff | `de_DE-eva_k-x_low` | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/eva_k/x_low/MODEL_CARD) |
+| Elon Maus | `de_DE-kerstin-low`, höhere Tonlage | [Kerstin](https://github.com/rhasspy/dataset-voice-kerstin) |
+| Falter White | `de_DE-ramona-low` | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/ramona/low/MODEL_CARD) |
+| Igel Pop, Grab Pitt, Echsl Rose | `de_DE-karlsson-low`, je eigene Tonlage/Geschwindigkeit | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/karlsson/low/MODEL_CARD) |
+| Katzy Perry, Hennifer Lopez | `de_DE-kerstin-low`, angepasste Tonlage | [Kerstin](https://github.com/rhasspy/dataset-voice-kerstin) |
+| Käpt’n Jack Spatz, Fledi Mercury | `de_DE-eva_k-x_low`, höher und schneller | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/eva_k/x_low/MODEL_CARD) |
+| Dalai Lahm, Salamandra Bullock | `de_DE-ramona-low`, langsam | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/ramona/low/MODEL_CARD) |
+| Bill Murmel | `de_DE-karlsson-low`, höhere Tonlage | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/karlsson/low/MODEL_CARD) |
+| Kläff Bezos, Buddel Spencer, Stefan Rabe | `de_DE-thorsten_emotional-medium`, Sprecher „neutral“, tiefer | [Thorsten-Voice](https://www.thorsten-voice.de/) |
+| Adi Dax, Herbert Krötemeyer, Kuhdashians | `de_DE-thorsten_emotional-medium`, Sprecher „sleepy“ | [Thorsten-Voice](https://www.thorsten-voice.de/) |
+| Sau’l Goodman | `de_DE-thorsten_emotional-medium`, Sprecher „amused“, schnell | [Thorsten-Voice](https://www.thorsten-voice.de/) |
+| Rehhanna | `de_DE-ramona-low`, langsam und etwas tiefer | [M-AILABS](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/ramona/low/MODEL_CARD) |
 
 [M-AILABS Speech Dataset](https://github.com/i-celeste-aurora/m-ailabs-dataset), Copyright © 2017–2019 by the original creators @ M-AILABS.
 
 ### Sprachdateien für geänderte Dialoge erzeugen
 
-Für neue Aufnahmen brauchst du FFmpeg, eine Python-Umgebung mit `piper-tts==1.9.1` und die sechs oben genannten Modelle. Lege je Modell die Dateien `.onnx` und `.onnx.json` unter ihrem ursprünglichen Namen im selben Ordner ab. Ordne neue wörtliche Rede in `tools/narration.mjs` der passenden Rolle zu.
+Für neue Aufnahmen brauchst du FFmpeg, eine Python-Umgebung mit `piper-tts==1.9.1` und die sieben oben genannten Modelle. Lege je Modell die Dateien `.onnx` und `.onnx.json` unter ihrem ursprünglichen Namen im selben Ordner ab. Ordne neue wörtliche Rede in `tools/narration.mjs` der passenden Rolle zu.
 
 ```bash
 node tools/narration.mjs | python tools/record-narration.py /pfad/zu/den/modellen
 node tools/narration.mjs --check
 ```
 
-Die Dateinamen in `public/voice/de/` und `public/voice/de/kerstin/` hängen vom Wortlaut ab. Der Generator überspringt vorhandene Dateien. Bei geänderter Besetzung müssen beide betroffenen Aufnahmen neu erzeugt werden. Die Prüfung meldet fehlende und veraltete Dateien.
+Die Dateinamen in `public/voice/de/` und `public/voice/de/kerstin/` hängen vom Wortlaut ab. Der Generator überspringt vorhandene Dateien. Bei geänderter Besetzung müssen beide betroffenen Aufnahmen neu erzeugt werden. Die Prüfung meldet fehlende und veraltete Dateien. Sprüche der Tiere liegen nur einmal in `public/voice/de/zeilen/`, weil sie bei beiden Erzählstimmen gleich klingen. Für zwei parallele Prozesse hängst du `1/2` und `2/2` als zweites Argument an.
 
 ## Spurenbuch und Hühnerstall
 
 In den Notizen kannst du deinem Igel einen Namen geben. Folge den kleinen Pfotenabdrücken und schnüffle dort, wo die Spur endet. Die fünf Erinnerungen findest du später im Spurenbuch. Auf zwei kurze Schnaufer hinter einem Zaun kannst du mit der Nase antworten.
 
-Wenn du im Vorstadtgarten den Hinweis auf den Hühnerstall siehst, schnüffle. Ein kleines Bild zeigt sieben Sekunden lang, was gerade am Hof passiert. Du kannst weiterlaufen und mit einem erneuten Schnüffeln länger zuschauen. Verliert der Steinmarder das Ei, kannst du es am Boden aufspüren.
+Den Fuchs triffst du auf der ganzen Reise nur ein einziges Mal: nachts am Hühnerstall im Vorstadtgarten. Er schleicht zum offenen Stall, die Hühner schlagen Alarm, und Kläff Bezos jagt ihn bis in die Hecke. Dein Igel hält ihn erst für den Winter und erzählt vorher und nachher, was er sieht. Danach steht die Begegnung im Kapitel dieser Nacht, in einer neuen Natur-Notiz, im Gedanken am Igelhaus und im Frühlingsende.
+
+Wenn du den Hinweis auf den Hühnerstall siehst, schnüffle. Ein kleines Bild zeigt sieben Sekunden lang, was gerade am Hof passiert. Du kannst weiterlaufen und mit einem erneuten Schnüffeln länger zuschauen. Verliert der Fuchs das Ei, kannst du es am Boden aufspüren. Die Marder-Variante des Überfalls ist nur noch im Code für Tests enthalten.
 
 ## Die Lindenwiese
 
@@ -154,7 +168,7 @@ Laufe bei freier Spur zügig zur Mittelinsel. Halte dort an und warte auf eine z
 
 ## Steuerung
 
-Auf dem Handy spielst du hochkant oder quer. Ziehe links zum Laufen, halte rechts die Nase zum Schnüffeln und tippe auf die leuchtende Aktionstaste. Mit der Igelkugel schützt du dich vor dem Fuchs. Die Pause enthält eine kurze Anleitung.
+Auf dem Handy spielst du hochkant oder quer. Ziehe links zum Laufen, halte rechts die Nase zum Schnüffeln und tippe auf die leuchtende Aktionstaste. Mit der Igelkugel schützt du dich bei Gefahr. Die Pause enthält eine kurze Anleitung.
 
 ### Tastatur
 

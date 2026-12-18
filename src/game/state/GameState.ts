@@ -1,5 +1,6 @@
 import { WORLD_LAYOUT_VERSION } from '../config/worldLayout';
 import { GAME_CONFIG, type FoodType, type NoteId, type ShelterId, type ZoneId } from '../config/gameConfig';
+import type { ConversationLogEntry } from '../story/ComicBubble';
 import type { GameStats, MissionProgress, SaveData } from '../systems/SaveSystem';
 import type { MicroEventPersistenceData } from '../systems/WildlifeMicroEvents';
 import type { StoryEventPersistenceRecord } from '../systems/WildlifeStoryEvents';
@@ -17,6 +18,7 @@ export class GameState {
   public stats: GameStats;
   public storyEvents: Record<string, StoryEventPersistenceRecord>;
   public microEvents: MicroEventPersistenceData;
+  public conversations: ConversationLogEntry[];
 
   constructor(initial?: Partial<SaveData>) {
     this.night = initial?.night ?? 1;
@@ -71,6 +73,9 @@ export class GameState {
           consumedBonusPreyIds: [],
           cooldownsRemaining: {}
         };
+    this.conversations = initial?.conversations
+      ? initial.conversations.map((c) => ({ title: c.title, beats: c.beats.map((b) => ({ ...b })) }))
+      : [];
   }
 
   public static createFresh(): GameState {
@@ -245,7 +250,10 @@ export class GameState {
         fallenApples: this.microEvents.fallenApples.map((a) => ({ ...a })),
         consumedBonusPreyIds: [...this.microEvents.consumedBonusPreyIds],
         cooldownsRemaining: { ...this.microEvents.cooldownsRemaining }
-      }
+      },
+      ...(this.conversations.length
+        ? { conversations: this.conversations.map((c) => ({ title: c.title, beats: c.beats.map((b) => ({ ...b })) })) }
+        : {})
     };
   }
 }

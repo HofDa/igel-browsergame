@@ -16,7 +16,9 @@ export type ShelterId =
   | 'shelter_deadwood_pile'
   | 'shelter_shed_hollow'
   | 'shelter_hedgehog_house'
-  | 'shelter_roots';
+  | 'shelter_roots'
+  | 'shelter_windthrow'
+  | 'shelter_tappeiner_wall';
 
 export type ZoneId =
   | 'area_a_nest'
@@ -69,6 +71,7 @@ export type NoteId =
   | 'note_water_ramp'
   | 'note_milk_and_poison'
   | 'note_marten_egg'
+  | 'note_fox_coop'
   | 'note_young_dispersal'
   | 'note_grass_snake'
   | 'note_slow_worm'
@@ -100,6 +103,7 @@ export const ALL_NOTE_IDS: readonly NoteId[] = [
   'note_water_ramp',
   'note_milk_and_poison',
   'note_marten_egg',
+  'note_fox_coop',
   'note_young_dispersal',
   'note_solitary',
   'note_grass_snake',
@@ -262,6 +266,8 @@ export const GAME_CONFIG = {
     totalSimulatedMinutes: 600,
     // Five minutes: the journey between the gardens takes a minute or more each night.
     nightDurationRealSeconds: 300,
+    // The last night climbs over the Alm before the long way down to the winter nest.
+    lastNightDurationRealSeconds: 420,
     duskEndMinutes: 75,
     dawnStartMinutes: 480,
     sunriseWarningMinutes: 555,
