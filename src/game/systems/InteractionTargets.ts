@@ -15,7 +15,17 @@ export type InteractionTargetKind =
   | 'spot';
 
 /** What the interaction button shows. */
-export type InteractionAction = 'eat' | 'dig' | 'climb' | 'nest' | 'inspect' | 'drink' | 'swim_exit' | 'struggle';
+export type InteractionAction =
+  | 'eat'
+  | 'dig'
+  | 'climb'
+  | 'nest'
+  | 'inspect'
+  | 'drink'
+  | 'swim_exit'
+  | 'struggle'
+  | 'talk'
+  | 'read';
 
 /**
  * Head start in px by kind of action: food beats everything else nearby, merely looking at things comes last.

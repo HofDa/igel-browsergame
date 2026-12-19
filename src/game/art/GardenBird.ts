@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Direction8 } from '../config/gameConfig';
 import { snapToScreenPixel } from '../config/renderResolution';
-import { resolveAsepriteFiles } from './artFiles';
+import { queueSheet } from './sheetTables';
 import { BIRD_FRAMES, birdSheet, type BirdName } from './birdSpecies';
 import { setSpriteWorldScale } from './spriteFrameHelper';
 
@@ -24,10 +24,7 @@ const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne']
 interface Point { x: number; y: number }
 
 export function queueGardenBirds(scene: Phaser.Scene, names: readonly BirdName[] = GARDEN_BIRD_NAMES): void {
-  for (const bird of names.map(birdSheet)) {
-    const [png, json] = resolveAsepriteFiles({ png: `${bird.path}.png`, json: `${bird.path}.json` });
-    if (png && json && !scene.textures.exists(bird.key)) scene.load.aseprite(bird.key, png, json);
-  }
+  for (const { key, path } of names.map(birdSheet)) queueSheet(scene, { key, files: { png: `${path}.png` } });
 }
 
 /**

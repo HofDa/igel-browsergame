@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
 import { Fireflies } from '../art/Fireflies';
 import { MicroEventRenderer } from '../art/MicroEventRenderer';
 import { snakePoint, SNAKE_SEGMENTS } from '../systems/GrassSnakeEncounter';
@@ -71,9 +71,7 @@ export class AnimalGallery extends Phaser.Scene {
 
   preload(): void {
     for (const [, path, clip] of animals) {
-      if (!clip) continue;
-      const [png, json] = resolveAsepriteFiles({ png: path + '.png', json: path + '.json' });
-      if (png && json) this.load.aseprite(path, png, json);
+      if (clip) queueSheet(this, { key: path, files: { png: path + '.png' } });
     }
   }
 

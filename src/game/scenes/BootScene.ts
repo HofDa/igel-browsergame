@@ -2,117 +2,61 @@ import { queueSheets, sheets } from '../editor/Encounters';
 import { loadWorldData } from '../editor/Landscape';
 import { WINTER_ACTOR_ASSETS } from '../systems/WinterQuestion';
 import * as Phaser from 'phaser';
-import { resolveAsepriteFiles } from '../art/artFiles';
-import { queueScenerySprites } from '../art/scenerySprites';
-import {
-  BADGER_SHEET,
-  OWL_SHEET,
-  DOG_SHEET,
-  DORMOUSE_SHEET,
-  EARTHWORM_SHEET,
-  EARWIG_SHEET,
-  BAT_SHEET,
-  BLACK_ANT_SHEET,
-  BOMBARDIER_SHEET,
-  BURYING_BEETLE_SHEET,
-  COMMON_TOAD_SHEET,
-  DUNG_BEETLE_SHEET,
-  LADYBIRD_SHEET,
-  MILLIPEDE_SHEET,
-  BLACKBIRD_SHEET,
-  CATERPILLAR_SHEET,
-  LIZARD_SHEET,
-  SPARROW_SHEET,
-  FOX_SHEET,
-  GARDEN_SNAIL_SHEET,
-  GROUND_BEETLE_SOFT_SHEET,
-  HEDGEHOG_CLIMB_SHEET,
-  HEDGEHOG_CURL_SHEET,
-  HEDGEHOG_FORAGE_SHEET,
-  HEDGEHOG_OPT_SHEET,
-  HEDGEHOG_REACTION_SHEET,
-  HEDGEHOG_SHEET,
-  HEDGEHOG_WATER_SHEET,
-  HEN_SHEET,
-  MARTEN_SHEET,
-  MOTH_SHEET,
-  WOOD_MOUSE_SHEET,
-  CAT_SHEET,
-  GARDEN_SPIDER_SHEET,
-  ROBOT_MOWER_SHEET,
-  WOODLOUSE_SHEET,
-  type SpriteSheetSpec
-} from '../art/artManifest';
-import {
-  generateProceduralAssets,
-  registerProceduralAnimations
-} from '../assets/ProceduralAssetGenerator';
-import { SCENE_KEYS } from './SceneEvents';
+import { HEDGEHOG_OPT_SHEET, HEDGEHOG_SHEET } from '../art/artManifest';
+import { FIRST_SHEETS, LATE_SHEETS } from '../art/cast';
+import { announce, queuePictures } from '../art/lateSheets';
+import { unpackGently } from '../art/pictureLoading';
+import { nameScenery } from '../art/scenerySprites';
+import { queueSheet, type PictureSheet } from '../art/sheetTables';
+import { drawPictures } from '../assets/ProceduralAssetGenerator';
+import { createdWorld } from '../firstLoad';
+import { atOnce } from '../steps';
+import { GAME_EVENTS, LOADED, SCENE_KEYS } from './SceneEvents';
+
+/** The scene named in the address, e.g. ?scene=editor. Without one the game opens with its menu. */
+const requestedScene = (): string | null => new URLSearchParams(window.location.search).get('scene');
 
 /**
- * Loads delivered external pixel-art spritesheets (hedgehog v5/v7 cast, v9 fox & prey creatures)
- * and initializes remaining procedural assets before transitioning to MenuScene or test gardens.
+ * Loads delivered external pixel-art spritesheets (hedgehog v5/v7 cast, v9 fox & prey creatures).
+ * The menu opens right away. As soon as `LOADED` is 1, it draws the remaining pictures and plants the garden.
  */
 export class BootScene extends Phaser.Scene {
+  private late: readonly PictureSheet[] = [];
+  private onTheirWay = false;
+
   constructor() {
     super(SCENE_KEYS.BOOT);
   }
 
+  public init(): void {
+    this.registry.set(LOADED, 0);
+    if (requestedScene()) return;
+    this.scene.launch(SCENE_KEYS.MENU);
+    if (this.sys.renderer.type === Phaser.WEBGL) this.late = LATE_SHEETS;
+  }
+
+  private readonly report = (share: number) => { if (share < 1) this.registry.set(LOADED, share); };
+
   public preload(): void {
+    this.load.on(Phaser.Loader.Events.PROGRESS, this.report);
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       console.error(`[ART] Fehler beim Laden von "${file.key}" (${file.url})`);
     });
-    this.load.json('created-world', './created/world.json');
+    for (const sheet of FIRST_SHEETS) queueSheet(this, sheet);
+    if (!this.late.length) for (const sheet of LATE_SHEETS) queueSheet(this, sheet);
+    this.cache.json.add('created-world', createdWorld);
     // Animal sheets of the editor library that the game does not preload: all of them in the editor,
     // otherwise only those the created world places.
-    this.load.once('filecomplete-json-created-world', (_key: string, _type: string, world: unknown) => {
-      const editor = new URLSearchParams(window.location.search).get('scene') === 'editor';
-      const items = loadWorldData(world) as { asset?: unknown }[];
-      queueSheets(this, editor ? sheets.keys() : [...items.map(item => String(item.asset ?? '')), ...WINTER_ACTOR_ASSETS]);
-    });
-    queueScenerySprites(this);
-    this.queueSheet(HEDGEHOG_OPT_SHEET);
-    this.queueSheet(HEDGEHOG_CURL_SHEET);
-    this.queueSheet(HEDGEHOG_REACTION_SHEET);
-    this.queueSheet(HEDGEHOG_FORAGE_SHEET);
-    this.queueSheet(HEDGEHOG_CLIMB_SHEET);
-    this.queueSheet(HEDGEHOG_WATER_SHEET);
-    this.queueSheet(HEDGEHOG_SHEET);
-    this.queueSheet(FOX_SHEET);
-    this.queueSheet(DOG_SHEET);
-    this.queueSheet(BADGER_SHEET);
-    this.queueSheet(OWL_SHEET);
-    this.queueSheet(MARTEN_SHEET);
-    this.queueSheet(HEN_SHEET);
-    this.queueSheet(ROBOT_MOWER_SHEET);
-    this.queueSheet(EARTHWORM_SHEET);
-    this.queueSheet(GROUND_BEETLE_SOFT_SHEET);
-    this.queueSheet(WOODLOUSE_SHEET);
-    this.queueSheet(GARDEN_SNAIL_SHEET);
-    this.queueSheet(DORMOUSE_SHEET);
-    this.queueSheet(MOTH_SHEET);
-    this.queueSheet(WOOD_MOUSE_SHEET);
-    this.queueSheet(GARDEN_SPIDER_SHEET);
-    this.queueSheet(CAT_SHEET);
-    this.queueSheet(EARWIG_SHEET);
-    this.queueSheet(BLACKBIRD_SHEET);
-    this.queueSheet(SPARROW_SHEET);
-    this.queueSheet(CATERPILLAR_SHEET);
-    this.queueSheet(LIZARD_SHEET);
-    this.queueSheet(BAT_SHEET);
-    this.queueSheet(COMMON_TOAD_SHEET);
-    this.queueSheet(BOMBARDIER_SHEET);
-    this.queueSheet(LADYBIRD_SHEET);
-    this.queueSheet(BLACK_ANT_SHEET);
-    this.queueSheet(DUNG_BEETLE_SHEET);
-    this.queueSheet(BURYING_BEETLE_SHEET);
-    this.queueSheet(MILLIPEDE_SHEET);
+    const items = loadWorldData(createdWorld) as { asset?: unknown }[];
+    const wanted = requestedScene() === 'editor' ? [...sheets.keys()] : items.map(item => String(item.asset ?? ''));
+    queueSheets(this, wanted.filter(id => !this.late.some(({ key }) => key === sheets.get(id)?.key)));
   }
 
   public create(): void {
-    document.getElementById('loading')?.remove();
-    generateProceduralAssets(this);
-    registerProceduralAnimations(this);
+    this.load.off(Phaser.Loader.Events.PROGRESS, this.report);
+    announce(this, this.late);
+    nameScenery(this);
+    this.registry.set(LOADED, 1);
 
     if (!this.textures.exists(HEDGEHOG_OPT_SHEET.key) && !this.textures.exists(HEDGEHOG_SHEET.key)) {
       console.warn(
@@ -120,33 +64,44 @@ export class BootScene extends Phaser.Scene {
       );
     }
 
-    const requested = new URLSearchParams(window.location.search).get('scene');
-    if (
-      requested === 'forage' ||
-      requested === 'barriers' ||
-      requested === 'water' ||
-      requested === 'predator-owl' ||
-      requested === 'predator-fox' ||
-      requested === 'predator-badger'
-    ) {
-      this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
-      return;
-    }
-    if (requested === 'editor') {
-      this.scene.start(SCENE_KEYS.GAME);
-      return;
-    }
-    if (requested === 'showcase') {
-      this.scene.start(SCENE_KEYS.SHOWCASE);
-      return;
-    }
-    this.scene.start(requested === 'reference' ? SCENE_KEYS.REFERENCE : SCENE_KEYS.MENU);
+    const requested = requestedScene();
+    if (!requested) return;
+    atOnce(drawPictures(this));
+    document.getElementById('loading')?.remove();
+    void this.open(requested);
   }
 
-  private queueSheet(sheet: SpriteSheetSpec): void {
-    const [pngUrl, jsonUrl] = resolveAsepriteFiles(sheet.files);
-    if (pngUrl && jsonUrl && !this.textures.exists(sheet.key)) {
-      this.load.aseprite(sheet.key, pngUrl, jsonUrl);
+  /** Editor and test gardens are only fetched here, so that no phone has to read code its player never sees. */
+  private async open(requested: string): Promise<void> {
+    if (requested === 'editor') {
+      const { WorldEditor } = await import('../editor/WorldEditor');
+      this.scene.start(SCENE_KEYS.GAME, { editor: WorldEditor });
+    } else if (requested === 'showcase') {
+      const { ShowcaseScene } = await import('./ShowcaseScene');
+      this.scene.add(SCENE_KEYS.SHOWCASE, ShowcaseScene);
+      this.scene.start(SCENE_KEYS.SHOWCASE);
+    } else if (['reference', 'forage', 'barriers', 'water', 'predator-owl', 'predator-fox', 'predator-badger'].includes(requested)) {
+      const { ReferenceGardenScene } = await import('./ReferenceGardenScene');
+      this.scene.add(SCENE_KEYS.REFERENCE, ReferenceGardenScene);
+      this.scene.start(SCENE_KEYS.REFERENCE, { mode: requested });
+    } else {
+      this.scene.start(SCENE_KEYS.MENU);
     }
+  }
+
+  /**
+   * Boar, deer, marmot and the others who are asked about Winter live far down the road, too. Their sheets are
+   * a quarter of all pictures, so they come last, a few at a time, while the game can already be played.
+   */
+  public loadLaterAnimals(): void {
+    if (this.onTheirWay) return;
+    this.onTheirWay = true;
+    queuePictures(this, this.late);
+    queueSheets(this, WINTER_ACTOR_ASSETS);
+    if (this.load.list.size === 0) return;
+    unpackGently();
+    this.load.maxParallelDownloads = 2;
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.game.events.emit(GAME_EVENTS.LATE_ART));
+    this.load.start();
   }
 }

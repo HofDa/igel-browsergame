@@ -42,16 +42,20 @@ export function puddleDrunkFlag(night: number, hollowId: string): string {
   return `me050_drunk_n${night}_${hollowId}`;
 }
 
-function overlapsAny(x: number, y: number, rects: readonly WorldRect[], margin: number): boolean {
-  return rects.some(
-    (r) => x >= r.x - margin && x <= r.x + r.width + margin && y >= r.y - margin && y <= r.y + r.height + margin
-  );
-}
-
 /** Hollows in compacted ground (path and patio tiles) that are free of colliders and open water. */
 export function findPuddleHollows(world: WorldDefinition): PuddleHollow[] {
   const size = world.tileSize;
-  const water = world.waterBodies.map((w) => w.geometry);
+  // Tiles whose centre lies on or close to something solid or wet.
+  const blocked = new Uint8Array(world.tilesX * world.tilesY);
+  const block = (r: WorldRect, margin: number) => {
+    const first = (from: number) => Math.max(0, Math.ceil((from - margin - size / 2) / size));
+    const last = (to: number, tiles: number) => Math.min(tiles - 1, Math.floor((to + margin - size / 2) / size));
+    for (let ty = first(r.y); ty <= last(r.y + r.height, world.tilesY); ty++) {
+      for (let tx = first(r.x); tx <= last(r.x + r.width, world.tilesX); tx++) blocked[ty * world.tilesX + tx] = 1;
+    }
+  };
+  for (const solid of world.solidColliders) block(solid, 18);
+  for (const water of world.waterBodies) block(water.geometry, 24);
   const chosen: Array<PuddleHollow & { tx: number; ty: number }> = [];
   for (let ty = 0; ty < world.tilesY; ty++) {
     const row = world.groundGrid[ty];
@@ -61,11 +65,9 @@ export function findPuddleHollows(world: WorldDefinition): PuddleHollow[] {
       if (kind !== 'path' && kind !== 'patio') continue;
       // Not every tile of a path is a hollow: a stable, sparse selection.
       if ((tx * 7 + ty * 13) % 5 !== 0) continue;
+      if (blocked[ty * world.tilesX + tx]) continue;
       if (chosen.some((c) => Math.abs(c.tx - tx) < RAIN_PUDDLE.spacingTiles && Math.abs(c.ty - ty) < RAIN_PUDDLE.spacingTiles)) continue;
-      const x = tx * size + size / 2;
-      const y = ty * size + size / 2;
-      if (overlapsAny(x, y, world.solidColliders, 18) || overlapsAny(x, y, water, 24)) continue;
-      chosen.push({ id: `hollow_${tx}_${ty}`, x, y, tx, ty });
+      chosen.push({ id: `hollow_${tx}_${ty}`, x: tx * size + size / 2, y: ty * size + size / 2, tx, ty });
     }
   }
   return chosen.map(({ id, x, y }) => ({ id, x, y }));

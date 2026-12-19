@@ -138,6 +138,9 @@ export interface SpriteSheetQaReport {
 export interface AsepriteSheetFrameEntry {
   frame: { x: number; y: number; w: number; h: number };
   duration?: number;
+  /** Packed sheets keep only the drawn part of a frame: where it sits, and how large the whole frame is. */
+  spriteSourceSize?: { x: number; y: number };
+  sourceSize?: { w: number; h: number };
 }
 
 export interface AsepriteSheetData {
@@ -256,15 +259,17 @@ export function extractFramesFromRgba(
       const entry = entries[idx];
       if (!entry?.frame) continue;
       const { x, y, w, h } = entry.frame;
-      const slice = new Uint8ClampedArray(w * h * 4);
+      const { w: width, h: height } = entry.sourceSize ?? entry.frame;
+      const { x: left, y: top } = entry.spriteSourceSize ?? { x: 0, y: 0 };
+      const slice = new Uint8ClampedArray(width * height * 4);
       for (let row = 0; row < h; row++) {
         const srcStart = ((y + row) * sheetWidth + x) * 4;
-        const dstStart = row * w * 4;
+        const dstStart = ((top + row) * width + left) * 4;
         for (let col = 0; col < w * 4; col++) {
           slice[dstStart + col] = rgba[srcStart + col] ?? 0;
         }
       }
-      frames.push({ index: idx - tag.from, width: w, height: h, rgba: slice });
+      frames.push({ index: idx - tag.from, width, height, rgba: slice });
       durationsMs.push(entry.duration ?? 100);
     }
     result.set(tag.name, { frames, durationsMs });

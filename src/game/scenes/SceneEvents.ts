@@ -12,6 +12,9 @@ export const SCENE_KEYS = {
   SHOWCASE: 'ShowcaseScene'
 } as const;
 
+/** Share of the pictures loaded so far (0 to 1) in the registry of the game. At 1 a scene with scenery may start. */
+export const LOADED = 'loaded';
+
 export const GAME_EVENTS = {
   HUD_UPDATE: 'hud:update',
   TOAST: 'ui:toast',
@@ -20,7 +23,9 @@ export const GAME_EVENTS = {
   MODAL_ACTION: 'game:modal_action',
   DEBUG_ACTION: 'game:debug_action',
   TOUCH_AXIS: 'input:touch_axis',
-  TOUCH_ACTION: 'input:touch_action'
+  TOUCH_ACTION: 'input:touch_action',
+  /** The animals of later chapters have arrived (BootScene loads them behind the running game). */
+  LATE_ART: 'boot:late_art'
 } as const;
 
 export interface MicroDebugSummary {
@@ -121,6 +126,8 @@ export interface HudSnapshot {
   isInCover: boolean;
   isSniffing: boolean;
   isSwimming: boolean;
+  isClimbing: boolean;
+  isDigging: boolean;
   isEntangled: boolean;
   isIlluminated: boolean;
   interactionPrompt: string | null;
@@ -245,4 +252,8 @@ export interface ToastPayload {
 export interface GameSceneInitData {
   audioContext?: AudioContext | null;
   loadSaved?: boolean;
+  /** Set when the world is to be edited instead of played. */
+  editor?: typeof import('../editor/WorldEditor').WorldEditor;
+  /** Called with an empty scene. Whoever sets this plants the garden and begins the game when it suits the player. */
+  takeOver?: (garden: import('./GameScene').GameScene) => void;
 }

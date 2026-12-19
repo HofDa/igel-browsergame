@@ -59,13 +59,18 @@ const trails: readonly Knot[][] = legacyTrails.map(knots => {
 
 // Rasterise the same splines for rain hollows (tile centres) and ground art (2px samples).
 // Taking the maximum keeps intersecting paths free of internal outlines.
-export function trailCoverage(width: number, height: number, step: number): Uint8Array {
-  const cols = Math.ceil(width / step), rows = Math.ceil(height / step);
+// The mask covers x0 to x1, so a ground bake only pays for its own part of the journey.
+export function trailCoverage(width: number, height: number, step: number, x0 = 0, x1 = width): Uint8Array {
+  const first = Math.floor(x0 / step);
+  const cols = Math.ceil(x1 / step) - first, rows = Math.ceil(height / step);
   const mask = new Uint8Array(cols * rows);
   for (const knots of trails) {
     for (let k = 1; k < knots.length; k++) {
       const b = knots[k - 1]!, c = knots[k]!;
+      // A curve bends at most a quarter of its neighbours' distance past its own two knots.
       const a = knots[k - 2] ?? b, d = knots[k + 1] ?? c;
+      const slack = (Math.abs(c[0] - a[0]) + Math.abs(d[0] - b[0])) / 4 + Math.max(b[2], c[2]) + 12;
+      if (Math.max(b[0], c[0]) + slack < x0 || Math.min(b[0], c[0]) - slack > x1) continue;
       const count = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 5);
       for (let i = 0; i <= count; i++) {
         const t = i / count, u = 1 - t;
@@ -73,14 +78,15 @@ export function trailCoverage(width: number, height: number, step: number): Uint
           + .5 * t * u * (u * (c[j] - a[j]) - t * (d[j] - b[j]));
         const x = axis(0), y = axis(1), r = b[2] * u + c[2] * t;
         const reach = r + 12;
-        const right = Math.min(cols, Math.ceil((x + reach) / step));
+        const left = Math.max(first, Math.floor((x - reach) / step));
+        const right = Math.min(first + cols, Math.ceil((x + reach) / step));
         const bottom = Math.min(rows, Math.ceil((y + reach) / step));
         for (let j = Math.max(0, Math.floor((y - reach) / step)); j < bottom; j++) {
           const dy = (j + .5) * step - y;
-          for (let l = Math.max(0, Math.floor((x - reach) / step)); l < right; l++) {
+          for (let l = left; l < right; l++) {
             const dx = (l + .5) * step - x;
             const coverage = 128 + (r - Math.sqrt(dx * dx + dy * dy)) * 11;
-            const index = j * cols + l;
+            const index = j * cols + l - first;
             if (coverage > mask[index]!) mask[index] = Math.min(255, coverage);
           }
         }

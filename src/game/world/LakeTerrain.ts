@@ -1,4 +1,5 @@
 import { KALTERN_LAKE } from '../config/journeyStretches';
+import type { RectPen } from './PixelPen';
 
 const BOTTOM = 980;
 
@@ -7,8 +8,9 @@ const BOTTOM = 980;
  * shallow and pale at the edge and dark further out, the moon's glitter and the warm reflections
  * of lights across the lake, and the plank jetty reaching out over it.
  */
-export function drawKalternLake(ctx: CanvasRenderingContext2D) {
+export function drawKalternLake(ctx: RectPen, regionX0: number, regionX1: number) {
   const L = KALTERN_LAKE;
+  if (L.x1 + 40 < regionX0 || L.x0 - 40 > regionX1) return;
   let seed = 7121;
   const rand = (n: number) => Math.floor((seed = seed * 16807 % 2147483647) / 2147483647 * n);
   const rect = (x: number, y: number, w: number, h: number, color: string) => {

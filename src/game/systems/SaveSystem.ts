@@ -2,6 +2,7 @@ import { WORLD_LAYOUT_VERSION, fromLayout } from '../config/worldLayout';
 import { landscapeMask } from '../config/valleyHabitats';
 import { floraMask } from '../config/valleyFlora';
 import { MOMENT_MASK } from '../config/journeyStretches';
+import { chapterTitles } from './AutumnChapters';
 import { LIVED_MASK, names } from './TrailMemories';
 import { WINTER2_MASK, WINTER_MASK } from './WinterQuestion';
 import { ALL_NOTE_IDS, GAME_CONFIG, type NoteId, type ShelterId } from '../config/gameConfig';
@@ -207,7 +208,7 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     enteredSuburbGarden: Boolean(rawMissions.enteredSuburbGarden),
     reachedSuburbShelter: Boolean(rawMissions.reachedSuburbShelter),
     bosses: readInt(rawMissions.bosses) & 7,
-    stage: Math.min(4, readInt(rawMissions.stage)),
+    stage: Math.min(chapterTitles.length - 1, readInt(rawMissions.stage)),
     nestMask: readInt(rawMissions.nestMask) & 15,
     spring: rawMissions.spring === true,
     landscapes: readInt(rawMissions.landscapes) & landscapeMask,

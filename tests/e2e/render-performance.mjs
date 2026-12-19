@@ -24,7 +24,12 @@ try {
     const scene = game.scene.getScene('GameScene');
     const cameras = scene.cameras;
     const optimized = cameras.getVisibleChildren;
-    const original = Object.getPrototypeOf(cameras).getVisibleChildren;
+    // Trees, hedges and flowers are not in the display list. This is what Phaser would draw if they were.
+    const { scenery } = scene, age = object => scenery.things.get(object)?.age ?? 0;
+    const everything = () => [...scene.children.list, ...scenery.everything()]
+      .sort((a, b) => a.depth - b.depth || age(a) - age(b));
+    const original = (_, camera) =>
+      Object.getPrototypeOf(cameras).getVisibleChildren.call(cameras, everything(), camera);
     const camera = cameras.main;
     const ctx = game.canvas.getContext('2d');
     const render = filter => {
@@ -61,7 +66,7 @@ try {
       camera.centerOn(x, y);
       const before = pixels(original);
       const after = pixels(optimized);
-      const all = original.call(cameras, scene.children.list, camera);
+      const all = original(scene.children.list, camera);
       const kept = optimized(scene.children.list, camera);
       views.push({ x, y, all: all.length, kept: kept.length, identical: before.every((v,i) => v === after[i]) });
     }

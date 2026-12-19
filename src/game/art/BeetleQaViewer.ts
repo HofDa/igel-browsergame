@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
 import { ATLAS_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import { AnchoredVisual, GREYBOX_FONT } from './AnchoredVisual';
+import { drawWholeFrame } from './framePicture';
 import { GROUND_BEETLE_SOFT_SHEET, GROUND_TILESET, resolveDirectionalTag, type Dir8, type SpriteSheetSpec } from './artManifest';
 import type { AsepriteSheetData } from './animationQa';
 import { BEETLE_TIMING, beetleFrameAt } from './ReferenceBeetle';
@@ -281,9 +282,7 @@ export class BeetleQaViewer {
         ctx.fillRect(0, 0, width, height);
         const name = this.frameName(BEETLE, `${this.clip}_${dir}`, this.frameIndex);
         if (name) {
-          const frame = this.scene.textures.getFrame(BEETLE.key, name);
-          ctx.drawImage(frame.source.image as CanvasImageSource,
-            frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, width, height);
+          drawWholeFrame(ctx, this.scene.textures.getFrame(BEETLE.key, name), width, height);
         }
       }
     }

@@ -4,7 +4,8 @@ export type NatureSound =
   | ForageSound
   | 'step' | 'branch' | 'uhu' | 'breath' | 'pulse' | 'ripple' | 'frog' | 'reeds' | 'car'
   | 'waal_bell' | 'cowbell' | 'church_bell' | 'stube_murmur';
-const rate = 22050;
+export const natureRate = 22050;
+const rate = natureRate;
 const tau = Math.PI * 2;
 const lengths: Record<NatureSound, number> = {
   sniff: .28, scent_hit: .39, discover: .51, collect: .35, scratch: .24, rummage: .43,
@@ -13,9 +14,10 @@ const lengths: Record<NatureSound, number> = {
   waal_bell: 1.35, cowbell: 1.45, church_bell: 2.8, stube_murmur: 2.2
 };
 
-export function natureSample(ctx: BaseAudioContext, kind: NatureSound) {
-  const buffer = ctx.createBuffer(1, Math.ceil(rate * lengths[kind]), rate);
-  const data = buffer.getChannelData(0);
+export const natureSounds = Object.keys(lengths) as NatureSound[];
+
+export function natureSample(kind: NatureSound): Float32Array {
+  const data = new Float32Array(Math.ceil(rate * lengths[kind]));
   function grain(at: number, duration: number, gain: number, low: number, high: number) {
     let slow = 0, fast = 0;
     const a = 1 - Math.exp(-tau * low / rate), b = 1 - Math.exp(-tau * high / rate);
@@ -141,28 +143,32 @@ export function natureSample(ctx: BaseAudioContext, kind: NatureSound) {
     }
   }
   for (let i = 0; i < data.length; i++) data[i] = Math.tanh(data[i]!);
-  return buffer;
+  return data;
 }
 
 // Crossfade the tail into the head so the wind stays continuous at the loop point.
-export function canopy(ctx: BaseAudioContext, water: boolean) {
+export function canopy(water: boolean): Float32Array[] {
   const length = rate * (water ? 7 : 11);
-  const buffer = ctx.createBuffer(2, length, rate);
-  for (let ch = 0; ch < 2; ch++) {
-    const data = buffer.getChannelData(ch);
-    let low = 0, mid = 0, air = 0;
+  return [0, 1].map(ch => {
+    const data = new Float32Array(length);
+    // The gusts change over seconds: a sine for every sample would cost a phone a second at the start of the game.
+    const gust = (t: number) => water ? .42 + .17*Math.sin(7*t+ch)
+      : .65 + .22*Math.sin(1.7*t + ch*.43) + .1*Math.sin(4.1*t + ch);
+    let low = 0, mid = 0, air = 0, swell = 0, rise = 0;
     for (let i = 0; i < length + rate; i++) {
+      if (i % 64 === 0) {
+        swell = gust(i/rate);
+        rise = (gust((i+64)/rate) - swell)/64;
+      } else swell += rise;
       const n = Math.random()*2 - 1;
       low += .015*(n-low);
       mid += .084*(n-mid);
       air += .42*(n-air);
-      const t = i/rate;
-      const swell = .65 + .22*Math.sin(1.7*t + ch*.43) + .1*Math.sin(4.1*t + ch);
-      const sample = water ? (air-mid)*(.42 + .17*Math.sin(7*t+ch)) : (low*2 + mid*.29 + air*.055)*swell;
-      const j = i % length;
+      const sample = (water ? air-mid : low*2 + mid*.29 + air*.055)*swell;
+      const j = i < length ? i : i - length;
       const blend = i < rate ? i/rate : i >= length ? 1-j/rate : 1;
       data[j] = data[j]! + sample*blend;
     }
-  }
-  return buffer;
+    return data;
+  });
 }

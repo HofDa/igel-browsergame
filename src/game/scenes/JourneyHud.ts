@@ -1,13 +1,11 @@
 import { ALL_NOTE_IDS } from '../config/gameConfig';
 import { formatText, getDictionary } from '../i18n';
+import { setText } from '../pageWrites';
 import { winterMinimum } from '../systems/GardenStories';
 import type { HudSnapshot, ModalAction } from './SceneEvents';
 import { statIcon } from './statIcons';
 import './journey-stats.css';
-
-function text(el: HTMLElement, value: string) {
-  if (el.textContent !== value) el.textContent = value;
-}
+import './mobile-hud.css';
 
 function tooltip(el: HTMLElement, value: string) {
   if (el.dataset.tip !== value) el.dataset.tip = value;
@@ -19,7 +17,7 @@ export function leaves(count: number, carrying = false) {
 }
 
 /** Same instruments for touch and keyboard. Only update the parts that changed. */
-export function journeyHud(send: (action: ModalAction) => void) {
+export function journeyHud(send: (action: ModalAction) => void, mobile = false) {
   const bar = document.createElement('header');
   bar.className = 'journey-bar';
   bar.innerHTML = `
@@ -41,7 +39,7 @@ export function journeyHud(send: (action: ModalAction) => void) {
     </div>
     <button class="journal-button" aria-label="Notizen">${statIcon('book')}<b></b></button>
     <button class="pause-button" aria-label="Pause">${statIcon('pause')}</button>
-    <div class="place-card" aria-live="polite"><small></small><strong></strong><span></span></div>`;
+    <div class="place-card" aria-live="polite"><small>&nbsp;</small><strong>&nbsp;</strong><span>&nbsp;</span></div>`;
   const find = (selector: string) => bar.querySelector<HTMLElement>(selector)!;
   const hero = bar.querySelector('img')!;
   const energy = find('.energy'), weight = find('.weight');
@@ -73,9 +71,9 @@ export function journeyHud(send: (action: ModalAction) => void) {
     previous = s;
     if (s.hero !== old?.hero) hero.src = s.hero;
     if (s.placeCard && s.placeCard.key !== old?.placeCard?.key) {
-      text(cardKicker, formatText(hud.nightLabel, {night: s.night}));
-      text(cardTitle, s.placeCard.title);
-      text(cardSubtitle, s.placeCard.subtitle);
+      setText(cardKicker, formatText(hud.nightLabel, {night: s.night}));
+      setText(cardTitle, s.placeCard.title);
+      setText(cardSubtitle, s.placeCard.subtitle);
       card.classList.remove('shown');
       void card.offsetWidth;
       card.classList.add('shown');
@@ -88,7 +86,7 @@ export function journeyHud(send: (action: ModalAction) => void) {
       energy.classList.toggle('low', s.isLowEnergy);
       energy.classList.toggle('empty', s.isExhausted);
       energy.setAttribute('aria-valuenow', String(power));
-      text(energyValue, power + ' %');
+      setText(energyValue, power + ' %');
       tooltip(energy, formatText(hud.tooltips.energy, {value: power}));
     }
     if (!old || s.weightGrams !== old.weightGrams || s.moss !== old.moss) {
@@ -100,15 +98,16 @@ export function journeyHud(send: (action: ModalAction) => void) {
       weight.setAttribute('aria-valuemax', String(target));
       weight.setAttribute('aria-valuenow', String(Math.min(grams, target)));
       weight.setAttribute('aria-valuetext', grams + ' g');
-      text(weightValue, grams + ' g');
+      setText(weightValue, grams + ' g');
       tooltip(weight, formatText(hud.tooltips.weight, {grams, target, minimum: threshold}));
     }
-    const label = s.isEntangled ? hud.entangled : s.isIlluminated ? hud.illuminated : s.isSwimming ? hud.swimming
+    const stateLabel = s.isEntangled ? hud.entangled : s.isIlluminated ? hud.illuminated : s.isSwimming ? hud.swimming
       : s.isCurled ? hud.curled : s.isExhausted ? hud.exhausted : s.isSluggish ? hud.sluggish
       : s.isInCover ? hud.inCover : s.isSniffing ? hud.sniffing : '';
+    const label = mobile ? stateLabel.replace(/ \[[A-Z]\]/g, '') : stateLabel;
     if (state.textContent !== label) {
       state.hidden = !label;
-      text(state, label);
+      setText(state, label);
       state.classList.toggle('alert', s.isEntangled || s.isIlluminated || s.isExhausted);
     }
     if (!old || s.nestLeaves !== old.nestLeaves || s.carryingLeaf !== old.carryingLeaf || s.buildingNest !== old.buildingNest) {
@@ -118,8 +117,10 @@ export function journeyHud(send: (action: ModalAction) => void) {
       slots.title = slots.getAttribute('aria-label')!;
     }
     if (s.clockFormatted !== old?.clockFormatted || s.night !== old?.night || s.phase !== old?.phase || s.remainingSimulatedMinutes !== old?.remainingSimulatedMinutes) {
-      text(night, formatText(hud.nightLabel, {night:s.night}));
-      text(time, s.clockFormatted);
+      const nightLabel = formatText(hud.nightLabel, {night:s.night});
+      setText(night, mobile ? String(s.night) : nightLabel);
+      if (mobile && s.night !== old?.night) night.setAttribute('aria-label', nightLabel);
+      setText(time, s.clockFormatted);
       const minutes = s.remainingSimulatedMinutes;
       const remaining = formatText(minutes >= 60 ? hud.remainingHours : hud.remainingMinutes,
         {hours:Math.floor(minutes / 60), mins: String(minutes % 60).padStart(2, '0')});
@@ -129,13 +130,13 @@ export function journeyHud(send: (action: ModalAction) => void) {
       skyFill.style.width = 100 * s.nightProgress + '%';
     }
     if (s.windLabel !== old?.windLabel || s.windArrow !== old?.windArrow || s.weatherLabel !== old?.weatherLabel) {
-      text(weather, formatText(hud.windBadge, {weather:s.weatherLabel, arrow: 'Wind ' + s.windArrow}));
+      setText(weather, formatText(hud.windBadge, {weather:s.weatherLabel, arrow: mobile ? s.windArrow : 'Wind ' + s.windArrow}));
       tooltip(weather, formatText(hud.tooltips.wind, {weather:s.weatherLabel, wind:s.windLabel}));
     }
     if (s.discoveredNotes.length !== old?.discoveredNotes.length) {
-      text(count, String(s.discoveredNotes.length));
+      setText(count, String(s.discoveredNotes.length));
       tooltip(notes, formatText(hud.tooltips.notes, {found:s.discoveredNotes.length, total: ALL_NOTE_IDS.length}));
     }
   }
-  return { bar, update };
+  return { bar, card, update, destroy: () => window.clearTimeout(cardTimer) };
 }

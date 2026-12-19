@@ -78,3 +78,50 @@
 #we-categories button.active { background:var(--gold); color:#122e27; }
 .world-editor .we-mood { max-width:9.5em; }
 #we-game textarea { width:100%; resize:vertical; }
+
+/* Smartphone portrait & landscape optimizations for the World Editor. */
+@media (max-width:680px) {
+  .editing-world #app { width:100%; height:44dvh; }
+  .world-editor {
+    inset:44dvh 0 0;
+    width:100%;
+    border-left:0;
+    border-top:1px solid #476755;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .world-editor :is(header,footer,nav), .world-editor > .we-tools {
+    padding:5px max(10px, env(safe-area-inset-right)) 5px max(10px, env(safe-area-inset-left));
+  }
+  .world-editor nav {
+    display:flex;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    gap:5px;
+    scrollbar-width:none;
+  }
+  .world-editor nav::-webkit-scrollbar { display:none; }
+  .world-editor nav button { flex:0 0 auto; min-height:36px; padding:6px 10px; font-size:12.5px; }
+  .world-editor > .we-tools button { min-width:38px; min-height:36px; }
+  #we-grid { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:5px; }
+  #we-grid img { height:42px; }
+  #we-status { min-height:22px; font-size:11.5px; }
+}
+
+@media (orientation:landscape) and (max-height:500px) and (min-width:681px) {
+  .editing-world { --dock: clamp(248px, 37vw, 315px); }
+  .world-editor { padding-right:env(safe-area-inset-right); padding-bottom:env(safe-area-inset-bottom); }
+  .world-editor :is(header,footer,nav), .world-editor > .we-tools { padding:4px 8px; }
+  .world-editor nav { grid-template-columns:repeat(5, minmax(0, 1fr)); gap:3px; }
+  .world-editor nav button { padding:5px 2px; font-size:11px; }
+  #we-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  #we-grid img { height:42px; }
+  #we-status { min-height:20px; font-size:11px; }
+}
+
+@media (pointer:coarse) {
+  .world-editor :is(button, select, input[type='search'], input[type='text']) {
+    min-height:38px;
+    touch-action:manipulation;
+  }
+  #we-categories button { min-height:32px; padding:4px 10px; }
+}

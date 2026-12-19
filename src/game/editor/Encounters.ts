@@ -2,9 +2,11 @@ import type Phaser from 'phaser';
 import { ANIMAL_VOICES, type AnimalVoiceId, type VoiceMood } from '../systems/AnimalVoices';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import * as art from '../art/artManifest';
-import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
 import { atlasResolution } from '../art/assetValidation';
 import { BIRD_NAMES, BIRD_SPECIES, birdSheet } from '../art/birdSpecies';
+import { isTouchGameplayEnvironment, thumbSpace } from '../input/touchDevice';
+import { setShown, setText } from '../pageWrites';
 import { getNarrationMode } from '../systems/Narration';
 import {
   characterCadence,
@@ -123,9 +125,7 @@ export const sheets = new Map([...animals, ...Object.entries(critters).map(([id,
 export function queueSheets(scene: Phaser.Scene, ids: Iterable<string>) {
   for (const id of ids) {
     const sheet = sheets.get(id);
-    if (!sheet || scene.textures.exists(sheet.key)) continue;
-    const [png, json] = resolveAsepriteFiles(sheet.files);
-    if (png && json) scene.load.aseprite(sheet.key, png, json);
+    if (sheet) queueSheet(scene, sheet);
   }
 }
 /** Mini-game props from tools/art/make_game_props.py and make_autumn_props.py. */
@@ -280,6 +280,8 @@ export interface EncounterView {
   anchor?(line: Line, item: Placement, sceneSpeaker?: Line): BubbleAnchor | null;
   /** Safe screen rect for comic bubbles (excludes editor sidebar, letterboxing and top HUD). */
   bounds?(): BubbleBounds | null;
+  /** Playing with the on-screen joystick and actions. Not used in the editor. */
+  touch?: boolean;
   /** Called when a scene or encounter finishes so the Journal can keep a comic transcript. */
   onLog?(entry: ConversationLogEntry): void;
 }
@@ -314,6 +316,7 @@ function prefersReducedMotion(): boolean {
 export class Encounters {
   private inside = new Set<Placement>();
   private caption = document.createElement('div');
+  private readonly row = document.createElement('div');
   private face = document.createElement('img');
   private who = document.createElement('div');
   private text = document.createElement('div');
@@ -340,12 +343,20 @@ export class Encounters {
   private echoState?: EchoState;
   private lastPosKey = '';
   private lastEchoKey = '';
+  private readonly shortLandscape?: MediaQueryList;
+  private availableHeight = 0;
+  /** Depends on its text and the window only. Measuring it in every frame would cost a phone two layouts each time. */
+  private echoSize?: { width: number; height: number };
   private revealing = false;
   private revealFullText = '';
   private revealTimer = 0;
   private cancel?: (action?: BeatAction) => void;
   private version = 0;
-  private readonly onResize = () => this.reposition();
+  private readonly onResize = () => {
+    this.echoSize = undefined;
+    this.caption.removeAttribute('data-docked');
+    this.reposition();
+  };
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (!this.busy || this.asking || this.caption.hidden) return;
     const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -365,6 +376,10 @@ export class Encounters {
   constructor(private items: Placement[], private invoke: (item: Placement) => void, private volume: () => number,
               private story: Story = memoryStory(), private view: EncounterView = {}) {
     this.caption.className = 'encounter-caption';
+    if (view.touch) {
+      this.caption.classList.add('touch');
+      this.shortLandscape = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+    }
     this.face.className = 'encounter-face';
     this.face.alt = '';
     this.who.className = 'encounter-name';
@@ -374,7 +389,7 @@ export class Encounters {
     this.text.append(this.textShown, this.textRest);
     this.answers.className = 'encounter-answers';
 
-    const row = document.createElement('div');
+    const row = this.row;
     row.className = 'comic-row';
     const body = document.createElement('div');
     body.className = 'comic-body';
@@ -395,7 +410,7 @@ export class Encounters {
     };
     makeCtrl(this.backCtrl, 'comic-back', '‹', 'Vorherige Blase', () => this.cancel?.('prev'));
     makeCtrl(this.replayCtrl, 'comic-replay', '↻', 'Nochmal', () => this.cancel?.('replay'));
-    makeCtrl(this.nextCtrl, 'comic-next', '▸', 'Weiter', () => this.cancel?.('next'));
+    makeCtrl(this.nextCtrl, 'comic-next', view.touch ? 'Weiter ▸' : '▸', 'Weiter', () => this.cancel?.('next'));
     this.counter.className = 'comic-counter';
     this.bar.className = 'comic-bar';
     this.bar.append(this.backCtrl, this.replayCtrl, this.counter, this.nextCtrl);
@@ -423,6 +438,11 @@ export class Encounters {
     document.body.append(this.echo, this.caption, this.hint);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  /** Nearest interactable placement (NPC or readable sign) within reach, or null while talking. */
+  nearbyInteractable(x: number, y: number): Placement | null {
+    return this.busy ? null : (this.near(x, y, 'interact') ?? null);
   }
 
   /** All interactable placements currently available to talk/read (used for world talk indicators). */
@@ -456,7 +476,7 @@ export class Encounters {
   update(x: number, y: number) {
     if (this.busy) {
       this.audio.volume = this.volume();
-      this.hint.hidden = true;
+      setShown(this.hint, false);
       this.reposition();
       // Walking away ends the conversation. It can start again later.
       if (this.active && Math.hypot(x - this.active.x, y - this.active.y) > this.active.radius + 120) this.stop();
@@ -472,9 +492,12 @@ export class Encounters {
       }
     }
     if (start) { void this.play(start); return; }
-    const talk = this.near(x, y, 'interact');
-    this.hint.hidden = !talk;
-    if (talk) this.hint.textContent = (talk.note?.trim() && !talk.lines.length ? '[F] Lesen · ' : '[F] Sprechen · ') + label(talk.asset);
+    // Touch screens use the glowing mobile Interact medallion + journey hint instead of a desktop [F] pill.
+    const talk = !isTouchGameplayEnvironment() && this.near(x, y, 'interact');
+    setShown(this.hint, Boolean(talk));
+    if (talk) {
+      setText(this.hint, (talk.note?.trim() && !talk.lines.length ? '[F] Lesen · ' : '[F] Sprechen · ') + label(talk.asset));
+    }
   }
 
   /** Action key inside the circle of an 'interact' encounter. Returns true if one started. */
@@ -566,7 +589,7 @@ export class Encounters {
 
   private clearEcho() {
     this.echoState = undefined;
-    this.echo.hidden = true;
+    setShown(this.echo, false);
     this.lastEchoKey = '';
   }
 
@@ -582,13 +605,41 @@ export class Encounters {
     this.echo.dataset.kind = state.kind;
     this.echo.dataset.self = String(state.self);
     this.lastEchoKey = '';
+    this.echoSize = undefined;
     this.echo.hidden = false;
   }
 
   /** Updates the active comic bubble and optional ping-pong echo bubble to track their speakers. */
   reposition() {
     if (this.caption.hidden || !this.currentLine || !this.active) return;
+    if (this.shortLandscape?.matches) {
+      // Short screens have one fixed reading area between the meters and menu.
+      // It stays put during a drag and doesn't measure the moving world every frame.
+      if (!this.caption.hasAttribute('data-docked')) {
+        const room = thumbSpace();
+        const gap = room ? room.right - room.left : 0;
+        this.caption.dataset.docked = gap >= 320 ? 'wide' : gap >= 185 ? 'narrow' : 'short';
+        if (room) {
+          this.caption.style.setProperty('--thumb-top', room.top + 'px');
+          this.caption.style.setProperty('--thumb-left', room.left + 'px');
+          this.caption.style.setProperty('--thumb-right', (window.innerWidth - room.right) + 'px');
+        }
+        this.caption.style.removeProperty('left');
+        this.caption.style.removeProperty('top');
+        this.caption.style.removeProperty('--tail-x');
+        this.caption.dataset.placement = 'none';
+        this.caption.dataset.mode = 'floating';
+        this.lastPosKey = '';
+      }
+      setShown(this.echo, false);
+      return;
+    }
+    if (this.caption.hasAttribute('data-docked')) this.caption.removeAttribute('data-docked');
     const bounds = this.view.bounds?.() ?? defaultBounds();
+    if (this.view.touch && this.availableHeight !== bounds.bottom - bounds.top) {
+      this.availableHeight = bounds.bottom - bounds.top;
+      this.caption.style.setProperty('--reading-height', this.availableHeight + 'px');
+    }
     const anchor = this.view.anchor?.(this.currentLine, this.active, this.sceneSpeaker) ?? null;
     let activeRect = { left: 0, top: 0, width: 0, height: 0 };
 
@@ -619,26 +670,28 @@ export class Encounters {
 
     // Position the previous speaker's dimmed echo bubble if two-beat ping-pong fits cleanly.
     if (!this.echoState || this.asking) {
-      this.echo.hidden = true;
+      setShown(this.echo, false);
       return;
     }
-    this.echo.hidden = false;
-    const ew = this.echo.offsetWidth;
-    const eh = this.echo.offsetHeight;
-    if (!ew || !eh) {
-      this.echo.hidden = true;
-      return;
+    if (!this.echoSize) {
+      setShown(this.echo, true);
+      const { offsetWidth: width, offsetHeight: height } = this.echo;
+      if (!width || !height) {
+        this.echo.hidden = true;
+        return;
+      }
+      this.echoSize = { width, height };
     }
     const echoAnchor = this.view.anchor?.(this.echoState.line, this.active, this.sceneSpeaker) ?? null;
     const echoLayout = placeEchoBubble({
       kind: this.echoState.kind,
       anchor: echoAnchor,
-      bubble: { width: ew, height: eh },
+      bubble: this.echoSize,
       bounds,
       activeRect
     });
+    setShown(this.echo, Boolean(echoLayout));
     if (!echoLayout) {
-      this.echo.hidden = true;
       this.lastEchoKey = '';
       return;
     }
@@ -670,6 +723,7 @@ export class Encounters {
     this.caption.dataset.kind = kind;
     this.caption.dataset.self = String(isSelf);
     this.caption.dataset.asking = String(this.asking);
+    this.row.scrollTop = 0;
     this.backCtrl.hidden = index <= 0 || this.asking;
     this.replayCtrl.hidden = this.asking || kind === 'caption' || !text.trim();
     this.counter.textContent = total > 1 && !this.asking ? `${index + 1}/${total}` : '';
@@ -865,6 +919,7 @@ export class Encounters {
       this.view.onLog?.({ title: partner, beats: logBeats });
     }
     this.caption.hidden = true;
+    this.caption.removeAttribute('data-docked');
     this.clearEcho();
     this.clearReveal();
     this.busy = false;
@@ -901,7 +956,8 @@ export class Encounters {
     this.lastPosKey = '';
     this.answers.replaceChildren();
     this.caption.dataset.asking = 'false';
-    this.caption.hidden = true;
+    setShown(this.caption, false);
+    this.caption.removeAttribute('data-docked');
   }
   destroy() {
     window.removeEventListener('resize', this.onResize);

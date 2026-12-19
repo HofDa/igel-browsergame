@@ -223,6 +223,7 @@ export const nightBirds: BirdSong[] = ['scops_owl', 'little_owl', 'nightjar', 't
 export const birdTracks = Object.keys(songs) as BirdSong[];
 export const morningBirds = birdTracks.filter(key => !nightBirds.includes(key));
 export const birdRate = 24000;
+export const isBird = (name: string): name is BirdSong => Object.hasOwn(songs, name);
 
 export function renderBird(song: BirdSong) {
   const strokes: Parameters<Stroke>[] = [];

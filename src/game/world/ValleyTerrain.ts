@@ -1,8 +1,10 @@
 import { waal, waalY } from '../config/valleyHabitats';
 import { wx } from '../config/worldLayout';
+import type { RectPen } from './PixelPen';
 
 // Bake the banks, stepping stones and plank crossing into the same ground atlas as the paths.
-export function drawWaal(ctx: CanvasRenderingContext2D) {
+export function drawWaal(ctx: RectPen, regionX0: number, regionX1: number) {
+  if (waal.right + 40 < regionX0 || waal.left - 40 > regionX1) return;
   let seed = 193;
   const rand = (n: number) => Math.floor((seed = seed*16807%2147483647)/2147483647*n);
   function rect(x: number,y: number,w: number,h: number,color: string) {

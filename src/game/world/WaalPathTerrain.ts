@@ -1,4 +1,5 @@
 import { WAAL_PATH } from '../config/journeyStretches';
+import type { RectPen } from './PixelPen';
 
 const BOTTOM = 980;
 
@@ -8,8 +9,10 @@ const BOTTOM = 980;
  * below it, the gully the Kandel spans and the ditch the Waal turns into at its end. The
  * sprites standing in it (Kandel, Waalschelle, sluice) carry no water of their own.
  */
-export function drawWaalPath(ctx: CanvasRenderingContext2D) {
+export function drawWaalPath(ctx: RectPen, regionX0: number, regionX1: number) {
   const c = WAAL_PATH;
+  // The ditch runs on for a little way behind the end of the channel.
+  if (c.ditch.at(-1)![0] + 60 < regionX0 || c.x0 - 40 > regionX1) return;
   let seed = 4111;
   const rand = (n: number) => Math.floor((seed = seed * 16807 % 2147483647) / 2147483647 * n);
   const rect = (x: number, y: number, w: number, h: number, color: string) => {

@@ -1,5 +1,8 @@
 import { lineFile, narrationFile, narrationSample, narratorSpeaks } from './NarrationLines';
-import { ANIMAL_VOICES, renderConversation, renderUtterance, type AnimalVoiceId, type VoiceMood } from './AnimalVoices';
+import { ANIMAL_VOICES, type AnimalVoiceId, type VoiceMood } from './AnimalVoices';
+import { toBuffer } from './SoundBank';
+import { ask } from '../workers/helper';
+import { converse, speak } from '../workers/tasks';
 
 export type NarrationMode = 'text' | 'voice' | 'both' | 'animal';
 const key = 'igel.narration';
@@ -175,18 +178,16 @@ export class Narration {
     try {
       // Keep procedural utterances crisp and lively (~1–2.8 s) even for long comic paragraphs.
       const clipped = text.length > 92 ? text.slice(0, 92) : text;
-      const utt = renderUtterance(voiceId, clipped, { mood });
-      if (signal.aborted || !utt.samples.length) return false;
+      const voice = await ask('utterance', voiceId, clipped, mood) ?? speak(voiceId, clipped, mood);
+      if (signal.aborted || !voice.channels[0]?.length) return false;
       if (bus.context.state !== 'running') {
         await (bus.context as AudioContext).resume?.().catch(() => {});
       }
       if (signal.aborted) return false;
-      const buffer = bus.context.createBuffer(1, utt.samples.length, utt.sampleRate);
-      buffer.copyToChannel(new Float32Array(utt.samples), 0);
       const source = this.source = bus.context.createBufferSource();
       const gain = bus.context.createGain();
       gain.gain.value = 0.82;
-      source.buffer = buffer;
+      source.buffer = toBuffer(bus.context, voice);
       source.connect(gain);
       gain.connect(bus);
       const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });
@@ -224,19 +225,16 @@ export class Narration {
     const controller = this.request = new AbortController();
     const { signal } = controller;
     try {
-      const mix = renderConversation(valid);
-      if (signal.aborted || !mix.left.length) return false;
+      const voices = await ask('conversation', valid) ?? converse(valid);
+      if (signal.aborted || !voices.channels[0]?.length) return false;
       if (bus.context.state !== 'running') {
         await (bus.context as AudioContext).resume?.().catch(() => {});
       }
       if (signal.aborted) return false;
-      const buffer = bus.context.createBuffer(2, mix.left.length, mix.sampleRate);
-      buffer.copyToChannel(new Float32Array(mix.left), 0);
-      buffer.copyToChannel(new Float32Array(mix.right), 1);
       const source = this.source = bus.context.createBufferSource();
       const gain = bus.context.createGain();
       gain.gain.value = 0.82;
-      source.buffer = buffer;
+      source.buffer = toBuffer(bus.context, voices);
       source.connect(gain);
       gain.connect(bus);
       const ended = new Promise<void>(resolve => { source.onended = () => resolve(); });

@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { resolveAsepriteFiles, resolveArtFile } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
 import { ChickenCoop, queueChickenCoop } from '../art/ChickenCoop';
 import { Fireflies } from '../art/Fireflies';
 import { GardenBat, queueGardenBat } from '../art/GardenBat';
@@ -234,10 +235,7 @@ export class ShowcaseScene extends Phaser.Scene {
   }
 
   public preload(): void {
-    for (const sheet of Object.values(SHEETS)) {
-      const [png, json] = resolveAsepriteFiles({ png: `${sheet.path}.png`, json: `${sheet.path}.json` });
-      if (png && json) this.load.aseprite(sheet.key, png, json);
-    }
+    for (const { key, path } of Object.values(SHEETS)) queueSheet(this, { key, files: { png: path + '.png' } });
     queueGardenBirds(this);
     queueGardenBat(this);
     queueChickenCoop(this);

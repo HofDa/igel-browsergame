@@ -1,6 +1,5 @@
 import { valleySprites } from '../config/valleyFlora';
 import type * as Phaser from 'phaser';
-import { resolveArtFile } from './artFiles';
 
 export const SCENERY_SPRITES = {
   ...valleySprites,
@@ -217,10 +216,24 @@ export const SCENERY_SPRITES = {
 
 export type ScenerySprite = (typeof SCENERY_SPRITES)[keyof typeof SCENERY_SPRITES];
 
-export function queueScenerySprites(scene: Phaser.Scene): void {
-  for (const key of Object.values(SCENERY_SPRITES)) {
-    const url = resolveArtFile(`props/scenery-v9/${key}.png`);
-    if (url && !scene.textures.exists(key)) scene.load.image(key, url);
+const sheet = (key: string) => ({ key, files: { png: `props/${key}.png`, json: `props/${key}.json` } });
+/** Everything in the first garden, and whatever may turn up anywhere. */
+export const NEAR_SCENERY = sheet('scenery-near');
+/** Everything beyond (see the list in tools/art/pack-sheets.mjs). */
+export const FAR_SCENERY = sheet('scenery-far');
+
+/** Cuts the two sheets up, so that every picture is a texture of its own with the name from the list above. */
+export function nameScenery({ textures }: Phaser.Scene): void {
+  for (const { key } of [NEAR_SCENERY, FAR_SCENERY]) {
+    const whole = textures.get(key);
+    for (const name of whole.getFrameNames()) {
+      const { cutX, cutY, cutWidth, cutHeight } = whole.get(name);
+      const picture = textures.create(name, [] as never, cutWidth, cutHeight);
+      if (!picture) continue;
+      // The same source object, so a sheet that arrives later shows up in all of its pictures at once.
+      picture.source = whole.source;
+      picture.add('__BASE', 0, cutX, cutY, cutWidth, cutHeight);
+    }
   }
 }
 

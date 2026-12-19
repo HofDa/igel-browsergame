@@ -93,7 +93,7 @@ export function evaluateFirstGardenTutorial(ctx: TutorialEvalContext): TutorialG
       completedMask: mask,
       title: 'Fuchs in der Nähe!',
       instruction: ctx.touch
-        ? 'Ins Gebüsch oder Einrollen tippen. Stacheln sind alles, was du hast.'
+        ? 'Versteck dich im Gebüsch oder tippe auf „Einrollen“.'
         : 'Ins Gebüsch oder [C] einrollen. Stacheln sind alles, was du hast.',
       urgent: true
     };
@@ -105,7 +105,7 @@ export function evaluateFirstGardenTutorial(ctx: TutorialEvalContext): TutorialG
       totalSteps,
       completedMask: mask,
       title: 'Mama hat gesagt',
-      instruction: ctx.touch ? 'Nase halten, um zu antworten.' : '[E] schnüffeln, um zu antworten.',
+      instruction: ctx.touch ? 'Halte „Schnüffeln“, um zu antworten.' : '[E] schnüffeln, um zu antworten.',
       urgent: false,
       memory: 'T.6'
     };
@@ -117,14 +117,14 @@ export function evaluateFirstGardenTutorial(ctx: TutorialEvalContext): TutorialG
     ({ stepIndex, totalSteps, completedMask: mask, title: header, instruction: ctx.touch ? touch : desktop, memory });
 
   switch (currentStepIndex) {
-    case 0: return step(0, 'T.1', '[WASD] laufen · [E] schnüffeln', 'Links ziehen: laufen · Nase halten: schnüffeln');
-    case 1: return step(1, 'T.2', 'Zum Wurm oder Erdloch · [F] fressen: Energie und Winterspeck', 'Zum Wurm oder Erdloch · Aktion: fressen, für Energie und Winterspeck');
-    case 2: return step(2, 'T.3', '[F] an der niedrigen Beetkante: hinaus in die Streuobstwiese', 'Aktion an der niedrigen Beetkante: hinaus in die Streuobstwiese');
-    case 3: return step(3, 'T.4', 'Im Gebüsch bist du getarnt · [C] einrollen', 'Im Gebüsch bist du getarnt · Einrollen tippen');
+    case 0: return step(0, 'T.1', '[WASD] laufen · [E] schnüffeln', 'Zieh den Stick zum Laufen. Halte „Schnüffeln“.');
+    case 1: return step(1, 'T.2', 'Zum Wurm oder Erdloch · [F] fressen: Energie und Winterspeck', 'Geh zum Wurm oder Erdloch. Tippe auf die goldene Taste.');
+    case 2: return step(2, 'T.3', '[F] an der niedrigen Beetkante: hinaus in die Streuobstwiese', 'Tippe an der niedrigen Beetkante auf „Klettern“.');
+    case 3: return step(3, 'T.4', 'Im Gebüsch bist du getarnt · [C] einrollen', 'Versteck dich im Gebüsch oder tippe auf „Einrollen“.');
     default:
       if (!(mask & TUTORIAL_FLAGS.HEDGE_PASSAGE) && ctx.playerX < 1090) {
         return step(4, 'T.5a', 'Der Hecke nach Osten folgen, durch die Lücke', 'Der Hecke nach Osten folgen, durch die Lücke');
       }
-      return step(4, 'T.5b', '[F] am Totholz: schlafen, bevor die Sonne aufgeht', 'Aktion am Totholz: schlafen, bevor die Sonne aufgeht');
+      return step(4, 'T.5b', '[F] am Totholz: schlafen, bevor die Sonne aufgeht', 'Such vor Sonnenaufgang den Schlafplatz im Totholz.');
   }
 }

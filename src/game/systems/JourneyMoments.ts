@@ -22,7 +22,8 @@ const MOMENT_GRACE_PX = 260;
  */
 export class JourneyMoments {
   card: PlaceCard | null = null;
-  private readonly moments: readonly StretchMoment[] = STRETCH_MOMENTS();
+  /** Laying out the stretches takes a moment, so it waits until someone walks there. */
+  private moments?: readonly StretchMoment[];
   private elapsed = 0;
   private cardAge = 0;
   private key = 0;
@@ -54,7 +55,7 @@ export class JourneyMoments {
     }
     this.current = id;
 
-    for (const moment of this.moments) {
+    for (const moment of this.moments ??= STRETCH_MOMENTS()) {
       if (seen & moment.bit) continue;
       const d = Math.hypot(p.x - moment.x, p.y - moment.y);
       if (d <= moment.radius) this.due.add(moment);

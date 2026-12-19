@@ -849,6 +849,34 @@
   }
 }
 
+/* Comfortable touch targets and safe scrolling on smartphones & tablets. */
+@media (pointer: coarse) {
+  .encounter-caption[data-asking='true'] {
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .encounter-caption .comic-bar {
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .encounter-caption .comic-ctrl {
+    min-width: 34px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 15px;
+    opacity: 0.88;
+  }
+
+  .encounter-caption .encounter-answers button {
+    min-height: 44px;
+    padding: 9px 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .encounter-caption,
   .encounter-echo,

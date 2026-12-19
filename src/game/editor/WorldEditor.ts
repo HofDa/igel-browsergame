@@ -6,6 +6,7 @@ import type { AnimalVoiceId } from '../systems/AnimalVoices';
 import { allLines, assets, animals, categories, restFrame, category, collectibles, drawPlacement, label, moods, newId, readables, sheets, solidByDefault,
   type Category, type Line, type Placement } from './Encounters';
 import { footprint } from './Portraits';
+import { framePicture } from '../art/framePicture';
 import type { VoiceMood } from '../systems/AnimalVoices';
 import { cleanFlag, knownFlags, owlRiddle } from './StoryFields';
 import './editor.css';
@@ -125,7 +126,7 @@ export class WorldEditor {
       button.dataset.category = category(key);
       const icon = document.createElement('img');
       const sheet = sheets.get(key);
-      icon.src = scene.textures.getBase64(texture, sheet ? restFrame(scene, sheet) : undefined);
+      icon.src = framePicture(scene.textures, texture, sheet ? restFrame(scene, sheet) : undefined);
       icon.alt = '';
       button.append(icon, label(key));
       button.onclick = () => {
@@ -166,12 +167,29 @@ export class WorldEditor {
   private bindCanvas() {
     const canvas = this.scene.game.canvas;
     const signal = this.pointers.signal;
-    let drag: {x:number; y:number; item?:Placement; moved:boolean} | undefined;
+    let drag: {id:number; x:number; y:number; item?:Placement; moved:boolean} | undefined;
+    const touches = new Map<number, {x:number; y:number}>();
+    let pinch: {dist:number; cx:number; cy:number} | undefined;
     const point = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       return this.camera.getWorldPoint((e.clientX-rect.left)*canvas.width/rect.width, (e.clientY-rect.top)*canvas.height/rect.height);
     };
+    const startPinch = () => {
+      const [a, b] = [...touches.values()];
+      if (!a || !b) return;
+      this.tools.cancel();
+      drag = undefined;
+      pinch = { dist: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    };
     canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size >= 2) {
+          canvas.setPointerCapture(e.pointerId);
+          startPinch();
+          return;
+        }
+      }
       const pos = point(e);
       canvas.setPointerCapture(e.pointerId);
       if (this.tools.mode && !e.button) {
@@ -199,13 +217,31 @@ export class WorldEditor {
       });
       const item = !e.button ? hit?.[0] : undefined;
       if (item) this.select(item);
-      drag = {x:e.clientX, y:e.clientY, item, moved:false};
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, item, moved:false};
     }, {signal});
     canvas.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size >= 2 && pinch) {
+          const [a, b] = [...touches.values()];
+          const dist = Math.max(10, Math.hypot(b!.x - a!.x, b!.y - a!.y));
+          const cx = (a!.x + b!.x) / 2;
+          const cy = (a!.y + b!.y) / 2;
+          const rect = canvas.getBoundingClientRect();
+          this.zoom(dist / pinch.dist);
+          this.camera.scrollX -= (cx - pinch.cx) * this.camera.displayWidth / rect.width;
+          this.camera.scrollY -= (cy - pinch.cy) * this.camera.displayHeight / rect.height;
+          this.el<HTMLInputElement>('scroll').value = String(this.camera.scrollX + this.camera.width / 2);
+          pinch = { dist, cx, cy };
+          return;
+        }
+      }
+      if (pinch) return;
       if (!drag) {
         if (this.tools.mode) this.tools.move(point(e));
         return;
       }
+      if (drag.id !== e.pointerId) return;
       const rect = canvas.getBoundingClientRect();
       const dx = (e.clientX-drag.x)*this.camera.displayWidth/rect.width;
       const dy = (e.clientY-drag.y)*this.camera.displayHeight/rect.height;
@@ -224,20 +260,31 @@ export class WorldEditor {
       drag.x = e.clientX;
       drag.y = e.clientY;
     }, {signal});
+    const finishPointer = (e: PointerEvent) => {
+      if (touches.delete(e.pointerId) && touches.size < 2) pinch = undefined;
+      if (drag?.id === e.pointerId) {
+        if (drag.item && drag.moved) {
+          drag.item.x = Math.round(drag.item.x);
+          drag.item.y = Math.round(drag.item.y);
+          this.draw(drag.item);
+          this.select(drag.item);
+        }
+        drag = undefined;
+      }
+    };
     canvas.addEventListener('pointerup', e => {
-      if (this.tools.mode && !drag) this.tools.up(point(e));
+      if (this.tools.mode && !drag && !pinch) this.tools.up(point(e));
+      finishPointer(e);
+    }, {signal});
+    canvas.addEventListener('pointercancel', e => {
+      this.tools.cancel();
+      finishPointer(e);
     }, {signal});
     canvas.addEventListener('contextmenu', e => e.preventDefault(), {signal});
     canvas.addEventListener('pointerleave', e => { if (!e.buttons) this.tools.cancel(); }, {signal});
-    canvas.addEventListener('lostpointercapture', () => {
+    canvas.addEventListener('lostpointercapture', e => {
       this.tools.cancel();
-      if (drag?.item && drag.moved) {
-        drag.item.x = Math.round(drag.item.x);
-        drag.item.y = Math.round(drag.item.y);
-        this.draw(drag.item);
-        this.select(drag.item);
-      }
-      drag = undefined;
+      finishPointer(e);
     }, {signal});
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1.15 : 1/1.15); }, {signal, passive:false});
     window.addEventListener('keydown', e => {

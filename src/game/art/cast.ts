@@ -1,0 +1,25 @@
+import * as art from './artManifest';
+import { FAR_SCENERY, NEAR_SCENERY } from './scenerySprites';
+import type { PictureSheet } from './sheetTables';
+
+/** A game cannot begin without these: the first garden, the hedgehog and all the small animals it may meet there. */
+export const FIRST_SHEETS: readonly PictureSheet[] = [
+  NEAR_SCENERY,
+  art.HEDGEHOG_OPT_SHEET, art.HEDGEHOG_CURL_SHEET, art.HEDGEHOG_REACTION_SHEET, art.HEDGEHOG_FORAGE_SHEET,
+  art.HEDGEHOG_CLIMB_SHEET, art.HEDGEHOG_WATER_SHEET, art.HEDGEHOG_SHEET,
+  art.EARTHWORM_SHEET, art.GROUND_BEETLE_SOFT_SHEET, art.WOODLOUSE_SHEET, art.GARDEN_SNAIL_SHEET, art.DORMOUSE_SHEET,
+  art.MOTH_SHEET, art.WOOD_MOUSE_SHEET, art.GARDEN_SPIDER_SHEET, art.EARWIG_SHEET, art.CATERPILLAR_SHEET, art.LIZARD_SHEET,
+  art.BAT_SHEET, art.COMMON_TOAD_SHEET, art.BOMBARDIER_SHEET, art.LADYBIRD_SHEET, art.BLACK_ANT_SHEET, art.DUNG_BEETLE_SHEET,
+  art.BURYING_BEETLE_SHEET, art.MILLIPEDE_SHEET
+];
+
+/**
+ * These may arrive while the game is already running, in the order in which they are needed: the landscape beyond the
+ * first garden and its animals. Nobody meets them before the end of the second night, except for a few cats and birds
+ * that mean no harm.
+ */
+export const LATE_SHEETS: readonly PictureSheet[] = [
+  FAR_SCENERY,
+  art.CAT_SHEET, art.BLACKBIRD_SHEET, art.SPARROW_SHEET, art.DOG_SHEET, art.ROBOT_MOWER_SHEET, art.HEN_SHEET, art.FOX_SHEET,
+  art.OWL_SHEET, art.BADGER_SHEET, art.MARTEN_SHEET
+];

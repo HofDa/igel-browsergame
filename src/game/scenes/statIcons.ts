@@ -1,5 +1,11 @@
 // The HUD and the night ledger share the same small pixel motifs.
 const drawings = {
+  play: `<path fill="#442a20" d="M3 1h2v1h2v2h3v2h3v1h2v2h-2v1h-3v2H7v2H5v1H3z"/>`,
+  back: `<path fill="#ffdfa1" d="M7 1h3v2H8v2H6v2h9v3H6v2h2v2h2v2H7v-2H5v-2H3v-2H1V7h2V5h2V3h2z"/>`,
+  controls: `<path fill="#a47448" d="M1 10h14v5H1zM7 4h2v7H7z"/><path fill="#edc177" d="M2 9h12v3H2zM7 4h2v6H7z"/>
+    <path fill="#df6143" d="M6 1h4v1h1v4h-1v1H6V6H5V2h1z"/><path fill="#ffedac" d="M6 2h3v1H7v1H6zM3 10h2v1H3z"/>`,
+  home: `<path fill="#efd094" d="M3 6h10v9H9v-5H7v5H3z"/><path fill="#dc7042" d="M7 1h2v2h2v2h2v1h2v3h-2V8h-2V6H9V5H7v1H5v2H3v1H1V6h2V5h2V3h2z"/>`,
+  fullscreen: `<path fill="#ffdf97" d="M1 1h6v2H3v4H1zM9 1h6v6h-2V3H9zM1 9h2v4h4v2H1zM13 9h2v6H9v-2h4z"/>`,
   energy: `<path fill="#a23d41" d="M2 3h4v1h1v1h2V4h1V3h4v2h1v5h-2v2h-2v2H9v1H7v-1H5v-2H3v-2H1V5h1z"/>
     <path fill="#ff7563" d="M2 3h4v1h1v1h2V4h1V3h4v2h1v3h-2v2h-2v2H9v1H7v-1H5v-2H3V8H1V5h1z"/>
     <path fill="#ffdbad" d="M3 4h3v1H4v2H3z"/> `,

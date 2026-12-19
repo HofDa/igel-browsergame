@@ -290,26 +290,72 @@ const GRIDS: Readonly<Record<TouchIcon, readonly string[]>> = {
     'KnnnnnnnnnnnnnnnnnnK',
     '.KKKKKKKKKKKKKKKKKK.'
   ],
-  // A faint dot: nothing in reach
+  // A comic speech bubble with three warm dots: talk to an animal
+  talk: [
+    '....................',
+    '....................',
+    '....KKKKKKKKKKKK....',
+    '..KKhhhhhhhhhhhhKK..',
+    '.KhhffffffffffffhhK.',
+    '.KhffffffffffffffhK.',
+    '.KhffffffffffffffhK.',
+    '.KhffbbffbbffbbffhK.',
+    '.KhffbbffbbffbbffhK.',
+    '.KhffffffffffffffhK.',
+    '.KhffggggggggggffhK.',
+    '..KKggggggggggggKK..',
+    '....KKKKKgggKKKK....',
+    '........KggK........',
+    '.......KggK.........',
+    '......KggK..........',
+    '......KKK...........',
+    '....................',
+    '....................',
+    '....................'
+  ],
+  // A wooden notice board with a parchment note: read a sign
+  read: [
+    '....................',
+    '..KKKKKKKKKKKKKKKK..',
+    '.KmmmmmmmmmmmmmmmmK.',
+    '.KmhhhhhhhhhhhhhhmK.',
+    '.KmhffffffffffffhmK.',
+    '.KmhfbbbbbbbbbbffmK.',
+    '.KmhffffffffffffhmK.',
+    '.KmhfbbbbbbbbffffmK.',
+    '.KmhffffffffffffhmK.',
+    '.KmhfbbbbbbffffffmK.',
+    '.KmhffffffffffffhmK.',
+    '.KmccccccccccccccmK.',
+    '..KKKKKKKKKKKKKKKK..',
+    '........KmcK........',
+    '........KmcK........',
+    '........KmcK........',
+    '........KmcK........',
+    '.......KKmcKK.......',
+    '......KbbbbbbK......',
+    '......KKKKKKKK......'
+  ],
+  // A paw marks the action key even when nothing is in reach.
   none: [
     '....................',
     '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '........nnnn........',
-    '........nnnn........',
-    '........nnnn........',
-    '........nnnn........',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
+    '......ff....ff......',
+    '.....ffff..ffff.....',
+    '.....ffff..ffff.....',
+    '.....ffff..ffff.....',
+    '..ff..ff....ff..ff..',
+    '.ffff..........ffff.',
+    '.ffff...ffff...ffff.',
+    '.ffff..ffffff..ffff.',
+    '..ff..ffffffff..ff..',
+    '.....ffffffffff.....',
+    '....ffffffffffff....',
+    '...ffffffffffffff...',
+    '...ffffffffffffff...',
+    '...ffffffffffffff...',
+    '....fffff..fffff....',
+    '.....fff....fff.....',
     '....................',
     '....................'
   ]
@@ -330,14 +376,27 @@ function gridSvg(rows: readonly string[]): string {
   return rects.join('');
 }
 
-const cache = new Map<TouchIcon, string>();
+const pictures = new Map<TouchIcon, HTMLImageElement>();
 
-/** CSS background value for a crisp pixel-art touch icon. */
-export function touchIconUrl(icon: TouchIcon): string {
-  const cached = cache.get(icon);
-  if (cached) return cached;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TOUCH_ICON_PX} ${TOUCH_ICON_PX}" shape-rendering="crispEdges">${gridSvg(GRIDS[icon])}</svg>`;
-  const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  cache.set(icon, url);
-  return url;
+/**
+ * A crisp pixel-art touch icon. The browser keeps reading its picture ready for as long as the element exists.
+ * Reading it only when the first beetle turns up would hold up the game at that very moment.
+ */
+function picture(icon: TouchIcon): HTMLImageElement {
+  let image = pictures.get(icon);
+  if (!image) {
+    image = new Image();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TOUCH_ICON_PX} ${TOUCH_ICON_PX}" shape-rendering="crispEdges">${gridSvg(GRIDS[icon])}</svg>`;
+    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    pictures.set(icon, image);
+  }
+  return image;
 }
+
+/** Has the browser read all icons ahead of their first use. */
+export function prepareTouchIcons(): void {
+  for (const icon of Object.keys(GRIDS) as TouchIcon[]) picture(icon);
+}
+
+/** CSS background value. */
+export const touchIconUrl = (icon: TouchIcon): string => `url("${picture(icon).src}")`;

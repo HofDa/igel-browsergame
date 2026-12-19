@@ -2,6 +2,7 @@ import { drawWaal } from './ValleyTerrain';
 import { drawWaalPath } from './WaalPathTerrain';
 import { drawKalternLake } from './LakeTerrain';
 import { drawLindenMeadow } from './LindenMeadowTerrain';
+import { PixelPen, type RectPen } from './PixelPen';
 import { trailCoverage } from '../config/gardenTrails';
 import type { GroundTileKind, WorldDefinition } from '../config/worldData';
 import { stretchAt, ux, wx as layoutX } from '../config/worldLayout';
@@ -19,14 +20,6 @@ function stretchGroundAt(x: number): StretchGround | null {
 function woodlandAt(x: number): boolean {
   const g = stretchGroundAt(x);
   return g ? g === 'forest' || g === 'chestnut' || g === 'clearing' : ux(x) > 4488;
-}
-
-let trailCache: { width: number; height: number; mask: Uint8Array } | null = null;
-function worldTrails(width: number, height: number): Uint8Array {
-  if (trailCache?.width !== width || trailCache.height !== height) {
-    trailCache = { width, height, mask: trailCoverage(width, height, 2) };
-  }
-  return trailCache.mask;
 }
 
 function hashInt(x: number, y: number, seed: number): number {
@@ -55,6 +48,84 @@ function valueNoise2d(x: number, y: number, seed: number): number {
   return a + (b - a) * yf;
 }
 
+/**
+ * valueNoise2d for whole rows of a bake. Neighbouring samples share their lattice cell, so the
+ * corners are hashed once per cell and each sample is one blend between two stored lines.
+ * Same arithmetic in the same order: the values match valueNoise2d to the last bit.
+ */
+class NoiseRows {
+  private readonly cells: Int32Array;
+  private readonly blends: Float64Array;
+  private readonly corners: Float64Array;
+  private readonly firstCell: number;
+  private readonly out: Float64Array;
+  private upper: Float64Array;
+  private lower: Float64Array;
+  private line = NaN;
+
+  constructor(xs: Float64Array, private readonly seed: number) {
+    const n = xs.length;
+    this.cells = new Int32Array(n);
+    this.blends = new Float64Array(n);
+    this.out = new Float64Array(n);
+    this.upper = new Float64Array(n);
+    this.lower = new Float64Array(n);
+    this.firstCell = Math.floor(xs[0] ?? 0);
+    for (let i = 0; i < n; i++) {
+      const cell = Math.floor(xs[i]!);
+      this.cells[i] = cell - this.firstCell;
+      this.blends[i] = smoothstep(xs[i]! - cell);
+    }
+    this.corners = new Float64Array((this.cells[n - 1] ?? 0) + 2);
+  }
+
+  private fill(line: Float64Array, yi: number): void {
+    const { cells, blends, corners, firstCell, seed } = this;
+    for (let c = 0; c < corners.length; c++) corners[c] = hashInt(firstCell + c, yi, seed);
+    for (let i = 0; i < line.length; i++) {
+      const left = corners[cells[i]!]!;
+      line[i] = left + (corners[cells[i]! + 1]! - left) * blends[i]!;
+    }
+  }
+
+  /** The noise of every column at height y, valid until the next call. */
+  row(y: number): Float64Array {
+    const yi = Math.floor(y);
+    if (yi !== this.line) {
+      if (yi === this.line + 1) [this.upper, this.lower] = [this.lower, this.upper];
+      else this.fill(this.upper, yi);
+      this.fill(this.lower, yi + 1);
+      this.line = yi;
+    }
+    const { upper, lower, out } = this;
+    const blendY = smoothstep(y - yi);
+    for (let i = 0; i < out.length; i++) out[i] = upper[i]! + (lower[i]! - upper[i]!) * blendY;
+    return out;
+  }
+}
+
+/** fbm2d for whole rows of a bake. */
+class FbmRows {
+  private readonly coarse: NoiseRows;
+  private readonly middle: NoiseRows;
+  private readonly fine: NoiseRows;
+  private readonly out: Float64Array;
+
+  constructor(columns: Float64Array, private readonly scale: number, seed: number) {
+    this.coarse = new NoiseRows(columns.map(px => px * scale), seed);
+    this.middle = new NoiseRows(columns.map(px => px * scale * 2.13), seed + 17);
+    this.fine = new NoiseRows(columns.map(px => px * scale * 4.31), seed + 37);
+    this.out = new Float64Array(columns.length);
+  }
+
+  row(py: number): Float64Array {
+    const y = py * this.scale, { out } = this;
+    const coarse = this.coarse.row(y), middle = this.middle.row(y * 2.13), fine = this.fine.row(y * 4.31);
+    for (let i = 0; i < out.length; i++) out[i] = coarse[i]! * 0.62 + middle[i]! * 0.27 + fine[i]! * 0.11;
+    return out;
+  }
+}
+
 function fbm2d(x: number, y: number, seed: number): number {
   return (
     valueNoise2d(x, y, seed) * 0.62 +
@@ -63,32 +134,98 @@ function fbm2d(x: number, y: number, seed: number): number {
   );
 }
 
-function sampleTileWeight(
-  grid: GroundTileKind[][],
-  tilesX: number,
-  tilesY: number,
-  tileSize: number,
-  px: number,
-  py: number,
-  target: GroundTileKind
-): number {
-  const gx = px / tileSize - 0.5;
-  const gy = py / tileSize - 0.5;
-  const x0 = Math.max(0, Math.min(tilesX - 1, Math.floor(gx)));
-  const y0 = Math.max(0, Math.min(tilesY - 1, Math.floor(gy)));
-  const x1 = Math.max(0, Math.min(tilesX - 1, x0 + 1));
-  const y1 = Math.max(0, Math.min(tilesY - 1, y0 + 1));
-  const fx = smoothstep(Math.max(0, Math.min(1, gx - x0)));
-  const fy = smoothstep(Math.max(0, Math.min(1, gy - y0)));
+/** One bit per ground kind that the macro terrain blends; all other kinds share the first bit. */
+const PLAIN = 1, LEAF_BED = 2, MOSS = 4, LUSH = 8, GRAVEL = 16, PATIO = 32, SOIL_BED = 64;
+const KIND_BITS: Partial<Record<GroundTileKind, number>> = {
+  leaf_bed: LEAF_BED, moss: MOSS, grass_lush: LUSH, gravel: GRAVEL, patio: PATIO, soil: SOIL_BED
+};
 
-  const w00 = grid[y0]?.[x0] === target ? 1 : 0;
-  const w10 = grid[y0]?.[x1] === target ? 1 : 0;
-  const w01 = grid[y1]?.[x0] === target ? 1 : 0;
-  const w11 = grid[y1]?.[x1] === target ? 1 : 0;
+/**
+ * How much of a ground kind lies around a point, blended smoothly between the tile centres.
+ * Most points sit between four tiles of one kind, which the stored cells tell at a glance.
+ */
+class TileWeights {
+  private readonly tiles: Uint8Array;
+  /** The kinds at the four corners between this tile, its right, lower and lower right neighbour. */
+  private readonly cells: Uint8Array;
+  private readonly first: number;
+  private readonly cols: number;
+  private at = 0;
+  private gx = 0;
+  private gy = 0;
 
-  const top = w00 + (w10 - w00) * fx;
-  const bot = w01 + (w11 - w01) * fx;
-  return top + (bot - top) * fy;
+  private readonly tileSize: number;
+  private readonly lastX: number;
+  private readonly lastY: number;
+
+  constructor(world: TerrainWorld, x0: number, x1: number) {
+    const { tileSize, tilesX, tilesY, groundGrid } = world;
+    this.tileSize = tileSize;
+    this.lastX = tilesX - 1;
+    this.lastY = tilesY - 1;
+    // Samples are warped by up to 36px and look one tile further.
+    this.first = Math.max(0, Math.floor(x0 / tileSize) - 3);
+    this.cols = Math.min(tilesX, Math.ceil(x1 / tileSize) + 3) - this.first;
+    this.tiles = new Uint8Array(this.cols * tilesY);
+    this.cells = new Uint8Array(this.cols * tilesY);
+    for (let ty = 0; ty < tilesY; ty++) {
+      for (let c = 0; c < this.cols; c++) {
+        this.tiles[ty * this.cols + c] = KIND_BITS[groundGrid[ty]?.[this.first + c] ?? 'grass'] ?? PLAIN;
+      }
+    }
+    for (let ty = 0; ty < tilesY; ty++) {
+      for (let c = 0; c < this.cols; c++) {
+        const at = ty * this.cols + c;
+        this.cells[at] = this.tiles[at]! | this.tiles[at + this.right(c)]! | this.tiles[at + this.below(ty)]! |
+          this.tiles[at + this.right(c) + this.below(ty)]!;
+      }
+    }
+  }
+
+  private right(c: number): number {
+    return c < this.cols - 1 ? 1 : 0;
+  }
+
+  private below(ty: number): number {
+    return ty < this.lastY ? this.cols : 0;
+  }
+
+  /** Whether any of these kinds can show up in the rows y0 to y1. */
+  anyIn(y0: number, y1: number, kinds: number): boolean {
+    const row = (y: number) => Math.min(this.lastY, Math.max(0, Math.floor(y / this.tileSize - 0.5)));
+    for (let ty = row(y0); ty <= row(y1); ty++) {
+      for (let c = 0; c < this.cols; c++) if (this.cells[ty * this.cols + c]! & kinds) return true;
+    }
+    return false;
+  }
+
+  /** Looks at a point and tells which kinds lie around it. */
+  moveTo(px: number, py: number): number {
+    this.gx = px / this.tileSize - 0.5;
+    this.gy = py / this.tileSize - 0.5;
+    let tx = Math.floor(this.gx) | 0, ty = Math.floor(this.gy) | 0;
+    tx = tx < 0 ? 0 : tx > this.lastX ? this.lastX : tx;
+    ty = ty < 0 ? 0 : ty > this.lastY ? this.lastY : ty;
+    return this.cells[this.at = ty * this.cols + tx - this.first]!;
+  }
+
+  weight(kind: number): number {
+    const { at, cols, tiles } = this;
+    const cell = this.cells[at]!;
+    if (!(cell & kind)) return 0;
+    if (cell === kind) return 1;
+    const ty = Math.floor(at / cols), c = at - ty * cols;
+    const right = this.right(c), below = this.below(ty);
+    const fx = smoothstep(Math.max(0, Math.min(1, this.gx - (this.first + c))));
+    const fy = smoothstep(Math.max(0, Math.min(1, this.gy - ty)));
+    const w00 = tiles[at] === kind ? 1 : 0;
+    const w10 = tiles[at + right] === kind ? 1 : 0;
+    const w01 = tiles[at + below] === kind ? 1 : 0;
+    const w11 = tiles[at + below + right] === kind ? 1 : 0;
+    const top = w00 + (w10 - w00) * fx;
+    const bot = w01 + (w11 - w01) * fx;
+    return top + (bot - top) * fy;
+  }
 }
 
 /** Pack RGB hex (0xRRGGBB) into little-endian Uint32 ABGR for direct ImageData writes */
@@ -151,101 +288,136 @@ const STYLE_TONES: Partial<Record<StretchGround, readonly number[]>> = {
 };
 const GRASS_TONES: readonly number[] = [PAL.grass0, PAL.grass1, PAL.grass2, PAL.grass3, PAL.grass4];
 
-function fallenLeaf(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, index: number): void {
+function fallenLeaf(pen: RectPen, x: number, y: number, color: string, index: number): void {
   const lean = index % 2 ? 1 : -1;
-  ctx.fillStyle = 'rgba(29,15,12,.54)';
-  ctx.fillRect(x, y + 1, 5, 2);
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, 4, 2);
-  ctx.fillRect(x + lean, y - 1, 4, 1);
-  ctx.fillRect(x + 1 + 2 * lean, y - 2, 2, 1);
-  ctx.fillStyle = 'rgba(255,217,120,.3)';
-  ctx.fillRect(x + 1 + lean, y - 1, 2, 1);
-  ctx.fillStyle = 'rgba(60,22,12,.55)';
-  ctx.fillRect(x + 2, y, 2, 1);
-  ctx.fillRect(x + 1 - lean, y + 1, 2, 1);
+  pen.fillStyle = 'rgba(29,15,12,.54)';
+  pen.fillRect(x, y + 1, 5, 2);
+  pen.fillStyle = color;
+  pen.fillRect(x, y, 4, 2);
+  pen.fillRect(x + lean, y - 1, 4, 1);
+  pen.fillRect(x + 1 + 2 * lean, y - 2, 2, 1);
+  pen.fillStyle = 'rgba(255,217,120,.3)';
+  pen.fillRect(x + 1 + lean, y - 1, 2, 1);
+  pen.fillStyle = 'rgba(60,22,12,.55)';
+  pen.fillRect(x + 2, y, 2, 1);
+  pen.fillRect(x + 1 - lean, y + 1, 2, 1);
 }
 
 // Small leaf fans emerge from one shaded root. These are ground detail, never hiding places.
-function herb(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
-  ctx.fillStyle = 'rgba(20,29,25,.45)';
-  ctx.fillRect(x - size, y, size * 2 + 3, 2);
+function herb(pen: RectPen, x: number, y: number, size: number): void {
+  pen.fillStyle = 'rgba(20,29,25,.45)';
+  pen.fillRect(x - size, y, size * 2 + 3, 2);
   for (const dir of [-1, 1]) {
     for (let i = 0; i < size; i++) {
       const u = x + dir * i, v = y - Math.round(i * .6);
-      ctx.fillStyle = '#29472b';
-      ctx.fillRect(u, v - 1, 2, 3);
-      ctx.fillStyle = i < size / 2 ? '#527333' : '#829842';
-      ctx.fillRect(u, v - 2, 2, 1);
+      pen.fillStyle = '#29472b';
+      pen.fillRect(u, v - 1, 2, 3);
+      pen.fillStyle = i < size / 2 ? '#527333' : '#829842';
+      pen.fillRect(u, v - 2, 2, 1);
     }
   }
-  ctx.fillStyle = '#426231';
-  ctx.fillRect(x - 1, y - size, 3, size);
-  ctx.fillStyle = '#9baf55';
-  ctx.fillRect(x - 1, y - size - 1, 1, 3);
+  pen.fillStyle = '#426231';
+  pen.fillRect(x - 1, y - size, 3, size);
+  pen.fillStyle = '#9baf55';
+  pen.fillRect(x - 1, y - size - 1, 1, 3);
 }
 
-type TerrainWorld = Pick<WorldDefinition, 'tileSize' | 'tilesX' | 'tilesY' | 'groundGrid' | 'props' | 'shelters'>;
+/** The village road: asphalt with worn tyre tracks, gutters and what grows and gathers along them. */
+function drawRoad(pen: RectPen, left: number): void {
+  pen.fillStyle = '#41444a';
+  pen.fillRect(left, 64, 288, 896);
+  for (const lane of [left + 60, left + 228]) {
+    for (const dx of [-23, 23]) {
+      pen.fillStyle = 'rgba(27,30,44,.16)';
+      pen.fillRect(lane + dx - 7, 64, 14, 896);
+      pen.fillRect(lane + dx - 3, 64, 6, 896);
+    }
+  }
+  for (let i = 0; i < 3900; i++) {
+    const x = left + Math.floor(hashInt(i, 1, 21) * 286);
+    const y = 64 + Math.floor(hashInt(i, 1, 22) * 894);
+    pen.fillStyle = i % 2 ? '#4c4e51' : '#373a42';
+    pen.fillRect(x, y, 1 + i % 3, 1 + i % 2);
+  }
+  for (const side of [-1, 1]) {
+    const curb = left + 144 + side * 144;
+    pen.fillStyle = '#32343b';
+    pen.fillRect(side < 0 ? curb : curb - 14, 64, 14, 896);
+    for (let i = 0; i < 420; i++) {
+      const y = 64 + Math.floor(hashInt(i, side, 30) * 895);
+      if (y > 503 && y < 617) continue;
+      const x = curb + side * Math.floor(hashInt(i, side, 31) * 48 - 14);
+      if (i % 3 || (x - curb) * side < 0) fallenLeaf(pen, x, y, i % 2 ? '#a25b2c' : '#a5843c', i);
+      else herb(pen, x, y, 3 + i % 6);
+    }
+  }
+}
+
+/** Plants and leaves around a tree reach this far; whatever grows beyond a region can spill into it. */
+const SPILL = 400;
+
+export type TerrainWorld = Pick<WorldDefinition, 'tileSize' | 'tilesX' | 'tilesY' | 'groundGrid' | 'props' | 'shelters'>;
+
+const STEP = 2;
+
+/** Mown swaths: pale bands of hay that follow the slope. */
+function mown(wx: number, wy: number): boolean {
+  return (wy + wx*.15 + 13*Math.sin(wx/95)) % 98 < 55;
+}
 
 /**
- * Deterministically synthesizes the complete organic garden ground canvas:
- * - Fast single-pass Uint32Array ImageData synthesis for curved noise-warped transitions
- * - Natural damp soil rims, bare earth patches, mossy clearings & autumn leaf beds
- * - Irregular micro-flora (grass blades, clover, pebbles, twigs, wildflowers, baked leaf piles)
- * - Directional 3/4 ground cast shadows beneath all solid garden structures
- * It runs in small resumable steps (a few ms each on a phone), so the journey can bake the
- * ground ahead of the hedgehog across several frames instead of stalling one frame.
+ * The large-scale ground in 2x2 cells: trails, beds, moss, leaf litter and grass that melt into
+ * each other along noise-warped edges. Returns a function that paints the two pixel lines at py.
  */
-export function* renderOrganicTerrainSteps(
-  ctx: CanvasRenderingContext2D,
-  world: TerrainWorld,
-  /** World x range drawn; the canvas origin sits at regionX0. Callers bake a margin and crop. */
-  regionX0 = 0,
-  regionX1 = world.tilesX * world.tileSize
-): Generator<void, void, void> {
-  const T = world.tileSize;
-  const width = world.tilesX * T;
-  const height = world.tilesY * T;
-  const grid = world.groundGrid;
-  const x0 = Math.max(0, regionX0 & ~1);
-  const x1 = Math.min(width, regionX1);
+function macroTerrain(
+  world: TerrainWorld, pixels: Uint32Array, x0: number, x1: number, trailAt: (x: number, y: number) => number
+): (py: number) => void {
   const cw = x1 - x0;
-
-  // 1. Fast direct Uint32Array ImageData write (2x2 pixel-art macro terrain, 1 putImageData call)
-  const imageData = ctx.createImageData(cw, height);
-  const pixels = new Uint32Array(imageData.data.buffer);
-
-  const STEP = 2;
-  const trails = worldTrails(width, height);
-  const trailAt = (x: number, y: number) => trails[(y >> 1) * (width >> 1) + (x >> 1)]! / 255;
-  const groundAt = (x: number, y: number) => x >= x0 && x < x1 ? pixels[y * cw + x - x0] : undefined;
+  const samples = Math.ceil(cw / STEP);
+  const columns = Float64Array.from({ length: samples }, (_, i) => x0 + i * STEP);
   // Per column: the ground style of a journey stretch, or the legacy x inside the gardens.
-  const colStretch: (StretchGround | null)[] = [];
-  const colLegacy: number[] = [];
-  for (let px = x0; px < x1; px += STEP) {
-    colStretch.push(stretchGroundAt(px));
-    colLegacy.push(ux(px) - px);
-  }
-  for (let py = 0; py < height; py += STEP) {
+  const colStretch = Array.from(columns, px => stretchGroundAt(px));
+  const colLegacy = columns.map(px => ux(px) - px);
+  const macroRows = new FbmRows(columns, 0.018, 101);
+  const detailRows = new NoiseRows(columns.map(px => px * 0.095), 211);
+  const warpRows = new FbmRows(columns, 0.042, 307);
+  const bendXRows = new NoiseRows(columns.map(px => px / 81), 83);
+  const bendYRows = new NoiseRows(columns.map(px => px / 92), 127);
+  const bareRows = new FbmRows(columns, 0.036, 557);
+  const tiles = new TileWeights(world, x0, x1);
+
+  return py => {
     const row0 = py * cw - x0;
     const row1 = (py + 1) * cw - x0;
-    for (let px = x0; px < x1; px += STEP) {
-      const nMacro = fbm2d(px * 0.018, py * 0.018, 101);
-      const nDetail = valueNoise2d(px * 0.095, py * 0.095, 211);
+    const macro = macroRows.row(py), detail = detailRows.row(py * 0.095), warp = warpRows.row(py);
+    const bendX = bendXRows.row(py / 73), bendY = bendYRows.row(py / 65), bare = bareRows.row(py);
+    const paved = tiles.anyIn(py, py, GRAVEL | PATIO), tilled = tiles.anyIn(py - 3, py + 3, SOIL_BED);
+    for (let column = 0; column < samples; column++) {
+      const px = x0 + column * STEP;
+      const nMacro = macro[column]!;
+      const nDetail = detail[column]!;
       const dither = hashInt(px >> 1, py >> 1, 419);
-      const nWarp = (fbm2d(px * 0.042, py * 0.042, 307) - 0.5) * .66 + (dither - .5) * .08;
+      const nWarp = (warp[column]! - 0.5) * .66 + (dither - .5) * .08;
       const relief = nMacro * .58 + nDetail * .42 + (dither - .5) * .09;
 
+      let gravelW = 0, patioW = 0, soilW = 0;
+      if (paved) {
+        tiles.moveTo(px, py);
+        gravelW = tiles.weight(GRAVEL);
+        patioW = tiles.weight(PATIO);
+      }
+      if (tilled) {
+        tiles.moveTo(px, py + (nWarp * 6 | 0));
+        soilW = tiles.weight(SOIL_BED);
+      }
       // Warp soft boundaries over several tiles, leaving built edges and gates in place.
-      const wx = px + (valueNoise2d(px / 81, py / 73, 83) - .5) * 72;
-      const wy = py + (valueNoise2d(px / 92, py / 65, 127) - .5) * 66;
+      const wx = px + (bendX[column]! - .5) * 72;
+      const wy = py + (bendY[column]! - .5) * 66;
       const pathW = trailAt(px, py) + nWarp;
-      const leafW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, wx, wy, 'leaf_bed') + nWarp + (nMacro - .5) * .75;
-      const mossW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, wx, wy, 'moss') + nWarp + (nMacro - .5) * .85;
-      const lushW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, wx, wy, 'grass_lush');
-      const gravelW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py, 'gravel');
-      const patioW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py, 'patio');
-      const soilW = sampleTileWeight(grid, world.tilesX, world.tilesY, T, px, py + (nWarp * 6 | 0), 'soil');
+      const around = tiles.moveTo(wx, wy);
+      const leafW = (around & LEAF_BED ? tiles.weight(LEAF_BED) : 0) + nWarp + (nMacro - .5) * .75;
+      const mossW = (around & MOSS ? tiles.weight(MOSS) : 0) + nWarp + (nMacro - .5) * .85;
+      const lushW = around & LUSH ? tiles.weight(LUSH) : 0;
 
       let abgr: number;
       if (patioW > 0.52) {
@@ -280,7 +452,7 @@ export function* renderOrganicTerrainSteps(
       } else if (leafW > .25) {
         abgr = relief + (dither - .5) * .25 > .48 ? PAL.bareRimA : PAL.bareDark;
       } else {
-        const bareNoise = fbm2d(px * 0.036, py * 0.036, 557);
+        const bareNoise = bare[column]!;
         if (bareNoise > 0.77 && lushW < 0.25) {
           abgr = nDetail > 0.5 ? PAL.bareHi : PAL.bareDark;
         } else if (bareNoise > 0.72 && lushW < 0.25) {
@@ -290,21 +462,19 @@ export function* renderOrganicTerrainSteps(
           const idx = Math.max(0, Math.min(4, Math.floor(toneVal * 6 - .5)));
           // Mown swaths between the fruit trees, dry contour strips below the
           // vines, then a darker woodland fringe opening into a grazed grove.
-          const column = (px - x0) >> 1;
           const style = colStretch[column];
-          const strip = wy + wx*.15 + 13*Math.sin(wx/95);
           let hay: boolean;
           let under: boolean;
           const own = style ? STYLE_TONES[style] : undefined;
           if (style) {
             // Journey stretches: mown margins, orchard lanes, woodland floor or a grazed grove.
-            hay = style === 'hay' ? wy > 230 && strip % 98 < 55
+            hay = style === 'hay' ? wy > 230 && mown(wx, wy)
               : style === 'orchard' ? (wy + wx*.02) % 140 < 30
               : style === 'chestnut' ? relief > .52 && wy < 810 : false;
             under = style === 'forest' || style === 'chestnut';
           } else {
             const lx = wx + colLegacy[column]!;
-            hay = (lx < 930 && wy > 320 && wy < 845 && strip % 98 < 55) ||
+            hay = (lx < 930 && wy > 320 && wy < 845 && mown(wx, wy)) ||
               (lx > 1510 && lx < 2520 && wy < 640 && (wy + lx*.055) % 108 < 65) ||
               (lx > 5340 && relief > .52 && wy < 810);
             under = lx > 4490;
@@ -319,12 +489,53 @@ export function* renderOrganicTerrainSteps(
       pixels[row1 + px] = abgr;
       pixels[row1 + px + 1] = abgr;
     }
+  };
+}
+
+/**
+ * Deterministically synthesizes the complete organic garden ground canvas:
+ * - Fast single-pass Uint32Array ImageData synthesis for curved noise-warped transitions
+ * - Natural damp soil rims, bare earth patches, mossy clearings & autumn leaf beds
+ * - Irregular micro-flora (grass blades, clover, pebbles, twigs, wildflowers, baked leaf piles)
+ * - Directional 3/4 ground cast shadows beneath all solid garden structures
+ * It runs in small resumable steps (a few ms each on a phone), so the journey can bake the
+ * ground ahead of the hedgehog across several frames instead of stalling one frame.
+ */
+export function* renderOrganicTerrainSteps(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  world: TerrainWorld,
+  /** World x range drawn; the canvas origin sits at regionX0. Callers bake a margin and crop. */
+  regionX0 = 0,
+  regionX1 = world.tilesX * world.tileSize
+): Generator<void, void, void> {
+  const T = world.tileSize;
+  const width = world.tilesX * T;
+  const height = world.tilesY * T;
+  const grid = world.groundGrid;
+  const x0 = Math.max(0, regionX0 & ~1);
+  const x1 = Math.min(width, regionX1);
+  const cw = x1 - x0;
+
+  // 1. Fast direct Uint32Array ImageData write (2x2 pixel-art macro terrain, 1 putImageData call)
+  const imageData = ctx.createImageData(cw, height);
+  const pixels = new Uint32Array(imageData.data.buffer);
+  // The worn trails around this region only: a mask of the whole journey takes a phone seconds.
+  const trailX0 = Math.max(0, x0 - SPILL), trailX1 = Math.min(width, x1 + SPILL);
+  const trails = trailCoverage(width, height, STEP, trailX0, trailX1);
+  const trailCols = Math.ceil(trailX1 / STEP) - trailX0 / STEP;
+  const trailAt = (x: number, y: number) =>
+    x >= trailX0 && x < trailX1 ? trails[(y >> 1) * trailCols + (x - trailX0 >> 1)]! / 255 : 0;
+  yield;
+  const paintRow = macroTerrain(world, pixels, x0, x1, trailAt);
+  for (let py = 0; py < height; py += STEP) {
+    paintRow(py);
     if (py % 16 === 14) yield;
   }
-  ctx.putImageData(imageData, 0, 0);
+  // Leaves and plants follow the bare ground, not whatever was drawn onto it before.
+  const soil = pixels.slice();
+  const groundAt = (x: number, y: number) => x >= x0 && x < x1 ? soil[y * cw + x - x0] : undefined;
+  const pen = new PixelPen(pixels, cw, height, x0);
   yield;
-  ctx.save();
-  ctx.translate(-x0, 0);
   const tx0 = Math.max(1, Math.floor(x0 / T) - 1);
   const tx1 = Math.min(world.tilesX - 1, Math.ceil(x1 / T) + 1);
   const near = (x: number, reach = 260) => x > x0 - reach && x < x1 + reach;
@@ -356,9 +567,9 @@ export function* renderOrganicTerrainSteps(
         const wood = woodTile(lx);
         if (litter || (margin && i < 5) || (edge > .08 && edge < .62 && i < 4) ||
             (wood && i < 2 && density > .42 && edge < .8)) {
-          fallenLeaf(ctx, lx, ly, ['#844325', '#ac6231', '#c8853a', '#733b22', '#687137'][i % 5]!, i);
+          fallenLeaf(pen, lx, ly, ['#844325', '#ac6231', '#c8853a', '#733b22', '#687137'][i % 5]!, i);
         } else if (edge > .04 && edge < .45 && density > .4 && i < 8) {
-          herb(ctx, lx, ly, 3 + i % 4);
+          herb(pen, lx, ly, 3 + i % 4);
         }
       }
 
@@ -372,31 +583,31 @@ export function* renderOrganicTerrainSteps(
           const lush = kind === 'grass_lush' || density > .59;
           const bladeH = 2 + Math.floor(hashInt(tx, ty, 12 + i * 3) * (lush ? 5 : 3));
           const lean = gx % 2 ? 1 : -1;
-          ctx.fillStyle = 'rgba(17,35,27,.45)';
-          ctx.fillRect(gx - 1, gy + 1, 5, 1);
-          ctx.fillRect(gx + 1, gy - bladeH + 2, 1, bladeH - 1);
-          ctx.fillStyle = dry ? '#8a7a3a' : lush ? '#497038' : '#567c41';
-          ctx.fillRect(gx, gy - bladeH + 1, 1, bladeH);
-          ctx.fillRect(gx - lean, gy - 1, 1, 2);
-          ctx.fillStyle = dry ? (i % 3 ? '#b09a52' : '#cdb76a') : i % 3 ? '#709145' : '#87a453';
-          ctx.fillRect(gx + lean, gy - bladeH, 1, 2);
-          ctx.fillRect(gx - 2 * lean, gy - 2, 1, 1);
+          pen.fillStyle = 'rgba(17,35,27,.45)';
+          pen.fillRect(gx - 1, gy + 1, 5, 1);
+          pen.fillRect(gx + 1, gy - bladeH + 2, 1, bladeH - 1);
+          pen.fillStyle = dry ? '#8a7a3a' : lush ? '#497038' : '#567c41';
+          pen.fillRect(gx, gy - bladeH + 1, 1, bladeH);
+          pen.fillRect(gx - lean, gy - 1, 1, 2);
+          pen.fillStyle = dry ? (i % 3 ? '#b09a52' : '#cdb76a') : i % 3 ? '#709145' : '#87a453';
+          pen.fillRect(gx + lean, gy - bladeH, 1, 2);
+          pen.fillRect(gx - 2 * lean, gy - 2, 1, 1);
         }
 
         if (hashInt(tx, ty, 91) > 0.68) {
           const cx = bx + 5 + Math.floor(hashInt(tx, ty, 92) * 20);
           const cy = by + 5 + Math.floor(hashInt(tx, ty, 93) * 20);
-          ctx.fillStyle = '#5f9451';
-          ctx.fillRect(cx, cy, 2, 1);
-          ctx.fillRect(cx + 1, cy - 1, 1, 3);
+          pen.fillStyle = '#5f9451';
+          pen.fillRect(cx, cy, 2, 1);
+          pen.fillRect(cx + 1, cy - 1, 1, 3);
         }
         if (hashInt(tx, ty, 97) > 0.84) {
           const sx = bx + 4 + Math.floor(hashInt(tx, ty, 98) * 22);
           const sy = by + 4 + Math.floor(hashInt(tx, ty, 99) * 22);
-          ctx.fillStyle = '#6f797d';
-          ctx.fillRect(sx, sy, 3, 2);
-          ctx.fillStyle = '#929ca0';
-          ctx.fillRect(sx, sy, 2, 1);
+          pen.fillStyle = '#6f797d';
+          pen.fillRect(sx, sy, 3, 2);
+          pen.fillStyle = '#929ca0';
+          pen.fillRect(sx, sy, 2, 1);
         }
 
         const flowerCount =
@@ -415,26 +626,26 @@ export function* renderOrganicTerrainSteps(
           const variation = hashInt(tx, ty, 122 + f * 3);
           const woodFlower = woodTile(fx);
           if (woodFlower && variation < .74) continue;
-          ctx.fillStyle = '#28472b';
-          ctx.fillRect(fx, fy, 1, 5);
-          ctx.fillRect(fx - 2, fy + 2, 2, 1);
+          pen.fillStyle = '#28472b';
+          pen.fillRect(fx, fy, 1, 5);
+          pen.fillRect(fx - 2, fy + 2, 2, 1);
           if (woodFlower || variation < .12) {
-            ctx.fillStyle = '#935729';
-            ctx.fillRect(fx-1, fy-1, 3, 3);
-            ctx.fillStyle = '#d1a462';
-            ctx.fillRect(fx-1, fy-1, 2, 1);
+            pen.fillStyle = '#935729';
+            pen.fillRect(fx-1, fy-1, 3, 3);
+            pen.fillStyle = '#d1a462';
+            pen.fillRect(fx-1, fy-1, 2, 1);
           } else if (patch + variation*.16 > .61) {
-            ctx.fillStyle = '#963962';
-            ctx.fillRect(fx-2, fy-1, 5, 2);
-            ctx.fillStyle = '#e993b0';
-            for (const dx of [-2, 0, 2]) ctx.fillRect(fx+dx, fy-2, 1, 2);
+            pen.fillStyle = '#963962';
+            pen.fillRect(fx-2, fy-1, 5, 2);
+            pen.fillStyle = '#e993b0';
+            for (const dx of [-2, 0, 2]) pen.fillRect(fx+dx, fy-2, 1, 2);
           } else {
-            ctx.fillStyle = '#b29b6b';
-            ctx.fillRect(fx-2, fy, 5, 1);
-            ctx.fillStyle = '#efe5c3';
-            ctx.fillRect(fx-3, fy-1, 2, 1);
-            ctx.fillRect(fx-1, fy-2, 3, 2);
-            ctx.fillRect(fx+2, fy-1, 2, 1);
+            pen.fillStyle = '#b29b6b';
+            pen.fillRect(fx-2, fy, 5, 1);
+            pen.fillStyle = '#efe5c3';
+            pen.fillRect(fx-3, fy-1, 2, 1);
+            pen.fillRect(fx-1, fy-2, 3, 2);
+            pen.fillRect(fx+2, fy-1, 2, 1);
           }
         }
       } else if (kind === 'gravel') {
@@ -442,12 +653,12 @@ export function* renderOrganicTerrainSteps(
         for (let i = 0; i < 8; i++) {
           const sx = bx + 2 + Math.floor(hashInt(tx, ty, 500 + i * 3) * (T - 5));
           const sy = by + 2 + Math.floor(hashInt(tx, ty, 501 + i * 3) * (T - 5));
-          ctx.fillStyle = '#54545a';
-          ctx.fillRect(sx, sy + 1, 4 + i % 2, 2);
-          ctx.fillStyle = i % 3 === 0 ? '#adaaa4' : '#8c959b';
-          ctx.fillRect(sx, sy, 3 + i % 2, 2);
-          ctx.fillStyle = '#c4bfb3';
-          ctx.fillRect(sx + 1, sy - 1, 2, 1);
+          pen.fillStyle = '#54545a';
+          pen.fillRect(sx, sy + 1, 4 + i % 2, 2);
+          pen.fillStyle = i % 3 === 0 ? '#adaaa4' : '#8c959b';
+          pen.fillRect(sx, sy, 3 + i % 2, 2);
+          pen.fillStyle = '#c4bfb3';
+          pen.fillRect(sx + 1, sy - 1, 2, 1);
         }
       } else if (kind === 'path') {
         const pebbleCount = 3 + Math.floor(density * 4);
@@ -457,33 +668,33 @@ export function* renderOrganicTerrainSteps(
           if (trailAt(pxX, pxY) < .48) continue;
           const isStone = hashInt(tx, ty, 202 + i * 3) > 0.72;
           if (isStone) {
-            ctx.fillStyle = '#8b8174';
-            ctx.fillRect(pxX, pxY, 4, 2);
-            ctx.fillStyle = '#a89f92';
-            ctx.fillRect(pxX, pxY, 3, 1);
-            ctx.fillStyle = '#4c3828';
-            ctx.fillRect(pxX + 1, pxY + 2, 3, 1);
+            pen.fillStyle = '#8b8174';
+            pen.fillRect(pxX, pxY, 4, 2);
+            pen.fillStyle = '#a89f92';
+            pen.fillRect(pxX, pxY, 3, 1);
+            pen.fillStyle = '#4c3828';
+            pen.fillRect(pxX + 1, pxY + 2, 3, 1);
           } else {
-            ctx.fillStyle = i % 2 === 0 ? '#977e66' : '#523b2a';
-            ctx.fillRect(pxX, pxY, 2, 1);
+            pen.fillStyle = i % 2 === 0 ? '#977e66' : '#523b2a';
+            pen.fillRect(pxX, pxY, 2, 1);
           }
         }
       } else if (kind === 'leaf_bed') {
         if (hashInt(tx, ty, 355) > 0.65) {
           const tx0 = bx + 6 + Math.floor(hashInt(tx, ty, 356) * 16);
           const ty0 = by + 6 + Math.floor(hashInt(tx, ty, 357) * 16);
-          ctx.fillStyle = '#5c3e26';
-          ctx.fillRect(tx0, ty0, 6, 1);
-          ctx.fillRect(tx0 + 4, ty0 - 1, 3, 1);
+          pen.fillStyle = '#5c3e26';
+          pen.fillRect(tx0, ty0, 6, 1);
+          pen.fillRect(tx0 + 4, ty0 - 1, 3, 1);
         }
       } else if (kind === 'moss') {
         for (let i = 0; i < 4; i++) {
           const mx = bx + 4 + Math.floor(hashInt(tx, ty, 400 + i * 2) * (T - 10));
           const my = by + 4 + Math.floor(hashInt(tx, ty, 401 + i * 2) * (T - 8));
-          ctx.fillStyle = '#6ea055';
-          ctx.fillRect(mx, my, 4, 2);
-          ctx.fillStyle = '#85b867';
-          ctx.fillRect(mx + 1, my, 2, 1);
+          pen.fillStyle = '#6ea055';
+          pen.fillRect(mx, my, 4, 2);
+          pen.fillStyle = '#85b867';
+          pen.fillRect(mx + 1, my, 2, 1);
         }
       }
     }
@@ -530,16 +741,14 @@ export function* renderOrganicTerrainSteps(
       const surface = grid[Math.floor(y / T)]?.[Math.floor(x / T)];
       if (surface === 'patio' || surface === 'gravel') continue;
       if (i % 3 === 0) {
-        ctx.fillStyle = 'rgba(14,32,28,.14)';
-        ctx.beginPath();
-        ctx.ellipse(x, y, 10 + i % 13, 5 + i % 7, 0, 0, Math.PI * 2);
-        ctx.fill();
+        pen.fillStyle = 'rgba(14,32,28,.14)';
+        pen.fillEllipse(x, y, 10 + i % 13, 5 + i % 7);
       }
       if (i % 2) {
-        herb(ctx, x, y, 4 + i % 5);
-        herb(ctx, x + 7, y + 2, 3 + i % 3);
+        herb(pen, x, y, 4 + i % 5);
+        herb(pen, x + 7, y + 2, 3 + i % 3);
       } else {
-        fallenLeaf(ctx, x, y, i % 4 ? '#9c5829' : '#936931', i / 2);
+        fallenLeaf(pen, x, y, i % 4 ? '#9c5829' : '#936931', i / 2);
       }
     }
   }
@@ -565,15 +774,15 @@ export function* renderOrganicTerrainSteps(
       for (const [dx, dy] of stems) {
         const fx = Math.round(prop.x + dx);
         const fy = Math.round(prop.y + dy);
-        ctx.fillStyle = '#294c2c';
-        ctx.fillRect(fx, fy + 2, 1, 5);
-        ctx.fillStyle = '#477844';
-        ctx.fillRect(fx - 1, fy + 4, 2, 1);
-        ctx.fillStyle = pal[0];
-        ctx.fillRect(fx - 1, fy, 3, 2);
-        ctx.fillRect(fx, fy - 1, 1, 3);
-        ctx.fillStyle = pal[1];
-        ctx.fillRect(fx, fy, 1, 1);
+        pen.fillStyle = '#294c2c';
+        pen.fillRect(fx, fy + 2, 1, 5);
+        pen.fillStyle = '#477844';
+        pen.fillRect(fx - 1, fy + 4, 2, 1);
+        pen.fillStyle = pal[0];
+        pen.fillRect(fx - 1, fy, 3, 2);
+        pen.fillRect(fx, fy - 1, 1, 3);
+        pen.fillStyle = pal[1];
+        pen.fillRect(fx, fy, 1, 1);
       }
     } else if (prop.kind === 'leaf_pile_decor') {
       const colors =
@@ -592,49 +801,23 @@ export function* renderOrganicTerrainSteps(
       pts.forEach(([dx, dy], idx) => {
         const lx = Math.round(prop.x + dx);
         const ly = Math.round(prop.y + dy);
-        fallenLeaf(ctx, lx, ly, colors[idx % colors.length]!, idx);
+        fallenLeaf(pen, lx, ly, colors[idx % colors.length]!, idx);
       });
     }
   }
 
   // Asphalt, drainage strips and roadside growth share the ground bake. The stripes,
-  // island and moving traffic are drawn above it by AutumnJourney. Drawn in legacy pixels.
-  const roadShift = layoutX(4200) - 4200;
+  // island and moving traffic are drawn above it by AutumnJourney.
+  const road = layoutX(4200);
+  if (road + 360 > x0 && road - 72 < x1) drawRoad(pen, road);
+  drawWaal(pen, x0, x1);
+  drawWaalPath(pen, x0, x1);
+  drawKalternLake(pen, x0, x1);
+
+  // Everything so far went straight into the pixels; soft shapes need the canvas.
+  ctx.putImageData(imageData, 0, 0);
   ctx.save();
-  ctx.translate(roadShift, 0);
-  ctx.fillStyle = '#41444a';
-  ctx.fillRect(4200, 64, 288, 896);
-  for (const lane of [4260, 4428]) {
-    for (const dx of [-23, 23]) {
-      ctx.fillStyle = 'rgba(27,30,44,.16)';
-      ctx.fillRect(lane + dx - 7, 64, 14, 896);
-      ctx.fillRect(lane + dx - 3, 64, 6, 896);
-    }
-  }
-  for (let i = 0; i < 3900; i++) {
-    const x = 4200 + Math.floor(hashInt(i, 1, 21) * 286);
-    const y = 64 + Math.floor(hashInt(i, 1, 22) * 894);
-    ctx.fillStyle = i % 2 ? '#4c4e51' : '#373a42';
-    ctx.fillRect(x, y, 1 + i % 3, 1 + i % 2);
-  }
-  for (const side of [-1, 1]) {
-    const curb = 4344 + side * 144;
-    ctx.fillStyle = '#32343b';
-    ctx.fillRect(side < 0 ? curb : curb - 14, 64, 14, 896);
-    for (let i = 0; i < 420; i++) {
-      const y = 64 + Math.floor(hashInt(i, side, 30) * 895);
-      if (y > 503 && y < 617) continue;
-      const x = curb + side * Math.floor(hashInt(i, side, 31) * 48 - 14);
-      if (i % 3 || (x - curb) * side < 0) fallenLeaf(ctx, x, y, i % 2 ? '#a25b2c' : '#a5843c', i);
-      else herb(ctx, x, y, 3 + i % 6);
-    }
-  }
-
-  ctx.restore();
-
-  drawWaal(ctx);
-  drawWaalPath(ctx);
-  drawKalternLake(ctx);
+  ctx.translate(-x0, 0);
   drawLindenMeadow(ctx, x0, x1);
 
   yield;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { Direction8 } from '../src/game/config/gameConfig';
 import { gaitForDeflection, MOBILE_CONTROLS, speedForDeflection } from '../src/game/config/mobileControls';
 import { VirtualJoystick } from '../src/game/input/VirtualJoystick';
+import { readTouchPreferences, saveTouchPreferences } from '../src/game/input/touchPreferences';
 import { InteractionSelector } from '../src/game/systems/InteractionTargets';
 import { computePlayerMovement, resolveFacing8, resolveSteadyFacing8 } from '../src/game/systems/MovementSystem';
 
@@ -18,14 +19,15 @@ const rad = (degrees: number): number => (degrees * Math.PI) / 180;
 // --- Speed
 test('still inside the dead zone, moving just outside it', () => {
   assert.equal(speedForDeflection(0), 0);
-  assert.equal(speedForDeflection(0.119), 0);
+  assert.equal(speedForDeflection(0.1), 0);
   assert.equal(speedForDeflection(NaN), 0);
-  assert.ok(speedForDeflection(0.121) >= 0.2);
+  assert.ok(speedForDeflection(0.101) > 0 && speedForDeflection(0.101) < 0.001);
+  near(speedForDeflection(0.24), 0.2);
   assert.deepEqual([0.05, 0.2, 0.5, 0.9].map(gaitForDeflection), ['still', 'sneak', 'walk', 'run']);
 });
 
 test('more deflection is never slower, and the curve does not jump', () => {
-  for (let d = 0.12; d < 1; d += 0.005) {
+  for (let d = 0; d < 1; d += 0.005) {
     const step = speedForDeflection(d + 0.005) - speedForDeflection(d);
     assert.ok(step >= 0 && step < 0.03, `at ${d}`);
   }
@@ -40,23 +42,65 @@ test('gaits match the noise rules: sneaking < 26 px/s, walking < 82 px/s, runnin
 });
 
 // --- Joystick
-test('centre stays where the thumb came down', () => {
+test('floating stick follows excess travel and reverses without lifting', () => {
   const stick = new VirtualJoystick();
   stick.start(1, 100, 200, 65);
-  stick.move(1, 400, 200);
+  stick.move(1, 158, 200);
   assert.deepEqual([stick.originX, stick.originY], [100, 200]);
+  stick.move(1, 400, 200);
+  assert.deepEqual([stick.originX, stick.originY], [335, 200]);
   near(stick.knobX, 65);
   near(stick.axis.x, 1);
   near(stick.axis.y, 0);
+  stick.move(1, 335, 200);
+  near(stick.axis.x, 0);
+  stick.move(1, 270, 200);
+  near(stick.axis.x, -1);
 });
 
-test('every direction reaches full speed and none exceeds it', () => {
+test('fixed stick keeps its centre even after a long swipe', () => {
   const stick = new VirtualJoystick();
-  stick.start(1, 0, 0, 65);
+  stick.start(7, 100, 200, 56, false);
+  stick.move(7, 400, 200);
+  stick.move(7, 300, 200);
+  assert.deepEqual([stick.originX, stick.originY, stick.axis.x], [100, 200, 1]);
+});
+
+test('straight paths tolerate drift without snapping diagonal steering', () => {
+  const stick = new VirtualJoystick();
+  stick.start(1, 0, 0, 56);
+  stick.move(1, 44, -3);
+  near(stick.axis.y, 0);
+  stick.move(1, 2, 40);
+  near(stick.axis.x, 0);
+  stick.move(1, 32, 24);
+  near(stick.axis.y / stick.axis.x, 0.75);
+});
+
+test('every direction reaches full speed, with gentle assistance only near cardinal axes', () => {
   for (let a = 0; a < 360; a += 5) {
+    const stick = new VirtualJoystick();
+    stick.start(1, 0, 0, 65);
     stick.move(1, Math.cos(rad(a)) * 90, Math.sin(rad(a)) * 90);
     near(Math.hypot(stick.axis.x, stick.axis.y), 1);
-    near(Math.atan2(stick.axis.y, stick.axis.x), Math.atan2(Math.sin(rad(a)), Math.cos(rad(a))));
+    const alignment = stick.axis.x * Math.cos(rad(a)) + stick.axis.y * Math.sin(rad(a));
+    assert.ok(alignment >= Math.cos(rad(6)), `angle ${a}`);
+    if (a % 90 === 0 || (a % 90 >= 15 && a % 90 <= 75)) near(alignment, 1);
+  }
+});
+
+test('digging rests a held stick until an intentional drag in either mode', () => {
+  for (const floating of [true, false]) {
+    const stick = new VirtualJoystick();
+    stick.start(1, 0, 0, 56, floating);
+    stick.move(1, 70, 0);
+    stick.rest();
+    assert.deepEqual([stick.pointerId, stick.axis.x, stick.axis.y], [1, 0, 0]);
+    assert.equal(stick.move(1, 67, 1), false);
+    assert.equal(stick.move(1, 90, 2), true);
+    assert.ok(stick.axis.x > 0);
+    stick.end(1);
+    assert.equal(stick.move(1, 100, 0), false);
   }
 });
 
@@ -173,9 +217,32 @@ test('a target out of reach is dropped', () => {
 
 test('touch targets and gaps are big enough', () => {
   const { curlPx, interactPx, sensePx, gapPx } = MOBILE_CONTROLS.buttons;
-  assert.ok(curlPx >= 64 && curlPx <= 76 && curlPx > interactPx && curlPx > sensePx);
-  for (const size of [interactPx, sensePx]) assert.ok(size >= 48 && size <= 56);
+  assert.ok(interactPx >= 72 && interactPx > curlPx && interactPx > sensePx);
+  for (const size of [curlPx, sensePx]) assert.ok(size >= 56 && size <= 68);
   assert.ok(gapPx >= 12 && gapPx <= 16);
+});
+
+test('touch settings round trip and tolerate corrupt data or disabled storage', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const defaults = { stickSide: 'left', stickMode: 'floating', large: false, vibration: false };
+  const custom = { stickSide: 'right', stickMode: 'fixed', large: true, vibration: true } as const;
+  let data = 'broken';
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: { getItem: () => data, setItem: (_: string, value: string) => { data = value; } }
+    });
+    assert.deepEqual(readTouchPreferences(), defaults);
+    data = '{"stickSide":"other","stickMode":"magic","large":"no","vibration":1}';
+    assert.deepEqual(readTouchPreferences(), defaults);
+    saveTouchPreferences(custom);
+    assert.deepEqual(readTouchPreferences(), custom);
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw Error('disabled'); } });
+    saveTouchPreferences(custom);
+    assert.deepEqual(readTouchPreferences(), defaults);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
 });
 
 console.log(`${count} mobile control tests passed`);

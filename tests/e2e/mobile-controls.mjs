@@ -8,12 +8,12 @@ import { createServer } from 'vite';
 
 const playwright = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const { chromium } = playwright.default ?? playwright;
-const server = await createServer({ configFile: 'vite/config.dev.mjs', logLevel: 'silent', server: { port: 8199, hmr: false, watch: null } });
+const server = await createServer({ configFile: 'vite/config.dev.mjs', cacheDir: 'node_modules/.vite-mobile-controls', logLevel: 'silent', server: { host: '127.0.0.1', port: 8199, hmr: false, watch: null } });
 await server.listen();
-const url = `http://localhost:${server.config.server.port}/`;
+const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
-  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+  args: ['--no-sandbox', ...(process.env.WEBGL ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : ['--disable-webgl'])]
 });
 
 let failed = 0;
@@ -27,26 +27,23 @@ async function test(name, run) {
   }
 }
 
-async function open({ width, height, touch }) {
+const ready = page => page.waitForFunction(() =>
+  window.__igelGame?.scene.isActive('GameScene') && document.querySelector('.journey-bar'),
+  null, { timeout: 90000 });
+
+async function open({ width, height, touch, forceTouch = false }) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  // `touch=qa` without touch hardware would switch the touch controls on, so the desktop run goes without it.
-  await page.goto(`${url}${touch ? '?touch=qa' : ''}`, { waitUntil: 'domcontentloaded' });
-  await page.locator('canvas').waitFor();
-  if (!touch) {
-    await page.waitForTimeout(8000);
+  await page.goto(url + (forceTouch ? '?touch=qa' : ''), { waitUntil: 'domcontentloaded' });
+  const start = page.getByRole('button', { name: 'Neues Spiel' });
+  if (touch) await start.tap();
+  else {
+    await start.waitFor();
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(2500);
-    return page;
   }
-  // The menu takes Enter only once it is fully built; the game handle appears with the touch layer.
-  for (let i = 0; i < 80 && !(await page.evaluate(() => window.__igelGame?.scene.isActive('GameScene'))); i++) {
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(500);
-  }
-  await page.waitForTimeout(2500);
+  await ready(page);
   return page;
 }
 
@@ -108,28 +105,44 @@ const home = (page) =>
   });
 
 console.log('Layout');
-for (const [label, width, height] of [
-  ['16:9 small', 568, 320], ['16:9', 640, 360], ['16:9 large', 844, 475], ['18:9', 720, 360],
-  ['19.5:9', 844, 390], ['20:9', 915, 412], ['tablet 4:3', 1024, 768], ['address bar showing', 740, 300]
-]) {
-  const page = await open({ width, height, touch: true });
-  await test(`${label} (${width}×${height})`, async () => {
-    const [curl, act, sense, stick] = await Promise.all(
-      ['.igel-btn-curl', '.igel-btn-interact', '.igel-btn-sense', '.igel-joy-base'].map((s) => centre(page, s))
-    );
-    for (const b of [curl, act, sense, stick]) {
-      assert.ok(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, 'inside the screen');
-    }
-    const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.w / 2 - b.w / 2;
-    for (const [a, b] of [[curl, act], [curl, sense], [act, sense]]) assert.ok(gap(a, b) >= 12, `gap ${gap(a, b)}`);
-    assert.ok(stick.right < width * 0.38 && act.left > width * 0.62, 'the middle stays free');
-    assert.ok(curl.w > act.w && curl.w > sense.w, 'curl is the largest');
-    assert.ok(stick.w >= 120 && stick.w <= 140, `joystick ${stick.w}`);
-    const canvas = await page.locator('canvas').boundingBox();
-    assert.ok(Math.abs(canvas.width / canvas.height - 16 / 9) < 0.02, 'picture not distorted');
-    assert.deepEqual(page.errors, []);
-  });
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}x${height}.png` });
+{
+  const page = await open({ width: 390, height: 844, touch: true });
+  for (const [label, width, height] of [
+    ['small portrait', 320, 568], ['portrait', 360, 740], ['tall portrait', 390, 844], ['portrait tablet', 768, 1024],
+    ['16:9 small', 568, 320], ['16:9', 640, 360], ['16:9 large', 844, 475], ['18:9', 720, 360],
+    ['19.5:9', 844, 390], ['20:9', 915, 412], ['tablet 4:3', 1024, 768], ['address bar showing', 740, 300]
+  ]) {
+    await test(`${label} (${width}×${height})`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const rect = document.querySelector('canvas').getBoundingClientRect();
+        return Math.abs(rect.width - innerWidth) < 3 && Math.abs(rect.height - innerHeight) < 3;
+      }, null, { timeout: 5000 });
+      const [curl, act, sense, stick, pause, notes] = await Promise.all(
+        ['.igel-btn-curl', '.igel-btn-interact', '.igel-btn-sense', '.igel-joy-rest', '.pause-button', '.journal-button']
+          .map(selector => centre(page, selector))
+      );
+      for (const b of [curl, act, sense, stick, pause, notes]) {
+        assert.ok(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, 'inside the screen');
+        assert.ok(b.w >= 44 && b.bottom - b.top >= 44, 'comfortable target');
+      }
+      const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.w / 2 - b.w / 2;
+      for (const [a, b] of [[curl, act], [curl, sense], [act, sense]]) assert.ok(gap(a, b) >= 12, `gap ${gap(a, b)}`);
+      assert.ok(stick.right + 6 < sense.left && notes.right < pause.left, 'controls have separate touch areas');
+      assert.ok(act.w > curl.w && act.w > sense.w, 'the context action is largest');
+      assert.ok(stick.w >= 120 && stick.w <= 140, `joystick ${stick.w}`);
+      const canvas = await page.locator('canvas').boundingBox();
+      assert.ok(Math.abs(canvas.width / canvas.height - width / height) < 0.02, 'picture fits the phone');
+      const visible = await inGame(page, g => {
+        const c = g.cameras.main, { x, y } = g.hedgehog.sprite;
+        return Math.abs(x - c.midPoint.x) < c.displayWidth / 2 && Math.abs(y - c.midPoint.y) < c.displayHeight / 2;
+      });
+      assert.ok(visible, 'hedgehog remains on-screen across orientation changes');
+      assert.equal((await state(page)).modal, false, 'rotating without a gesture continues play');
+      assert.deepEqual(page.errors, []);
+    });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}x${height}.png` });
+  }
   await page.context().close();
 }
 
@@ -143,13 +156,18 @@ console.log('Touch');
   const JX = 150;
   const JY = 270;
 
-  await test('the joystick appears under the thumb and stays there', async () => {
+  await test('the floating stick starts under a thumb and follows drags beyond its rim', async () => {
     await f.down(1, JX, JY);
+    const start = await centre(page, '.igel-joy-base');
     await f.move(1, JX + 100, JY);
     await settle(page);
     const base = await centre(page, '.igel-joy-base');
-    assert.ok(Math.hypot(base.x - JX, base.y - JY) < 2, `${base.x}/${base.y}`);
+    await f.move(1, JX + 15, JY);
+    const { axis } = await state(page);
     await f.up(1);
+    assert.ok(Math.hypot(start.x - JX, start.y - JY) < 2, `${start.x}/${start.y}`);
+    assert.ok(Math.hypot(base.x - (JX + 44), base.y - JY) < 2, `${base.x}/${base.y}`);
+    assert.ok(axis[0] < -0.3 && axis[1] === 0, 'a reversal responds before the original touch point');
   });
 
   await test('all eight directions, at the same top speed', async () => {
@@ -261,25 +279,47 @@ console.log('Touch');
 
   await test('move and interact: eats the target the marker shows', async () => {
     const id = await inGame(page, (g) => {
-      const item = [...g.foodItems.values()].find((i) => g.isFoodAvailable(i));
+      // The first item in the world data lives beyond the first garden's story gate.
+      const item = g.foodItems.get('food_a_worm_1');
       const p = item.getPosition();
       g.hedgehog.setFootPosition(p.x - 6, p.y);
       return item.def.id;
     });
     await settle(page);
-    const s = await state(page);
+    const s = await until(page, x => x.target?.id === id);
     assert.equal(s.target?.id, id);
     assert.ok(await page.locator('.igel-btn-interact.is-ready').count(), 'button lit');
     if (process.env.SHOTS) {
-      await page.evaluate(() => document.querySelector('.igel-touch-qa').style.visibility = 'hidden');
       await page.screenshot({ path: `${process.env.SHOTS}/target.png` });
-      await page.evaluate(() => document.querySelector('.igel-touch-qa').style.visibility = '');
     }
     await f.down(1, JX, JY);
     await f.tap(2, act);
     await settle(page, 500);
     await f.up(1);
     assert.equal(await inGame(page, (g, i) => g.isFoodAvailable(g.foodItems.get(i)), id), false);
+  });
+
+  await test('digging stops a held thumb without cancelling the search', async () => {
+    const id = await inGame(page, g => {
+      const soil = g.worldDef.hiddenFoodSources.find(source => source.id === 'hideout_a_soil');
+      g.hedgehog.setFootPosition(soil.x - 12, soil.y);
+      return soil.id;
+    });
+    await page.getByRole('button', { name: 'Wühlen' }).waitFor();
+    await f.down(1, JX, JY);
+    try {
+      await f.move(1, JX + 16, JY);
+      await f.tap(2, act);
+      await page.waitForFunction(() => window.__igelGame.scene.getScene('GameScene').foragingController.isActive());
+      await f.move(1, JX + 18, JY + 2);
+      assert.deepEqual((await state(page)).axis, [0, 0]);
+      await page.getByRole('button', { name: 'Fressen' }).waitFor();
+      assert.equal(await inGame(page, (g, key) => g.scentSystem.getStatus(key), id), 'discovered');
+      await f.move(1, JX + 60, JY);
+      assert.ok((await state(page)).axis[0] > 0.6, 'a new deliberate motion resumes walking');
+    } finally {
+      await f.up(1);
+    }
   });
 
   await test('three fingers: stick, senses and curl', async () => {
@@ -348,7 +388,7 @@ console.log('Touch');
 
   await test('a story event keeps the controls', async () => {
     await home(page);
-    const started = await inGame(page, (g) => g.martenCoopEvent.start(true));
+    const started = await inGame(page, (g) => g.coopEvent.start(true));
     await f.down(1, JX, JY);
     await f.move(1, JX + 66, JY);
     await settle(page);
@@ -365,8 +405,8 @@ console.log('Touch');
     await settle(page, 900);
     assert.equal(await page.locator('.igel-touch-layer').count(), 0);
     await f.cancel();
-    await page.keyboard.press('Enter');
-    await settle(page, 2500);
+    await page.getByRole('button', { name: /^Weiter · Nacht/ }).tap();
+    await ready(page);
     assert.equal(await page.locator('.igel-touch-layer').count(), 1);
     assert.deepEqual((await state(page)).axis, [0, 0]);
     await home(page);
@@ -375,6 +415,64 @@ console.log('Touch');
     await settle(page);
     assert.ok((await state(page)).speed > 60);
     await f.up(1);
+  });
+
+  await test('touch settings apply immediately and survive a reload', async () => {
+    await page.locator('.pause-button').tap();
+    const volume = await centre(page, '.pause-volume input');
+    await f.down(1, volume.x, volume.y);
+    await f.move(1, volume.left + volume.w * .15, volume.y);
+    await f.up(1);
+    assert.ok(Number(await page.getByRole('slider').inputValue()) <= 20, 'volume responds to a horizontal swipe');
+    await page.getByRole('button', { name: 'Steuerung' }).tap();
+    for (const name of ['Rechts', 'Fest', 'Groß']) {
+      await page.getByText(name, { exact: true }).tap();
+      assert.ok(await page.getByRole('radio', { name }).isChecked());
+    }
+    await page.getByRole('button', { name: 'Weiterspielen' }).tap();
+    const stick = await centre(page, '.igel-joy-rest');
+    const action = await centre(page, '.igel-btn-interact');
+    assert.ok(stick.x > 600 && action.x < 200 && action.w > act.w, 'larger and mirrored');
+    await f.down(1, stick.x - 56, stick.y);
+    try {
+      assert.ok((await state(page)).axis[0] < -.95, 'fixed stick responds on initial touch');
+      await f.move(1, stick.x - 120, stick.y);
+      assert.equal((await centre(page, '.igel-joy-base')).x, stick.x, 'base stays fixed');
+    } finally {
+      await f.up(1);
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /^Weiter · Nacht/ }).tap();
+    await ready(page);
+    assert.ok(await page.locator('.igel-touch-layer.is-large[data-stick="right"][data-mode="fixed"]').isVisible());
+  });
+
+  await test('mirrored large controls leave room for conversations and choices', async () => {
+    await inGame(page, g => {
+      g.encounters.stop();
+      g.sceneQueue.length = 0;
+      const { x, y } = g.hedgehog.getFootPosition();
+      const choices = Array.from({ length: 5 }, (_, i) => ({ text: 'Den Weg durch den Garten wählen ' + i, lines: [] }));
+      void g.encounters.play({ asset: 'cat', radius: 300, repeat: true, x, y, lines: [], choices });
+    });
+    const choices = page.locator('.encounter-answers button');
+    await choices.last().waitFor();
+    for (const [width, height] of [[568, 320], [320, 568], [390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      const conflicts = await page.evaluate(() => {
+        const box = document.querySelector('.encounter-caption').getBoundingClientRect();
+        const overlap = ({ left, top, right, bottom }) =>
+          left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+        const blocked = [...document.querySelectorAll('.igel-joy-rest, .igel-touch-btn, .journey-bar button, .vitals, .sky')]
+          .filter(e => overlap(e.getBoundingClientRect())).map(e => e.className);
+        if (box.left < 0 || box.top < 0 || box.bottom > innerHeight || box.right > innerWidth) blocked.push('viewport');
+        return blocked;
+      });
+      assert.deepEqual(conflicts, [], `choices must clear the controls at ${width}×${height}`);
+    }
+    await choices.last().tap();
+    await page.locator('.encounter-answers').waitFor({ state: 'hidden' });
   });
 
   await test('no page errors', async () => assert.deepEqual(page.errors, []));
@@ -397,18 +495,8 @@ console.log('Desktop');
   });
   await page.context().close();
 
-  // The touch view in a desktop window: gives access to the game, and both inputs must work side by side.
-  const mixed = await (async () => {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const p = await context.newPage();
-    await p.goto(`${url}?touch=qa`, { waitUntil: 'domcontentloaded' });
-    for (let i = 0; i < 80 && !(await p.evaluate(() => window.__igelGame?.scene.isActive('GameScene'))); i++) {
-      await p.keyboard.press('Enter');
-      await p.waitForTimeout(500);
-    }
-    await p.waitForTimeout(2500);
-    return p;
-  })();
+  // Force the overlay in a desktop window to exercise both input schemes side by side.
+  const mixed = await open({ width: 1280, height: 720, touch: false, forceTouch: true });
   await test('keyboard: full speed, curl, uncurl and senses as before', async () => {
     await home(mixed);
     await mixed.keyboard.down('KeyD');

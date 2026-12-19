@@ -1,0 +1,204 @@
+.pause-volume input { vertical-align: middle; accent-color: #accf84; max-width: 48%; min-height: 36px; }
+
+.journey-ui.mobile .journey-dialog {
+  background: #04120f9e;
+  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
+    calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px);
+}
+.journey-ui.mobile .journey-dialog article {
+  --p: clamp(12px, 3.8vw, 22px);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #bb995f transparent;
+  border: 2px solid #0b1c19;
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 1px #cfaa6b, inset 0 4px #dce8bc1a, 0 4px #071510, 0 12px 32px #07120c99;
+}
+.journey-ui.mobile .journey-dialog article:is(.touch-pause,[data-modal="notes"]) {
+  width: min(100%, 464px);
+  padding: 0 var(--p) var(--p);
+  background: #112d27;
+  scroll-padding-top: 80px;
+}
+.journey-ui.mobile .journey-dialog article > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+  padding: 13px 0;
+  background: #112d27;
+  border-bottom: 1px solid #69846b80;
+}
+.journey-ui.mobile .journey-dialog article > header h2 { font-size: clamp(21px, 4vw, 26px); }
+.journey-ui.mobile .journey-dialog [data-modal="notes"] > header h2 { font-size: clamp(16px, 4vw, 20px); }
+.journey-ui.mobile .journey-dialog .chapter-journal { padding: 0 12px; }
+.journey-ui.mobile .chapter-journal > summary { padding: 13px 0; min-height: 48px; font-size: 17px; }
+.journey-ui.mobile .chapter-journal[open] { padding-bottom: 8px; }
+.journey-ui.mobile .journey-dialog button[hidden] { display: none; }
+.journey-ui.mobile .journey-dialog button { min-height: 46px; }
+.journey-ui.mobile .journey-dialog article > header button,
+.journey-ui.mobile .touch-pause nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  width: auto;
+  margin: 0;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.journey-ui.mobile .journey-dialog article > header button:last-child {
+  margin-left: auto;
+  background: linear-gradient(#ffe69e, #ffc766);
+  color: #332514;
+  border: 1px solid #ffeeba;
+  box-shadow: 0 3px #935c2f;
+  white-space: nowrap;
+}
+.journey-ui.mobile .touch-pause nav button,
+.journey-ui.mobile .touch-pause > header .pause-back:not([hidden]) {
+  background: #204239;
+  color: #ffe4a5;
+  box-shadow: inset 0 2px #ffffff0a, 0 2px #0a1f19;
+  border: 1px solid #698971;
+}
+.journey-ui.mobile .touch-pause > header .pause-back[hidden] { display: none; }
+.journey-ui.mobile .touch-pause > header .pause-back { justify-content: center; min-width: 44px; }
+.journey-ui.mobile .touch-pause > header .resume svg { width: 15px; height: 15px; filter: none; }
+.touch-pause :is(.pause-overview,.pause-options):not([hidden]) {
+  display: grid;
+  padding-top: 12px;
+  gap: 12px;
+}
+.journey-dialog .touch-pause > header p {
+  margin: 0 12px;
+  font: 550 14px/1.25 system-ui, sans-serif;
+  color: #e0ead8;
+  text-wrap: balance;
+}
+.journey-ui.mobile .touch-pause .winter-stock { margin: 0; }
+.touch-pause .pause-sound { min-width: 0; }
+.touch-pause .pause-volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffdf9d;
+  font-weight: 600;
+}
+.touch-pause .pause-volume input { flex: 1; min-height: 44px; min-width: 0; max-width: 64%; }
+.touch-pause .narration-controls { margin-top: 2px; gap: 6px; }
+.touch-pause .narration-controls select { min-width: 0; min-height: 44px; }
+.touch-pause nav { display: grid; align-content: start; gap: 8px; }
+.journey-ui.mobile .touch-pause nav button { width: 100%; }
+.touch-pause nav button:first-child::after {
+  content: '';
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.touch-pause nav button:last-child { color: #ffdbb6; }
+.touch-pause .pause-options > div { min-width: 0; }
+.touch-pause fieldset {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border: none;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.touch-pause legend { float: left; width: 30%; font-weight: 650; color: #ffdc92; }
+.touch-pause fieldset label {
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  background: #0c211d;
+  color: #d3e6cf;
+  font-size: 14px;
+  border: 1px solid #4a705d;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+.touch-pause fieldset input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.touch-pause fieldset label:has(:checked) { background: #ffdb90; color: #352614; border-color: #fff2bf; }
+.touch-pause fieldset label:has(:focus-visible) { outline: 2px solid #fff3cc; outline-offset: 2px; }
+.touch-pause .touch-help { display: grid; gap: 10px; }
+.touch-pause .touch-help p {
+  margin: 0;
+  font: 450 14px/1.35 system-ui, sans-serif;
+  color: #f7ecd4;
+}
+.touch-help > p { display: flex; align-items: center; gap: 10px; }
+.touch-help i { flex: none; width: 32px; height: 32px; background: center/contain no-repeat; image-rendering: pixelated; }
+.touch-help summary { color: #ffdf9b; padding-block: 12px; }
+.touch-help details p + p { padding-top: 8px; }
+
+@media (orientation: portrait), (max-width: 519px) {
+  .touch-pause > header { flex-wrap: wrap; }
+  .journey-dialog .touch-pause > header p { order: 3; width: 100%; margin: 6px 0 0; }
+}
+@media (orientation: landscape) and (min-width: 520px) {
+  .journey-ui.mobile .journey-dialog article:is(.touch-pause,[data-modal="notes"]) {
+    width: min(100%, 692px);
+    --p: 16px;
+  }
+  .touch-pause .pause-overview:not([hidden]) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 6px 20px;
+    align-items: center;
+  }
+  .touch-pause .pause-overview nav { grid-area: 1 / 2 / 3; }
+  .touch-pause .pause-options:not([hidden]) { grid-template-columns: 1fr 1.03fr; gap: 18px; }
+  .touch-pause .touch-help p { font-size: 13px; }
+  .touch-pause .touch-help { gap: 7px; }
+  .touch-pause .touch-help i { width: 28px; height: 28px; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .journey-ui.mobile .journey-dialog article > header { padding: 7px 0 10px; }
+  .touch-pause :is(.pause-overview,.pause-options):not([hidden]) { padding-top: 7px; }
+  .touch-pause .pause-sound .narrator-row label, .touch-pause .pause-sound .narration-picker { font-size: 14px; }
+  .journey-ui.mobile .touch-pause .winter-stock { padding: 6px 8px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .journey-ui.mobile .journey-dialog { padding-block: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom)); }
+  .journey-ui.mobile .journey-dialog article.touch-pause { padding-bottom: 8px; }
+  .journey-ui.mobile .touch-pause .winter-stock { padding-block: 4px; }
+  .touch-pause .winter-stock .track { height: 9px; margin: 6px 0 3px; }
+  .touch-pause .winter-stock small { font-size: 11px; }
+  .touch-pause .narration-controls { margin-top: 0; gap: 2px; }
+  .touch-pause nav { gap: 6px; }
+  .touch-pause .pause-overview:not([hidden]) { row-gap: 0; }
+  .touch-pause .touch-help { gap: 5px; }
+  .touch-pause .touch-help p { font-size: 12px; }
+  .journey-ui.mobile .journey-dialog article > header { padding-block: 4px 7px; }
+  .journey-dialog .touch-pause > header p { font-size: 13px; }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  .journey-ui.mobile .journey-dialog article > header { padding-block: 6px; }
+  .journey-ui.mobile .journey-dialog article.touch-pause { padding-bottom: 8px; }
+  .journey-ui.mobile .touch-pause nav button { min-height: 44px; padding-block: 5px; }
+  .touch-pause .pause-overview:not([hidden]), .touch-pause nav { gap: 5px; padding-top: 5px; }
+  .touch-pause .narration-controls { margin-top: 0; gap: 4px; }
+  .journey-ui.mobile .touch-pause .winter-stock { padding-block: 6px; }
+  .touch-pause .winter-stock .track { margin-block: 5px; }
+}
+@media (max-width: 380px), (min-width: 520px) and (max-width: 640px) {
+  .journey-ui.mobile .journey-dialog article > header button,
+  .journey-ui.mobile .touch-pause nav button { font-size: 13px; padding-inline: 8px; gap: 6px; }
+  .journey-ui.mobile .touch-pause > header .resume svg { display: none; }
+  .journey-ui.mobile .journey-dialog article > header h2 { font-size: 18px; }
+  .touch-pause fieldset label, .touch-pause legend { font-size: 12px; }
+  .touch-pause .pause-sound .narrator-row:not([hidden], .animal-only) { grid-template-columns: 1fr 78px; }
+  .touch-pause .pause-sound .narrator-row label { font-size: 13px; gap: 3px; }
+  .touch-pause .pause-sound select { padding-inline: 3px; font-size: 13px; }
+  .touch-pause .winter-stock b { font-size: 14px; }
+}

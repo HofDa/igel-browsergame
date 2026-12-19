@@ -1,20 +1,25 @@
-import { AnimalGallery } from './scenes/AnimalGallery';
 import * as Phaser from 'phaser';
 import { GAME_CONFIG } from './config/gameConfig';
 import { renderResolution } from './config/renderResolution';
-import { BirdGallery } from './scenes/BirdGallery';
-import { VoiceLabScene } from './scenes/VoiceLabScene';
+import { evenPace } from './framePace';
+import { preparePictureLoading, unpackInBackground } from './art/pictureLoading';
+import { reuseSheetClips } from './art/sheetClips';
+import { skipRepeatedUploads } from './art/textureUploads';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
-import { ReferenceGardenScene } from './scenes/ReferenceGardenScene';
-import { ShowcaseScene } from './scenes/ShowcaseScene';
 import { UIScene } from './scenes/UIScene';
+import { keepScreenAwake } from './screenAwake';
+
+/** Scenes that stand alone (`?scene=birds`). Fetched on demand, like everything that is not part of the game. */
+const GALLERIES = new Map<string | null, () => Promise<new () => Phaser.Scene>>([
+  ['animals', async () => (await import('./scenes/AnimalGallery')).AnimalGallery],
+  ['birds', async () => (await import('./scenes/BirdGallery')).BirdGallery],
+  ['voices', async () => (await import('./scenes/VoiceLabScene')).VoiceLabScene]
+]);
 
 export function startGame(parent: string): Phaser.Game {
-  const galleries = { animals: AnimalGallery, birds: BirdGallery, voices: VoiceLabScene } as const;
-  const requested = new URLSearchParams(location.search).get('scene');
-  const gallery = requested && requested in galleries ? galleries[requested as keyof typeof galleries] : null;
+  const gallery = GALLERIES.get(new URLSearchParams(location.search).get('scene'));
   const resolution = gallery ? 2 : renderResolution();
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
@@ -29,6 +34,16 @@ export function startGame(parent: string): Phaser.Game {
     },
     audio: {
       noAudio: true
+    },
+    // Phaser loads only 6 files at a time on Android. The game is served over HTTP/2, where more at once cost nothing.
+    // Plain image elements spare a phone the detour through a blob for each of them.
+    loader: { maxParallelDownloads: 32, imageLoadType: 'HTMLImageElement' },
+    callbacks: {
+      postBoot: game => {
+        skipRepeatedUploads(game);
+        unpackInBackground(game);
+        evenPace(game);
+      }
     },
     scale: {
       mode: Phaser.Scale.FIT,
@@ -48,8 +63,13 @@ export function startGame(parent: string): Phaser.Game {
         debug: false
       }
     },
-    scene: gallery ? [gallery] : [BootScene, MenuScene, GameScene, UIScene, ReferenceGardenScene, ShowcaseScene]
+    scene: gallery ? [] : [BootScene, MenuScene, GameScene, UIScene]
   };
 
-  return new Phaser.Game(config);
+  preparePictureLoading();
+  reuseSheetClips();
+  keepScreenAwake();
+  const game = new Phaser.Game(config);
+  void gallery?.().then(scene => game.scene.add('gallery', scene, true));
+  return game;
 }

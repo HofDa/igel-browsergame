@@ -1,4 +1,4 @@
-import { birdRate, morningBirds, nightBirds, renderBird, type BirdSong } from './BirdSongs';
+import { morningBirds, nightBirds, type BirdSong } from './BirdSongs';
 import type { NightPhase } from './TimeSystem';
 import { waalDistance, lindenWaterDistance, waalPathDistance, wading } from '../config/valleyHabitats';
 import { owlPerch } from '../config/owlOak';
@@ -6,7 +6,9 @@ import { stretchAt, stretchById, wx } from '../config/worldLayout';
 import { GARDEN_POND } from '../config/waterGarden';
 import type { WorldPoint } from '../config/worldData';
 import type { MicroSoundKind } from './WildlifeMicroEvents';
-import { canopy, natureSample, type NatureSound } from './NatureSounds';
+import { eventSounds } from './EventSounds';
+import { natureSounds, type NatureSound } from './NatureSounds';
+import { prepareSounds, soundBuffer, soundReady } from './SoundBank';
 
 type Cue = BirdSong | NatureSound | Extract<MicroSoundKind, 'leaf_rustle_distant' | 'distant_dog_bark' | 'cricket_chirp' | 'dawn_birdsong' | 'sparrow_chirp' | 'hedgehog_snort' | 'rain_patter'>;
 type Scene = 'outside' | 'quiet' | 'nest' | 'spring';
@@ -18,15 +20,12 @@ const woodlandBirds: BirdSong[] = [
 ];
 const gardenBirds = morningBirds.filter(b => !waterBirds.includes(b) && !woodlandBirds.includes(b));
 const duskBirds: BirdSong[] = ['blackbird', 'robin', 'song_thrush', 'wood_pigeon', 'black_redstart', 'common_swift', ...nightBirds];
-const birds = new Set<string>([...morningBirds, ...nightBirds]);
-function isBird(key: string): key is BirdSong { return birds.has(key); }
 
 export class Soundscape {
   readonly master: GainNode;
   private readonly trees?: GainNode;
   private readonly water?: GainNode;
   private foreground: GainNode;
-  private readonly samples = new Map<NatureSound | BirdSong, AudioBuffer>();
   private scene: Scene = 'outside';
   private nextCall = 1;
   private nextBird = 2;
@@ -46,20 +45,31 @@ export class Soundscape {
     this.foreground = ctx.createGain();
     this.foreground.connect(this.master);
     if (!ambient) return;
-    this.trees = this.loop(false);
-    this.water = this.loop(true);
+    this.trees = this.silence();
+    this.water = this.silence();
     this.mix();
+    void this.startLoops();
   }
 
-  private loop(water: boolean) {
-    const source = this.ctx.createBufferSource();
-    source.buffer = canopy(this.ctx, water);
-    source.loop = true;
+  private silence() {
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    source.connect(gain).connect(this.master);
-    source.start();
+    gain.connect(this.master);
     return gain;
+  }
+
+  /** Wind and water come in as soon as they are rendered; everything else follows before it is needed. */
+  private async startLoops() {
+    await prepareSounds(['wind', 'water']);
+    if (this.ctx.state === 'closed') return;
+    for (const [name, gain] of [['wind', this.trees], ['water', this.water]] as const) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = soundBuffer(this.ctx, name);
+      source.loop = true;
+      source.connect(gain!);
+      source.start();
+    }
+    void prepareSounds([...eventSounds, ...natureSounds, ...gardenBirds, ...nightBirds, ...waterBirds, ...woodlandBirds]);
   }
 
   private mix() {
@@ -75,19 +85,8 @@ export class Soundscape {
       case 'leaf_rustle_distant': case 'distant_dog_bark': case 'cricket_chirp':
       case 'dawn_birdsong': case 'sparrow_chirp': case 'hedgehog_snort': case 'rain_patter':
         return this.wildlife(kind);
-      default: {
-        const key = kind;
-        let buffer = this.samples.get(key);
-        if (!buffer) {
-          if (isBird(key)) {
-            const data = renderBird(key);
-            buffer = this.ctx.createBuffer(1, data.length, birdRate);
-            buffer.getChannelData(0).set(data);
-          } else buffer = natureSample(this.ctx, key);
-          this.samples.set(key, buffer);
-        }
-        return buffer;
-      }
+      default:
+        return soundBuffer(this.ctx, kind);
     }
   }
 
@@ -149,8 +148,9 @@ export class Soundscape {
   }
 
   private bird(pool: BirdSong[], volume: number, pan: number) {
-    const choices = pool.filter(b => b !== this.lastBird);
-    const song = choices[Math.floor(Math.random()*choices.length)]!;
+    const choices = pool.filter(b => b !== this.lastBird && soundReady(b));
+    const song = choices[Math.floor(Math.random()*choices.length)];
+    if (!song) return;
     this.lastBird = song;
     this.play(song, volume, pan);
   }

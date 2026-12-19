@@ -32,6 +32,12 @@ body {
   overflow: hidden;
 }
 
+/* Extend the scenery behind the cutout. The HUD, menus and thumb controls
+   each keep their own safe insets, including during the opening rehearsal. */
+body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
+  padding: 0;
+}
+
 #game-container {
   width: 100%;
   height: 100%;
@@ -142,250 +148,226 @@ body {
   image-rendering: pixelated;
 }
 
-/* --- Native HTML Multi-Touch Landscape Controls --- */
+/* The touch layer and the game share CSS pixels. Only the two thumb areas capture input. */
 .igel-touch-layer {
-  --edge-left: max(14px, env(safe-area-inset-left));
-  --edge-right: max(16px, env(safe-area-inset-right));
-  --edge-bottom: max(16px, env(safe-area-inset-bottom));
+  --side-pad: clamp(18px, 4vw, 48px);
+  --edge-left: calc(env(safe-area-inset-left, 0px) + var(--side-pad));
+  --edge-right: calc(env(safe-area-inset-right, 0px) + var(--side-pad));
+  --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(24px, 6dvh, 52px));
+  --extra: 0px;
+  --stick-d: calc(var(--joy-size) + var(--extra) * 2);
+  --main-d: calc(var(--interact-size) + var(--extra));
+  --curl-d: calc(var(--curl-size) + var(--extra));
+  --sense-d: calc(var(--sense-size) + var(--extra));
+  --stick-inset: var(--edge-left);
+  --action-inset: var(--edge-right);
   position: fixed;
   inset: 0;
   z-index: 40;
-  pointer-events: none;
   display: none;
+  pointer-events: none;
   touch-action: none;
+  user-select: none;
+  background: linear-gradient(0deg, #04161180, transparent min(39%, 190px));
+}
+.igel-touch-layer.is-active { display: block; }
+.igel-touch-layer.is-hidden-modal { visibility: hidden; }
+.igel-touch-layer.is-large { --extra: 10px; }
+.igel-touch-layer[data-stick="right"] {
+  direction: rtl;
+  --stick-inset: var(--edge-right);
+  --action-inset: var(--edge-left);
 }
 
-.igel-touch-layer.is-active {
-  display: block;
-}
-
-.igel-touch-layer.is-hidden-modal {
-  visibility: hidden;
-}
-
-/* The thumb may come down anywhere in here; HUD rows and the bottom centre stay free. */
+/* The outer ring sits at the same height as the three actions, even when the grip is mirrored. */
+.igel-joy-zone, .igel-joy-rest, .igel-action-cluster { position: absolute; }
 .igel-joy-zone {
-  position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   bottom: 0;
-  width: 36%;
-  height: 60%;
+  width: 39%;
+  height: 65%;
   pointer-events: auto;
   touch-action: none;
 }
-
-.is-hidden-modal .igel-joy-zone,
-.is-hidden-modal .igel-touch-btn {
-  pointer-events: none;
+.igel-joy-rest, [data-mode="fixed"] .igel-joy-zone {
+  inset-inline-start: var(--stick-inset);
+  bottom: calc(var(--edge-bottom) + 6px);
+  width: var(--stick-d);
+  height: var(--stick-d);
 }
-
+[data-mode="fixed"] .igel-joy-zone {
+  margin: -14px;
+  width: calc(var(--stick-d) + 28px);
+  height: calc(var(--stick-d) + 28px);
+  border-radius: 50%;
+}
 .igel-joy-base {
   position: absolute;
-  left: calc(var(--edge-left) + var(--joy-size) / 2);
-  top: calc(100% - var(--edge-bottom) - var(--joy-size) / 2);
-  width: var(--joy-size);
-  height: var(--joy-size);
-  transform: translate(-50%, -50%);
+  inset: 0;
   border-radius: 50%;
+  border: 2px solid #fff0bcaa;
+  box-shadow: 0 0 0 2px #0e201fcc, 0 4px 8px #10181077, inset 0 0 0 2px #14271eaa;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'%3E%3Cg fill='%23ffe39a' fill-opacity='0.48'%3E%3Cpath d='M32 6l4 5h-8zM32 58l4-5h-8zM6 32l5-4v8zM58 32l-5-4v8z'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
-    radial-gradient(circle, rgba(13, 30, 25, 0.24) 42%, rgba(22, 48, 40, 0.56) 100%);
-  border: 2px solid rgba(35, 50, 42, 0.85);
-  box-shadow:
-    inset 0 0 0 1.5px rgba(196, 162, 102, 0.65),
-    inset 0 2px 6px rgba(0, 0, 0, 0.35),
-    0 3px 10px rgba(6, 17, 13, 0.45);
-  opacity: 0.56;
-  transition: opacity 0.14s ease, box-shadow 0.14s ease;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffedbf' d='M31 4h2v2h2v2h2v2H27V8h2V6h2zM31 60h2v-2h2v-2h2v-2H27v2h2v2h2zM4 31v2h2v2h2v2h2V27H8v2H6v2zM60 31v2h-2v2h-2v2h-2V27h2v2h2v2z'/%3E%3C/svg%3E") center/100% no-repeat,
+    radial-gradient(#10251d42 40%, #10251db3 82%);
+  opacity: .8;
+  transition: opacity .16s ease;
 }
-
-.igel-joy-base.is-held {
-  opacity: 0.94;
-  box-shadow:
-    inset 0 0 0 1.5px rgba(246, 209, 132, 0.88),
-    inset 0 2px 6px rgba(0, 0, 0, 0.3),
-    0 4px 12px rgba(6, 17, 13, 0.55);
+.igel-joy-base::before {
+  content: "";
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  border: 1px dashed #fff3c674;
 }
-
+.igel-joy-base.is-held { opacity: 1; border-color: #ffe8ad; }
+.igel-joy-heading {
+  position: absolute;
+  inset: -5px;
+  border: 5px solid transparent;
+  border-right-color: #ffda7a;
+  border-radius: 50%;
+}
+.igel-joy-base:not(.is-held) .igel-joy-heading { display: none; }
 .igel-joy-knob {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 40%;
-  height: 40%;
+  inset: 30%;
   border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle at 35% 30%, #a0d082, #55844e 72%, #345736 100%);
-  border: 2px solid #223029;
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 232, 170, 0.85),
-    0 2px 6px rgba(6, 17, 13, 0.65);
+  background: linear-gradient(#a1cd88, #5b9669 65%, #3b6857);
+  border: 2px solid #12231f;
+  box-shadow: inset 0 0 0 2px #ffecad, inset 0 5px #fff3c845, 0 3px #0a1616ab, 0 4px 9px #0a161683;
 }
+.igel-joy-knob::before {
+  content: "";
+  position: absolute;
+  inset: 27%;
+  border: 2px solid #1e553d66;
+  border-radius: 50%;
+  box-shadow: 0 1px #e6ffbd91, inset 0 1px 3px #204a3950;
+}
+.igel-joy-base.is-held .igel-joy-knob { background: linear-gradient(#ffe49b, #edae56 72%, #c37636); }
 
 .igel-action-cluster {
-  position: absolute;
-  right: var(--edge-right);
+  inset-inline-end: var(--action-inset);
   bottom: var(--edge-bottom);
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: var(--btn-gap);
-  align-items: end;
-  justify-items: center;
+  width: calc(var(--main-d) + var(--btn-gap) + var(--sense-d));
+  height: calc(var(--main-d) + var(--btn-gap) + var(--curl-d));
 }
-
-/* Buttons: round medallions in the HUD frame style (journey-stats.css): dark pine rim, a gold ring,
-   a raised lip below. Icons are 20px pixel art shown at 2x (the curl icon at 2.5x, whole pixels on 2x screens). */
 .igel-touch-btn {
-  --ring: #c9a46a;
-  --core-hi: #2f5a4e;
-  --core-lo: #0f241e;
-  --icon: 40px;
-  position: relative;
+  --rim: #e2bd7a;
+  --light: #45694d;
+  --dark: #183527;
+  appearance: none;
+  position: absolute;
+  display: grid;
+  place-items: center;
   pointer-events: auto;
   touch-action: none;
+  cursor: pointer;
   border-radius: 50%;
-  border: 2px solid #17231e;
-  background: radial-gradient(circle at 50% 28%, var(--core-hi), var(--core-lo) 78%);
+  border: 2px solid #101e18;
+  background: linear-gradient(165deg, var(--light), var(--dark) 72%);
   box-shadow:
-    inset 0 0 0 2px var(--ring),
-    inset 0 0 0 3.5px #1c2a24,
-    inset 0 7px 9px rgba(255, 246, 214, 0.13),
-    inset 0 -7px 10px rgba(0, 0, 0, 0.34),
-    0 3px 0 #0b1612,
-    0 6px 12px rgba(6, 17, 13, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.08s ease, box-shadow 0.12s ease, opacity 0.16s ease, filter 0.16s ease;
+    inset 0 0 0 2px var(--rim), inset 0 0 0 4px #0d211d99,
+    inset 0 7px 0 #fff6d51c, inset 0 -7px 0 #06191a33,
+    0 3px 0 #0a1815, 0 5px 10px #06120d75;
+  transition: transform 95ms ease-out, opacity .14s ease;
 }
-
+.igel-touch-btn:focus-visible { outline: 3px solid #fff7ce; outline-offset: 3px; }
+.igel-touch-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
 .igel-touch-btn-icon {
-  width: var(--icon);
-  height: var(--icon);
+  grid-area: 1 / 1;
+  width: 68%;
+  aspect-ratio: 1;
   background: center / contain no-repeat;
   image-rendering: pixelated;
-  /* Lifted a little: the caption plate covers the lower rim. */
   margin-bottom: 5px;
-  filter: drop-shadow(0 2px 0 rgba(8, 18, 15, 0.55));
-  transition: transform 0.08s ease;
+  filter: drop-shadow(0 2px #08120e80);
 }
-
-/* What the button does, on a small plate across the lower rim. */
 .igel-touch-btn-label {
   position: absolute;
-  left: 50%;
-  bottom: -7px;
-  transform: translateX(-50%);
+  bottom: -9px;
   padding: 2px 6px 3px;
-  border: 1px solid var(--ring);
-  border-radius: 7px;
-  background: #0e1e1b;
-  box-shadow: 0 2px 0 #08120e;
-  color: #ffe7b0;
-  font: 700 10px/1 system-ui, sans-serif;
-  letter-spacing: 0.02em;
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  color: #fff1c8;
+  background: #10251e;
+  box-shadow: 0 0 0 1px #101e18, 0 2px 0 #091812;
+  font: 700 11px/1.1 system-ui, sans-serif;
   white-space: nowrap;
-  pointer-events: none;
+  direction: ltr;
 }
-
-.igel-touch-btn-label:empty {
-  display: none;
-}
-
-.igel-touch-btn.is-pressed {
-  transform: translateY(2px) scale(0.95);
-  box-shadow:
-    inset 0 0 0 2px #ffe396,
-    inset 0 0 0 3.5px #1c2a24,
-    inset 0 -4px 10px rgba(255, 246, 214, 0.12),
-    inset 0 6px 10px rgba(0, 0, 0, 0.38),
-    0 1px 0 #0b1612,
-    0 2px 5px rgba(6, 17, 13, 0.6);
-}
-
-.igel-touch-btn.is-pressed .igel-touch-btn-icon {
-  transform: translateY(1px);
-}
-
-/* A ring that breathes outward: senses held, or something to do within reach. */
-.igel-touch-btn::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  border: 2px solid var(--ring);
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Senses: night-blue core, the scent glows while held. */
-.igel-btn-sense {
-  --core-hi: #2c5462;
-  --core-lo: #0e2128;
-  grid-column: 2;
-  grid-row: 1;
-  width: var(--sense-size);
-  height: var(--sense-size);
-}
-
-.igel-btn-sense.is-toggled {
-  --ring: #ffdc7a;
-  --core-hi: #3d7282;
-  --core-lo: #132f36;
-}
-
-.igel-btn-sense.is-toggled::after {
-  animation: igel-btn-ripple 1.1s ease-out infinite;
-}
-
-/* Action: dim and wordless until something is in reach, then it lights and names the action. */
-.igel-btn-interact {
-  grid-column: 1;
-  grid-row: 2;
-  width: var(--interact-size);
-  height: var(--interact-size);
-  opacity: 0.4;
-  filter: saturate(0.4);
-}
-
-.igel-btn-interact.is-ready {
-  --ring: #ffe494;
-  --core-hi: #4a7a44;
-  --core-lo: #173a24;
-  opacity: 1;
-  filter: none;
-}
-
-.igel-btn-interact.is-ready::after {
-  animation: igel-btn-ripple 1.8s ease-out infinite;
-}
-
-/* Curl: the big one, moss green; warm chestnut while rolled up. */
+.igel-touch-btn.is-pressed { transform: translateY(3px) scale(.93); transition-duration: 30ms; --rim: #fff4bf; }
 .igel-btn-curl {
-  --core-hi: #3a5a34;
-  --core-lo: #132516;
-  --icon: 50px;
-  grid-column: 2;
-  grid-row: 2;
-  width: var(--curl-size);
-  height: var(--curl-size);
+  top: 0;
+  inset-inline-end: calc(var(--curl-d) * .55);
+  width: var(--curl-d);
+  height: var(--curl-d);
+  --light: #856049;
+  --dark: #422b29;
 }
-
-.igel-btn-curl.is-toggled {
-  --ring: #ffd27a;
-  --core-hi: #8a5a30;
-  --core-lo: #34200e;
+.igel-btn-sense {
+  bottom: calc(var(--sense-d) * .46);
+  inset-inline-start: 0;
+  width: var(--sense-d);
+  height: var(--sense-d);
+  --light: #416f7b;
+  --dark: #12363e;
 }
-
+.igel-btn-interact {
+  inset-inline-end: 0;
+  bottom: 0;
+  width: var(--main-d);
+  height: var(--main-d);
+  --rim: #ddd6b1;
+  --light: #4a665a;
+  --dark: #132d29;
+}
+.igel-btn-interact[aria-disabled="true"] { opacity: .76; }
+.igel-btn-interact:not(.is-ready) .igel-touch-btn-icon { width: 52%; opacity: .72; }
+.igel-btn-interact.is-ready {
+  --light: #fff2aa;
+  --dark: #efa94b;
+  --rim: #ffedb6;
+}
+.igel-btn-sense.is-toggled { --light: #4b9eb2; --dark: #195263; --rim: #a4f6e5; }
+.igel-btn-curl.is-toggled { --light: #bd8346; --dark: #6f401d; --rim: #ffda7e; }
+.igel-btn-interact.is-ready .igel-touch-btn-label,
+.igel-btn-curl.is-toggled .igel-touch-btn-label { background: #ffda83; color: #302013; }
+.igel-btn-interact.is-ready .igel-touch-btn-label { font-size: 12px; }
+.igel-btn-sense.is-toggled .igel-touch-btn-label { background: #b6f3e5; color: #11272c; }
+@media (prefers-reduced-motion: no-preference) {
+  .igel-touch-btn.is-ready::after, .igel-btn-sense.is-toggled::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 2px solid var(--rim);
+    pointer-events: none;
+    animation: igel-btn-ripple .85s ease-out 2 both;
+  }
+  .igel-btn-sense.is-pressed::after { animation-iteration-count: infinite; }
+}
 @keyframes igel-btn-ripple {
-  0% { transform: scale(1); opacity: 0.85; }
-  100% { transform: scale(1.32); opacity: 0; }
+  0% { transform: scale(1); opacity: .92; }
+  100% { transform: scale(1.33); opacity: 0; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .igel-touch-btn::after { animation: none !important; }
-  .igel-btn-sense.is-toggled::after,
-  .igel-btn-interact.is-ready::after { opacity: 0.7; transform: scale(1.08); }
+@media (orientation: portrait) {
+  .igel-joy-zone { width: 48%; height: 43%; }
+  .igel-touch-layer { --side-pad: clamp(16px, 5vw, 48px); }
+}
+@media (max-width: 395px) {
+  .igel-touch-layer { --side-pad: 14px; }
+  .igel-touch-layer.is-large { --extra: 6px; }
+}
+@media (max-width: 355px) {
+  .igel-touch-layer { --side-pad: 10px; --extra: -5px; }
+  .igel-touch-layer.is-large { --extra: 0px; }
+  .igel-touch-btn-label { font-size: 10px; padding-inline: 5px; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  .igel-touch-layer { --edge-bottom: calc(17px + env(safe-area-inset-bottom, 0px)); --extra: -4px; }
+  .igel-touch-layer.is-large { --extra: 5px; }
 }
 
 /* QA view: ?touch=qa */
@@ -446,8 +428,11 @@ body {
 .title-screen header span::before,.title-screen header span::after { content:""; width:30px; height:2px; background:#eeaa61; }
 .title-screen h1 img { display:block; width:min(30dvh,70vw,355px); margin:1.2dvh auto .6dvh; }
 .title-screen header p { font: bold clamp(15px,2.4dvh,25px) Georgia,serif; text-shadow:0 2px #321931,0 0 6px #321931; }
-.title-screen nav { align-self:end; display:grid; gap:8px; width:min(292px,94%); margin-bottom:3dvh; }
+.title-screen nav { align-self:end; display:grid; gap:8px; width:min(292px,94%); max-height:100%; overflow-y:auto; margin-bottom:3dvh; }
 .title-screen nav.labs { grid-template-columns:repeat(2,1fr); }
+.title-screen .menu-secondary { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.title-screen .menu-secondary button { background:#272038e0; color:#f3d7b3; border:1px solid #8a5c54; font-size:clamp(13px,1.8dvh,15px); padding:8px 6px; min-height:42px; }
+.title-screen .menu-secondary button:last-child { background:#1d192ec8; color:#e7bc9a; border-color:#6b4b4c; font-weight:500; }
 .title-screen button, .journey-ui button {
   font: 650 16px system-ui,sans-serif;
   color:#fff1cd;
@@ -459,17 +444,25 @@ body {
   cursor:pointer;
   touch-action:manipulation;
 }
-.title-screen nav:not(.labs) button:first-child, .journey-dialog button:first-of-type {
+.title-screen nav:not(.labs) > button:first-child, .journey-dialog button:first-of-type {
   background:#ffcf77; color:#332514; border-color:#ffe8b5; box-shadow:0 3px 0 #915e2e;
 }
 .title-screen button { background:#312840; border:2px solid #996053; border-radius:5px; font-size:clamp(14px,2dvh,18px); }
-.title-screen nav:not(.labs) button:last-child { background:transparent; color:#e7bc9a; border-color:transparent; font-weight:500; font-size:14px; }
+.title-screen nav:not(.labs) > button:last-child { background:transparent; color:#e7bc9a; border-color:transparent; font-weight:500; font-size:14px; }
 .title-screen:has(.labs) nav { background:#19192bf5; padding:10px; border-radius:8px; width:min(385px,100%); }
 @media (max-height:650px) and (orientation:portrait) {
   .title-screen nav { margin-bottom:0; gap:4px; }
   .title-screen button { padding:5px; min-height:44px; }
 }
 .title-screen button:active, .journey-ui button:active { transform:translateY(2px); }
+.menu-wait { margin:0; text-align:center; font:650 17px system-ui,sans-serif; display:grid; gap:10px; }
+/* Goes on even while the phone is too busy with planting to move the bar. */
+.menu-wait { animation:awakening 1.2s ease-in-out infinite alternate; }
+@keyframes awakening { to { opacity:.6; } }
+.menu-wait progress { width:100%; height:10px; appearance:none; border:1px solid #996053; border-radius:5px; background:#171931; overflow:hidden; }
+.menu-wait progress::-webkit-progress-bar { background:#171931; }
+.menu-wait progress::-webkit-progress-value { background:#ffcf77; }
+.menu-wait progress::-moz-progress-bar { background:#ffcf77; }
 @media (orientation:landscape) {
   .title-screen { grid-template-columns:46% 54%; grid-template-rows:auto auto; align-content:center; gap:5vh 0;
     background:linear-gradient(90deg,#171931 7%,#171931e8 32%,transparent 57%),url('./rosengarten.png') calc(50% + 19vw) center / auto max(100%,36vw) no-repeat,#171931; }
@@ -480,17 +473,218 @@ body {
   .title-screen:has(.labs) header { display:none; }
   .title-screen:has(.labs) nav { grid-row:1 / 3; }
 }
-.journey-ui { position:fixed; z-index:46; inset:0; pointer-events:none; font: 600 14px/1.35 system-ui,sans-serif; }
-.journey-hint, .journey-toast {
-  width:min(96%,540px); margin:auto; background:linear-gradient(175deg, #214038f2, #0d211cf5 88%); color:#fff4d8;
-  border:2px solid #25312a; border-radius:10px; padding:6px 12px; text-align:center; text-wrap:balance;
-  box-shadow:inset 0 0 0 1px #bb9861b8, 0 3px 8px #06110d8c;
-  text-shadow:0 1px 2px #09110e;
+.narration-controls { display:grid; gap:5px; }
+.narration-picker, .narrator-row label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  color:#ffdf9d;
+  font:600 14px system-ui,sans-serif;
+  text-shadow:0 1px 2px #16122a;
 }
-.journey-hint { width:fit-content; max-width:94%; }
-.journey-hint.ready { color:#ffe599; box-shadow:inset 0 0 0 1px #ffe08a, 0 0 10px #ffd26a3d, 0 3px 8px #06110d8c; }
-.journey-toast { width:fit-content; max-width:min(90%,420px); color:#ffdc94; margin-top:6px; }
-.journey-toast:empty,.journey-dialog[hidden] { display:none; }
+/* A browser that paints these fields itself, whatever colours it is given, shall at least put something dark behind the light letters. */
+select { color-scheme:dark; }
+.narration-controls select {
+  min-height:44px;
+  font:inherit;
+  color:#fff0d3;
+  background:#26283d;
+  border:1px solid #987958;
+  border-radius:6px;
+  padding:4px 8px;
+  cursor:pointer;
+}
+.narrator-row:not([hidden]) {
+  display:grid;
+  grid-template-columns:1fr 90px;
+  align-items:center;
+  gap:0 6px;
+}
+.narrator-row.animal-only:not([hidden]) { grid-template-columns:1fr; }
+.narrator-row label[hidden] { display:none; }
+.narrator-row small { grid-column:1/-1; color:#ffe7bd; }
+.narrator-row small:empty { display:none; }
+.title-screen nav:not(.labs) .narrator-row button, .journey-dialog .narrator-row button {
+  padding:4px;
+  margin:0;
+  font:650 14px system-ui,sans-serif;
+  min-height:44px;
+  background:#47334c;
+  color:#ffe8b5;
+  border:1px solid #bf905c;
+  border-radius:6px;
+  box-shadow:none;
+}
+.journey-dialog .narration-controls { margin-top:10px; }
+.journey-dialog .narration-controls select, .journey-dialog .narrator-row button { background:#142823; }
+.narration-controls .narrator-row button:active { transform:translateY(2px); }
+@media (orientation:landscape) and (max-height:440px) {
+  .title-screen:not(.touch-menu) header { align-self:center; }
+  .title-screen:not(.touch-menu) h1 img { width:min(29vw,36vh); }
+  .title-screen:not(.touch-menu) nav:not(.labs) { gap:4px; }
+  .title-screen:not(.touch-menu):has(.narration-picker) { gap:2vh 0; }
+  .title-screen:not(.touch-menu):has(.narration-picker) nav { width:min(94%, 278px); }
+  .title-screen:not(.touch-menu):has(.narration-picker) button { min-height:38px; padding:5px 8px; }
+  .title-screen .menu-secondary button { min-height:36px; font-size:12.5px; padding:4px 6px; }
+  .narration-picker, .narrator-row label { font-size:13px; }
+  .narration-controls select, .title-screen nav:not(.labs) .narrator-row button { min-height:38px; }
+}
+@media (orientation:landscape) and (max-height:360px) {
+  .title-screen:not(.touch-menu):has(.narrator-row:not([hidden])) header span { display:none; }
+  .title-screen:not(.touch-menu):has(.narrator-row:not([hidden])) h1 img { width:82px; margin:0 auto 3px; }
+  .title-screen:not(.touch-menu):has(.narrator-row:not([hidden])) nav { gap:3px; }
+  .title-screen:not(.touch-menu):has(.narrator-row:not([hidden])) { padding-block:6px; gap:4px; }
+}
+@media (orientation:portrait) {
+  /* Keep the hedgehog above the expanded settings even when a save adds a button. */
+  .title-screen:not(.touch-menu):has(.narrator-row:not([hidden])) {
+    --scene-height:clamp(65dvh, 135dvh - 355px, 100dvh);
+    background:linear-gradient(transparent calc(var(--scene-height) - 65px), #171931 var(--scene-height)),
+      url('./rosengarten.png') center top / auto var(--scene-height) no-repeat, #171931;
+  }
+}
+@media (max-width:350px) {
+  .narrator-row:not([hidden]) { grid-template-columns:1fr 78px; }
+  .narration-picker, .narrator-row label { font-size:13px; gap:4px; }
+  .narration-controls select { padding-inline:4px; }
+}
+
+/* The first picture already has its finished controls while the engine is loading. */
+.touch-menu {
+  padding: max(10px, env(safe-area-inset-top)) calc(env(safe-area-inset-right) + 14px)
+    max(16px, env(safe-area-inset-bottom)) calc(env(safe-area-inset-left) + 14px);
+}
+.touch-menu nav {
+  width: min(94%, 336px);
+  gap: 10px;
+  margin-bottom: 0;
+  padding: 2px 3px 5px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.touch-menu button, .touch-menu select {
+  border-radius: 9px;
+  min-height: 46px;
+  border: 1px solid #9a7367;
+  background-color: #30243c;
+  box-shadow: inset 0 2px #fff3dc0f, 0 2px #100f21;
+}
+.touch-menu nav:not(.labs) > button:first-child {
+  min-height: 52px;
+  border: 2px solid #ffedba;
+  background: linear-gradient(#ffe69e 4%, #ffcf77 8% 85%, #f5b556 87%);
+  box-shadow: 0 3px #a95f39, 0 5px #130e1fc4;
+  font-size: 17px;
+  font-weight: 750;
+}
+.touch-menu nav.home > button:first-child::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 10px;
+  width: 14px;
+  height: 15px;
+  background: #482b25;
+  clip-path: polygon(0 0,25% 0,25% 12%,50% 12%,50% 25%,75% 25%,75% 38%,100% 38%,100% 62%,75% 62%,75% 75%,50% 75%,50% 88%,25% 88%,25% 100%,0 100%);
+}
+.touch-menu .narration-controls { gap: 6px; margin-block: 4px; }
+.touch-menu .narration-controls select, .touch-menu nav:not(.labs) .narrator-row button {
+  font-size: 14px;
+  background: #252238;
+  border: 1px solid #806264;
+  min-height: 44px;
+}
+.touch-menu .narration-controls select { min-width: 0; padding: 4px 7px; }
+.touch-menu nav:not(.labs) .narrator-row button { color: #ffda92; }
+.touch-menu .narration-picker select { width: 65%; }
+.touch-menu .menu-secondary { gap: 8px; }
+.touch-menu .menu-secondary button {
+  padding: 5px 3px;
+  min-height: 44px;
+  background: #2f253d;
+  color: #f3d9b2;
+  font: 600 14px system-ui, sans-serif;
+  border: 1px solid #795957;
+}
+.touch-menu .menu-secondary button:last-child { background: #2f253d; color: #f3d9b2; font-weight: 600; }
+.touch-menu nav.labs { width: min(100%, 380px); gap: 8px; }
+.touch-menu nav.labs button { font-size: 14px; padding-inline: 3px; }
+.touch-menu nav.labs button:last-child { background: #ffce75; color: #2f2028; }
+@media (orientation: portrait) {
+  /* Scale the scene to the space left above the menu. A saved game adds a full row. */
+  .touch-menu.title-screen {
+    grid-template: minmax(0, 1fr) max-content / minmax(0, 1fr);
+    padding: 0 0 max(16px, env(safe-area-inset-bottom));
+    overflow: clip;
+    background: #191929;
+  }
+  .touch-menu.title-screen header {
+    position: relative;
+    top: 0;
+    align-self: stretch;
+    width: 100%;
+    padding-top: max(4dvh, env(safe-area-inset-top));
+    isolation: isolate;
+  }
+  .touch-menu header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -37%;
+    z-index: -1;
+    background: linear-gradient(transparent 65%, #191929 73%), url('./rosengarten.png') center top / cover;
+  }
+  .touch-menu.title-screen nav { position: relative; width: min(336px, 92vw); margin-bottom: 1dvh; }
+  .touch-menu .menu-wait { margin-block: 26px; }
+  .touch-menu h1 img { width: min(28dvh, 68vw, 355px); }
+  .touch-menu header p { font-size: clamp(16px, 2.4dvh, 24px); }
+}
+@media (orientation: landscape) {
+  .title-screen.touch-menu {
+    grid-template-columns: minmax(min(275px, 54%), 46%) 1fr;
+    grid-template-rows: auto minmax(0, max-content);
+    gap: clamp(6px, 3dvh, 30px) 0;
+    background: linear-gradient(90deg, #191929 5%, #191929eb 33%, transparent 62%),
+      url('./rosengarten.png') calc(50% + 22vw) center / auto max(100%, 41vw) no-repeat, #191929;
+  }
+  .touch-menu nav { align-self: center; }
+  .touch-menu header p { font-size: clamp(15px, 4dvh, 23px); }
+}
+@media (orientation: landscape) and (max-height: 460px), (orientation: portrait) and (max-height: 680px) {
+  .title-screen.touch-menu {
+    gap: 6px 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .title-screen.touch-menu nav { gap: 6px; }
+  .touch-menu button, .touch-menu nav:not(.labs) > button:first-child { padding: 6px; min-height: 44px; }
+  .touch-menu nav:not(.labs) > button:first-child { font-size: 15px; }
+  .touch-menu .narration-controls { margin: 0; gap: 4px; }
+  .touch-menu .menu-secondary button { font-size: 13px; }
+  .touch-menu .narration-controls select, .touch-menu nav:not(.labs) .narrator-row button { font-size: 13px; }
+  .touch-menu .narration-controls select { padding-inline: 4px; }
+  .touch-menu .narrator-row:not([hidden], .animal-only) { grid-template-columns: 1fr 78px; }
+  .touch-menu .narration-picker, .touch-menu .narrator-row label { font-size: 13px; gap: 4px; }
+}
+@media (orientation: portrait) and (max-height: 680px) {
+  .touch-menu.title-screen header { padding-top: max(2dvh, env(safe-area-inset-top)); }
+  .touch-menu h1 img { width: min(25dvh, 55vw); margin: 4px auto; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .touch-menu.title-screen { padding-top: max(6px, env(safe-area-inset-top)); }
+  .touch-menu h1 img { width: min(31vw, 38dvh); }
+}
+@media (orientation: landscape) and (max-height: 370px) {
+  .touch-menu.title-screen header span { display: none; }
+  .touch-menu.title-screen h1 img { width: min(31vw, 33dvh); margin: 0 auto 3px; }
+  .title-screen.touch-menu { padding-inline: calc(env(safe-area-inset-left) + 8px) calc(env(safe-area-inset-right) + 8px); }
+  .touch-menu:has(.saved) header p { display: none; }
+}
+
+.journey-ui { position:fixed; z-index:46; inset:0; pointer-events:none; font: 600 14px/1.35 system-ui,sans-serif; }
+.first-signs { position:absolute; visibility:hidden; }
+.first-signs b { font:bold 18px Georgia,serif; }
+.first-signs i { font:italic 18px Georgia,serif; }
+.journey-dialog[hidden], .journey-dialog button[hidden] { display:none; }
 .journey-dialog { background:#041512b8; pointer-events:auto; padding: max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
 .journey-dialog article { width:min(100%,430px); max-height:100%; min-height:0; overflow:auto; overscroll-behavior:contain;
   padding:clamp(16px,4vh,30px); background:#112923; border:1px solid #92a77a; border-radius:20px; box-shadow:0 14px 50px #00151080; }
@@ -501,14 +695,6 @@ body {
 .journey-dialog button { display:block; width:100%; margin-top:12px; }
 .journey-dialog h3 { margin-top:22px; color:#ffdc94; }
 .journey-dialog .winter-card { background:linear-gradient(#0b2031cd,#0b2031ef),url('./rosengarten.png') center / cover; }
-@media (orientation:portrait) {
-  .igel-joy-zone { width:48%; height:43%; }
-  .igel-touch-layer { background:linear-gradient(0deg,#081b19b8,transparent 31%); }
-  .igel-joy-base { opacity:.85; }
-}
-@media (max-width:350px) {
-  .igel-touch-layer { --edge-left:6px; --edge-right:6px; }
-}
 .story-card img { float:right; width:86px; height:74px; object-fit:contain; image-rendering:pixelated; }
 .story-card h2 { margin:5px 0 16px; }
 .story-card > div { clear:both; }
@@ -528,24 +714,17 @@ body {
 .encounter.danger { background:#431c2bef; border-color:#ff8061; }
 .encounter.intro { border-color:#ffd179; background:#281d36f7; animation:arrival .4s ease-out; }
 .encounter.intro b { font-size:clamp(20px,5.6vw,28px); }
-.journey-ui:has(.encounter:not([hidden])) .journey-hint:not(.ready) { display:none; }
-.journey-ui:has(.encounter:not([hidden])) .journey-toast { position:absolute; top:calc(100% - 32dvh); left:50%; transform:translateX(-50%); width:max-content; }
 @keyframes arrival { from { opacity:0; transform:translateY(12px) scale(.9); } }
 @media (orientation:landscape) and (max-height:500px) {
   .encounter { padding:3px 4px 6px; font-size:12px; }
   .encounter b { font-size:15px; }
 }
 
-@media (orientation:landscape) and (max-height:500px) {
-  .journey-ui:has(.encounter:not([hidden])) .journey-toast { top:auto; bottom:4px; max-width:42%; font-size:12px; }
-  .journey-ui:has(.encounter:not([hidden])) .journey-hint { display:none; }
-}
 .trail-memory { width:min(94%,390px); margin:1vh auto; padding:10px 14px; color:#ffefd6; background:#142a27f5;
   border:1px solid #d59a50; border-left:5px solid #ffc369; border-radius:8px;
   font:500 15px/1.35 system-ui,sans-serif; animation:arrival .3s ease-out; }
 .trail-memory strong { display:block; font:bold 18px Georgia,serif; color:#ffda8b; margin-bottom:4px; }
 .journey-ui:not(.mobile) .trail-memory { margin-top:2vh; }
-.journey-ui:has(.trail-memory:not([hidden], .voiced)) .journey-toast,
 .encounter:not([hidden]) + .trail-memory { display:none; }
 .journey-ui:has(.journey-dialog:not([hidden])) > :not(.journey-dialog) { visibility:hidden; }
 .name-picker { display:flex; align-items:center; gap:12px; margin:14px 0; background:#1b3a31; padding:6px; border-radius:10px; }
@@ -565,7 +744,7 @@ body {
   .trail-memory strong { font-size:14px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .spring-meadow img, .trail-memory { animation:none; }
+  .spring-meadow img, .trail-memory, .menu-wait { animation:none; }
 }
 
 /* Leave the owl's high branch visible above the player. */
@@ -598,24 +777,6 @@ body {
 @media (orientation: landscape) and (max-height: 520px) {
   .trail-memory.chapter-opening { width: 35%; padding: 7px 10px; font-size: 13px; }
   .trail-memory.chapter-opening strong { font-size: 15px; }
-  .journey-ui.mobile .first-chapter {
-    width:min(45%,350px);
-    margin:0 max(7px,env(safe-area-inset-right)) 0 auto;
-  }
-  .journey-ui.mobile:has(.chapter-opening:not([hidden], .voiced)) .journey-hint {
-    position:absolute;
-    bottom:max(6px,env(safe-area-inset-bottom));
-    inset-inline:0;
-    max-width:42%;
-    font-size:12px;
-  }
-}
-@media (orientation:landscape) and (max-height:365px) {
-  .journey-ui.mobile .chapter-opening { font-size:12px; line-height:1.2; padding:6px; }
-}
-@media (orientation:portrait) and (max-height:700px) {
-  .journey-ui.mobile .chapter-opening { font-size:14px; padding:7px; line-height:1.25; }
-  .journey-ui.mobile .journey-hint { font-size:12px; }
 }
 
 .valley-plant { display: grid; grid-template-columns: 19% 1fr; align-items: center; gap: 12px; margin-top: 12px; }

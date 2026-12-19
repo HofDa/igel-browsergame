@@ -29,15 +29,13 @@ function coverHabitat(c: WorldRect, id: string): HabitatCover {
 }
 
 function rebuildGround(legacy: GroundTileKind[][], tilesY: number, tileSize: number): GroundTileKind[][] {
-  const grid: GroundTileKind[][] = [];
-  for (let ty = 0; ty < tilesY; ty++) {
-    const row: GroundTileKind[] = [];
-    for (let tx = 0; tx < WORLD_TILES_X; tx++) {
-      const s = stretchAt(tx * tileSize);
-      row.push(s ? stretchGround(s, tx, ty) : legacy[ty]![Math.min(LEGACY_TILES_X - 1, ux(tx * tileSize) / tileSize)]!);
-    }
-    grid.push(row);
-  }
+  const columns = Array.from({ length: WORLD_TILES_X }, (_, tx) => {
+    const s = stretchAt(tx * tileSize);
+    if (s) return stretchGround(s, tx);
+    const from = Math.min(LEGACY_TILES_X - 1, ux(tx * tileSize) / tileSize);
+    return (ty: number) => legacy[ty]![from]!;
+  });
+  const grid = Array.from({ length: tilesY }, (_, ty) => columns.map(ground => ground(ty)));
   const trails = trailCoverage(WORLD_TILES_X * tileSize, tilesY * tileSize, tileSize);
   for (let y = 0; y < tilesY; y++) {
     for (let x = 0; x < WORLD_TILES_X; x++) {

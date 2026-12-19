@@ -107,9 +107,9 @@ export class FoodItem {
   public readonly sprite: Phaser.GameObjects.Sprite;
   private readonly cfg: CreatureVisualConfig;
   private readonly usesArtSheet: boolean;
-  private readonly shadow: Phaser.GameObjects.Ellipse;
-  private readonly scentGlow: Phaser.GameObjects.Image;
-  private readonly scentWisps: Phaser.GameObjects.Graphics;
+  private shade?: Phaser.GameObjects.Ellipse;
+  /** A glow and wisps above the prey. Only what has ever been sniffed out needs them. */
+  private scent?: { glow: Phaser.GameObjects.Image; wisps: Phaser.GameObjects.Graphics };
   private readonly scene: Phaser.Scene;
 
   private x: number;
@@ -137,20 +137,6 @@ export class FoodItem {
     this.moveAngle = (seed * Math.PI) / 180;
     this.pauseTimer = (seed % 10) * 0.14;
     this.moveTimer = 1.2 + (seed % 7) * 0.25;
-
-    this.shadow = scene.add.ellipse(def.x, def.y + 3, 12, 5, 0x0c1317, 0.34);
-    this.shadow.setDepth(def.y - 2);
-
-    this.scentGlow = scene.add
-      .image(def.x, def.y - 1, FX_KEYS.LIGHT_HALO_WARM)
-      .setTint(0xffda78)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale(0.24)
-      .setAlpha(0.38)
-      .setDepth(2094)
-      .setVisible(false);
-
-    this.scentWisps = scene.add.graphics().setDepth(2102).setVisible(false);
 
     const hasSheet = Boolean(this.cfg.sheet && scene.textures.exists(this.cfg.sheet.key));
     this.usesArtSheet = hasSheet;
@@ -180,6 +166,30 @@ export class FoodItem {
     this.sprite.setDepth(def.y - 1);
   }
 
+  /** What there is to see of it when nobody sniffs. */
+  public get parts(): readonly Phaser.GameObjects.GameObject[] {
+    return this.shade ? [this.shade, this.sprite] : [this.sprite];
+  }
+
+  /** Most prey sleeps far away when the game begins. It gets its shadow when it is first seen awake. */
+  private get shadow(): Phaser.GameObjects.Ellipse | undefined {
+    if (!this.shade && this.awake) {
+      this.shade = this.scene.add.ellipse(Math.round(this.x), Math.round(this.y) + 3, 12, 5, 0x0c1317, 0.34)
+        .setDepth(this.y - 2).setVisible(this.sprite.visible);
+    }
+    return this.shade;
+  }
+
+  /** Out of sight nothing needs to crawl. Asleep it stays where it is and no longer wants updates. */
+  public get awake(): boolean {
+    return this.sprite.active;
+  }
+
+  public set awake(awake: boolean) {
+    this.sprite.setActive(awake);
+    if (!awake) this.setSniffHighlight(false);
+  }
+
   public getPosition(): WorldPoint {
     return { x: this.x, y: this.y };
   }
@@ -207,8 +217,8 @@ export class FoodItem {
       this.playClip(clip, facing);
     }
     this.sprite.setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y - 1).setVisible(true);
-    this.shadow.setPosition(Math.round(this.x), Math.round(this.y) + 3).setDepth(this.y - 2).setVisible(true);
-    this.scentGlow.setPosition(this.x, this.y - 1);
+    this.shadow?.setPosition(Math.round(this.x), Math.round(this.y) + 3).setDepth(this.y - 2).setVisible(true);
+    this.scent?.glow.setPosition(this.x, this.y - 1);
   }
 
   public clearMicroEventOverride(): void {
@@ -222,24 +232,30 @@ export class FoodItem {
     this.tempHiddenRemaining = Math.max(this.tempHiddenRemaining, seconds);
     this.highlighted = false;
     this.sprite.setVisible(false);
-    this.shadow.setVisible(false);
-    this.scentGlow.setVisible(false);
-    this.scentWisps.clear().setVisible(false);
+    this.shade?.setVisible(false);
+    this.showScent(false);
   }
 
   public setSniffHighlight(active: boolean): void {
-    if (this.collected) {
-      this.scentGlow.setVisible(false);
-      this.scentWisps.clear().setVisible(false);
-      return;
+    this.highlighted = active && !this.collected;
+    this.showScent(this.highlighted);
+  }
+
+  private showScent(visible: boolean): void {
+    if (visible && !this.scent) {
+      const glow = this.scene.add
+        .image(this.x, this.y - 1, FX_KEYS.LIGHT_HALO_WARM)
+        .setTint(0xffda78)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setScale(0.24)
+        .setAlpha(0.38)
+        .setDepth(2094)
+        .setVisible(false);
+      this.scent = { glow, wisps: this.scene.add.graphics().setDepth(2102).setVisible(false) };
     }
-    this.highlighted = active;
-    this.scentGlow.setVisible(active);
-    if (!active) {
-      this.scentWisps.clear().setVisible(false);
-    } else {
-      this.scentWisps.setVisible(true);
-    }
+    if (!this.scent || this.scent.glow.visible === visible) return;
+    this.scent.glow.setVisible(visible);
+    this.scent.wisps.clear().setVisible(visible);
   }
 
   public update(deltaSeconds: number, playerX?: number, playerY?: number): void {
@@ -255,7 +271,7 @@ export class FoodItem {
         this.x = this.def.x;
         this.y = this.def.y;
         this.sprite.setPosition(Math.round(this.x), Math.round(this.y)).setVisible(true);
-        this.shadow.setPosition(Math.round(this.x), Math.round(this.y) + 3).setVisible(true);
+        this.shade?.setPosition(Math.round(this.x), Math.round(this.y) + 3).setVisible(true);
       }
       return;
     }
@@ -338,9 +354,9 @@ export class FoodItem {
 
     this.sprite.setPosition(Math.round(this.x), Math.round(this.y));
     this.sprite.setDepth(this.y - 1);
-    this.shadow.setPosition(Math.round(this.x), Math.round(this.y) + 3);
-    this.shadow.setDepth(this.y - 2);
-    this.scentGlow.setPosition(this.x, this.y - 1);
+    this.shadow?.setPosition(Math.round(this.x), Math.round(this.y) + 3);
+    this.shadow?.setDepth(this.y - 2);
+    this.scent?.glow.setPosition(this.x, this.y - 1);
 
     if (this.highlighted) {
       this.updateScentVisual(dt);
@@ -364,9 +380,8 @@ export class FoodItem {
     this.scene.time.delayedCall(500, () => burst.destroy());
 
     this.sprite.setVisible(false);
-    this.shadow.setVisible(false);
-    this.scentGlow.setVisible(false);
-    this.scentWisps.clear().setVisible(false);
+    this.shade?.setVisible(false);
+    this.showScent(false);
   }
 
   public restore(): void {
@@ -376,27 +391,26 @@ export class FoodItem {
     this.x = this.def.x;
     this.y = this.def.y;
     this.sprite.setPosition(this.x, this.y).setVisible(true);
-    this.shadow.setPosition(this.x, this.y + 3).setVisible(true);
-    this.scentGlow.setVisible(this.highlighted);
-    this.scentWisps.setVisible(this.highlighted);
-    if (!this.highlighted) this.scentWisps.clear();
+    this.shade?.setPosition(this.x, this.y + 3).setVisible(true);
+    this.showScent(this.highlighted);
   }
 
   public destroy(): void {
     this.sprite.destroy();
-    this.shadow.destroy();
-    this.scentGlow.destroy();
-    this.scentWisps.destroy();
+    this.shade?.destroy();
+    this.scent?.glow.destroy();
+    this.scent?.wisps.destroy();
   }
 
   private updateScentVisual(dt: number): void {
+    if (!this.scent) return;
     this.pulseTime += dt * 2.8;
     const breath = 0.5 + 0.5 * Math.sin(this.pulseTime);
-    this.scentGlow.setScale(0.24 + breath * 0.06);
-    this.scentGlow.setAlpha(0.34 + breath * 0.22);
+    this.scent.glow.setScale(0.24 + breath * 0.06);
+    this.scent.glow.setAlpha(0.34 + breath * 0.22);
 
     // Graceful curling golden-ivory scent wisps rising above the prey (above the sense veil).
-    const g = this.scentWisps;
+    const g = this.scent.wisps;
     g.clear();
     for (let strand = 0; strand < 2; strand++) {
       const phase = ((this.pulseTime * 0.34 + strand * 0.5) % 1 + 1) % 1;

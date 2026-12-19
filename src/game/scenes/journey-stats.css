@@ -256,79 +256,7 @@
   .track i { transition:none; }
 }
 
-.narration-controls { display:grid; gap:5px; }
-.narration-picker, .narrator-row label {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  color:#ffdf9d;
-  font:600 14px system-ui,sans-serif;
-  text-shadow:0 1px 2px #16122a;
-}
-.narration-controls select {
-  min-height:44px;
-  font:inherit;
-  color:#fff0d3;
-  background:#26283d;
-  border:1px solid #987958;
-  border-radius:6px;
-  padding:4px 8px;
-  cursor:pointer;
-}
-.narrator-row:not([hidden]) {
-  display:grid;
-  grid-template-columns:1fr 90px;
-  align-items:center;
-  gap:0 6px;
-}
-.narrator-row.animal-only:not([hidden]) { grid-template-columns:1fr; }
-.narrator-row label[hidden] { display:none; }
-.narrator-row small { grid-column:1/-1; color:#ffe7bd; }
-.narrator-row small:empty { display:none; }
-.title-screen nav:not(.labs) .narrator-row button, .journey-dialog .narrator-row button {
-  padding:4px;
-  margin:0;
-  font:650 14px system-ui,sans-serif;
-  min-height:44px;
-  background:#47334c;
-  color:#ffe8b5;
-  border:1px solid #bf905c;
-  border-radius:6px;
-  box-shadow:none;
-}
-.journey-dialog .narration-controls { margin-top:10px; }
-.journey-dialog .narration-controls select, .journey-dialog .narrator-row button { background:#142823; }
-.narration-controls .narrator-row button:active { transform:translateY(2px); }
 .journey-ui .voiced { display:none; }
-@media (orientation:landscape) and (max-height:440px) {
-  .title-screen header { align-self:center; }
-  .title-screen h1 img { width:min(29vw,36vh); }
-  .title-screen nav:not(.labs) { gap:4px; }
-  .title-screen:has(.narration-picker) { gap:2vh 0; }
-  .title-screen:has(.narration-picker) nav { width:min(94%, 270px); }
-  .title-screen:has(.narration-picker) button { min-height:40px; padding:5px 10px; }
-  .narration-picker, .narrator-row label { font-size:13px; }
-}
-@media (orientation:landscape) and (max-height:360px) {
-  .title-screen:has(.narrator-row:not([hidden])) header span { display:none; }
-  .title-screen:has(.narrator-row:not([hidden])) h1 img { width:82px; margin:0 auto 3px; }
-  .title-screen:has(.narrator-row:not([hidden])) nav { gap:3px; }
-  .title-screen:has(.narrator-row:not([hidden])) { padding-block:6px; gap:4px; }
-}
-@media (orientation:portrait) {
-  /* Keep the hedgehog above the expanded settings even when a save adds a button. */
-  .title-screen:has(.narrator-row:not([hidden])) {
-    --scene-height:clamp(65dvh, 135dvh - 355px, 100dvh);
-    background:linear-gradient(transparent calc(var(--scene-height) - 65px), #171931 var(--scene-height)),
-      url('/rosengarten.png') center top / auto var(--scene-height) no-repeat, #171931;
-  }
-}
-@media (max-width:350px) {
-  .narrator-row:not([hidden]) { grid-template-columns:1fr 78px; }
-  .narration-picker, .narrator-row label { font-size:13px; gap:4px; }
-  .narration-controls select { padding-inline:4px; }
-}
 
 .tutorial-guide {
   width:min(92%, 420px);
@@ -399,9 +327,6 @@
 .journey-ui:has(.encounter:not([hidden])) .tutorial-guide {
   display:none;
 }
-.journey-ui.mobile:has(.tutorial-guide:not([hidden])) .journey-hint:not(.ready) {
-  display:none;
-}
 @media (orientation:landscape) and (max-height:460px) {
   .tutorial-guide {
     width:min(54%, 360px);
@@ -413,7 +338,7 @@
 }
 
 /* Arrival in a new stretch of the journey: a quiet title over the upper third of the view. */
-.journey-bar .place-card {
+:is(.journey-bar, .journey-status) .place-card {
   position: fixed;
   left: 50%;
   top: 24vh;
@@ -429,23 +354,23 @@
   white-space: nowrap;
   background: radial-gradient(closest-side, #0b1a16b8, #0b1a1600);
 }
-.journey-bar .place-card.shown { opacity: 1; transform: translate(-50%, 0); }
-.journey-bar .place-card small {
+:is(.journey-bar, .journey-status) .place-card.shown { opacity: 1; transform: translate(-50%, 0); }
+:is(.journey-bar, .journey-status) .place-card small {
   font-size: 12px;
   letter-spacing: .22em;
   text-transform: uppercase;
   color: #d9c391;
 }
-.journey-bar .place-card strong {
+:is(.journey-bar, .journey-status) .place-card strong {
   font: 700 clamp(26px, 4.4vw, 42px)/1.1 Georgia, 'Times New Roman', serif;
   color: var(--gold);
   text-shadow: 0 2px 0 #1b120a, 0 0 18px #00000099;
 }
-.journey-bar .place-card span {
+:is(.journey-bar, .journey-status) .place-card span {
   font: italic clamp(14px, 1.9vw, 18px)/1.3 Georgia, 'Times New Roman', serif;
   color: #f3e6c6;
 }
-.journey-bar .place-card::after {
+:is(.journey-bar, .journey-status) .place-card::after {
   content: '';
   width: 64px;
   height: 2px;
@@ -453,5 +378,5 @@
   background: linear-gradient(90deg, transparent, var(--edge), transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  .journey-bar .place-card { transition: opacity .3s linear; transform: translate(-50%, 0); }
+  :is(.journey-bar, .journey-status) .place-card { transition: opacity .3s linear; transform: translate(-50%, 0); }
 }

@@ -1,3 +1,4 @@
+import { atOnce } from '../steps';
 import { leafFlag, leafTint } from './MicroEventChains';
 import type { Direction8, FoodType, ZoneId } from '../config/gameConfig';
 import type { WorldDefinition, WorldPoint, WorldRect } from '../config/worldData';
@@ -511,7 +512,10 @@ export interface MicroEventDiagnosticsSnapshot {
  * Pre-indexes all static garden habitat structures ONCE at world creation so micro-event
  * evaluation stays lightweight and smartphone-friendly (O(local items), never full-map scans).
  */
-export function buildMicroHabitatIndex(world: WorldDefinition): MicroHabitatIndex {
+export const buildMicroHabitatIndex = (world: WorldDefinition): MicroHabitatIndex => atOnce(indexMicroHabitats(world));
+
+/** The same with room for a pause after each step. */
+export function* indexMicroHabitats(world: WorldDefinition): Generator<void, MicroHabitatIndex> {
   const appleTrees: Array<{ id: string; x: number; y: number }> = [];
   const allTrees: Array<{ id: string; x: number; y: number; isApple: boolean }> = [];
   const hedges: Array<{ id: string; x: number; y: number }> = [];
@@ -578,6 +582,7 @@ export function buildMicroHabitatIndex(world: WorldDefinition): MicroHabitatInde
   const hedgeCrossings: Array<{ id: string; from: WorldPoint; to: WorldPoint }> = [];
   const usedPairs = new Set<string>();
   for (let i = 0; i < bushes.length; i++) {
+    yield;
     const a = bushes[i]!;
     let best: { b: (typeof bushes)[number]; d: number } | null = null;
     for (let j = i + 1; j < bushes.length; j++) {
@@ -649,12 +654,19 @@ export function buildMicroHabitatIndex(world: WorldDefinition): MicroHabitatInde
   });
 
   // Check room for the whole sprite once, away from water, structures and the outer hedge.
-  const obstacles = [...world.solidColliders, ...world.barriers.map(b => b.geometry), ...waterBodies.map(w => w.rect)];
+  // The journey is full of obstacles, so each place only looks at those in its own strip of the world.
+  const strip = 256, widestMargin = 23;
+  const obstacles: WorldRect[][] = [];
+  for (const r of [...world.solidColliders, ...world.barriers.map(b => b.geometry), ...waterBodies.map(w => w.rect)]) {
+    const last = Math.floor((r.x + r.width + widestMargin) / strip);
+    for (let i = Math.max(0, Math.floor((r.x - widestMargin) / strip)); i <= last; i++) (obstacles[i] ??= []).push(r);
+  }
   const clear = (p: WorldPoint, margin: number) =>
     p.x > 2 * world.tileSize && p.x < (world.tilesX - 2) * world.tileSize &&
     p.y > 2 * world.tileSize && p.y < (world.tilesY - 2) * world.tileSize &&
-    !obstacles.some(r => p.x > r.x - margin && p.x < r.x + r.width + margin &&
+    !obstacles[Math.floor(p.x / strip)]?.some(r => p.x > r.x - margin && p.x < r.x + r.width + margin &&
       p.y > r.y - 14 && p.y < r.y + r.height + 14);
+  yield;
   // Check a corridor wide enough for all bends, including the tail, once per world.
   const slowWormTrails = [
     ...world.leafZones.map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })),
@@ -666,12 +678,14 @@ export function buildMicroHabitatIndex(world: WorldDefinition): MicroHabitatInde
     }
     return true;
   });
+  yield;
   const anointSpots = [
     ...world.leafZones.map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })),
     ...hedges.flatMap(h => [{ x: h.x - 32, y: h.y }, { x: h.x + 32, y: h.y }])
   ].filter(p => clear(p, 14));
   const branchLandings = allTrees.flatMap(tree => [24, -24, 0].map(dx =>
-    ({ x: tree.x + dx, y: tree.y + 32, treeX: tree.x }))).filter(p => clear(p, 23));
+    ({ x: tree.x + dx, y: tree.y + 32, treeX: tree.x }))).filter(p => clear(p, widestMargin));
+  yield;
   const road = world.zones.find(zone => zone.id === 'village_road')?.bounds;
   return {
     anointSpots, branchLandings, slowWormTrails,
@@ -777,6 +791,9 @@ export function resolveEventRarity(def: MicroEventDefinition): EventRarity {
 const LOCAL_WINDOW_PX = 1400;
 /** How far the hedgehog may wander from the window centre before it is rebuilt. */
 const LOCAL_WINDOW_DRIFT_PX = 350;
+/** How long before choosing an ambient scene the look around for places begins, and how many are looked at per tick. */
+const LOOK_AHEAD_SECONDS = 1;
+const LOOKS_PER_TICK = 2;
 
 /**
  * The world is a long journey; no micro event reaches further than ~600 px from the hedgehog.
@@ -993,6 +1010,9 @@ export class MicroEventScheduler {
     return this.historyLog;
   }
 
+  /** Ambient scenes that found no place when last looked at, and how far that look has come. */
+  private readonly hopeless = new Set<string>();
+  private lookedAt = 0;
   private nearWindow: { source: MicroEventWorldBridge; habitats: MicroHabitatIndex; colliders: readonly WorldRect[]; centre: number; world: MicroEventWorldBridge } | null = null;
 
   /** Narrows the world bridge to the stretch of journey around the hedgehog (see windowHabitats). */
@@ -1010,6 +1030,34 @@ export class MicroEventScheduler {
       w = this.nearWindow = { source: ctx.world, habitats: ctx.world.habitats, colliders: ctx.world.solidColliders, centre: px, world };
     }
     return { ...ctx, world: w.world };
+  }
+
+  /**
+   * Looking for a place for every scene at once takes a phone longer than a picture lasts. So a few at a time
+   * are looked at shortly before one is chosen, and only those with a chance are looked at again then.
+   */
+  private lookAhead(ctx: MicroEventEvalContext): void {
+    const all = this.registry.getAll();
+    for (let looks = 0; looks < LOOKS_PER_TICK && this.lookedAt < all.length; this.lookedAt++) {
+      const def = all[this.lookedAt]!;
+      if (def.triggerMode !== 'ambient') continue;
+      looks++;
+      if (!this.check(def, ctx)) this.hopeless.add(def.id);
+    }
+  }
+
+  /** Where a scene could start right now, if at all. Whatever rules it out at a glance saves the look around the garden. */
+  private check(def: MicroEventDefinition, ctx: MicroEventEvalContext): MicroEventBinding | null {
+    const { timePhases, weatherKinds } = def;
+    if (this.active.has(def.id) || (this.cooldowns.get(def.id) ?? 0) > 0 ||
+      (timePhases.length > 0 && !timePhases.includes(ctx.nightPhase)) ||
+      (weatherKinds.length > 0 && !weatherKinds.includes(ctx.weather))) {
+      this.lastEvalCache.delete(def.id);
+      return null;
+    }
+    const ev = this.evaluator.evaluate(def, ctx, 0, false, false);
+    this.lastEvalCache.set(def.id, ev);
+    return ev.eligible ? ev.binding ?? null : null;
   }
 
   private applySimulatedContext(ctx: MicroEventEvalContext): MicroEventEvalContext {
@@ -1153,11 +1201,9 @@ export class MicroEventScheduler {
           if (def.triggerMode !== 'reactive') continue;
           if (!this.passesQaFilters(def)) continue;
           if (this.active.size >= this.cfg.maxConcurrentNearEvents + 2) break;
-          if (this.active.has(def.id)) continue;
-          const ev = this.evaluator.evaluate(def, ctx, this.cooldowns.get(def.id) ?? 0, false, false);
-          this.lastEvalCache.set(def.id, ev);
-          if (ev.eligible && ev.binding) {
-            const started = this.launchSlot(def, ev.binding, ctx, sounds, newScents);
+          const binding = this.check(def, ctx);
+          if (binding) {
+            const started = this.launchSlot(def, binding, ctx, sounds, newScents);
             if (started) {
               startedIds.push(def.id);
               if (started.worldChanged) worldChanged = true;
@@ -1168,25 +1214,20 @@ export class MicroEventScheduler {
 
       // 4. Evaluate ambient micro events on lightweight 5–10s interval!
       this.selectionTimer -= dt;
+      if (this.selectionTimer <= LOOK_AHEAD_SECONDS && this.ambientGapRemaining <= this.selectionTimer) this.lookAhead(ctx);
       if (this.selectionTimer <= 0) {
         this.selectionTimer = this.cfg.selectionIntervalSeconds;
         const activeAmbientCount = Array.from(this.active.values()).filter(
           (s) => s.def.triggerMode === 'ambient'
         ).length;
 
+        const mayStart = this.ambientGapRemaining <= 0 && activeAmbientCount < this.cfg.maxConcurrentNearEvents;
         const candidates: Array<{ def: MicroEventDefinition; binding: MicroEventBinding; weight: number }> = [];
-        for (const def of this.registry.getAll()) {
-          if (def.triggerMode !== 'ambient') continue;
+        for (const def of mayStart ? this.registry.getAll() : []) {
+          if (def.triggerMode !== 'ambient' || this.hopeless.has(def.id)) continue;
           if (!this.passesQaFilters(def)) continue;
-          const ev = this.evaluator.evaluate(
-            def,
-            ctx,
-            this.cooldowns.get(def.id) ?? 0,
-            this.active.has(def.id),
-            false
-          );
-          this.lastEvalCache.set(def.id, ev);
-          if (ev.eligible && ev.binding) {
+          const binding = this.check(def, ctx);
+          if (binding) {
             const rarityMul = RARITY_WEIGHT_MULTIPLIER[resolveEventRarity(def)];
             const recentIdx = this.lastRunHistory.lastIndexOf(def.id);
             const recencyPenalty =
@@ -1199,17 +1240,15 @@ export class MicroEventScheduler {
                     : 0.85;
             candidates.push({
               def,
-              binding: ev.binding,
+              binding,
               weight: Math.max(0.04, def.weight * rarityMul * recencyPenalty)
             });
           }
         }
+        this.hopeless.clear();
+        this.lookedAt = 0;
 
-        if (
-          candidates.length > 0 &&
-          this.ambientGapRemaining <= 0 &&
-          activeAmbientCount < this.cfg.maxConcurrentNearEvents
-        ) {
+        if (candidates.length > 0) {
           const picked = this.weightedPick(candidates);
           if (picked) {
             const started = this.launchSlot(picked.def, picked.binding, ctx, sounds, newScents);
@@ -1236,21 +1275,14 @@ export class MicroEventScheduler {
           for (const def of this.registry.getAll()) {
             if (def.triggerMode !== 'audioOnly') continue;
             if (!this.passesQaFilters(def)) continue;
-            const ev = this.evaluator.evaluate(
-              def,
-              ctx,
-              this.cooldowns.get(def.id) ?? 0,
-              this.active.has(def.id),
-              false
-            );
-            this.lastEvalCache.set(def.id, ev);
-            if (ev.eligible && ev.binding) {
+            const binding = this.check(def, ctx);
+            if (binding) {
               const rarityMul = RARITY_WEIGHT_MULTIPLIER[resolveEventRarity(def)];
               const recentIdx = this.lastRunHistory.lastIndexOf(def.id);
               const recencyPenalty = recentIdx === -1 ? 1 : recentIdx >= this.lastRunHistory.length - 2 ? 0.2 : 0.7;
               audioCandidates.push({
                 def,
-                binding: ev.binding,
+                binding,
                 weight: Math.max(0.05, def.weight * rarityMul * recencyPenalty)
               });
             }

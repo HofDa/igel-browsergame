@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
 import { BIRD_NAMES, birdSheet, type BirdName } from '../art/birdSpecies';
 import { birdRate, nightBirds, renderBird, type BirdSong } from '../systems/BirdSongs';
 import { StoryEventAudio } from '../systems/StoryEventAudio';
@@ -29,11 +29,7 @@ export class BirdGallery extends Phaser.Scene {
   constructor() { super('BirdGallery'); }
 
   preload(): void {
-    for (const name of BIRD_NAMES) {
-      const bird = birdSheet(name);
-      const [png, json] = resolveAsepriteFiles({ png: `${bird.path}.png`, json: `${bird.path}.json` });
-      if (png && json) this.load.aseprite(bird.key, png, json);
-    }
+    for (const { key, path } of BIRD_NAMES.map(birdSheet)) queueSheet(this, { key, files: { png: path + '.png' } });
   }
 
   create(): void {

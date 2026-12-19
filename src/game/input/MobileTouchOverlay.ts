@@ -1,48 +1,11 @@
 import type * as Phaser from 'phaser';
 import { gaitForDeflection, MOBILE_CONTROLS } from '../config/mobileControls';
-import { GAME_EVENTS, type HudSnapshot } from '../scenes/SceneEvents';
-import { touchIconUrl, type TouchIcon } from './touchIcons';
+import { GAME_EVENTS, type HudSnapshot, type TouchAction } from '../scenes/SceneEvents';
+import { prepareTouchIcons, touchIconUrl, type TouchIcon } from './touchIcons';
 import type { InteractionAction } from '../systems/InteractionTargets';
+import { isTouchGameplayEnvironment, touchParam } from './touchDevice';
+import { readTouchPreferences, saveTouchPreferences, type TouchPreferences } from './touchPreferences';
 import { VirtualJoystick } from './VirtualJoystick';
-
-export async function requestLandscapeFullscreen(): Promise<boolean> {
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-    const orient = screen.orientation as ScreenOrientation & {
-      lock?: (mode: string) => Promise<void>;
-    };
-    if (orient && typeof orient.lock === 'function') {
-      await orient.lock('landscape');
-    }
-    return Boolean(document.fullscreenElement);
-  } catch {
-    return false;
-  }
-}
-
-export function canRequestFullscreen(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    typeof document.documentElement.requestFullscreen === 'function'
-  );
-}
-
-/** `?touch=1` forces the touch controls on a desktop, `?touch=qa` also shows zones, pointers and values. */
-function touchParam(): string | null {
-  return new URLSearchParams(window.location.search).get('touch');
-}
-
-export function isTouchGameplayEnvironment(): boolean {
-  if (typeof window === 'undefined') return false;
-  const forced = touchParam();
-  if (forced === '1' || forced === 'qa') return true;
-  if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
-    return true;
-  }
-  return 'ontouchstart' in window && navigator.maxTouchPoints > 0;
-}
 
 /** Caption under the action button: what a tap does right now. */
 const ACTION_LABELS: Readonly<Record<InteractionAction, string>> = {
@@ -53,11 +16,13 @@ const ACTION_LABELS: Readonly<Record<InteractionAction, string>> = {
   inspect: 'Ansehen',
   drink: 'Trinken',
   swim_exit: 'Raus',
-  struggle: 'Befreien'
+  struggle: 'Befreien',
+  talk: 'Sprechen',
+  read: 'Lesen'
 };
 
 class TouchButton {
-  public readonly element = document.createElement('div');
+  public readonly element = document.createElement('button');
   private readonly iconElement = document.createElement('span');
   private readonly labelElement = document.createElement('span');
   private label = '';
@@ -67,13 +32,12 @@ class TouchButton {
   constructor(
     className: string,
     ariaLabel: string,
-    isBlocked: () => boolean,
     onPress: () => void,
     private readonly onRelease?: () => void
   ) {
     const el = this.element;
     el.className = `igel-touch-btn ${className}`;
-    el.setAttribute('role', 'button');
+    el.type = 'button';
     el.setAttribute('aria-label', ariaLabel);
     this.iconElement.className = 'igel-touch-btn-icon';
     this.labelElement.className = 'igel-touch-btn-label';
@@ -81,11 +45,17 @@ class TouchButton {
 
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (this.pointerId !== null || isBlocked()) return;
+      if (e.button !== 0 || this.pointerId !== null || el.getAttribute('aria-disabled') === 'true') return;
       this.pointerId = e.pointerId;
       capture(el, e.pointerId);
       el.classList.add('is-pressed');
       onPress();
+    });
+    // Voice control and keyboard activation have no preceding pointerdown.
+    el.addEventListener('click', e => {
+      if (e.detail !== 0 || this.pointerId !== null || el.getAttribute('aria-disabled') === 'true') return;
+      onPress();
+      this.onRelease?.();
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerId === this.pointerId) this.release();
@@ -118,6 +88,10 @@ class TouchButton {
     this.labelElement.textContent = label;
   }
 
+  public attribute(name: string, value: string): void {
+    if (this.element.getAttribute(name) !== value) this.element.setAttribute(name, value);
+  }
+
   public toggle(className: string, on: boolean): void {
     this.element.classList.toggle(className, on);
   }
@@ -133,15 +107,17 @@ function capture(el: HTMLElement, pointerId: number): void {
 
 /**
  * The touch controls as HTML above the canvas, so camera and zoom never move them:
- * left thumb a floating joystick, right thumb curl (large), interact and senses (held).
+ * a movable stick on one side, a mirrored arc of three buttons on the other.
  * Every control belongs to the one pointer that pressed it. It only reports actions as game events;
  * `InputController` merges them with the keyboard.
  */
 export class MobileTouchOverlay {
   private readonly root = document.createElement('div');
   private readonly joyZone = document.createElement('div');
+  private readonly joyRest = document.createElement('div');
   private readonly joyBase = document.createElement('div');
   private readonly joyKnob = document.createElement('div');
+  private readonly joyHeading = document.createElement('div');
   private readonly joystick = new VirtualJoystick();
   private readonly curlBtn: TouchButton;
   private readonly interactBtn: TouchButton;
@@ -153,9 +129,16 @@ export class MobileTouchOverlay {
   private enabled = false;
   private modalHidden = false;
   private destroyed = false;
-  private interactReady = false;
+  private settings = readTouchPreferences();
+  private restX = 0;
+  private restY = 0;
+  private lastAction?: InteractionAction | null;
+  private lastCurled?: boolean;
+  private lastSniffing?: boolean;
+  private digging = false;
 
-  constructor(private readonly game: Phaser.Game) {
+  /** Without a whole game behind it, it is only there to be looked at (see Rehearsal). */
+  constructor(private readonly game: Phaser.Game | { events: { emit(event: string, action: unknown): boolean } }, parent: Node = document.body) {
     const { joystick, buttons } = MOBILE_CONTROLS;
     this.root.className = 'igel-touch-layer';
     this.root.style.setProperty('--joy-size', `${joystick.diameterPx}px`);
@@ -163,55 +146,60 @@ export class MobileTouchOverlay {
     this.root.style.setProperty('--interact-size', `${buttons.interactPx}px`);
     this.root.style.setProperty('--sense-size', `${buttons.sensePx}px`);
     this.root.style.setProperty('--btn-gap', `${buttons.gapPx}px`);
+    this.applyPreferences();
 
     this.joyZone.className = 'igel-joy-zone';
+    this.joyRest.className = 'igel-joy-rest';
     this.joyBase.className = 'igel-joy-base';
     this.joyKnob.className = 'igel-joy-knob';
-    this.joyBase.appendChild(this.joyKnob);
+    this.joyHeading.className = 'igel-joy-heading';
+    this.joyBase.append(this.joyHeading, this.joyKnob);
+    this.joyRest.append(this.joyBase);
 
-    const blocked = (): boolean => this.modalHidden;
-    const act = (action: string): void => {
+    const act = (action: TouchAction): void => {
+      if (action !== 'sense_end') {
+        if (this.modalHidden || !this.enabled) return;
+        if (this.settings.vibration) navigator.vibrate?.(action === 'curl' ? 16 : 9);
+      }
       this.game.events.emit(GAME_EVENTS.TOUCH_ACTION, action);
     };
-    this.curlBtn = new TouchButton('igel-btn-curl', 'Einrollen / Ausrollen', blocked, () => act('curl'));
-    this.interactBtn = new TouchButton(
-      'igel-btn-interact',
-      'Interagieren',
-      () => this.modalHidden || !this.interactReady,
-      () => act('interact')
-    );
+    this.curlBtn = new TouchButton('igel-btn-curl', 'Einrollen', () => act('curl'));
+    this.interactBtn = new TouchButton('igel-btn-interact', 'Aktion', () => act('interact'));
     this.senseBtn = new TouchButton(
       'igel-btn-sense',
-      'Sinne: gedrückt halten',
-      blocked,
+      'Schnüffeln · für leise Schritte halten',
       () => act('sense_start'),
       () => act('sense_end')
     );
+    prepareTouchIcons();
     this.curlBtn.setIcon('curl');
     this.curlBtn.setLabel('Einrollen');
     this.interactBtn.setIcon('none');
+    this.interactBtn.setLabel('Aktion');
+    this.interactBtn.attribute('aria-disabled', 'true');
     this.senseBtn.setIcon('sense');
     this.senseBtn.setLabel('Schnüffeln');
 
     const cluster = document.createElement('div');
     cluster.className = 'igel-action-cluster';
     cluster.append(this.senseBtn.element, this.interactBtn.element, this.curlBtn.element);
-    this.root.append(this.joyZone, this.joyBase, cluster);
+    this.root.append(this.joyZone, this.joyRest, cluster);
 
-    this.qaText = touchParam() === 'qa' ? document.createElement('pre') : null;
+    this.qaText = touchParam() === 'qa' && 'scene' in game ? document.createElement('pre') : null;
     if (this.qaText) {
       this.qaText.className = 'igel-touch-qa';
       this.root.append(this.qaText);
       this.root.classList.add('is-qa');
       // Handle for tests/e2e/mobile-controls.mjs.
-      (window as unknown as { __igelGame?: Phaser.Game }).__igelGame = game;
+      (window as unknown as { __igelGame?: unknown }).__igelGame = game;
     }
-    document.body.appendChild(this.root);
+    parent.appendChild(this.root);
 
     this.joyZone.addEventListener('pointerdown', this.onJoyDown);
-    this.joyZone.addEventListener('pointermove', this.onJoyMove);
-    this.joyZone.addEventListener('pointerup', this.onJoyEnd);
-    this.joyZone.addEventListener('pointercancel', this.onJoyEnd);
+    // Window also receives the last event if capture isn't available or the finger leaves its target.
+    window.addEventListener('pointermove', this.onJoyMove);
+    window.addEventListener('pointerup', this.onPointerEnd);
+    window.addEventListener('pointercancel', this.onPointerEnd);
     this.joyZone.addEventListener('lostpointercapture', this.onJoyEnd);
     // Keeps iOS from opening its magnifier and Android its context menu under a resting thumb.
     this.root.addEventListener('touchstart', preventDefault, { passive: false });
@@ -229,6 +217,24 @@ export class MobileTouchOverlay {
     return this.enabled;
   }
 
+  public get preferences(): Readonly<TouchPreferences> {
+    return this.settings;
+  }
+
+  public configure(changes: Partial<TouchPreferences>): void {
+    this.releaseAll();
+    this.settings = { ...this.settings, ...changes };
+    this.applyPreferences();
+    saveTouchPreferences(this.settings);
+    if (changes.vibration) navigator.vibrate?.(16);
+  }
+
+  private applyPreferences(): void {
+    this.root.dataset.stick = this.settings.stickSide;
+    this.root.dataset.mode = this.settings.stickMode;
+    this.root.classList.toggle('is-large', this.settings.large);
+  }
+
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     this.root.classList.toggle('is-active', enabled);
@@ -243,14 +249,38 @@ export class MobileTouchOverlay {
 
   public syncHud(snapshot: HudSnapshot): void {
     if (!this.enabled || this.destroyed) return;
-    this.interactReady = snapshot.interaction !== null;
-    this.interactBtn.setIcon(snapshot.interaction ?? 'none');
-    this.interactBtn.setLabel(snapshot.interaction ? ACTION_LABELS[snapshot.interaction] : '');
-    this.interactBtn.toggle('is-ready', this.interactReady);
-    this.curlBtn.setIcon(snapshot.isCurled ? 'uncurl' : 'curl');
-    this.curlBtn.setLabel(snapshot.isCurled ? 'Aufrollen' : 'Einrollen');
-    this.curlBtn.toggle('is-toggled', snapshot.isCurled);
-    this.senseBtn.toggle('is-toggled', snapshot.isSniffing);
+    const { interaction, isCurled, isSniffing } = snapshot;
+    if (snapshot.isDigging && !this.digging && this.joystick.pointerId !== null) {
+      this.joystick.rest();
+      this.showJoystick();
+      this.sendAxis();
+    }
+    this.digging = snapshot.isDigging;
+    if (interaction !== this.lastAction) {
+      this.lastAction = interaction;
+      const label = interaction ? ACTION_LABELS[interaction] : 'Aktion';
+      this.interactBtn.setIcon(interaction ?? 'none');
+      this.interactBtn.setLabel(label);
+      this.interactBtn.attribute('aria-label', label);
+      this.interactBtn.attribute('aria-disabled', String(!interaction));
+      this.interactBtn.toggle('is-ready', Boolean(interaction));
+    }
+    if (isCurled !== this.lastCurled) {
+      this.lastCurled = isCurled;
+      const label = isCurled ? 'Ausrollen' : 'Einrollen';
+      this.curlBtn.setIcon(isCurled ? 'uncurl' : 'curl');
+      this.curlBtn.setLabel(label);
+      this.curlBtn.attribute('aria-label', label);
+      this.curlBtn.attribute('aria-pressed', String(isCurled));
+      this.curlBtn.toggle('is-toggled', isCurled);
+    }
+    this.curlBtn.attribute('aria-disabled', String(snapshot.isSwimming || snapshot.isEntangled || snapshot.isClimbing));
+    this.senseBtn.attribute('aria-disabled', String(isCurled || snapshot.isSwimming || snapshot.isClimbing || snapshot.isDigging));
+    if (isSniffing !== this.lastSniffing) {
+      this.lastSniffing = isSniffing;
+      this.senseBtn.toggle('is-toggled', isSniffing);
+      this.senseBtn.attribute('aria-pressed', String(isSniffing));
+    }
     if (this.qaText) this.updateQa(this.qaText, snapshot);
   }
 
@@ -269,6 +299,9 @@ export class MobileTouchOverlay {
     this.releaseAll();
     this.destroyed = true;
     window.removeEventListener('pointerdown', this.onGlobalTouchDetect);
+    window.removeEventListener('pointermove', this.onJoyMove);
+    window.removeEventListener('pointerup', this.onPointerEnd);
+    window.removeEventListener('pointercancel', this.onPointerEnd);
     window.removeEventListener('blur', this.releaseAll);
     window.removeEventListener('pagehide', this.releaseAll);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
@@ -278,12 +311,15 @@ export class MobileTouchOverlay {
 
   private readonly onJoyDown = (e: PointerEvent): void => {
     e.preventDefault();
-    if (this.modalHidden) return;
-    const rect = this.joyBase.getBoundingClientRect();
-    const floating = MOBILE_CONTROLS.joystick.mode === 'floating';
-    const x = floating ? e.clientX : rect.left + rect.width / 2;
-    const y = floating ? e.clientY : rect.top + rect.height / 2;
-    if (!this.joystick.start(e.pointerId, x, y, rect.width / 2)) return;
+    if (this.modalHidden || e.button !== 0 || this.joystick.pointerId !== null) return;
+    const rect = this.joyRest.getBoundingClientRect();
+    const floating = this.settings.stickMode === 'floating';
+    this.restX = rect.left + rect.width / 2;
+    this.restY = rect.top + rect.height / 2;
+    const x = floating ? e.clientX : this.restX;
+    const y = floating ? e.clientY : this.restY;
+    const travel = Math.min(MOBILE_CONTROLS.joystick.travelPx, rect.width * 0.44);
+    this.joystick.start(e.pointerId, x, y, travel, floating);
     capture(this.joyZone, e.pointerId);
     this.joystick.move(e.pointerId, e.clientX, e.clientY);
     this.showJoystick();
@@ -302,6 +338,13 @@ export class MobileTouchOverlay {
     this.sendAxis();
   };
 
+  private readonly onPointerEnd = (e: PointerEvent): void => {
+    this.onJoyEnd(e);
+    if (e.pointerId === this.senseBtn.pointer) this.senseBtn.release();
+    if (e.pointerId === this.curlBtn.pointer) this.curlBtn.release();
+    if (e.pointerId === this.interactBtn.pointer) this.interactBtn.release();
+  };
+
   private readonly onGlobalTouchDetect = (e: PointerEvent): void => {
     if (e.pointerType === 'touch' && !this.enabled && !this.destroyed) this.setEnabled(true);
   };
@@ -310,10 +353,12 @@ export class MobileTouchOverlay {
     if (document.hidden) this.releaseAll();
   };
 
-  /** Turned to portrait, the "please rotate" card covers the game, so the hedgehog must not be in danger behind it. */
-  private readonly onOrientationChange = (e: MediaQueryListEvent): void => {
+  /** Both orientations are playable. Pause if the rotation interrupted an active gesture. */
+  private readonly onOrientationChange = (): void => {
+    const interrupted = this.joystick.pointerId !== null || this.senseBtn.pointer !== null ||
+      this.curlBtn.pointer !== null || this.interactBtn.pointer !== null;
     this.releaseAll();
-    if (e.matches && this.enabled && !this.modalHidden && !document.body.classList.contains('allow-portrait')) {
+    if (interrupted && this.enabled && !this.modalHidden) {
       this.game.events.emit(GAME_EVENTS.TOUCH_ACTION, 'pause');
     }
   };
@@ -322,10 +367,12 @@ export class MobileTouchOverlay {
     const { joystick, joyBase, joyKnob } = this;
     const held = joystick.pointerId !== null;
     joyBase.classList.toggle('is-held', held);
-    // At rest the stylesheet puts the base in its corner.
-    joyBase.style.left = held ? `${joystick.originX}px` : '';
-    joyBase.style.top = held ? `${joystick.originY}px` : '';
-    joyKnob.style.transform = `translate(calc(-50% + ${joystick.knobX.toFixed(1)}px), calc(-50% + ${joystick.knobY.toFixed(1)}px))`;
+    // The resting position stays in layout, so speech bubbles don't chase a moving thumb.
+    joyBase.style.transform = held ? `translate3d(${joystick.originX - this.restX}px,${joystick.originY - this.restY}px,0)` : '';
+    joyKnob.style.transform = held ? `translate3d(${joystick.knobX}px,${joystick.knobY}px,0)` : '';
+    const { x, y } = joystick.axis;
+    this.joyHeading.hidden = !x && !y;
+    if (x || y) this.joyHeading.style.transform = `rotate(${Math.atan2(y, x)}rad)`;
   }
 
   private sendAxis(): void {

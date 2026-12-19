@@ -1,0 +1,228 @@
+/* A single row of instruments. The sun/moon and its number mark the current night. */
+.encounter-caption.touch, .journey-ui.mobile {
+  --hud-left: max(8px, calc(5px + env(safe-area-inset-left)));
+  --hud-right: max(8px, calc(5px + env(safe-area-inset-right)));
+  --hud-top: max(8px, calc(4px + env(safe-area-inset-top)));
+}
+.mobile .journey-bar {
+  --control: 46px;
+  --edge: #c29f6b;
+  gap: 6px;
+  padding-inline: var(--hud-left) var(--hud-right);
+  margin-block: var(--hud-top) 9px;
+}
+.mobile .journey-bar .game-frame, .mobile .journey-bar button {
+  height: var(--control);
+  border-radius: 12px;
+}
+.mobile .journey-bar button {
+  touch-action: manipulation;
+  color: #ffe4a1;
+  background: linear-gradient(#315549, #142d27);
+}
+.mobile .journey-bar button:active { transform: translateY(2px); border-color: #ffda8f; }
+.mobile .journey-bar button .stat-icon { width: 23px; height: 23px; }
+.mobile .journal-button b { right: -2px; bottom: -3px; }
+.mobile .journey-bar .vitals {
+  width: clamp(165px, 26vw, 212px);
+  grid-template-columns: 35px minmax(0, 1fr);
+  padding: 3px 8px 3px 5px;
+  gap: 0 6px;
+}
+.mobile .hero-coin { width: 34px; height: 34px; }
+.mobile .gauge {
+  grid-template-columns: 16px minmax(0, 1fr) 40px;
+  gap: 4px;
+  font-size: 13px;
+}
+.mobile .gauge .stat-icon, .mobile .clock .stat-icon { width: 16px; height: 16px; }
+.mobile .gauge .track { height: 10px; }
+.mobile .journey-bar .sky { min-width: 102px; padding: 3px 7px; gap: 1px; }
+.mobile .clock { justify-content: flex-start; gap: 3px; }
+.mobile .clock b, .mobile .clock time { font-size: 13px; }
+.mobile .clock time { margin-left: auto; }
+.mobile .night-track { height: 4px; }
+.mobile .weather { line-height: 1.15; font-size: 11px; }
+.mobile .journey-bar .hedgehog-state { font-size: 12px; padding: 2px 6px; white-space: nowrap; }
+.mobile .journey-bar .nest-pill { padding: 4px 8px; }
+@media (max-width: 740px) {
+  .mobile .journey-bar .vitals { grid-template-columns: minmax(0, 1fr); padding: 3px 7px; }
+}
+@media (max-width: 560px) {
+  .mobile .journey-bar .vitals { flex: 1 1 90px; }
+  .mobile .journey-bar .nest-pill { height: 31px; }
+  .mobile .journey-bar .sky { min-width: 92px; }
+}
+@media (max-width: 370px) {
+  .mobile .journey-bar { --control: 44px; gap: 4px; }
+  .mobile .journey-bar .vitals { padding-inline: 4px; }
+  .mobile .gauge { font-size: 12px; grid-template-columns: 14px minmax(0, 1fr) 37px; gap: 3px; }
+  .mobile .journey-bar .sky { min-width: 86px; padding-inline: 5px; }
+  .mobile .clock b, .mobile .clock time { font-size: 12px; }
+}
+
+/* Show one message at a time, in DOM order. Actions take the tutorial's place when in reach. */
+.journey-status {
+  margin-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  text-wrap: pretty;
+  color: #fff4d8;
+  text-shadow: 0 1px 2px #09110e;
+}
+.journey-status > :is(.encounter:not([hidden]), .trail-memory:not([hidden], .voiced),
+                      .journey-toast:not(:empty), .place-card.shown) ~ *,
+.journey-status > .tutorial-guide:not([hidden]) ~ .journey-hint:not(.context),
+.journey-status:has(.journey-hint.context) > .tutorial-guide,
+.journey-status > .place-card:not(.shown),
+.journey-status > :empty { display: none; }
+.journey-status > * { margin: 0 auto; max-width: 100%; }
+.journey-status .journey-hint, .journey-status .journey-toast, .journey-status .tutorial-guide {
+  width: fit-content;
+  max-width: min(100%, 410px);
+  background: linear-gradient(165deg, #19382ff2, #0d211cef);
+  border: 1px solid #c5aa70;
+  border-radius: 11px;
+  padding: 7px 12px;
+  box-shadow: 0 2px 0 #0e1e1b, 0 4px 10px #08130d61;
+}
+.journey-status .journey-hint, .journey-status .journey-toast { text-align: center; text-wrap: balance; }
+.journey-status .journey-hint.ready { border-color: #ffda84; color: #ffe194; }
+.journey-status .journey-toast[data-tone="good"] { color: #d3f4ac; border-color: #abc98e; }
+.journey-status .journey-toast[data-tone="warn"], .journey-status .tutorial-guide.urgent {
+  background: #431c2bef;
+  border-color: #ff9464;
+}
+.journey-status .tutorial-guide p { font-size: 14px; }
+.journey-status .trail-memory, .journey-status .trail-memory.chapter-opening {
+  width: fit-content;
+  max-width: min(100%, 400px);
+  margin: 0 auto;
+  padding: 8px 13px;
+  line-height: 1.28;
+}
+.journey-status .trail-memory strong { font-size: 17px; margin-bottom: 2px; }
+.mobile .journey-status .place-card {
+  position: static;
+  transform: none;
+  padding: 3px 14px 6px;
+  white-space: normal;
+  --gold: #ffdf97;
+}
+.journey-status .place-card strong { font-size: 24px; }
+.journey-status .place-card small, .journey-status .place-card::after { display: none; }
+
+/* While a character speaks, keep the hint area free except for time-critical encounters. */
+body:has(> .encounter-caption.touch:not([hidden])) .journey-status > :not(.encounter) { display: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .mobile .journey-bar { --control: 44px; margin-bottom: 7px; }
+  .journey-status { font-size: 13px; }
+  .journey-status .tutorial-guide, .journey-status .journey-hint, .journey-status .journey-toast {
+    padding: 5px 10px;
+  }
+  .journey-status .tutorial-guide p { font-size: 13px; line-height: 1.25; }
+  .journey-status .tutorial-head { margin-bottom: 2px; }
+  .journey-status .trail-memory, .journey-status .trail-memory.chapter-opening {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .journey-status .trail-memory strong { font-size: 15px; }
+  .journey-status .place-card strong { font-size: 21px; }
+  .mobile .journey-bar .hedgehog-state { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile .track i { transition: none; }
+  .mobile .encounter.intro { animation: none; }
+}
+
+/* Speech and choices can scroll independently of the always-reachable controls. */
+.encounter-caption.touch:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--reading-height, 64dvh);
+  max-width: min(390px, 92vw);
+}
+.encounter-caption.touch .comic-row {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 3px;
+  touch-action: pan-y;
+}
+.encounter-caption.touch .comic-bar { flex: none; gap: 7px; margin-top: 5px; }
+.encounter-caption.touch .comic-ctrl {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 19px;
+  opacity: 1;
+  touch-action: manipulation;
+}
+.encounter-caption.touch .comic-next {
+  padding: 0 12px;
+  font-size: 14px;
+  background: #20453b;
+  color: #fff1bd;
+  animation: none;
+}
+.encounter-caption.touch .comic-counter { font-size: 12px; opacity: .8; }
+.encounter-caption.touch .encounter-answers button { min-height: 44px; }
+.encounter-caption.touch[data-asking="true"] { width: min(400px, 92vw); }
+.encounter-caption.touch:not([data-kind="sound"]) { font-size: 15px; line-height: 1.32; }
+
+/* On a low screen the top corners hold the instruments and the centre holds the conversation. */
+.encounter-caption[data-docked], .journey-ui.mobile {
+  --speech-side: clamp(120px, 23vw, 174px);
+  --speech-left: calc(var(--hud-left) + var(--speech-side) + 9px);
+  --speech-right: calc(var(--hud-right) + 104px);
+}
+.encounter-caption.touch[data-docked]:not([hidden]) {
+  left: var(--speech-left);
+  right: var(--speech-right);
+  top: var(--hud-top);
+  margin-inline: auto;
+  max-width: calc(100vw - var(--speech-left) - var(--speech-right));
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+}
+.encounter-caption.touch[data-docked]:not([data-kind="sound"]) {
+  width: min(410px, 54vw);
+  font-size: 14px;
+  padding: 7px 11px 9px;
+  border-radius: 14px;
+}
+.encounter-caption.touch[data-docked][data-kind="sound"] { top: 16dvh; }
+/* Use the whole gap when it fits. A tighter grip leaves room for a scrollable
+   list of answers between the thumbs, or a wider strip above them. */
+.encounter-caption[data-docked="wide"], .encounter-caption[data-docked="narrow"][data-asking="true"] {
+  --speech-left: max(var(--thumb-left), calc(var(--hud-left) + var(--speech-side) + 9px));
+  --speech-right: max(var(--thumb-right), calc(var(--hud-right) + 104px));
+}
+.encounter-caption.touch[data-docked="short"]:not([hidden]),
+.encounter-caption.touch[data-docked="narrow"][data-asking="false"] {
+  max-height: calc(var(--thumb-top) - var(--hud-top));
+}
+.encounter-caption.touch[data-docked][data-asking="true"] .encounter-face { display: none; }
+.encounter-caption.touch[data-docked][data-asking="true"] .encounter-answers button {
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+.encounter-caption.touch[data-asking="true"] .comic-row { scrollbar-width: thin; scrollbar-color: #70422866 transparent; }
+@media (max-width: 520px) {
+  .encounter-caption.touch[data-docked] .comic-next { padding-inline: 8px; }
+  .encounter-caption.touch[data-docked] .comic-bar { gap: 4px; }
+}
+body:has(> .encounter-caption[data-docked]:not([hidden])) .mobile {
+  & .journey-bar .vitals { width: var(--speech-side); grid-template-columns: minmax(0, 1fr); flex: none; }
+  & .hero-coin { display: none; }
+  & .journey-bar .sky {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: var(--hud-left);
+    width: var(--speech-side);
+  }
+  & .journal-button { margin-left: auto; }
+  & .journey-bar .nest-pill { position: absolute; top: calc(100% + 6px); right: var(--hud-right); }
+  & .journey-status .encounter {
+    position: absolute;
+    inset: auto max(35%, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(35%, env(safe-area-inset-left));
+    width: auto;
+    font-size: 12px;
+  }
+}

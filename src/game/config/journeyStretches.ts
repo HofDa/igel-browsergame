@@ -358,7 +358,7 @@ class Placer {
   free(x: number, y: number, r: number, pathClearance: number): boolean {
     if (x < this.s.left + 40 || x > this.s.right - 40 || y < TOP || y > BOTTOM) return false;
     if (Math.abs(y - this.pathY(x)) < pathClearance) return false;
-    return this.taken.every(o => Math.hypot(o.x - x, o.y - y) >= o.r + r);
+    return this.taken.every(o => (o.x - x) ** 2 + (o.y - y) ** 2 >= (o.r + r) ** 2);
   }
 
   claim(x: number, y: number, r: number) { this.taken.push({ x, y, r }); }
@@ -1696,9 +1696,14 @@ export function buildStretchContent(s: PlacedStretch): StretchContent {
   return content;
 }
 
-let cached: StretchContent[] | null = null;
+let cached: readonly StretchContent[] | null = null;
 export function allStretchContent(): readonly StretchContent[] {
   return cached ??= PLACED_STRETCHES.map(buildStretchContent);
+}
+
+/** Takes over what another thread has already laid out. */
+export function adoptStretchContent(content: readonly StretchContent[]): void {
+  cached ??= content;
 }
 
 /** The day shelters out in the open country (night 5 and night 6). */
@@ -1707,47 +1712,50 @@ export const STRETCH_SHELTERS = (): ShelterDef[] => allStretchContent().flatMap(
 export const STRETCH_MOMENTS = (): StretchMoment[] => allStretchContent().flatMap(c => c.moments)
   .map(m => ({ ...m, bit: 1 << MOMENT_ORDER.indexOf(m.id) }));
 
-/** Ground tiles for a stretch column. */
-export function stretchGround(s: PlacedStretch, tx: number, ty: number): GroundTileKind {
-  const hash = (tx * 37 + ty * 73 + tx * ty * 13) % 19;
-  const x = tx * T + 16, y = ty * T + 16;
-  const fromPath = Math.abs(y - stretchPathY(s, x));
-  switch (STRETCH_INFO[s.id].ground) {
-    case 'hay':
-      if (ty <= 6 && hash < 9) return 'meadow_flower';
-      return hash < 5 ? 'grass_lush' : hash === 17 || hash === 3 ? 'meadow_flower' : 'grass';
-    case 'orchard':
-      if ([214, 350, 610, 840].some(r => Math.abs(y - r + 8) < 20) && fromPath > 60) return hash < 12 ? 'leaf_bed' : 'grass';
-      return hash < 6 ? 'grass_lush' : 'grass';
-    case 'grass':
-      return hash < 4 ? 'grass_lush' : hash === 17 ? 'meadow_flower' : 'grass';
-    case 'forest':
-      if (fromPath < 70) return hash < 8 ? 'leaf_bed' : 'moss';
-      return hash < 9 ? 'leaf_bed' : hash < 14 ? 'moss' : 'grass_lush';
-    case 'chestnut':
-      return hash < 12 ? 'leaf_bed' : hash < 15 ? 'moss' : 'grass';
-    case 'moor':
-      if (fromPath < 50) return hash < 10 ? 'grass_lush' : 'moss';
-      return hash < 8 ? 'moss' : hash < 15 ? 'grass_lush' : 'meadow_flower';
-    case 'steppe':
-      return hash < 4 ? 'meadow_flower' : 'grass';
-    case 'riverbed':
-      if (Math.abs(x - bedX(s, y)) < BED_HALF) return 'gravel';
-      return hash < 7 ? 'grass_lush' : hash < 10 ? 'moss' : 'grass';
-    case 'clearing':
-      return hash < 7 ? 'leaf_bed' : hash < 11 ? 'moss' : 'grass_lush';
-    case 'pasture':
-      return hash < 2 ? 'grass_lush' : hash === 11 ? 'meadow_flower' : 'grass';
-    case 'vegetable':
-      if (vegetableBed(ty) && fromPath > BED_PATH_CLEARANCE && tx > s.tx0 + 2 && tx < s.tx1 - 3) return 'soil';
-      return hash < 4 ? 'grass_lush' : 'grass';
-    case 'vineyard':
-      return hash < 3 ? 'meadow_flower' : hash < 6 ? 'grass_lush' : 'grass';
-    case 'meadow': {
-      // Wet and lush: moss along the river, flowers everywhere else.
-      if (Math.abs(y - LINDEN_MEADOW.river.y(x)) < 76) return hash < 9 ? 'moss' : 'grass_lush';
-      if (fromPath < 40) return hash < 8 ? 'grass_lush' : 'grass';
-      return hash < 8 ? 'grass_lush' : hash < 13 ? 'meadow_flower' : hash < 15 ? 'moss' : 'grass';
+/** The ground of one tile column in a stretch, by tile row. Path and terrain only depend on the column. */
+export function stretchGround(s: PlacedStretch, tx: number): (ty: number) => GroundTileKind {
+  const x = tx * T + 16, pathY = stretchPathY(s, x), ground = STRETCH_INFO[s.id].ground;
+  return ty => {
+    const hash = (tx * 37 + ty * 73 + tx * ty * 13) % 19;
+    const y = ty * T + 16;
+    const fromPath = Math.abs(y - pathY);
+    switch (ground) {
+      case 'hay':
+        if (ty <= 6 && hash < 9) return 'meadow_flower';
+        return hash < 5 ? 'grass_lush' : hash === 17 || hash === 3 ? 'meadow_flower' : 'grass';
+      case 'orchard':
+        if ([214, 350, 610, 840].some(r => Math.abs(y - r + 8) < 20) && fromPath > 60) return hash < 12 ? 'leaf_bed' : 'grass';
+        return hash < 6 ? 'grass_lush' : 'grass';
+      case 'grass':
+        return hash < 4 ? 'grass_lush' : hash === 17 ? 'meadow_flower' : 'grass';
+      case 'forest':
+        if (fromPath < 70) return hash < 8 ? 'leaf_bed' : 'moss';
+        return hash < 9 ? 'leaf_bed' : hash < 14 ? 'moss' : 'grass_lush';
+      case 'chestnut':
+        return hash < 12 ? 'leaf_bed' : hash < 15 ? 'moss' : 'grass';
+      case 'moor':
+        if (fromPath < 50) return hash < 10 ? 'grass_lush' : 'moss';
+        return hash < 8 ? 'moss' : hash < 15 ? 'grass_lush' : 'meadow_flower';
+      case 'steppe':
+        return hash < 4 ? 'meadow_flower' : 'grass';
+      case 'riverbed':
+        if (Math.abs(x - bedX(s, y)) < BED_HALF) return 'gravel';
+        return hash < 7 ? 'grass_lush' : hash < 10 ? 'moss' : 'grass';
+      case 'clearing':
+        return hash < 7 ? 'leaf_bed' : hash < 11 ? 'moss' : 'grass_lush';
+      case 'pasture':
+        return hash < 2 ? 'grass_lush' : hash === 11 ? 'meadow_flower' : 'grass';
+      case 'vegetable':
+        if (vegetableBed(ty) && fromPath > BED_PATH_CLEARANCE && tx > s.tx0 + 2 && tx < s.tx1 - 3) return 'soil';
+        return hash < 4 ? 'grass_lush' : 'grass';
+      case 'vineyard':
+        return hash < 3 ? 'meadow_flower' : hash < 6 ? 'grass_lush' : 'grass';
+      case 'meadow': {
+        // Wet and lush: moss along the river, flowers everywhere else.
+        if (Math.abs(y - LINDEN_MEADOW.river.y(x)) < 76) return hash < 9 ? 'moss' : 'grass_lush';
+        if (fromPath < 40) return hash < 8 ? 'grass_lush' : 'grass';
+        return hash < 8 ? 'grass_lush' : hash < 13 ? 'meadow_flower' : hash < 15 ? 'moss' : 'grass';
+      }
     }
-  }
+  };
 }

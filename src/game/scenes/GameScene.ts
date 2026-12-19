@@ -1,13 +1,14 @@
 import { barrier, GroundPaint, loadWorldData, readWorld } from '../editor/Landscape';
-import { drawPlacement, Encounters, memoryStory, moods, sheets, type ConversationLogEntry, type Line, type Placement, type Story } from '../editor/Encounters';
+import { drawPlacement, Encounters, label as encounterLabel, memoryStory, moods, sheets, type ConversationLogEntry, type Line, type Placement, type Story } from '../editor/Encounters';
 import { isSelfSound, worldToViewport, type BubbleAnchor, type BubbleBounds } from '../story/ComicBubble';
 import { Pickups } from '../editor/Pickups';
 import { footprint, portrait } from '../editor/Portraits';
+import { framePicture } from '../art/framePicture';
 import { Gates } from '../editor/Gates';
 import { Lakes, TREAT_BREATH_S, TREAT_GRAMS } from '../editor/Lakes';
 import { decorateWalls, lakeBody } from '../editor/Landscape';
-import { WorldEditor } from '../editor/WorldEditor';
-import { gardenVisibleChildren } from '../world/GardenCulling';
+import type { WorldEditor } from '../editor/WorldEditor';
+import { Scenery } from '../world/GardenCulling';
 import { landscapeAt, wading } from '../config/valleyHabitats';
 import { wx } from '../config/worldLayout';
 import { chapterScene, chapterTitles } from '../systems/AutumnChapters';
@@ -15,7 +16,7 @@ import { getNarrationMode, lineRecording } from '../systems/Narration';
 import { owlPerch } from '../config/owlOak';
 import { activeRainPuddles, puddleDrunkFlag, RAIN_PUDDLE, type RainPuddle } from '../systems/RainPuddles';
 import { DOG_CURL_ENCOUNTER } from '../systems/DogCurlEncounter';
-import { isTouchGameplayEnvironment } from '../input/MobileTouchOverlay';
+import { isTouchGameplayEnvironment, thumbSpace } from '../input/touchDevice';
 import { renderResolution } from '../config/renderResolution';
 import {
   advanceTutorialMask,
@@ -32,7 +33,7 @@ import {
 } from '../systems/PondSwimChallenge';
 import type { EncounterHud } from '../systems/NightCrossing';
 import { MOWER_CLEAR } from '../systems/MowerBoss';
-import { AutumnJourney, NEST_STAGE } from '../systems/AutumnJourney';
+import { AutumnJourney, NEST_STAGE, plantJourney } from '../systems/AutumnJourney';
 import { journeyNotes, ObservationTracker } from '../systems/StoryObservations';
 import * as Phaser from 'phaser';
 import { ForagingHabitatRenderer } from '../art/ForagingHabitatRenderer';
@@ -45,7 +46,6 @@ import { ScentFeedbackRenderer } from '../art/ScentFeedbackRenderer';
 import { GAME_CONFIG, type FoodType, type NoteId, type ShelterId, type ZoneId } from '../config/gameConfig';
 import { configureLogicalCamera } from '../config/renderResolution';
 import {
-  createGardenWorldDefinition,
   getZoneAtPoint,
   type InspectableSpotDef,
   type UnsuitableShelterSpotDef,
@@ -62,6 +62,7 @@ import { InteractionMarker } from '../art/InteractionMarker';
 import { MOBILE_CONTROLS } from '../config/mobileControls';
 import { InputController } from '../input/InputController';
 import { GameState } from '../state/GameState';
+import { atOnce, bitByBit } from '../steps';
 import { BarrierSystem, type BarrierContact } from '../systems/BarrierSystem';
 import { ClimbController } from '../systems/ClimbController';
 import { EnergySystem } from '../systems/EnergySystem';
@@ -77,7 +78,7 @@ import { MartenChickenCoopEvent } from '../systems/MartenChickenCoopEvent';
 import { FOX_COOP_SCENES } from '../systems/FoxCoopStory';
 import { scene as scriptScene, toLines, withoutCaptions, type Beat } from '../story/Script';
 import { LINDEN_MEADOW } from '../config/journeyStretches';
-import { WINTER_BEATS, actorsOf, dueWinterBeat, isWinter2, winterBeat, winterBit, type WinterContext } from '../systems/WinterQuestion';
+import { WINTER_BEATS, actorsOf, dueWinterBeat, isWinter2, winterBeat, winterBit, type WinterActor, type WinterContext } from '../systems/WinterQuestion';
 import { registerDefaultMicroEvents } from '../systems/MicroEventCatalog';
 import { computePlayerMovement, DIRECTION8_UNIT_VECTORS } from '../systems/MovementSystem';
 import { InteractionSelector, type InteractionAction } from '../systems/InteractionTargets';
@@ -100,7 +101,7 @@ import { TimeSystem, type NightPhase } from '../systems/TimeSystem';
 import { WaterTraversalSystem } from '../systems/WaterTraversalSystem';
 import { WeatherSeasonSystem, WeatherVisualOverlay } from '../systems/WeatherSeasonSystem';
 import {
-  buildMicroHabitatIndex,
+  indexMicroHabitats,
   MicroEventRegistry,
   WildlifeEventManager,
   type FallenAppleObject,
@@ -112,6 +113,7 @@ import {
 import { WildlifeStoryEventManager } from '../systems/WildlifeStoryEvents';
 import { WindSystem, WindVisualOverlay } from '../systems/WindSystem';
 import { AtmosphereRenderer } from '../world/AtmosphereRenderer';
+import { freshGarden } from '../world/GardenPreparation';
 import { buildGardenWorld, type BuiltGardenWorld } from '../world/GardenWorldBuilder';
 import { JourneyMoments } from '../systems/JourneyMoments';
 import {
@@ -126,9 +128,19 @@ import {
   type TouchAction
 } from './SceneEvents';
 
+/** Prey further away than this from the hedgehog, in world pixels, is out of every picture and sleeps. */
+const PREY_AWAKE = 1000;
+
+/** Foliage over the hedgehog turns see-through. */
+function fade(foliage: { alpha: number }, above: boolean): void {
+  const alpha = above ? 0.72 : 1;
+  if (foliage.alpha !== alpha) foliage.alpha = alpha;
+}
+
 export class GameScene extends Phaser.Scene {
   private worldDef!: WorldDefinition;
   private builtWorld!: BuiltGardenWorld;
+  private scenery!: Scenery;
   private readonly journeyMoments = new JourneyMoments();
   private atmosphere!: AtmosphereRenderer;
   private inputController!: InputController;
@@ -198,12 +210,14 @@ export class GameScene extends Phaser.Scene {
   private encounters?: Encounters;
   private pickups?: Pickups;
   private placedImages = new Map<Placement, Phaser.GameObjects.Image>();
-  private winterActorSprites: { asset: string; sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite }[] = [];
+  private winterActorSprites = new Map<WinterActor, Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>();
   private cowLandmarks: { x: number; y: number }[] = [];
   private talkBadges = new Map<Placement, Phaser.GameObjects.Graphics>();
   private conversationLog: ConversationLogEntry[] = [];
   private convCamX = 0;
   private convCamY = 0;
+  private phoneViewport?: ResizeObserver;
+  private reducedMotion?: MediaQueryList;
   private gates?: Gates;
   private lakes = new Lakes([]);
   private placedWalls: import('../editor/Landscape').Wall[] = [];
@@ -219,6 +233,7 @@ export class GameScene extends Phaser.Scene {
   private nearBarrierContact: BarrierContact | null = null;
   private nearWaterContact: BarrierContact | null = null;
   private nearHiddenFood: ForageInteractionTarget | null = null;
+  private nearbyStory?: { action: InteractionAction; prompt: string };
   private readonly interactionSelector = new InteractionSelector();
   private interactionMarker!: InteractionMarker;
   private senseVeil!: Phaser.GameObjects.Rectangle;
@@ -249,12 +264,30 @@ export class GameScene extends Phaser.Scene {
   private foxArrivalNoted = false;
   /** The first snowflake is falling at the winter nest; the winter card opens after it melts. */
   private snowfall = false;
+  /** Whether a game is on. Until then there is only a garden, and nobody sees it. */
+  private begun = false;
+  private landscape!: { items: Placement[]; width: number; height: number };
 
   constructor() {
     super(SCENE_KEYS.GAME);
   }
 
   public create(data?: GameSceneInitData): void {
+    this.begun = false;
+    if (data?.takeOver) {
+      this.sys.setVisible(false);
+      data.takeOver(this);
+      return;
+    }
+    atOnce(this.plant(data?.editor !== undefined));
+    this.begin(data);
+  }
+
+  /**
+   * Everything that is the same for every game: the land with its houses, trees and animals. Whoever calls this may
+   * pause after each step. So the garden grows behind the title screen, which goes on listening to the player.
+   */
+  public *plant(editing = false): Generator<void, void> {
     configureLogicalCamera(this.cameras.main);
     this.activeModalOpen = false;
     this.foodCollectedThisNight = 0;
@@ -299,21 +332,8 @@ export class GameScene extends Phaser.Scene {
     this.climbController.reset();
     this.foragingController.reset();
 
-    const editing = new URLSearchParams(location.search).get('scene') === 'editor';
-    this.saveSystem = new SaveSystem(editing ? null : undefined);
-    const loadedSave = data?.loadSaved ? this.saveSystem.load() : null;
-    this.gameState = loadedSave ? GameState.fromSaveData(loadedSave) : GameState.createFresh();
-    this.foodCollectedThisNight =
-      this.gameState.collectedFoodIds.length + this.gameState.collectedHideoutIds.length;
-    this.weightAtNightStart = this.gameState.weightGrams;
-
-    this.announcedMilestones.clear();
-    if (this.gameState.weightGrams >= 400) this.announcedMilestones.add(400);
-    if (this.gameState.weightGrams >= 500) this.announcedMilestones.add(500);
-    if (this.gameState.weightGrams >= 600) this.announcedMilestones.add(600);
-
-    this.cameras.getVisibleChildren = gardenVisibleChildren;
-    this.worldDef = createGardenWorldDefinition();
+    this.scenery = new Scenery(this);
+    this.worldDef = freshGarden();
     const { items, land } = readWorld(loadWorldData(this.cache.json.get('created-world')));
     this.paint = new GroundPaint(this, land, this.worldDef);
     if (!editing) this.worldDef.barriers.push(...land.walls.map(barrier).filter((_, i) => land.walls[i]!.type !== 'gate'));
@@ -326,17 +346,6 @@ export class GameScene extends Phaser.Scene {
     const worldBounds: WorldRect = { x: 0, y: 0, width: worldWidth, height: worldHeight };
 
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
-
-    // Core simulation systems
-    this.timeSystem = new TimeSystem();
-    this.energySystem = new EnergySystem(this.gameState.energy, this.gameState.weightGrams);
-    this.foodSystem = new FoodSystem(this.worldDef.foodSpawns, this.gameState.collectedFoodIds);
-    this.shelterSystem = new ShelterSystem(
-      this.worldDef.shelters,
-      this.gameState.discoveredShelters
-    );
-    this.windSystem = new WindSystem(this.gameState.night);
-    this.weatherSystem = new WeatherSeasonSystem(this.gameState.night);
 
     // Physical barrier & water traversal systems
     const playerFootprint: WorldRect = { x: -9, y: -6, width: 18, height: 12 };
@@ -353,37 +362,30 @@ export class GameScene extends Phaser.Scene {
     );
 
     // Build chunked terrain, props, barriers, water basins & physics colliders
-    this.builtWorld = buildGardenWorld(
+    this.builtWorld = yield* this.scenery.adoptInSteps(buildGardenWorld(
       this,
       this.worldDef,
       this.barrierSystem,
       this.waterSystem.barriers.getCollisionRects()
-    );
+    ));
 
-    // Hidden foraging hideouts + subtle scent feedback
-    this.scentSystem = new ScentDetectionSystem(this.worldDef.hiddenFoodSources);
-    for (const collectedId of this.gameState.collectedHideoutIds) {
-      this.scentSystem.markCollected(collectedId);
-    }
-    this.foragingHabitat = new ForagingHabitatRenderer(this, this.worldDef.hiddenFoodSources, 6);
-    for (const collectedId of this.gameState.collectedHideoutIds) {
-      this.foragingHabitat.markCollected(collectedId);
-    }
-    this.storyAudio = new StoryEventAudio(data?.audioContext);
-    this.scentFeedback = new ScentFeedbackRenderer(this, 2100, this.storyAudio);
+    this.foragingHabitat = this.scenery.adopt(() =>
+      new ForagingHabitatRenderer(this, this.worldDef.hiddenFoodSources, 6));
+    yield;
 
     // Instantiate suitable shelters
     for (const def of this.worldDef.shelters) {
       const entity = new Shelter(this, def);
       this.shelterEntities.set(def.id, entity);
+      yield;
     }
 
-    // Instantiate animated v9 prey creatures (respecting rainOnly & saved collected IDs)
+    // Instantiate animated v9 prey creatures
     for (const spawn of this.worldDef.foodSpawns) {
       const item = new FoodItem(this, spawn);
       this.foodItems.set(spawn.id, item);
+      yield;
     }
-    this.syncWeatherFoodAvailability();
 
     // Instantiate Zone 3 suburban hazards
     for (const m of this.worldDef.robotMowers) {
@@ -398,6 +400,91 @@ export class GameScene extends Phaser.Scene {
     for (const n of this.worldDef.gardenNets) {
       this.gardenNets.push(new GardenNetHazard(this, n));
     }
+    yield;
+
+    this.microHabitats = yield* indexMicroHabitats(this.worldDef);
+    this.coopRenderer = new MartenChickenCoopRenderer(this, this.worldDef.martenCoopEvent, 'fox');
+    this.gardenGate = new GardenGate(this, this.builtWorld.solidGroup);
+    this.lakes = new Lakes(placedLakes, this);
+    decorateWalls(this, this.placedWalls);
+    this.balsamPlants = this.scenery.adopt(() => this.microHabitats.balsam.map(plant =>
+      this.add.image(plant.x, plant.y, 'balsam').setName(plant.id).setOrigin(0.5, 1).setDepth(plant.y)));
+    yield;
+    this.journey = new AutumnJourney(this, yield* plantJourney(this, this.scenery));
+    yield;
+    const { spawnX, spawnY } = this.worldDef.shelters[0]!;
+    this.hedgehog = new Hedgehog(this, spawnX, spawnY);
+    this.heroPortrait = framePicture(this.textures, HEDGEHOG_OPT_SHEET.key, 24);
+    yield;
+    this.winterActorSprites.clear();
+    this.encounters = undefined;
+    this.landscape = { items, width: worldWidth, height: worldHeight };
+    if (editing) return;
+    this.drawWinterActors();
+    this.game.events.on(GAME_EVENTS.LATE_ART, this.drawWinterActors, this);
+    // Multi-layer atmosphere, wind ribbons & weather particles
+    this.atmosphere = new AtmosphereRenderer(this, spawnX, spawnY, this.worldDef.lightSources);
+    this.windOverlay = new WindVisualOverlay(this, worldWidth, worldHeight);
+    this.weatherOverlay = new WeatherVisualOverlay(this, worldWidth, worldHeight);
+    // Above the garden, below the scent and sound cues.
+    this.senseVeil = this.add.rectangle(0, 0, 720, 420, 0x0a1418).setDepth(2090).setAlpha(0).setVisible(false);
+  }
+
+  /**
+   * While the player is still choosing: lays the ground where the game will begin and draws the garden there once,
+   * hidden by the start screen. The graphics chip of a phone takes longest over what it sees for the first time.
+   */
+  public async rehearse(home: ShelterId, waiting: Promise<unknown>): Promise<void> {
+    const { shelters } = this.worldDef, { width, height } = this.landscape, camera = this.cameras.main;
+    const { spawnX, spawnY } = shelters.find(({ id }) => id === home) ?? shelters[0]!;
+    if (isTouchGameplayEnvironment()) this.fitPhone();
+    camera.setBounds(0, 0, width, height).centerOn(spawnX, spawnY);
+    const left = Phaser.Math.Clamp(spawnX - camera.displayWidth / 2, 0, width - camera.displayWidth);
+    await bitByBit(this.builtWorld.layGround(left, camera.displayWidth), waiting);
+    // The scene stays paused: it is drawn all the same, but nothing in it moves and nobody takes it for a running game.
+    this.sys.setVisible(true);
+    await new Promise<void>(drawn => this.game.events.once(Phaser.Core.Events.POST_RENDER, () => drawn()));
+    this.sys.setVisible(false);
+  }
+
+  /** Puts the game that the player has chosen into the garden. */
+  public begin(data?: GameSceneInitData): void {
+    const { items, width: worldWidth, height: worldHeight } = this.landscape;
+    const Editor = data?.editor, editing = Editor !== undefined;
+    const touch = !editing && isTouchGameplayEnvironment();
+    this.saveSystem = new SaveSystem(editing ? null : undefined);
+    const loadedSave = data?.loadSaved ? this.saveSystem.load() : null;
+    this.gameState = loadedSave ? GameState.fromSaveData(loadedSave) : GameState.createFresh();
+    this.foodCollectedThisNight =
+      this.gameState.collectedFoodIds.length + this.gameState.collectedHideoutIds.length;
+    this.weightAtNightStart = this.gameState.weightGrams;
+
+    this.announcedMilestones.clear();
+    if (this.gameState.weightGrams >= 400) this.announcedMilestones.add(400);
+    if (this.gameState.weightGrams >= 500) this.announcedMilestones.add(500);
+    if (this.gameState.weightGrams >= 600) this.announcedMilestones.add(600);
+
+    // Core simulation systems
+    this.timeSystem = new TimeSystem();
+    this.energySystem = new EnergySystem(this.gameState.energy, this.gameState.weightGrams);
+    this.foodSystem = new FoodSystem(this.worldDef.foodSpawns, this.gameState.collectedFoodIds);
+    this.shelterSystem = new ShelterSystem(
+      this.worldDef.shelters,
+      this.gameState.discoveredShelters
+    );
+    this.windSystem = new WindSystem(this.gameState.night);
+    this.weatherSystem = new WeatherSeasonSystem(this.gameState.night);
+
+    // Hidden foraging hideouts + subtle scent feedback
+    this.scentSystem = new ScentDetectionSystem(this.worldDef.hiddenFoodSources);
+    for (const collectedId of this.gameState.collectedHideoutIds) {
+      this.scentSystem.markCollected(collectedId);
+      this.foragingHabitat.markCollected(collectedId);
+    }
+    this.storyAudio = new StoryEventAudio(data?.audioContext);
+    this.scentFeedback = new ScentFeedbackRenderer(this, 2100, this.storyAudio);
+    // Prey respects rainOnly & saved collected IDs
+    this.syncWeatherFoodAvailability();
 
     // Wildlife Story + Micro Events unified framework (Story Event 001 + Micro Events Catalog!)
     const storyDog =
@@ -413,7 +500,6 @@ export class GameScene extends Phaser.Scene {
 
     this.fallenApples = this.gameState.microEvents.fallenApples.map((a) => ({ ...a }));
     this.consumedBonusPreyIds = new Set(this.gameState.microEvents.consumedBonusPreyIds);
-    this.microHabitats = buildMicroHabitatIndex(this.worldDef);
     const microRegistry = new MicroEventRegistry();
     // ME-030 shows a hunting fox; the fox appears only once, in the coop raid.
     registerDefaultMicroEvents(microRegistry, ['ME-030']);
@@ -428,14 +514,8 @@ export class GameScene extends Phaser.Scene {
     );
     this.microWorldBridge = this.createMicroWorldBridge(storyDog);
 
-    this.coopRenderer = new MartenChickenCoopRenderer(this, this.worldDef.martenCoopEvent, 'fox');
     this.coopRenderer.sync(this.coopEvent.getRenderState(), 0, false);
-    this.gardenGate = new GardenGate(this, this.builtWorld.solidGroup);
-    this.lakes = new Lakes(placedLakes, this);
-    decorateWalls(this, this.placedWalls);
     this.gates = new Gates(this, this.placedWalls, this.builtWorld.solidGroup, flag => !!this.gameState.missions.flags?.includes(flag));
-    this.balsamPlants = this.microHabitats.balsam.map(plant =>
-      this.add.image(plant.x, plant.y, 'balsam').setName(plant.id).setOrigin(0.5, 1).setDepth(plant.y));
     this.microEventRenderer = new MicroEventRenderer(this);
     this.microEventRenderer.sync([], this.fallenApples, this.getRainPuddles());
 
@@ -445,15 +525,14 @@ export class GameScene extends Phaser.Scene {
 
     // Spawn hedgehog at last safe shelter
     const spawnShelter = this.shelterSystem.getShelterById(this.gameState.lastShelterId);
-    this.journey = new AutumnJourney(this, this.gameState, this.storyAudio);
+    this.journey.begin(this.gameState, this.storyAudio);
     this.weatherSystem.setStage(this.journey.stage);
     this.syncWeatherFoodAvailability();
     this.observations = new ObservationTracker((this.gameState.missions.observed ??= []));
-    this.heroPortrait = this.textures.getBase64(HEDGEHOG_OPT_SHEET.key, 24);
     this.coopView = undefined;
     this.coopShot = null;
     this.watchSeconds = 0;
-    this.hedgehog = new Hedgehog(this, spawnShelter.spawnX, spawnShelter.spawnY);
+    this.hedgehog.setFootPosition(spawnShelter.spawnX, spawnShelter.spawnY);
     if (this.gameState.missions.winter === undefined) {
       // A save from before the Winter question: answers for encounters long past are not told now.
       let heard = 0, heard2 = 0;
@@ -474,7 +553,6 @@ export class GameScene extends Phaser.Scene {
 
 
     this.placedImages = new Map();
-    this.winterActorSprites = [];
     this.talkBadges = new Map();
     this.conversationLog = [...this.gameState.conversations];
     this.convCamX = 0;
@@ -502,6 +580,7 @@ export class GameScene extends Phaser.Scene {
         return { stop: () => this.storyAudio.narration.stop(), done };
       },
       anchor: (line, item, sceneSpeaker) => this.resolveSpeakerAnchor(line, item, sceneSpeaker),
+      touch,
       bounds: () => this.comicBubbleBounds(),
       onLog: entry => this.recordConversation(entry)
     });
@@ -513,10 +592,13 @@ export class GameScene extends Phaser.Scene {
       this.editor?.destroy();
       this.editor = undefined;
     });
-    if (editing) {
+    this.begun = true;
+    this.sys.setVisible(true);
+    this.sys.resume();
+    if (Editor) {
       this.cameras.main.setBounds(0, 0, worldWidth, worldHeight).centerOn(spawnShelter.spawnX, spawnShelter.spawnY);
       scheduler.setEnabled(false);
-      this.editor = new WorldEditor(this, items, this.paint, worldWidth, worldHeight, microRegistry.getAll(), item => {
+      this.editor = new Editor(this, items, this.paint, worldWidth, worldHeight, microRegistry.getAll(), item => {
         const previous = this.hedgehog.getFootPosition();
         scheduler.abortAll('editor', this.buildMicroEvalContext(previous, false));
         this.hedgehog.setFootPosition(item.x, item.y);
@@ -527,7 +609,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.placedImages = new Map(items.map(item => [item, drawPlacement(this, item)]));
-    this.drawWinterActors();
+    // Under the linden: the empty, inside-out skin of a hedgehog. Uhu Lindenberg's old address.
+    const { x: lindenX, y: lindenY } = LINDEN_MEADOW.linden;
+    if (this.textures.exists('hedgehog-skin')) {
+      this.add.image(lindenX - 58, lindenY + 64, 'hedgehog-skin').setOrigin(.5, .7).setDepth(lindenY + 64);
+    }
     for (const [item, image] of this.placedImages) {
       if (!item.solid || sheets.has(item.asset)) continue;
       const r = footprint(item, image.displayWidth, image.displayHeight);
@@ -553,28 +639,17 @@ export class GameScene extends Phaser.Scene {
       GAME_CONFIG.camera.followLerpY
     );
     this.cameras.main.setDeadzone(
-      GAME_CONFIG.camera.deadzoneWidth,
-      GAME_CONFIG.camera.deadzoneHeight
+      touch ? 10 : GAME_CONFIG.camera.deadzoneWidth,
+      touch ? 8 : GAME_CONFIG.camera.deadzoneHeight
     );
     this.cameras.main.setRoundPixels(true);
-
-    // Multi-layer atmosphere, wind ribbons & weather particles
-    this.atmosphere = new AtmosphereRenderer(
-      this,
-      spawnShelter.spawnX,
-      spawnShelter.spawnY,
-      this.worldDef.lightSources
-    );
-    this.windOverlay = new WindVisualOverlay(this, worldWidth, worldHeight);
-    this.weatherOverlay = new WeatherVisualOverlay(this, worldWidth, worldHeight);
 
     this.debugGraphics = this.add.graphics().setDepth(2950);
     this.terracePondFx = this.add.graphics().setDepth(12);
     this.inputController = new InputController(this);
     this.interactionSelector.clear();
+    this.nearbyStory = undefined;
     this.interactionMarker = new InteractionMarker(this, 2130);
-    // Above the garden, below the scent and sound cues.
-    this.senseVeil = this.add.rectangle(0, 0, 720, 420, 0x0a1418).setDepth(2090).setAlpha(0).setVisible(false);
 
     if (this.scene.isActive(SCENE_KEYS.UI)) {
       this.scene.stop(SCENE_KEYS.UI);
@@ -589,8 +664,11 @@ export class GameScene extends Phaser.Scene {
     this.registerEventListeners();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanupListeners, this);
 
-    if (isTouchGameplayEnvironment()) {
-      window.addEventListener('resize', this.fitPhone);
+    if (touch) {
+      this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      // Measure the usable area once after layout, including the notch and collapsing browser bars.
+      this.phoneViewport = new ResizeObserver(this.fitPhone);
+      this.phoneViewport.observe(document.getElementById('game-container')!);
       this.fitPhone();
     }
     this.persistState();
@@ -603,6 +681,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   public update(_time: number, deltaMs: number): void {
+    if (!this.begun) return;
     const deltaSeconds = Math.min(0.05, Math.max(0, deltaMs / 1000));
     const view = this.cameras.main.worldView;
     this.builtWorld.streamGround(view.x, view.width);
@@ -667,7 +746,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.playerSpeed = 0;
-    this.updateSenseVeil(deltaSeconds, input.senseHeld && !this.hedgehog.isDefending);
+    const activeClimb = this.climbController.getSnapshot();
+    const inWater = this.waterSystem.isWet || this.waterSystem.isTransitioning;
+    const sensing = input.senseHeld && !inWater && !activeClimb &&
+      !this.hedgehog.isDefending && !this.foragingController.isActive() && !this.netStrugglesLeft;
+    this.updateSenseVeil(deltaSeconds, sensing);
 
     // 1. Update wind, weather & cover detection
     this.windSystem.update(deltaSeconds);
@@ -699,8 +782,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 3. Manual curl toggle [C] (blocked while climbing or swimming)
-    const activeClimb = this.climbController.getSnapshot();
-    const inWater = this.waterSystem.isWet || this.waterSystem.isTransitioning;
     if (!activeClimb && !inWater && input.curlPressed) {
       if (this.foragingController.isActive()) {
         this.cancelActiveForaging();
@@ -729,7 +810,7 @@ export class GameScene extends Phaser.Scene {
         : GAME_CONFIG.player.moveSpeed * ((wading(footBefore) || this.paint.sample(footBefore.x,footBefore.y) === 'w') ? .68 : 1);
       // Smelling and listening needs a slow walk.
       const cap = footBefore.x > wx(4530) && footBefore.x < wx(4920) ? 0.25 : MOBILE_CONTROLS.senseSpeedCap;
-      const pace = input.senseHeld
+      const pace = sensing
         ? Math.min(1, cap / Math.max(1e-3, Math.hypot(input.moveX, input.moveY)))
         : 1;
       const movement = computePlayerMovement(
@@ -983,7 +1064,7 @@ export class GameScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const nearOak = Phaser.Math.Clamp((320 - Math.abs(foot.x - owlPerch.x)) / 140, 0, 1);
     const lift = Phaser.Math.Clamp(foot.y - owlPerch.y - 15, 0, Math.min(130, camera.displayHeight * .36));
-    this.updateConversationCamera(foot, deltaSeconds);
+    this.updateCameraFraming(foot, deltaSeconds, nearOak);
     camera.setFollowOffset(this.convCamX, nearOak * lift + this.convCamY);
     this.storyAudio.update(foot, this.playerSpeed, weather.kind === 'rain_night', this.timeSystem.getPhase());
     const crossing = this.journey.crossing;
@@ -1224,11 +1305,14 @@ export class GameScene extends Phaser.Scene {
     this.persistState();
   }
 
-  /** Everyone the hedgehog asks along the way, standing where they wait (WinterQuestion actors). */
+  /**
+   * Everyone the hedgehog asks along the way, standing where they wait (WinterQuestion actors). Their
+   * sheets are the last ones to load, so each of them appears as soon as its own sheet is there.
+   */
   private drawWinterActors(): void {
     for (const actor of WINTER_BEATS.flatMap(actorsOf)) {
       const sheet = sheets.get(actor.asset);
-      if (!sheet || !this.textures.exists(sheet.key)) continue;
+      if (!sheet || !this.textures.exists(sheet.key) || this.winterActorSprites.has(actor)) continue;
       const ground = actor.ground;
       if (ground && this.textures.exists(ground.asset)) {
         this.add.image(actor.at.x, actor.at.y, ground.asset).setOrigin(ground.origin.x, ground.origin.y).setDepth(actor.at.y - 1);
@@ -1236,11 +1320,8 @@ export class GameScene extends Phaser.Scene {
       const still = drawPlacement(this, {asset: actor.asset, x: actor.at.x, y: actor.at.y, scale: actor.scale ?? 1,
         flip: actor.flip ?? false, radius: 0, event: '', after: false, lines: []});
       const shown = actor.clip ? (this.animateActor(still, sheet.key, actor.clip) ?? still) : still;
-      this.winterActorSprites.push({ asset: actor.asset, sprite: shown });
+      this.winterActorSprites.set(actor, shown);
     }
-    // Under the linden: the empty, inside-out skin of a hedgehog. Uhu Lindenberg's old address.
-    const {x, y} = LINDEN_MEADOW.linden;
-    if (this.textures.exists('hedgehog-skin')) this.add.image(x - 58, y + 64, 'hedgehog-skin').setOrigin(.5, .7).setDepth(y + 64);
   }
 
   /** Swaps a still winter actor for a sprite looping `clip` (the hares box while they wait). */
@@ -1902,7 +1983,8 @@ export class GameScene extends Phaser.Scene {
       const sounded = tick.triggeredFx.some(fx => fx.kind === 'reveal_pop');
       this.scentFeedback.emitInspectBurst(src.x, src.y, src.hideoutType, !sounded);
       this.emitToast({
-        message: `${src.foodLabel} freigelegt! Drücke [F] zum Fressen.`,
+        message: isTouchGameplayEnvironment() ? `${src.foodLabel} freigelegt! Tippe auf „Fressen“.`
+          : `${src.foodLabel} freigelegt! Drücke [F] zum Fressen.`,
         tone: 'good',
         durationMs: 2400
       });
@@ -1969,15 +2051,14 @@ export class GameScene extends Phaser.Scene {
     let hidden = false;
     for (const bush of this.builtWorld.coverBushes) {
       const inside = isPointInsideRect(footX, footY, bush.zone);
-      bush.sprite.setAlpha(inside ? 0.72 : 1);
+      fade(bush.sprite, inside);
       if (inside) {
         hidden = true;
       }
     }
 
     for (const tree of this.builtWorld.overhangingCanopies) {
-      const behindCanopy = isPointInsideRect(footX, footY, tree.canopyZone);
-      tree.sprite.setAlpha(behindCanopy ? 0.72 : 1);
+      fade(tree.sprite, isPointInsideRect(footX, footY, tree.canopyZone));
     }
 
     return hidden;
@@ -2060,7 +2141,13 @@ export class GameScene extends Phaser.Scene {
     }
 
     for (const [id, item] of this.foodItems) {
-      if (!this.isFoodAvailable(item)) continue;
+      const near = Math.abs(item.getPosition().x - footX) < PREY_AWAKE;
+      if (near !== item.awake) {
+        item.awake = near;
+        if (near) this.scenery.wake(item.parts);
+        else this.scenery.rest(item.parts);
+      }
+      if (!near || !this.isFoodAvailable(item)) continue;
       item.setSniffHighlight(sniffing && sniffedIds.has(id));
       item.update(deltaSeconds, footX, footY);
     }
@@ -3014,6 +3101,7 @@ export class GameScene extends Phaser.Scene {
   /** Chooses what the interaction key or button acts on. */
   private selectInteraction(foot: WorldPoint): void {
     const choice = this.interactionSelector;
+    this.nearbyStory = undefined;
     if (
       this.hedgehog.isDefending ||
       this.netStrugglesLeft > 0 ||
@@ -3022,6 +3110,25 @@ export class GameScene extends Phaser.Scene {
       this.climbController.getSnapshot() ||
       this.foragingController.isActive()
     ) {
+      choice.clear();
+      return;
+    }
+    // Same priority as handleInteraction. Don't mark prey under an animal or
+    // nest when the gold button would actually start that interaction.
+    const talk = this.encounters?.nearbyInteractable(foot.x, foot.y);
+    if (talk) {
+      const read = talk.note?.trim() && !talk.lines.length;
+      this.nearbyStory = {
+        action: read ? 'read' : 'talk',
+        prompt: (read ? '[F] Lesen · ' : '[F] Sprechen · ') + encounterLabel(talk.asset)
+      };
+    } else {
+      const story = stories[this.journey.storyAt(foot)];
+      const nest = !story && this.journey.prompt(foot);
+      if (story) this.nearbyStory = { action: 'inspect', prompt: '[F] ' + story.title };
+      if (nest) this.nearbyStory = { action: 'nest', prompt: '[F] ' + nest };
+    }
+    if (this.nearbyStory) {
       choice.clear();
       return;
     }
@@ -3076,10 +3183,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private getInteractionAction(): InteractionAction | null {
-    if (!this.hedgehog.isDefending && this.journey.prompt(this.hedgehog.getFootPosition())) return 'nest';
     if (this.netStrugglesLeft > 0) return 'struggle';
+    if (this.hedgehog.isDefending || this.climbController.getSnapshot() ||
+      this.foragingController.isActive() || this.waterSystem.isTransitioning) return null;
     if (this.waterSystem.isWet) return this.nearWaterContact ? 'swim_exit' : null;
-    if (!this.hedgehog.isDefending && this.journey.storyAt(this.hedgehog.getFootPosition()) >= 0) return 'inspect';
+    if (this.nearbyStory) return this.nearbyStory.action;
     const target = this.interactionSelector.target;
     switch (target?.kind) {
       case undefined:
@@ -3116,8 +3224,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private computeInteractionPrompt(): string | null {
-    const nestPrompt = this.journey.prompt(this.hedgehog.getFootPosition());
-    if (!this.hedgehog.isDefending && nestPrompt) return '[F] ' + nestPrompt;
     if (this.netStrugglesLeft > 0) {
       return `[F] Freirütteln aus Gartennetz (noch ${this.netStrugglesLeft}×)`;
     }
@@ -3146,14 +3252,13 @@ export class GameScene extends Phaser.Scene {
       return 'Wühlt nach Beute …';
     }
 
-    const story = stories[this.journey.storyAt(this.hedgehog.getFootPosition())];
-    if (story) return '[F] ' + story.title;
+    if (this.waterSystem.isTransitioning) return null;
+    if (this.nearbyStory) return this.nearbyStory.prompt;
     const target = this.interactionSelector.target;
     if (!target) return null;
+    const foot = this.hedgehog.getFootPosition();
     const { kind } = target;
     const dict = getDictionary();
-    const foot = this.hedgehog.getFootPosition();
-
     if ((kind === 'hidden_food' || kind === 'hideout') && this.nearHiddenFood) {
       return this.nearHiddenFood.kind === 'collect'
         ? formatText(dict.food.eatPrompt, { name: this.nearHiddenFood.source.foodLabel })
@@ -3234,7 +3339,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.hedgehog.getFootPosition();
     const goal = this.journey.guide(p, boss?.hud ? boss.target : undefined);
     if (p.x < 350 && !this.gameState.missions.foundFirstFood) return isTouchGameplayEnvironment()
-      ? 'Links ziehen · Nase halten · Aktion zum Fressen' : 'WASD zum Laufen · [E] Schnüffeln · [F] Fressen';
+      ? 'Schnüffle nach Futter und folge der Duftspur.' : 'WASD zum Laufen · [E] Schnüffeln · [F] Fressen';
     if (this.journey.trailAt(p) >= 0) return 'Kleine Spuren! Schnüffle hier.';
     if (this.coopEvent.isRunning() && !this.coopView?.visible && !this.waterSystem.isWet && !boss?.hud)
       return 'Aufruhr am Hühnerstall · Schnüffeln zum Zuschauen';
@@ -3403,7 +3508,9 @@ export class GameScene extends Phaser.Scene {
       goalText: this.getCurrentGoalText(),
       isInCover: this.hedgehog.isInCover(),
       isSniffing: this.hedgehog.isSniffing(),
-      isSwimming: this.waterSystem.isWet,
+      isSwimming: this.waterSystem.isWet || this.waterSystem.isTransitioning,
+      isClimbing: Boolean(this.climbController.getSnapshot()),
+      isDigging: this.foragingController.isActive(),
       isEntangled: this.netStrugglesLeft > 0,
       isIlluminated: this.isPlayerIlluminated,
       interactionPrompt: this.activeModalOpen ? null : this.computeInteractionPrompt(),
@@ -3412,7 +3519,7 @@ export class GameScene extends Phaser.Scene {
       debug: {
         enabled: this.debugEnabled,
         fps: Math.round(this.game.loop.actualFps),
-        gameObjectCount: this.children.length,
+        gameObjectCount: this.children.length + this.scenery.size,
         playerX: Math.round(foot.x),
         playerY: Math.round(foot.y),
         tileX: Math.floor(foot.x / tileSize),
@@ -3471,22 +3578,15 @@ export class GameScene extends Phaser.Scene {
   /** Safe viewport bounds for comic bubbles: stays inside the displayed canvas, below the HUD bar and clear of mobile thumbs. */
   private comicBubbleBounds(): BubbleBounds {
     const rect = this.game.canvas.getBoundingClientRect();
-    const topBar = document.querySelector('.journey-bar');
-    const barBottom = topBar ? topBar.getBoundingClientRect().bottom : 0;
     const left = Math.max(10, rect.left + 10);
-    const right = Math.max(left + 180, Math.min(window.innerWidth - 10, rect.right - 10));
-    const top = Math.max(rect.top + 10, barBottom > 0 ? barBottom + 8 : 12);
+    const right = Math.min(window.innerWidth - 10, rect.right - 10);
+    const readouts = document.querySelector('.journey-status') ?? document.querySelector('.journey-bar');
+    const top = Math.max(rect.top + 10, (readouts?.getBoundingClientRect().bottom ?? 4) + 8);
     let bottom = Math.min(window.innerHeight - 10, rect.bottom - 10);
-    // On portrait touch screens, keep bubbles above the lower thumb joystick & action medallions.
-    if (window.innerHeight > window.innerWidth) {
-      const touchLayer = document.querySelector('.igel-touch-layer.is-active');
-      if (touchLayer) {
-        const cluster = touchLayer.querySelector('.igel-action-cluster');
-        const clusterTop = cluster ? cluster.getBoundingClientRect().top : 0;
-        if (clusterTop > top + 140) bottom = Math.min(bottom, clusterTop - 10);
-      }
-    }
-    bottom = Math.max(top + 120, bottom);
+    // Short landscapes use a fixed reading area. On taller screens the controls' resting
+    // positions leave the same safe space for speech whichever hand steers.
+    const room = thumbSpace();
+    if (room) bottom = Math.min(bottom, room.top);
     return { left, top, right, bottom };
   }
 
@@ -3540,12 +3640,12 @@ export class GameScene extends Phaser.Scene {
     const NEAR_LIMIT = 560;
     // WinterQuestion actors drawn in the world (Buddel Spencer, Fledi, Hasi & Bad Bunny, Rehhanna, Sau'l Goodman, ...).
     let bestActor: { sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; dist: number } | null = null;
-    for (const entry of this.winterActorSprites) {
-      if (entry.asset !== assetId && entry.asset !== line.speaker) continue;
-      if (!entry.sprite.visible) continue;
-      const dist = Math.hypot(entry.sprite.x - foot.x, entry.sprite.y - foot.y);
+    for (const [actor, sprite] of this.winterActorSprites) {
+      if (actor.asset !== assetId && actor.asset !== line.speaker) continue;
+      if (!sprite.visible) continue;
+      const dist = Math.hypot(sprite.x - foot.x, sprite.y - foot.y);
       if (dist < NEAR_LIMIT && (!bestActor || dist < bestActor.dist)) {
-        bestActor = { sprite: entry.sprite, dist };
+        bestActor = { sprite, dist };
       }
     }
     if (bestActor) {
@@ -3602,11 +3702,12 @@ export class GameScene extends Phaser.Scene {
     return { x: item.x, y: item.y, headHeight };
   }
 
-  /** Smoothly eases the camera into a two-shot framing between the hedgehog and its conversation partner. */
-  private updateConversationCamera(foot: { x: number; y: number }, dt: number): void {
+  /** Look into the path of travel, then ease towards the speaker during a conversation. */
+  private updateCameraFraming(foot: WorldPoint, dt: number, nearOak: number): void {
     let targetX = 0;
     let targetY = 0;
     const target = this.encounters?.conversationTarget;
+    if (this.phoneViewport) this.cameras.main.setLerp(1 - Math.exp(-10 * dt));
     if (target) {
       const partnerLine = target.sceneSpeaker ?? target.line;
       const partner = this.resolveSpeakerWorld(partnerLine, target.item, target.sceneSpeaker);
@@ -3621,8 +3722,18 @@ export class GameScene extends Phaser.Scene {
           targetY = 14;
         }
       }
+    } else if (this.phoneViewport && !this.reducedMotion?.matches && dt > 0) {
+      // Use actual movement so leaning against a fence doesn't pull the camera.
+      // Ignore respawns, and reserve the owl's framing for its high perch.
+      const dx = foot.x - this.prevFootPos.x, dy = foot.y - this.prevFootPos.y;
+      const distance = Math.hypot(dx, dy), step = GAME_CONFIG.player.moveSpeed * dt;
+      if (distance < step * 2.5) {
+        const gain = (1 - nearOak) / Math.max(distance, step);
+        targetX = -28 * dx * gain;
+        targetY = -20 * dy * gain;
+      }
     }
-    const ease = Math.min(1, dt * 4.5);
+    const ease = this.phoneViewport ? 1 - Math.exp(-4.5 * dt) : Math.min(1, dt * 4.5);
     this.convCamX += (targetX - this.convCamX) * ease;
     this.convCamY += (targetY - this.convCamY) * ease;
     if (Math.abs(this.convCamX) < 0.15 && targetX === 0) this.convCamX = 0;
@@ -3963,19 +4074,31 @@ export class GameScene extends Phaser.Scene {
     const height = aspect < 1 ? Math.min(780, Math.round(320 / aspect)) : 360;
     const width = Math.round(height * aspect);
     const scale = renderResolution();
+    const camera = this.cameras.main;
+    if (this.scale.width === width * scale && this.scale.height === height * scale &&
+        camera.width === width * scale && camera.height === height * scale && camera.zoom === scale) return;
     this.scale.setGameSize(width * scale, height * scale);
-    this.cameras.main.setSize(width * scale, height * scale).setZoom(scale);
-    this.atmosphere.resizeViewport(this.cameras.main);
+    camera.setSize(width * scale, height * scale).setZoom(scale);
+    // Resizing preserves scroll (the corner), which would leave the player off-screen
+    // until the camera caught up. Rehearsal has no player yet.
+    if (this.begun) {
+      const { x, y } = this.hedgehog.sprite;
+      camera.centerOn(x - camera.followOffset.x, y - camera.followOffset.y);
+    }
+    this.atmosphere.resizeViewport(camera);
     this.senseVeil.setSize(width + 16, height + 16);
+    this.encounters?.reposition();
   };
 
   private cleanupListeners(): void {
-    window.removeEventListener('resize', this.fitPhone);
+    this.phoneViewport?.disconnect();
+    this.phoneViewport = undefined;
     this.scale.setGameSize(640 * renderResolution(), 360 * renderResolution());
     this.game.events.off(GAME_EVENTS.MODAL_ACTION, this.handleModalAction);
     this.game.events.off(GAME_EVENTS.DEBUG_ACTION, this.handleDebugAction);
     this.game.events.off(GAME_EVENTS.TOUCH_AXIS, this.handleTouchAxis);
     this.game.events.off(GAME_EVENTS.TOUCH_ACTION, this.handleTouchAction);
+    this.game.events.off(GAME_EVENTS.LATE_ART, this.drawWinterActors, this);
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
     }

@@ -5,7 +5,8 @@ import { MAMA_WARNING, WINTER_JOURNAL_SIZE, winterJournal } from '../systems/Win
 import { journeyHud } from './JourneyHud';
 import { friends, nestStats, reserves, statRow } from './TravelStats';
 import { landscapes } from '../config/valleyHabitats';
-import { resolveArtFile } from '../art/artFiles';
+import type * as Phaser from 'phaser';
+import { framePicture } from '../art/framePicture';
 import { invasiveMask, valleyFlora } from '../config/valleyFlora';
 import type { StoryEventAudio } from '../systems/StoryEventAudio';
 import { answerText, chapterJournal, chapterOpening } from '../systems/AutumnChapters';
@@ -21,7 +22,11 @@ const OBSERVATION_TITLES: ReadonlyArray<readonly [string[], string, string]> = O
   .filter(([, o], i, all) => all.findIndex(([, other]) => other.text === o.text) === i)
   .map(([, o]) => [Object.keys(OBSERVATIONS).filter((id) => OBSERVATIONS[id]!.text === o.text), o.title, o.text] as const);
 import { formatText, getDictionary } from '../i18n';
-import { canRequestFullscreen, requestLandscapeFullscreen } from '../input/MobileTouchOverlay';
+import { setShown, setText } from '../pageWrites';
+import { canRequestFullscreen, requestGameFullscreen } from '../input/touchDevice';
+import type { MobileTouchOverlay } from '../input/MobileTouchOverlay';
+import { mobilePause } from './MobilePause';
+import { statIcon } from './statIcons';
 import type { HudSnapshot, ModalAction, ModalPayload, ToastPayload } from './SceneEvents';
 
 const plain = (s: string) => s.replace(/\[[^\]]+\]\s*/g, '').replace(/\s*\(\)/g, '').trim();
@@ -45,21 +50,16 @@ export class JourneyPanel {
 
   constructor(
     private readonly send: (action: ModalAction) => void,
-    private readonly mobile: boolean,
-    private readonly audio: StoryEventAudio
+    private readonly mobile: MobileTouchOverlay | null,
+    private readonly audio: StoryEventAudio,
+    private readonly textures: Phaser.Textures.TextureManager
   ) {
     this.root.className = 'journey-ui' + (mobile ? ' mobile' : '');
-    this.hud = journeyHud(send);
+    this.hud = journeyHud(send, Boolean(mobile));
     this.root.append(this.hud.bar);
     this.dialog.className = 'journey-dialog';
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.hidden = true;
-    if (mobile) {
-      this.hint.className = 'journey-hint';
-      this.toast.className = 'journey-toast';
-      this.toast.setAttribute('aria-live', 'polite');
-      this.root.append(this.hint, this.toast);
-    }
     this.banner.hidden = true;
     this.banner.className = 'encounter';
     this.banner.innerHTML = '<b></b><span></span><i></i>';
@@ -75,7 +75,26 @@ export class JourneyPanel {
     this.coop.className = 'coop-shot';
     this.coop.hidden = true;
     this.coop.append(document.createElement('span'));
-    this.root.append(this.banner, this.memory, this.tutorial, this.coop, this.dialog);
+    // The first time a sign turns up, the browser searches every font of the device for it. Better here, while
+    // the game still loads, than when the wind turns.
+    const signs = document.createElement('div');
+    signs.className = 'first-signs';
+    signs.setAttribute('aria-hidden', 'true');
+    signs.innerHTML = '←↖↑↗→↘↓↙ 💭☁️ ✓◆◇ <b>Ä „“</b><i>ä „“</i>';
+    if (mobile) {
+      this.hint.className = 'journey-hint';
+      this.toast.className = 'journey-toast';
+      this.toast.setAttribute('aria-live', 'polite');
+      // One message under the instruments. The first active item wins, even when a
+      // narration track or a notification finishes between HUD updates.
+      const status = document.createElement('div');
+      status.className = 'journey-status';
+      status.append(this.banner, this.memory, this.toast, this.hud.card, this.tutorial, this.hint);
+      this.root.append(status);
+    } else {
+      this.root.append(this.banner, this.memory, this.tutorial);
+    }
+    this.root.append(this.coop, this.dialog, signs);
     document.body.append(this.root);
   }
 
@@ -84,6 +103,7 @@ export class JourneyPanel {
     b.textContent = label;
     b.onclick = () => this.send(action);
     parent.append(b);
+    return b;
   }
 
   discovery(info: HudSnapshot['discovery']) {
@@ -92,22 +112,19 @@ export class JourneyPanel {
       this.spokenThought = info?.text;
       if (info) void this.audio.narration.read(info.text, this.memory);
     }
-    this.memory.hidden = !info;
+    setShown(this.memory, Boolean(info));
     if (!info) return;
     this.memory.classList.toggle('chapter-opening', Boolean(info.chapter));
-    this.memory.classList.toggle('first-chapter', Boolean(info.chapter && this.lastSnapshot?.night === 1));
-    if (this.memory.firstElementChild!.textContent !== info.title || this.memory.lastElementChild!.textContent !== info.text) {
-      this.memory.firstElementChild!.textContent = info.title;
-      this.memory.lastElementChild!.textContent = info.text;
-    }
+    setText(this.memory.firstElementChild as HTMLElement, info.title);
+    setText(this.memory.lastElementChild as HTMLElement, info.text);
   }
 
   encounter(info: HudSnapshot['encounter']) {
-    this.banner.hidden = !info;
+    setShown(this.banner, Boolean(info));
     if (!info) return;
     const [name, cue, progress] = Array.from(this.banner.children) as HTMLElement[];
-    if (name!.textContent !== info.name) name!.textContent = info.name;
-    if (cue!.textContent !== info.cue) cue!.textContent = info.cue;
+    setText(name!, info.name);
+    setText(cue!, this.mobile ? plain(info.cue) : info.cue);
     progress!.style.transform = 'scaleX(' + info.progress + ')';
     if (this.banner.dataset.side !== (info.bannerSide ?? '')) this.banner.dataset.side = info.bannerSide ?? '';
     this.banner.classList.toggle('danger', info.danger);
@@ -115,8 +132,8 @@ export class JourneyPanel {
   }
 
   private renderTutorial(info: HudSnapshot['tutorial']) {
-    const show = Boolean(info) && this.dialog.hidden;
-    this.tutorial.hidden = !show;
+    const show = Boolean(info && this.dialog.hidden);
+    setShown(this.tutorial, show);
     if (!show || !info) return;
     const key = `${info.stepIndex}|${info.completedMask}|${info.title}|${info.instruction}|${Boolean(info.urgent)}`;
     if (key === this.lastTutorialKey) return;
@@ -145,8 +162,9 @@ export class JourneyPanel {
   }
 
   update(s: HudSnapshot) {
+    const previous = this.lastSnapshot;
     const shot = s.coopShot;
-    const prev = this.lastSnapshot?.coopShot;
+    const prev = previous?.coopShot;
     if (shot) {
       if (shot.caption !== prev?.caption) this.coop.firstElementChild!.textContent = shot.caption;
       if (!prev || shot.left !== prev.left || shot.top !== prev.top || shot.width !== prev.width || shot.height !== prev.height) {
@@ -154,20 +172,23 @@ export class JourneyPanel {
           width: shot.width + 'px', height: shot.height + 'px'});
       }
     }
-    this.coop.hidden = !shot;
+    setShown(this.coop, Boolean(shot));
     this.lastSnapshot = s;
     this.hud.update(s);
     this.encounter(s.encounter);
     this.discovery(s.discovery);
     this.renderTutorial(s.tutorial);
     if (!this.mobile) return;
-    const hint = plain(s.interactionPrompt || s.goalText);
-    if (this.hint.textContent !== hint) this.hint.textContent = hint;
-    this.hint.classList.toggle('ready', Boolean(s.interaction));
+    if (previous?.interactionPrompt !== s.interactionPrompt || previous?.goalText !== s.goalText) {
+      setText(this.hint, plain(s.interactionPrompt || s.goalText));
+      this.hint.classList.toggle('context', Boolean(s.interactionPrompt));
+    }
+    if (previous?.interaction !== s.interaction) this.hint.classList.toggle('ready', Boolean(s.interaction));
   }
 
   notify(payload: ToastPayload) {
     this.toast.textContent = plain(payload.message);
+    this.toast.dataset.tone = payload.tone ?? 'info';
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toast.textContent = '', payload.durationMs ?? 2500);
   }
@@ -184,6 +205,7 @@ export class JourneyPanel {
 
   destroy() {
     this.close();
+    this.hud.destroy();
     window.clearTimeout(this.toastTimer);
     this.root.remove();
   }
@@ -193,6 +215,7 @@ export class JourneyPanel {
     this.dialog.hidden = false;
     this.hud.bar.inert = true;
     const card = document.createElement('article');
+    card.dataset.modal = p.type;
     this.dialog.append(card);
     const dict = getDictionary();
     const line = (value: string, tag = 'p') => {
@@ -232,7 +255,7 @@ export class JourneyPanel {
           () => this.send({type:'story_later', index:p.index}));
         break;
       case 'pause': {
-        title('Pause');
+        const heading = title('Pause');
         const label = line('', 'label');
         const level = document.createElement('span');
         const slider = document.createElement('input');
@@ -240,7 +263,7 @@ export class JourneyPanel {
         slider.step = '5';
         slider.value = String(this.audio.volume);
         slider.setAttribute('aria-label', 'Lautstärke');
-        slider.style.cssText = 'vertical-align:middle;accent-color:#accf84;max-width:48%;min-height:36px';
+        label.className = 'pause-volume';
         label.append(level, slider);
         const refresh = () => { level.textContent = this.audio.volume ? 'Ton ' + this.audio.volume + ' %  ' : 'Ton aus  '; };
         slider.oninput = () => {
@@ -251,28 +274,29 @@ export class JourneyPanel {
         const picker = narrationPicker(() => this.audio.narration);
         picker.addEventListener('change', () => { this.spokenThought = undefined; });
         card.append(picker);
-        action('Weiterspielen', 'resume');
-        if (this.lastSnapshot) card.append(reserves(this.lastSnapshot.weightGrams, this.lastSnapshot.moss));
-        line(plain(p.goalText));
-        line('Folge kleinen Pfotenabdrücken und schnüffle am Ende der Spur. Im Spurenbuch unter Notizen findest du deine Erinnerungen.');
-        line('Goldene Ausrufezeichen markieren fünf Begegnungen. Jedes Abenteuer bringt dir Futter oder Moos.');
-        if (this.mobile) {
-          line('Links ziehen zum Laufen. Rechts die Nase halten zum Schnüffeln und Orientieren. Leuchtet die Aktion auf, tippe zum Fressen, Klettern oder Schlafen. Die Kugel schützt vor dem Fuchs.');
-        } else {
+        const resume = action('Weiterspielen', 'resume');
+        const stock = this.lastSnapshot && reserves(this.lastSnapshot.weightGrams, this.lastSnapshot.moss);
+        if (stock) card.append(stock);
+        const goal = line(plain(p.goalText));
+        if (!this.mobile) {
+          line('Folge kleinen Pfotenabdrücken und schnüffle am Ende der Spur. Im Spurenbuch unter Notizen findest du deine Erinnerungen.');
+          line('Goldene Ausrufezeichen markieren fünf Begegnungen. Jedes Abenteuer bringt dir Futter oder Moos.');
           line('WASD / Pfeile: Laufen · Shift: Schleichen · E / Leertaste: Schnüffeln & Kompass · F: Fressen, Klettern, Schlafen · C: Einrollen · N: Notizen · Esc: Pause');
         }
-        action(`Natur-Notizen (${p.discoveredNotes.length}/${ALL_NOTE_IDS.length})`, 'open_notes');
+        const notes = action(`Natur-Notizen (${p.discoveredNotes.length}/${ALL_NOTE_IDS.length})`, 'open_notes');
+        let fullscreen: HTMLButtonElement | undefined;
         if (canRequestFullscreen()) {
-          const fsBtn = document.createElement('button');
+          const fsBtn = fullscreen = document.createElement('button');
           const syncFs = () => {
             fsBtn.textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild';
+            if (this.mobile) fsBtn.insertAdjacentHTML('afterbegin', statIcon('fullscreen'));
           };
           syncFs();
           fsBtn.onclick = () => {
             const pFs = document.fullscreenElement
               ? document.exitFullscreen()
-              : requestLandscapeFullscreen();
-            void Promise.resolve(pFs).finally(syncFs);
+              : requestGameFullscreen();
+            void Promise.resolve(pFs).then(syncFs, syncFs);
           };
           card.append(fsBtn);
         }
@@ -290,12 +314,20 @@ export class JourneyPanel {
           };
           card.append(resetBtn);
         }
-        action('Zum Hauptmenü', 'return_to_menu');
+        const menu = action('Zum Hauptmenü', 'return_to_menu');
+        if (this.mobile) mobilePause(card, this.mobile, {
+          title: heading, resume, goal, stock, volume: label, narration: picker, notes, fullscreen, menu
+        });
         break;
       }
-      case 'notes':
-        title(`Natur-Notizen · ${p.discoveredNotes.length}/${ALL_NOTE_IDS.length}`);
-        action('Zurück ins Spiel', 'resume');
+      case 'notes': {
+        const heading = title(`Natur-Notizen · ${p.discoveredNotes.length}/${ALL_NOTE_IDS.length}`);
+        const resume = action('Zurück ins Spiel', 'resume');
+        if (this.mobile) {
+          const header = document.createElement('header');
+          header.append(heading, resume);
+          card.append(header);
+        }
         namePicker(p.name, p.hero);
         const journal = document.createElement('details');
         journal.className = 'chapter-journal';
@@ -414,7 +446,7 @@ export class JourneyPanel {
             const entry = document.createElement('div');
             entry.className = 'valley-plant';
             const image = document.createElement('img');
-            image.src = resolveArtFile('props/scenery-v9/' + plant.key + '.png')!;
+            image.src = framePicture(this.textures, plant.key);
             image.alt = '';
             const text = document.createElement('p');
             const name = document.createElement('strong');
@@ -460,6 +492,7 @@ export class JourneyPanel {
           line(dict.notes.entries[id].body);
         }
         break;
+      }
       case 'shelter':
         title(dict.shelters[p.shelterId]);
         narrate(dict.shelters[`${p.shelterId}_desc`]);

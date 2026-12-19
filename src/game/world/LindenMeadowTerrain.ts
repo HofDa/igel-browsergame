@@ -18,7 +18,7 @@ type Rect = (x: number, y: number, w: number, h: number, color: string) => void;
  * spring at the foot of the knoll and the late flowers of an unsprayed meadow.
  * Only the part between regionX0 and regionX1 (with a margin) is drawn.
  */
-export function drawLindenMeadow(ctx: CanvasRenderingContext2D, regionX0: number, regionX1: number) {
+export function drawLindenMeadow(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, regionX0: number, regionX1: number) {
   const m = LINDEN_MEADOW;
   const left = Math.max(m.x0, regionX0 - 60), right = Math.min(m.x1, regionX1 + 60);
   if (left >= right) return;
@@ -37,7 +37,7 @@ export function drawLindenMeadow(ctx: CanvasRenderingContext2D, regionX0: number
 }
 
 /** The knoll: a dome lit from the upper left, its foot a shade darker toward the viewer, the crown's shadow over its top. */
-function drawKnoll(ctx: CanvasRenderingContext2D, left: number, right: number) {
+function drawKnoll(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, left: number, right: number) {
   const { hill, linden } = LINDEN_MEADOW;
   const x0 = Math.max(left, hill.x - hill.rx - 40) & ~1, x1 = Math.min(right, hill.x + hill.rx + 40);
   if (x0 >= x1) return;

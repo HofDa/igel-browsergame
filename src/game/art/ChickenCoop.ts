@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Direction8 } from '../config/gameConfig';
 import { snapToScreenPixel } from '../config/renderResolution';
-import { resolveAsepriteFiles } from './artFiles';
+import { queueSheet } from './sheetTables';
 import { drawSceneryRun, SCENERY_SPRITES } from './scenerySprites';
 import { setSpriteWorldScale } from './spriteFrameHelper';
 
@@ -25,10 +25,7 @@ const HOUSE_WIDTH = 205;
 const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 
 export function queueChickenCoop(scene: Phaser.Scene): void {
-  for (const { key, path } of Object.values(KINDS)) {
-    const [png, json] = resolveAsepriteFiles({ png: `${path}.png`, json: `${path}.json` });
-    if (png && json && !scene.textures.exists(key)) scene.load.aseprite(key, png, json);
-  }
+  for (const { key, path } of Object.values(KINDS)) queueSheet(scene, { key, files: { png: `${path}.png` } });
 }
 
 /** One hen or chick: it walks to a goal, then pecks or looks around for a while. */

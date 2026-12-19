@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Direction8 } from '../config/gameConfig';
 import { snapToScreenPixel } from '../config/renderResolution';
-import { resolveAsepriteFiles } from './artFiles';
+import { queueSheet } from './sheetTables';
 import { setSpriteWorldScale } from './spriteFrameHelper';
 
 interface Species {
@@ -28,10 +28,7 @@ export type FluttererName = keyof typeof SPECIES;
 const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 
 export function queueGardenBat(scene: Phaser.Scene): void {
-  for (const { key, path } of Object.values(SPECIES)) {
-    const [png, json] = resolveAsepriteFiles({ png: `${path}.png`, json: `${path}.json` });
-    if (png && json && !scene.textures.exists(key)) scene.load.aseprite(key, png, json);
-  }
+  for (const { key, path } of Object.values(SPECIES)) queueSheet(scene, { key, files: { png: `${path}.png` } });
 }
 
 /** A bat hunting moths, or a moth: it flutters around its home point in quick, erratic turns. */

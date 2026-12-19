@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
 import {
   ANIMAL_VOICE_IDS,
   ANIMAL_VOICES,
@@ -133,9 +133,8 @@ export class VoiceLabScene extends Phaser.Scene {
 
   preload(): void {
     for (const id of ANIMAL_VOICE_IDS) {
-      const spec = SPRITE_SPECS[id];
-      const [png, json] = resolveAsepriteFiles({ png: `${spec.path}.png`, json: `${spec.path}.json` });
-      if (png && json) this.load.aseprite(spec.path, png, json);
+      const { path } = SPRITE_SPECS[id];
+      queueSheet(this, { key: path, files: { png: path + '.png' } });
     }
   }
 

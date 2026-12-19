@@ -13,6 +13,8 @@ Der Entwicklungsserver läuft unter [localhost:8080](http://localhost:8080).
 
 `npm run build` erzeugt die spielbare Browserfassung in `dist/`. Mit `npm run preview` kannst du sie lokal öffnen.
 
+Das Spiel lädt seine Bilder nicht aus `assets/art`, sondern in gepackter Form aus `assets/packed`. Beide Befehle packen geänderte Bilder von selbst neu, einzeln geht es mit `npm run pack:art`. Committe beide Ordner zusammen. Was du bei neuen Inhalten beachten solltest, damit das Spiel auf Handys flüssig bleibt, steht in [docs/phones.md](docs/phones.md).
+
 ## Welt gestalten
 
 Im Entwicklungsserver öffnet **Welt gestalten** den [Karteneditor](http://localhost:8080/?scene=editor). Bei einer SSH-Verbindung kannst du die lokale Portweiterleitung für Port 8080 verwenden. Speichern und Vertonen sind auf lokale Verbindungen beschränkt.
@@ -168,7 +170,16 @@ Laufe bei freier Spur zügig zur Mittelinsel. Halte dort an und warte auf eine z
 
 ## Steuerung
 
-Auf dem Handy spielst du hochkant oder quer. Ziehe links zum Laufen, halte rechts die Nase zum Schnüffeln und tippe auf die leuchtende Aktionstaste. Mit der Igelkugel schützt du dich bei Gefahr. Die Pause enthält eine kurze Anleitung.
+### Handy und Tablet
+
+Du kannst hochkant und quer spielen. Unter **Pause → Steuerung** wechselst du die Stick-Seite, stellst den Stick fest oder vergrößerst die Tasten. Auf unterstützten Geräten kannst du auch Vibration einschalten. Das Spiel merkt sich deine Einstellungen.
+
+- **Laufen** – Ziehe den Daumen unten links in die gewünschte Richtung. Mit einer kleinen Bewegung schleichst du. Lass los, um stehen zu bleiben.
+- **Schnüffeln** – Tippe auf die Nase oder halte sie beim Laufen gedrückt, um leise einer Spur zu folgen.
+- **Aktion** – Die große Taste leuchtet gold, sobald du etwas tun kannst. Das Bild und der Text zeigen dir, was passiert. Beim Wühlen darf dein Daumen auf dem Stick ruhen.
+- **Einrollen** – Tippe bei Gefahr auf die Igelkugel. Tippe erneut, wenn du dich wieder ausrollen willst.
+
+Auf Handys startet das Spiel im Vollbild.
 
 ### Tastatur
 

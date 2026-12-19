@@ -41,7 +41,7 @@ export class UIScene extends Phaser.Scene {
   private toastTimer: Phaser.Time.TimerEvent | null = null;
 
   // Debug HUD
-  private debugContainer!: Phaser.GameObjects.Container;
+  private debugContainer?: Phaser.GameObjects.Container;
   private debugInfoText!: Phaser.GameObjects.Text;
   private debugSpeedBtnText!: Phaser.GameObjects.Text;
   private debugFoodBtnText!: Phaser.GameObjects.Text;
@@ -75,12 +75,16 @@ export class UIScene extends Phaser.Scene {
     this.activeModal = null;
     this.lastGoalText = '';
     this.goalDisplaySeconds = 0;
-    this.buildBottomContextHud();
-    this.buildToast();
-    this.buildDebugPanel();
+    this.debugContainer = undefined;
     this.touchOverlay = new MobileTouchOverlay(this.game);
     this.mobile = this.touchOverlay.isEnabled();
-    this.panel = new JourneyPanel(action => this.game.events.emit(GAME_EVENTS.MODAL_ACTION, action), this.mobile, this.audio);
+    // On a phone the page shows all of this.
+    if (!this.mobile) {
+      this.buildBottomContextHud();
+      this.buildToast();
+    }
+    this.panel = new JourneyPanel(action => this.game.events.emit(GAME_EVENTS.MODAL_ACTION, action),
+      this.mobile ? this.touchOverlay : null, this.audio, this.textures);
     this.cameras.main.setVisible(!this.mobile);
     this.input.enabled = !this.mobile;
 
@@ -157,16 +161,14 @@ export class UIScene extends Phaser.Scene {
     this.toastContainer.add([this.toastBg, this.toastText]);
   }
 
-  private buildDebugPanel(): void {
+  /** Built when it is first opened: some forty labels that players never see would slow down every start. */
+  private buildDebugPanel(): Phaser.GameObjects.Container {
     const height = GAME_CONFIG.display.baseHeight;
     const dict = getDictionary();
     const panelW = 356;
     const panelH = 224;
 
-    this.debugContainer = this.add
-      .container(SAFE, height - panelH - SAFE)
-      .setDepth(420)
-      .setVisible(false);
+    const panel = this.add.container(SAFE, height - panelH - SAFE).setDepth(420);
 
     const bg = this.add.rectangle(0, 0, panelW, panelH, 0x0b1014, 0.92).setOrigin(0, 0);
     bg.setStrokeStyle(1, 0x57c5b6, 0.85);
@@ -217,7 +219,7 @@ export class UIScene extends Phaser.Scene {
     this.debugTabStoryBg.on('pointerdown', () => setTab('story'));
     this.debugTabMicroBg.on('pointerdown', () => setTab('micro'));
 
-    this.debugContainer.add([
+    panel.add([
       bg,
       title,
       this.debugTabStoryBg,
@@ -422,8 +424,9 @@ export class UIScene extends Phaser.Scene {
     );
     this.debugMicroGroup.add(microHint);
 
-    this.debugContainer.add([this.debugStoryGroup, this.debugMicroGroup]);
+    panel.add([this.debugStoryGroup, this.debugMicroGroup]);
     setTab('story');
+    return panel;
   }
 
   private onHudUpdate = (snapshot: HudSnapshot): void => {
@@ -473,8 +476,9 @@ export class UIScene extends Phaser.Scene {
   };
 
   private updateDebugPanel(debug: DebugTelemetry): void {
-    this.debugContainer.setVisible(debug.enabled);
+    this.debugContainer?.setVisible(debug.enabled);
     if (!debug.enabled) return;
+    this.debugContainer ??= this.buildDebugPanel();
 
     const dict = getDictionary();
     this.debugInfoText.setText(

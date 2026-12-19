@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { wx } from './worldLayout.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const server = await createServer({configFile:'vite/config.dev.mjs', logLevel:'error',
+const server = await createServer({configFile:'vite/config.dev.mjs', cacheDir:'node_modules/.vite-narration', logLevel:'error',
   server:{host:'127.0.0.1', port:8284, hmr:false, watch:null}});
 await server.listen();
 let browser;

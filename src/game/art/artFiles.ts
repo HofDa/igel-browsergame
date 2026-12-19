@@ -1,13 +1,24 @@
 import { renderResolution } from '../config/renderResolution';
 
 /**
- * Build-Zeit-Index aller vorhandenen Art-Dateien unter /assets/art.
+ * Build-Zeit-Index aller vorhandenen Art-Dateien unter /assets/art und der gepackten Tiere unter /assets/packed.
  *
  * Vite löst den Glob beim Bauen auf: Vorhandene Dateien erhalten gehashte URLs, fehlende
  * tauchen schlicht nicht auf. Dadurch entstehen keine 404-Anfragen für noch nicht gelieferte
  * Assets, und neu abgelegte PNG/JSON-Dateien werden ohne Codeänderung erkannt.
  */
-const files = import.meta.glob('/assets/art/**/*.{png,json}', {
+const files = import.meta.glob(['/assets/art/{props,tilesets}/**/*.{png,json}', '!/assets/art/props/scenery-v9/**'], {
+  query: '?url',
+  import: 'default',
+  eager: true
+}) as Record<string, string>;
+
+/**
+ * Animals and landscape come from `tools/art/pack-sheets.mjs`: the same drawings as in assets/art, but the animals are
+ * cut to their pixels, so a phone needs a fifth of the graphics memory, and the landscape is two files instead of two
+ * hundred. `npm run dev` and `npm run build` pack new ones.
+ */
+const packed = import.meta.glob('/assets/packed/**/*.{png,json}', {
   query: '?url',
   import: 'default',
   eager: true
@@ -27,7 +38,7 @@ export function normalizeArtUrl(raw: string, moduleUrl: string = import.meta.url
 
 /** Liefert die auslieferbare URL zu einem Pfad relativ zu /assets/art – oder null. */
 export function resolveArtFile(relativePath: string): string | null {
-  const raw = files[`/assets/art/${relativePath}`] ?? null;
+  const raw = packed[`/assets/packed/${relativePath}`] ?? files[`/assets/art/${relativePath}`] ?? null;
   return raw ? normalizeArtUrl(raw) : null;
 }
 
@@ -40,8 +51,4 @@ export function resolveAsepriteFiles(files: { png: string; json?: string }): [st
     if (densePng && denseJson) return [densePng, denseJson];
   }
   return [png, json];
-}
-
-export function listArtFiles(): string[] {
-  return Object.keys(files).sort();
 }

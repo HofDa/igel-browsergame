@@ -6,7 +6,8 @@ import { BeetleQaViewer } from '../art/BeetleQaViewer';
 import { ArtLibrary } from '../art/ArtLibrary';
 import { drawBarrierGarden } from '../art/BarrierGardenArt';
 import { drawBarrierDiagnostics, drawReachability, formatBarrierAssessment } from '../art/BarrierDiagnostics';
-import { resolveAsepriteFiles } from '../art/artFiles';
+import { queueSheet } from '../art/sheetTables';
+import { drawWholeFrame } from '../art/framePicture';
 import { beetleDisplayScale, ReferenceBeetle } from '../art/ReferenceBeetle';
 import { SHADOW_OFFSET } from '../art/artDirection';
 import {
@@ -330,18 +331,18 @@ export class ReferenceGardenScene extends Phaser.Scene {
   public preload(): void {
     this.art = new ArtLibrary(this);
     this.art.queueAll();
-    this.queueExternalSheet(HEDGEHOG_OPT_SHEET);
-    this.queueExternalSheet(HEDGEHOG_FORAGE_SHEET);
-    this.queueExternalSheet(HEDGEHOG_CURL_SHEET);
-    this.queueExternalSheet(HEDGEHOG_REACTION_SHEET);
+    queueSheet(this, HEDGEHOG_OPT_SHEET);
+    queueSheet(this, HEDGEHOG_FORAGE_SHEET);
+    queueSheet(this, HEDGEHOG_CURL_SHEET);
+    queueSheet(this, HEDGEHOG_REACTION_SHEET);
     if (this.sceneDataMode === 'barriers' || this.sceneDataMode === 'predator-owl' || this.sceneDataMode === 'predator-fox' ||
         this.sceneDataMode === 'predator-badger') {
-      this.queueExternalSheet(HEDGEHOG_CLIMB_SHEET);
+      queueSheet(this, HEDGEHOG_CLIMB_SHEET);
     }
-    if (this.sceneDataMode === 'water') this.queueExternalSheet(HEDGEHOG_WATER_SHEET);
-    if (this.sceneDataMode === 'predator-owl') this.queueExternalSheet(OWL_SHEET);
-    if (this.sceneDataMode === 'predator-fox') this.queueExternalSheet(FOX_SHEET);
-    if (this.sceneDataMode === 'predator-badger') this.queueExternalSheet(BADGER_SHEET);
+    if (this.sceneDataMode === 'water') queueSheet(this, HEDGEHOG_WATER_SHEET);
+    if (this.sceneDataMode === 'predator-owl') queueSheet(this, OWL_SHEET);
+    if (this.sceneDataMode === 'predator-fox') queueSheet(this, FOX_SHEET);
+    if (this.sceneDataMode === 'predator-badger') queueSheet(this, BADGER_SHEET);
     this.load.json(MAP_CACHE_KEY, mapUrl);
   }
 
@@ -596,7 +597,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
       foot: () => this.getPlayerAnchor(),
       setQaCurl: curled => this.setDangerActive(curled, FOX_QA_CURL),
       loadSheet: sheet => {
-        this.queueExternalSheet(sheet);
+        queueSheet(this, sheet);
         if (!this.load.isLoading()) this.load.start();
       }
     }));
@@ -609,7 +610,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
           onReset: () => this.resetForagingGarden(),
           onToggleQa: () => this.setGameplayQaMode(!this.gameplayQaMode),
           onToggleAudio: () => this.toggleAudio(),
-          onReturnMenu: () => this.scene.start(SCENE_KEYS.MENU),
+          onReturnMenu: () => { location.search = ''; },
           onTouchDirection: (dx, dy) => {
             if (traversalMode) this.inputController.setVirtualAxis(dx, dy);
             else {
@@ -2190,13 +2191,6 @@ export class ReferenceGardenScene extends Phaser.Scene {
     this.forageProximityGraphics = this.add.graphics().setDepth(DEPTH.debug - 10);
   }
 
-  private queueExternalSheet(sheet: SpriteSheetSpec): void {
-    const [pngUrl, jsonUrl] = resolveAsepriteFiles(sheet.files);
-    if (pngUrl && jsonUrl && !this.textures.exists(sheet.key)) {
-      this.load.aseprite(sheet.key, pngUrl, jsonUrl);
-    }
-  }
-
   private recordForageTransition(
     sourceId: string,
     hideoutType: HideoutType,
@@ -2500,8 +2494,7 @@ export class ReferenceGardenScene extends Phaser.Scene {
       ctx.save();
       ctx.clearRect(0, 0, 48, 48);
       if (flipX) { ctx.translate(48, 0); ctx.scale(-1, 1); }
-      ctx.drawImage(frame.source.image as CanvasImageSource,
-        frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, 48, 48);
+      drawWholeFrame(ctx, frame, 48, 48);
       ctx.restore();
     });
   }

@@ -26,6 +26,7 @@ const saved = migrateSaveData({version: 2, missions: {answeredCalls: 3, stage: 2
 assert.equal(saved.missions.answeredCalls, 3);
 assert.equal(saved.missions.lived, 63, 'Six lived memories, the fox at the coop included');
 assert.equal(saved.missions.moments, 1 << 28, 'Late journey moments (the linden spring) survive a reload');
+assert.equal(migrateSaveData({version: 2, missions: {stage: 6}})!.missions.stage, 6, 'So does the last of the seven nights');
 // Seven chapters, each opened by a caption and a scene of the master script.
 assert.equal(chapterOpening(0, old.missions).text, 'Erste Nacht. Das Nest unter der Hecke.');
 assert.equal(chapterOpening(2, old.missions).title, 'Kapitel 3 · Ein roter Schatten');
@@ -109,7 +110,7 @@ assert.match(step0Desktop.instruction, /\[WASD\].*\[E\]/);
 const step0Touch = evaluateFirstGardenTutorial({
   stage: 0, mask: tutMask, touch: true, playerX: 240, callActive: false, foxAlert: false, foxDistance: 500
 })!;
-assert.match(step0Touch.instruction, /Nase/);
+assert.match(step0Touch.instruction, /Stick.*Schnüffeln/);
 tutMask = advanceTutorialMask({
   mask: tutMask, sniffed: true, foundFirstFood: false, playerX: 240, climbsCompleted: 0, inCover: false, isCurled: false, foxDeterred: 0
 });

@@ -1,4 +1,5 @@
-import { boundDrawing } from '../world/GardenCulling';
+import { boundDrawing, type Scenery } from '../world/GardenCulling';
+import { drawnFlat } from '../world/SharedPage';
 import { nestThoughts, roadQuill } from './NarrationLines';
 import { waal, waalIsland, waalY, wading } from '../config/valleyHabitats';
 import { ValleyPlants } from '../art/ValleyPlants';
@@ -12,6 +13,8 @@ import { LIVED_FLAGS, memories, memoryText, names } from './TrailMemories';
 import { stories } from './GardenStories';
 import { DORMOUSE_SHEET, WOOD_MOUSE_SHEET, DOG_SHEET, MOTH_SHEET, BADGER_SHEET, OWL_SHEET, HEDGEHOG_OPT_SHEET, type SpriteSheetSpec } from '../art/artManifest';
 import { setSpriteWorldScale } from '../art/spriteFrameHelper';
+import { framePicture } from '../art/framePicture';
+import { isCastComplete } from '../art/lateSheets';
 import { ATLAS_KEYS, FX_KEYS, PROP_FRAMES } from '../assets/AssetRegistry';
 import type { GameState } from '../state/GameState';
 import type { WorldPoint } from '../config/worldData';
@@ -49,8 +52,92 @@ const stretchStage: Record<StretchId, number> = {
 
 const distance = (a: WorldPoint, b: WorldPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** The part of the journey that is there before anyone sets out: wild plants, flower beds and the road. */
+export function* plantJourney(scene: Phaser.Scene, scenery: Scenery): Generator<void, ValleyPlants> {
+  const flora = scenery.adopt(() => new ValleyPlants(scene));
+  yield;
+  const borders = [
+    { x: wx(420), y: 611, keys: [plants.hollyhock, plants.sage, plants.marigold, plants.lavender] },
+    { x: wx(1568), y: 412, keys: [plants.geranium, plants.chives, plants.sunflower] },
+    { x: wx(1920), y: 745, keys: [plants.poleBeans, plants.rainbowChard, plants.kohlrabi, plants.strawberry] },
+    { x: wx(2070), y: 790, keys: [plants.tomato, plants.redCabbage, plants.carrots, plants.zucchini] },
+    { x: wx(2330), y: 720, keys: [plants.beets, plants.butterhead, plants.oakleaf, plants.leek, plants.onion] },
+    { x: wx(5680), y: 405, keys: [plants.pumpkinBlossom, plants.pumpkinRipe, plants.pumpkinGreen, plants.pumpkinPair] },
+    { x: wx(5840), y: 655, keys: [plants.pumpkinPair, plants.pumpkinBlossom, plants.pumpkinRipe] }
+  ];
+  scenery.adopt(() => borders.forEach(({x, y, keys}) => {
+    // One shared strip of turned earth anchors each planting, including the wild
+    // pumpkins where the cultivated beds give way to the woodland floor.
+    const bed = scene.add.graphics().setDepth(1);
+    let left = x;
+    keys.forEach((key, index) => {
+      const bottom = y + [0, 5, 3, -2, 1][index % 5]!;
+      const plant = scene.add.image(left, bottom, key).setOrigin(0, 1).setDepth(bottom);
+      const cx = Math.round(left + plant.width / 2);
+      for (let u = left; u < left + plant.width - 6; u += 4) {
+        const v = y + Math.round(2 * Math.sin(u / 16) + Math.cos(u / 7));
+        const depth = 14 + Math.round(3 * Math.cos(u / 13));
+        bed.fillStyle(0x382c1e).fillRect(u, v - 8, 4, depth + 3);
+        bed.fillStyle(0x614027).fillRect(u, v - 9, 4, depth);
+      }
+      bed.fillStyle(0x30231c, .74).fillEllipse(cx, bottom - 1, plant.width * .73, 7);
+      for (let n = 0; n < 15; n++) {
+        const u = left + (n * 17 + index) % plant.width;
+        const v = bottom + (n * 7 + index) % 12 - 5;
+        bed.fillStyle(n % 3 ? 0x462e21 : 0xb28248).fillRect(u, v, 3, 1);
+      }
+      left += plant.width - 6;
+    });
+    boundDrawing(bed, { x, y, width: left - x, height: 0 });
+  }));
+  // The road is drawn in legacy pixels and moved into place as a whole.
+  const road = scene.add.graphics().setDepth(2).setX(wx(4144) - 4144);
+  boundDrawing(road, { x: wx(4144), y: 64, width: 400, height: 896 });
+
+  for (const x of [4200, 4480]) {
+    road.fillStyle(0x99978c).fillRect(x, 64, 8, 448).fillRect(x, 608, 8, 352);
+    for (let y = 64; y < 960; y += 32) {
+      if (y >= 512 && y < 608) continue;
+      road.fillStyle(0x555859).fillRect(x, y, 8, 2).fillRect(x + 6, y + 2, 2, 30);
+      road.fillStyle(0xc3bca1).fillRect(x, y + 2, 2, 29);
+    }
+    // Flush paving at each end of the crossing continues the dirt path to the kerb.
+    const start = x === 4200 ? 4144 : 4480;
+    for (let row = 0; row < 6; row++) {
+      const inset = Math.abs(row - 2.5) * 4 - 2;
+      const u = start + (x === 4200 ? inset : 0), v = 524 + row * 12;
+      road.fillStyle(0x544e47).fillRect(u, v, 64 - inset, 12);
+      road.fillStyle(row % 2 ? 0x968a76 : 0x887f70).fillRect(u, v, 63 - inset, 10);
+      road.fillStyle(0xb9aa8c).fillRect(u + 1, v, 61 - inset, 1);
+      road.fillStyle(0x5d554b).fillRect(u + 20 + row % 2 * 15, v, 2, 10);
+    }
+  }
+  for (const x of [4216, 4470]) road.fillStyle(0xd0cbb4).fillRect(x, 64, 2, 896);
+  road.fillStyle(0x85887a).fillRoundedRect(4314, 420, 60, 260, 24);
+  road.fillStyle(0x526831).fillRoundedRect(4318, 424, 52, 252, 21);
+  for (let i = 0; i < 95; i++) {
+    const x = 4322 + (i * 19 + i * i * 7) % 43;
+    const y = 448 + (i * 31 + i * i * 5) % 206;
+    if (y > 529 && y < 592) continue;
+    road.fillStyle(0x33452b).fillRect(x, y, 3, 2);
+    road.fillStyle(i % 4 ? 0x82984a : 0xc98b3b).fillRect(x, y - 2, 1, 3);
+  }
+  road.fillStyle(0x796343).fillRect(4318, 534, 52, 52);
+  road.fillStyle(0x9b7c54).fillRect(4318, 541, 52, 38);
+  for (let y = 80; y < 950; y += 42) {
+    if (y < 400 || y > 680) road.fillStyle(0xd0cbb4).fillRect(4342, y, 4, 20);
+  }
+  for (const x of [4210, 4444]) {
+    for (let y = 520; y < 608; y += 16) road.fillStyle(0xdcd6b7, 0.6).fillRect(x, y, 34, 7);
+  }
+  for (const y of [435, 660]) {
+    road.fillStyle(0xf2bd53).fillRoundedRect(4330, y, 28, 7, 3);
+    road.fillStyle(0x191c24).fillRect(4340, y, 8, 7);
+  }
+  return flora;
+}
+
 export class AutumnJourney {
-  private readonly flora: ValleyPlants;
   private elapsed = 0;
   private carrying = -1;
   private readonly bundles: Phaser.GameObjects.Image[];
@@ -59,7 +146,7 @@ export class AutumnJourney {
   private readonly badger: Phaser.GameObjects.Sprite;
   private readonly owl: Phaser.GameObjects.Sprite;
   private readonly warning: Phaser.GameObjects.Graphics;
-  readonly crossing: NightCrossing;
+  crossing!: NightCrossing;
   private readonly mound: Phaser.GameObjects.Image;
   private readonly arrow: Phaser.GameObjects.Graphics;
   private arrowAlpha = 0;
@@ -67,18 +154,19 @@ export class AutumnJourney {
   private stalledSeconds = 0;
   private lastAnchorPoint: WorldPoint | null = null;
   private target: WorldPoint | null = null;
-  private readonly tracks: {prints: Phaser.GameObjects.Graphics; visitor: Phaser.GameObjects.Sprite}[];
+  private readonly tracks: {prints: Phaser.GameObjects.Graphics[]; visitor: Phaser.GameObjects.Sprite}[];
   private reveal: {index: number; age: number} | null = null;
   private readonly encounters: {
     actor: Phaser.GameObjects.Sprite;
     marker: Phaser.GameObjects.Text;
-    portrait: string;
+    /** The frame it was first shown in, for its portrait. */
+    pose: string;
     home: WorldPoint;
     departAge: number;
   }[];
-  private knownDoneStories: number;
+  private knownDoneStories = 0;
   private readonly leniGlow: Phaser.GameObjects.Image;
-  private leniGlowFactor: number;
+  private leniGlowFactor = 1;
   private leniOwlBlink = 0;
   private readonly leniStars: Phaser.GameObjects.Graphics;
   private readonly rosiEcho: Phaser.GameObjects.Graphics;
@@ -93,91 +181,13 @@ export class AutumnJourney {
   private readonly current: Phaser.GameObjects.Graphics;
   private readonly ripples: Phaser.GameObjects.Graphics;
   private pulse = 0;
+  private state!: GameState;
+  private audio!: StoryEventAudio;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly state: GameState,
-    private readonly audio: StoryEventAudio) {
+  /** Everyone takes their place. `begin` tells them what has happened in this game so far. */
+  constructor(private readonly scene: Phaser.Scene, private readonly flora: ValleyPlants) {
     this.current = scene.add.graphics().setDepth(2);
     this.ripples = scene.add.graphics().setDepth(1050);
-    this.flora = new ValleyPlants(scene);
-    const borders = [
-      { x: wx(420), y: 611, keys: [plants.hollyhock, plants.sage, plants.marigold, plants.lavender] },
-      { x: wx(1568), y: 412, keys: [plants.geranium, plants.chives, plants.sunflower] },
-      { x: wx(1920), y: 745, keys: [plants.poleBeans, plants.rainbowChard, plants.kohlrabi, plants.strawberry] },
-      { x: wx(2070), y: 790, keys: [plants.tomato, plants.redCabbage, plants.carrots, plants.zucchini] },
-      { x: wx(2330), y: 720, keys: [plants.beets, plants.butterhead, plants.oakleaf, plants.leek, plants.onion] },
-      { x: wx(5680), y: 405, keys: [plants.pumpkinBlossom, plants.pumpkinRipe, plants.pumpkinGreen, plants.pumpkinPair] },
-      { x: wx(5840), y: 655, keys: [plants.pumpkinPair, plants.pumpkinBlossom, plants.pumpkinRipe] }
-    ];
-    for (const {x, y, keys} of borders) {
-      // One shared strip of turned earth anchors each planting, including the wild
-      // pumpkins where the cultivated beds give way to the woodland floor.
-      const bed = scene.add.graphics().setDepth(1);
-      let left = x;
-      keys.forEach((key, index) => {
-        const bottom = y + [0, 5, 3, -2, 1][index % 5]!;
-        const plant = scene.add.image(left, bottom, key).setOrigin(0, 1).setDepth(bottom);
-        const cx = Math.round(left + plant.width / 2);
-        for (let u = left; u < left + plant.width - 6; u += 4) {
-          const v = y + Math.round(2 * Math.sin(u / 16) + Math.cos(u / 7));
-          const depth = 14 + Math.round(3 * Math.cos(u / 13));
-          bed.fillStyle(0x382c1e).fillRect(u, v - 8, 4, depth + 3);
-          bed.fillStyle(0x614027).fillRect(u, v - 9, 4, depth);
-        }
-        bed.fillStyle(0x30231c, .74).fillEllipse(cx, bottom - 1, plant.width * .73, 7);
-        for (let n = 0; n < 15; n++) {
-          const u = left + (n * 17 + index) % plant.width;
-          const v = bottom + (n * 7 + index) % 12 - 5;
-          bed.fillStyle(n % 3 ? 0x462e21 : 0xb28248).fillRect(u, v, 3, 1);
-        }
-        left += plant.width - 6;
-      });
-      boundDrawing(bed, { x, y, width: left - x, height: 0 });
-    }
-    // The road is drawn in legacy pixels and moved into place as a whole.
-    const road = scene.add.graphics().setDepth(2).setX(wx(4144) - 4144);
-    boundDrawing(road, { x: wx(4144), y: 64, width: 400, height: 896 });
-
-    for (const x of [4200, 4480]) {
-      road.fillStyle(0x99978c).fillRect(x, 64, 8, 448).fillRect(x, 608, 8, 352);
-      for (let y = 64; y < 960; y += 32) {
-        if (y >= 512 && y < 608) continue;
-        road.fillStyle(0x555859).fillRect(x, y, 8, 2).fillRect(x + 6, y + 2, 2, 30);
-        road.fillStyle(0xc3bca1).fillRect(x, y + 2, 2, 29);
-      }
-      // Flush paving at each end of the crossing continues the dirt path to the kerb.
-      const start = x === 4200 ? 4144 : 4480;
-      for (let row = 0; row < 6; row++) {
-        const inset = Math.abs(row - 2.5) * 4 - 2;
-        const u = start + (x === 4200 ? inset : 0), v = 524 + row * 12;
-        road.fillStyle(0x544e47).fillRect(u, v, 64 - inset, 12);
-        road.fillStyle(row % 2 ? 0x968a76 : 0x887f70).fillRect(u, v, 63 - inset, 10);
-        road.fillStyle(0xb9aa8c).fillRect(u + 1, v, 61 - inset, 1);
-        road.fillStyle(0x5d554b).fillRect(u + 20 + row % 2 * 15, v, 2, 10);
-      }
-    }
-    for (const x of [4216, 4470]) road.fillStyle(0xd0cbb4).fillRect(x, 64, 2, 896);
-    road.fillStyle(0x85887a).fillRoundedRect(4314, 420, 60, 260, 24);
-    road.fillStyle(0x526831).fillRoundedRect(4318, 424, 52, 252, 21);
-    for (let i = 0; i < 95; i++) {
-      const x = 4322 + (i * 19 + i * i * 7) % 43;
-      const y = 448 + (i * 31 + i * i * 5) % 206;
-      if (y > 529 && y < 592) continue;
-      road.fillStyle(0x33452b).fillRect(x, y, 3, 2);
-      road.fillStyle(i % 4 ? 0x82984a : 0xc98b3b).fillRect(x, y - 2, 1, 3);
-    }
-    road.fillStyle(0x796343).fillRect(4318, 534, 52, 52);
-    road.fillStyle(0x9b7c54).fillRect(4318, 541, 52, 38);
-    for (let y = 80; y < 950; y += 42) {
-      if (y < 400 || y > 680) road.fillStyle(0xd0cbb4).fillRect(4342, y, 4, 20);
-    }
-    this.crossing = new NightCrossing(state.missions.bosses);
-    for (const x of [4210, 4444]) {
-      for (let y = 520; y < 608; y += 16) road.fillStyle(0xdcd6b7, 0.6).fillRect(x, y, 34, 7);
-    }
-    for (const y of [435, 660]) {
-      road.fillStyle(0xf2bd53).fillRoundedRect(4330, y, 28, 7, 3);
-      road.fillStyle(0x191c24).fillRect(4340, y, 8, 7);
-    }
     this.cars = traffic.map(({x, speed}, i) => {
       const body = scene.add.graphics();
       body.fillStyle(0xffeb9b, 0.27).fillTriangle(-20, 42, -52, 320, 36, 320)
@@ -201,29 +211,22 @@ export class AutumnJourney {
       [DORMOUSE_SHEET, 'idle_w'], [WOOD_MOUSE_SHEET, 'idle_w'], [DOG_SHEET, 'rest_w'],
       [MOTH_SHEET, 'fly_w'], [HEDGEHOG_OPT_SHEET, 'sniff_w']
     ] as const;
-    this.knownDoneStories = state.missions.stories ?? 0;
     this.encounters = stories.map(({x, y}, i) => {
       const [sheet, clip] = actors[i]!;
       const actor = this.actor(sheet, x, y, clip);
-      const portrait = scene.textures.getBase64(actor.texture.key, actor.frame.name);
+      const pose = actor.frame.name;
       const marker = scene.add.text(x, y - 45, '!', {
         fontFamily: 'system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe494',
         backgroundColor: '#132822', stroke: '#0c1613', strokeThickness: 2, padding: {x: 6, y: 1}
       }).setOrigin(0.5).setDepth(1490);
-      const alreadyDone = Boolean(this.knownDoneStories & (1 << i));
-      if (alreadyDone) {
-        marker.setVisible(false);
-        if (i !== 2) actor.setVisible(false);
-      }
-      return {actor, marker, portrait, home: {x, y}, departAge: -1};
+      return {actor, marker, pose, home: {x, y}, departAge: -1};
     });
     // Leni's roadside lantern at the village edge: sits cleanly beside her '!' marker and switches off once solved!
     scene.add.image(wx(4628), 520, ATLAS_KEYS.PROPS, PROP_FRAMES.LANTERN_POST)
       .setOrigin(0.5, 0.92).setDepth(520);
-    this.leniGlowFactor = (this.knownDoneStories & 8) ? 0 : 1;
     this.leniGlow = scene.add.image(wx(4628), 502, FX_KEYS.LIGHT_HALO_WARM)
       .setTint(0xffc970).setBlendMode(Phaser.BlendModes.ADD).setDepth(3010)
-      .setScale(0.95).setAlpha(0.42 * this.leniGlowFactor);
+      .setScale(0.95);
     this.leniStars = scene.add.graphics().setDepth(1060);
 
     // Visible world echoes after each of the 5 garden stories:
@@ -233,7 +236,6 @@ export class AutumnJourney {
     this.rosiEcho.fillStyle(0x4f6b2a).fillEllipse(0, 0, 17, 12).fillStyle(0x6f8f3a).fillEllipse(-2, -2, 11, 7);
     this.rosiEcho.fillStyle(0x8ba84a).fillRect(-4, -4, 2, 2).fillRect(2, -3, 2, 1);
     this.rosiEcho.lineStyle(2, 0xb08a5a, 1).lineBetween(8, 2, 13, 0);
-    this.rosiEcho.setVisible(Boolean(this.knownDoneStories & 1));
 
     // 2. Pippa: a tucked hazelnut beside the fresh-sawed 13-cm southern fence gate
     this.pippaEcho = scene.add.graphics().setPosition(wx(1842), 836).setDepth(836);
@@ -242,17 +244,15 @@ export class AutumnJourney {
     this.pippaEcho.fillStyle(0x7d4c24).fillEllipse(1, 0, 7, 6);
     this.pippaEcho.fillStyle(0xc99c62).fillEllipse(1, -2, 5, 3);
     this.pippaEcho.fillStyle(0xecd19c).fillRect(0, -3, 2, 1);
-    this.pippaEcho.setVisible(Boolean(this.knownDoneStories & 2));
 
     // 3. Bruno: peaceful sleeping breath scale baseline
     this.brunoBaseScaleY = this.encounters[2]!.actor.scaleY;
 
     // 5. Toni: his own little chestnut-root winter den in the Keschtnhain
-    const toniSettled = Boolean(this.knownDoneStories & 16);
     this.toniDenMound = scene.add.image(wx(6086), 468, ATLAS_KEYS.PROPS, PROP_FRAMES.SHELTER_DEADWOOD_PILE)
-      .setTint(0xd8a866).setScale(0.76).setDepth(468).setOrigin(0.5, 0.85).setVisible(toniSettled);
+      .setTint(0xd8a866).setScale(0.76).setDepth(468).setOrigin(0.5, 0.85);
     this.toniDenHedgehog = this.actor(HEDGEHOG_OPT_SHEET, wx(6064), 472, 'idle_w')
-      .setDepth(472).setVisible(toniSettled);
+      .setDepth(472);
 
     // Act II low-point environmental clue: a single banded hedgehog quill at the Dorfstraße east verge
     const roadQuill = scene.add.graphics().setPosition(roadQuillPos.x, roadQuillPos.y).setDepth(roadQuillPos.y);
@@ -268,14 +268,18 @@ export class AutumnJourney {
     this.tracks = memories.map(({x, y}, i) => {
       const [sheet, clip] = visitors[i]!;
       const visitor = this.actor(sheet, x, y, clip).setVisible(false);
-      const prints = scene.add.graphics().setPosition(x, y).setDepth(1051);
-      boundDrawing(prints, { x: x - 64, y: y - 78, width: 64, height: 156 });
+      // Earth and glow are drawn separately: they glimmer all the time, and only flat drawings do that as pictures.
+      const prints = [0, 1].map(() => drawnFlat(scene.add.graphics().setPosition(x, y).setDepth(1051)));
+      for (const layer of prints) boundDrawing(layer, { x: x - 64, y: y - 78, width: 64, height: 156 });
+      const [earth, glow] = prints as [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics];
       const dy = i === 2 ? -1 : 1;
+      earth.fillStyle(0x392631, 0.9);
+      glow.fillStyle(0xffdf96);
       for (let j = 0; j < 7; j++) {
         const u = -j * 10 + (j % 2 ? 4 : -4), v = dy * j * 13;
-        prints.fillStyle(0x392631, 0.9).fillEllipse(u,v,8,6);
-        prints.fillStyle(0xffdf96).fillEllipse(u,v-1,6,4);
-        for (let toe = -1; toe <= 1; toe++) prints.fillRect(u + toe * 3 - 1,v - dy * (toe ? 4 : 6),2,2);
+        earth.fillEllipse(u,v,8,6);
+        glow.fillEllipse(u,v-1,6,4);
+        for (let toe = -1; toe <= 1; toe++) glow.fillRect(u + toe * 3 - 1,v - dy * (toe ? 4 : 6),2,2);
       }
       return {prints, visitor};
     });
@@ -301,6 +305,25 @@ export class AutumnJourney {
     this.arrow.fillStyle(0xfff4c8, 1);
     this.arrow.fillPoints(poly([[5.8, 0], [-0.8, -4.5], [-2.2, -3.2], [2, 0]]), true);
     this.arrow.fillRect(-7, -1, 2, 2);
+  }
+
+  /** Takes up the journey where this game has left it. */
+  begin(state: GameState, audio: StoryEventAudio): void {
+    this.state = state;
+    this.audio = audio;
+    this.crossing = new NightCrossing(state.missions.bosses);
+    const done = this.knownDoneStories = state.missions.stories ?? 0;
+    this.encounters.forEach(({ actor, marker }, i) => {
+      if (!(done & (1 << i))) return;
+      marker.setVisible(false);
+      if (i !== 2) actor.setVisible(false);
+    });
+    this.rosiEcho.setVisible(Boolean(done & 1));
+    this.pippaEcho.setVisible(Boolean(done & 2));
+    this.leniGlowFactor = done & 8 ? 0 : 1;
+    this.leniGlow.setAlpha(0.42 * this.leniGlowFactor);
+    this.toniDenMound.setVisible(Boolean(done & 16));
+    this.toniDenHedgehog.setVisible(Boolean(done & 16));
     this.syncNest();
   }
 
@@ -511,8 +534,9 @@ export class AutumnJourney {
     // Long enough to read the memory; the visitor itself is gone after six seconds.
     if (this.reveal && (this.reveal.age += dt) > Math.max(6, memoryText(this.reveal.index).length / 16)) this.reveal = null;
     this.tracks.forEach(({prints, visitor}, i) => {
-      prints.setVisible(!((this.state.missions.trails ?? 0) & (1 << i)))
-        .setAlpha(0.72 + Math.sin(this.elapsed * 3 + i) * 0.23);
+      const undiscovered = !((this.state.missions.trails ?? 0) & (1 << i));
+      const glimmer = 0.72 + Math.sin(this.elapsed * 3 + i) * 0.23;
+      for (const layer of prints) layer.setVisible(undiscovered).setAlpha(glimmer);
       visitor.setVisible(this.reveal?.index === i);
       if (!this.reveal || this.reveal.index !== i) return;
       const t = this.reveal.age;
@@ -534,8 +558,12 @@ export class AutumnJourney {
     return stories.findIndex((s, i) => i !== this.deferred && !((this.state.missions.stories ?? 0) & (1 << i)) && distance(s, p) < 59);
   }
 
-  portrait(index: number) {
-    return this.encounters[index]!.portrait;
+  private readonly portraits: string[] = [];
+
+  /** The animal of a story as it stood there at first. Drawn when a story card needs it. */
+  portrait(index: number): string {
+    const {actor, pose} = this.encounters[index]!;
+    return this.portraits[index] ||= framePicture(this.scene.textures, actor.texture.key, pose);
   }
 
   get stage() {
@@ -783,6 +811,10 @@ export class AutumnJourney {
     this.cargo.setPosition(p.x, p.y - 24);
     if (p.x > wx(5650)) {
       this.bundles.forEach((bundle, i) => bundle.setY(leaves[i]!.y + Math.sin(this.elapsed * 3 + i) * 2));
+    }
+    // Beyond the second night wait dogs, mowers and the owl, and it would not be fair to meet them unseen.
+    if (!isCastComplete() && p.x > exits[1]! && p.x < exits[1]! + 60) {
+      return { x: exits[1]! - 3, y: p.y, message: 'Weiter vorn ist die Welt noch nicht fertig. Typisch. Ich warte.' };
     }
     const limit = exits[this.stage]!;
     if (p.x > limit) return { x: limit - 3, y: p.y, message: 'Es wird bald hell – ich sollte erst im sicheren Versteck schlafen.' };

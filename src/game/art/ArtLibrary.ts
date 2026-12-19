@@ -9,7 +9,8 @@ import {
   type AssetPackage,
   type SpriteSheetSpec
 } from './artManifest';
-import { resolveArtFile, resolveAsepriteFiles } from './artFiles';
+import { resolveArtFile } from './artFiles';
+import { hasTable, queueSheet } from './sheetTables';
 import {
   atlasResolution,
   validateAsepriteData,
@@ -44,12 +45,10 @@ export class ArtLibrary {
     const load = this.scene.load;
 
     for (const pkg of ASSET_PACKAGES) {
-      const [pngUrl, jsonUrl] = pkg.kind === 'aseprite' ? resolveAsepriteFiles(pkg.files) : [
-        resolveArtFile(pkg.files.png), pkg.files.json ? resolveArtFile(pkg.files.json) : null
-      ];
+      const pngUrl = resolveArtFile(pkg.files.png), jsonUrl = pkg.files.json ? resolveArtFile(pkg.files.json) : null;
       const missingFiles: string[] = [];
       if (!pngUrl) missingFiles.push(pkg.files.png);
-      if (pkg.files.json && !jsonUrl) missingFiles.push(pkg.files.json);
+      if (pkg.files.json && !jsonUrl && !hasTable(pkg)) missingFiles.push(pkg.files.json);
 
       if (missingFiles.length > 0 || !pngUrl) {
         this.statuses.set(pkg.key, { pkg, state: 'missing', missingFiles });
@@ -61,8 +60,8 @@ export class ArtLibrary {
 
       if (pkg.kind === 'tileset') {
         load.image(pkg.key, pngUrl);
-      } else if (pkg.kind === 'aseprite' && jsonUrl) {
-        load.aseprite(pkg.key, pngUrl, jsonUrl);
+      } else if (pkg.kind === 'aseprite') {
+        queueSheet(this.scene, pkg);
       } else if (pkg.kind === 'atlas' && jsonUrl) {
         load.atlas(pkg.key, pngUrl, jsonUrl);
       }

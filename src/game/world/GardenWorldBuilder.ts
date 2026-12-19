@@ -21,7 +21,8 @@ import type {
 } from '../config/worldData';
 import type { WaterBody } from '../config/waterGarden';
 import type { BarrierSystem } from '../systems/BarrierSystem';
-import { renderOrganicTerrainSteps } from './OrganicTerrainRenderer';
+import { GROUND_CHUNK_WIDTH } from './GroundChunks';
+import { GroundPainter } from './GroundPainter';
 
 export interface CoverBushVisual {
   sprite: Phaser.GameObjects.Image;
@@ -34,9 +35,10 @@ export interface CanopyVisual {
 }
 
 export interface BuiltGardenWorld {
-  groundImages: Phaser.GameObjects.Image[];
-  /** Bakes the ground chunks around the camera view and releases distant ones. */
+  /** Shows the ground around the camera view and releases what lies far behind. */
   streamGround: (viewX: number, viewWidth: number) => void;
+  /** Lays the ground for a view that nobody has seen yet, bit by bit. */
+  layGround: (viewX: number, viewWidth: number) => Generator<void, void>;
   solidGroup: Phaser.Physics.Arcade.StaticGroup;
   coverBushes: CoverBushVisual[];
   overhangingCanopies: CanopyVisual[];
@@ -44,16 +46,44 @@ export interface BuiltGardenWorld {
   solidColliders: WorldRect[];
 }
 
-const GROUND_CHUNK_WIDTH = 1024;
-const BAKED_SOUTH_BORDER_PREFIX = 'baked_garden_south_chunk_';
+const BAKED_BORDER_PREFIX = 'baked_garden_border_';
 const BAKED_GROUND_PREFIX = 'baked_garden_ground_chunk_';
-const GROUND_BAKE_MARGIN = 192;
-/** Bake the next chunk this far before it scrolls into view. */
+/** Prepare the next chunk this far before it scrolls into view. */
 const GROUND_PREFETCH = 1100;
 /** Chunks kept around beyond the visible ones before they are released. */
 const GROUND_KEEP_CHUNKS = 2;
-/** Time per frame spent on baking the next chunk in the background. */
-const GROUND_BAKE_BUDGET_MS = 4;
+/** Wide enough for a phone screen and the way that the hedgehog can walk in the six seconds of a firefly. */
+const FIREFLY_STRIP = 2048;
+
+/** Border hedges and the picture that shows them. */
+interface Hedges {
+  picture: Phaser.Textures.DynamicTexture;
+  props: readonly WorldPropDef[];
+  area: WorldRect;
+}
+
+interface GroundPiece {
+  images: Phaser.GameObjects.Image[];
+  hedges: Hedges[];
+  /** What is left to do before the piece is complete. */
+  steps?: Generator<void, void>;
+}
+
+/** Takes pixels with the bottom row first. WebGL stores them as they are; a canvas wants them the other way round. */
+function addGroundTexture(scene: Phaser.Scene, key: string, pixels: Uint8Array, width: number, height: number): void {
+  const { renderer } = scene.sys, { textures } = scene;
+  if (textures.exists(key)) textures.remove(key);
+  if (renderer.type === Phaser.WEBGL) {
+    const webgl = renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    textures.addGLTexture(key, webgl.createUint8ArrayTexture(pixels, width, height, false, false));
+    return;
+  }
+  const texture = textures.createCanvas(key, width, height)!;
+  const image = texture.context.createImageData(width, height), row = width * 4;
+  for (let y = 0; y < height; y++) image.data.set(pixels.subarray(y * row, (y + 1) * row), (height - 1 - y) * row);
+  texture.context.putImageData(image, 0, 0);
+  texture.refresh();
+}
 
 function isOuterBackgroundBorder(prop: WorldPropDef): boolean {
   return (
@@ -187,35 +217,6 @@ function mergeSolidColliders(rawRects: readonly WorldRect[]): WorldRect[] {
   }
 
   return finalMerged;
-}
-
-function stampAtlasFrameOntoCanvas(
-  ctx: CanvasRenderingContext2D,
-  atlasTex: Phaser.Textures.Texture,
-  frameKey: PropFrameKey,
-  worldX: number,
-  worldY: number,
-  originX: number,
-  originY: number,
-  canvasOffsetY = 0
-): void {
-  const frame = atlasTex.get(frameKey);
-  const source = atlasTex.getSourceImage() as HTMLCanvasElement | HTMLImageElement;
-  if (!frame || !source) return;
-
-  const dx = Math.round(worldX - frame.width * originX);
-  const dy = Math.round(worldY - frame.height * originY - canvasOffsetY);
-  ctx.drawImage(
-    source,
-    frame.cutX,
-    frame.cutY,
-    frame.cutWidth,
-    frame.cutHeight,
-    dx,
-    dy,
-    frame.width,
-    frame.height
-  );
 }
 
 function fillRect(
@@ -631,12 +632,13 @@ const CHESTNUT_SPRITES = [
  * - Merges contiguous static colliders + renders all physical BarrierSystem obstacles
  * - Instantiates depth-sorted props, cover bushes, fallen apples, unsuitable shelter cues & fireflies
  */
-export function buildGardenWorld(
+/** Thousands of things, one after the other: whoever calls this may pause after each step. */
+export function* buildGardenWorld(
   scene: Phaser.Scene,
   world: WorldDefinition,
   barrierSystem?: BarrierSystem,
   extraSolidColliders: readonly WorldRect[] = []
-): BuiltGardenWorld {
+): Generator<void, BuiltGardenWorld> {
   const worldWidth = world.tilesX * world.tileSize;
   const worldHeight = world.tilesY * world.tileSize;
 
@@ -650,145 +652,137 @@ export function buildGardenWorld(
 
   const propAtlas = scene.textures.get(ATLAS_KEYS.PROPS);
 
-  // 1. Bake the organic ground + N/W/E outer hedges in WebGL-safe 1024px chunks. The journey is
-  //    far wider than any canvas a phone allows, so chunks are baked around the camera as it
+  // 1. The organic ground and the outer hedges come in WebGL-safe 1024px chunks. The journey is
+  //    far wider than any picture a phone allows, so chunks are shown around the camera as it
   //    moves and released again far behind it (see streamGround).
   const chunkCount = Math.ceil(worldWidth / GROUND_CHUNK_WIDTH);
   if (scene.textures.exists(BAKED_KEYS.GROUND)) scene.textures.remove(BAKED_KEYS.GROUND);
-  const bgBorderProps = world.props
-    .filter((p) => isOuterBackgroundBorder(p))
-    .sort((a, b) => a.y - b.y);
+  const ground = new GroundPainter(world);
   const groundKey = (ci: number) => `${BAKED_GROUND_PREFIX}${worldWidth}_${ci}`;
-  interface GroundBake {
-    ci: number; sx: number; sw: number; x0: number;
-    canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; steps: Generator<void, void, void>;
-  }
-  // At most one chunk bakes in the background, a few milliseconds per frame.
-  let pendingBake: GroundBake | null = null;
-  const startBake = (ci: number): GroundBake | null => {
-    const sx = ci * GROUND_CHUNK_WIDTH;
-    const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
-    // Bake with a margin so decorations spilling over a chunk edge match on both sides.
-    const x0 = Math.max(0, sx - GROUND_BAKE_MARGIN);
-    const x1 = Math.min(worldWidth, sx + sw + GROUND_BAKE_MARGIN);
-    const canvas = document.createElement('canvas');
-    canvas.width = x1 - x0;
-    canvas.height = worldHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.imageSmoothingEnabled = false;
-    return { ci, sx, sw, x0, canvas, ctx, steps: renderOrganicTerrainSteps(ctx, world, x0, x1) };
+  /** The bushes of one border for each piece of ground, back to front. Those at a seam belong to both sides. */
+  const bushesOf = (border: (prop: WorldPropDef) => boolean) => {
+    const pieces: WorldPropDef[][] = Array.from({ length: chunkCount }, () => []);
+    for (const prop of world.props.filter(border).sort((a, b) => a.y - b.y)) {
+      for (const ci of new Set([prop.x - 64, prop.x + 64].map(x => Math.floor(x / GROUND_CHUNK_WIDTH)))) pieces[ci]?.push(prop);
+    }
+    return pieces;
   };
-  const finishBake = ({ ci, sx, sw, x0, canvas, ctx }: GroundBake): void => {
-    const x1 = x0 + canvas.width;
-    ctx.save();
-    ctx.translate(-x0, 0);
-    for (const prop of bgBorderProps) {
-      if (prop.x < x0 - 64 || prop.x > x1 + 64) continue;
+  const backHedges = bushesOf(isOuterBackgroundBorder), frontHedges = bushesOf(isOuterForegroundBorder);
+  // Border hedges are drawn into pictures of their own: thousands of sprites would be too many. The graphics
+  // chip does it from the atlas it already has. A phone stumbles over every new picture of this kind, so
+  // there are enough from the start, and those out of sight are drawn over for the hedges ahead.
+  const hedgeDepth = world.tileSize * 3, hedgeHeight = hedgeDepth + 24;
+  const hedgePictures: Phaser.Textures.DynamicTexture[] = [], spareHedges: Phaser.Textures.DynamicTexture[] = [];
+  const addHedgePicture = (width: number, height: number) => {
+    const key = BAKED_BORDER_PREFIX + hedgePictures.length;
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    const picture = scene.textures.addDynamicTexture(key, width, height)!;
+    hedgePictures.push(picture);
+    return picture;
+  };
+  for (let i = Math.min(chunkCount, 2 + 2 * GROUND_KEEP_CHUNKS); i > 0; i--) {
+    for (const height of [hedgeDepth, hedgeHeight]) spareHedges.push(addHedgePicture(GROUND_CHUNK_WIDTH, height));
+    yield;
+  }
+  const hedgePicture = (width: number, height: number) => {
+    const spare = spareHedges.findIndex(picture => picture.width === width && picture.height === height);
+    return spare < 0 ? addHedgePicture(width, height) : spareHedges.splice(spare, 1)[0]!;
+  };
+
+  const drawHedges = ({ picture, props, area }: Hedges) => {
+    picture.clear();
+    for (const prop of props) {
+      if (prop.x < area.x - 64 || prop.x > area.x + area.width + 64) continue;
       const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
-      if (frameKey) stampAtlasFrameOntoCanvas(ctx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94);
+      if (!frameKey) continue;
+      const { width, height } = propAtlas.get(frameKey);
+      picture.stamp(ATLAS_KEYS.PROPS, frameKey, Math.round(prop.x - width * .5) - area.x,
+        Math.round(prop.y - height * .94 - area.y), { originX: 0, originY: 0 });
     }
-    ctx.restore();
-    const chunkTex = scene.textures.createCanvas(groundKey(ci), sw, worldHeight);
-    if (!chunkTex) return;
-    chunkTex.context.imageSmoothingEnabled = false;
-    chunkTex.context.drawImage(canvas, sx - x0, 0, sw, worldHeight, 0, 0, sw, worldHeight);
-    chunkTex.refresh();
-  };
-  /** Bakes a chunk right now, finishing the background bake if it is the same chunk. */
-  const bakeGroundChunk = (ci: number): void => {
-    if (scene.textures.exists(groundKey(ci))) return;
-    const job = pendingBake?.ci === ci ? pendingBake : startBake(ci);
-    if (job === pendingBake) pendingBake = null;
-    if (!job) return;
-    while (!job.steps.next().done) { /* bake the rest */ }
-    finishBake(job);
+    picture.render();
   };
 
-  const groundSlots: (Phaser.GameObjects.Image | null)[] = new Array(chunkCount).fill(null);
-  const groundImages: Phaser.GameObjects.Image[] = [];
-  const showGroundChunk = (ci: number) => {
-    bakeGroundChunk(ci);
-    if (!scene.textures.exists(groundKey(ci))) return;
-    const image = scene.add.image(ci * GROUND_CHUNK_WIDTH, 0, groundKey(ci)).setOrigin(0, 0).setDepth(0);
-    groundSlots[ci] = image;
-    groundImages.push(image);
+  /** Lays one piece of ground, in steps that each fit between two pictures. */
+  function* layPiece(ci: number, { images, hedges }: GroundPiece): Generator<void, void> {
+    const x = ci * GROUND_CHUNK_WIDTH;
+    const show = (key: string, left: number, top: number, depth = 0) =>
+      images.push(scene.add.image(left, top, key).setOrigin(0, 0).setDepth(depth));
+    const plant = (props: readonly WorldPropDef[], area: WorldRect, depth?: number) => {
+      const hedge = { props, area, picture: hedgePicture(area.width, area.height) };
+      hedges.push(hedge);
+      drawHedges(hedge);
+      show(hedge.picture.key, area.x, area.y, depth);
+    };
+    addGroundTexture(scene, groundKey(ci), ground.take(ci), Math.min(GROUND_CHUNK_WIDTH, worldWidth - x), worldHeight);
+    show(groundKey(ci), x, 0);
+    yield;
+    // Behind everything: the northern hedge and, at either end of the journey, the one across.
+    plant(backHedges[ci]!, { x, y: 0, width: GROUND_CHUNK_WIDTH, height: hedgeDepth });
+    const plantAcross = (left: number) => plant(backHedges[ci]!, { x: left, y: 0, width: hedgeDepth, height: worldHeight });
+    if (ci === 0) plantAcross(0);
+    if (ci === chunkCount - 1) plantAcross(worldWidth - hedgeDepth);
+    yield;
+    // In front of everything: the southern hedge.
+    plant(frontHedges[ci]!, { x, y: worldHeight - hedgeHeight, width: GROUND_CHUNK_WIDTH, height: hedgeHeight }, worldHeight + 10);
+  }
+
+  const groundPieces = new Map<number, GroundPiece>();
+  const layNext = (ci: number): void => {
+    let piece = groundPieces.get(ci);
+    if (!piece) {
+      piece = { images: [], hedges: [] };
+      piece.steps = layPiece(ci, piece);
+      groundPieces.set(ci, piece);
+    }
+    if (piece.steps?.next().done) piece.steps = undefined;
   };
-  const releaseGroundChunk = (ci: number) => {
-    const image = groundSlots[ci];
-    if (!image) return;
-    groundSlots[ci] = null;
-    groundImages.splice(groundImages.indexOf(image), 1);
-    image.destroy();
+  const complete = (ci: number) => groundPieces.has(ci) && !groundPieces.get(ci)!.steps;
+  const releaseGround = (ci: number) => {
+    const piece = groundPieces.get(ci);
+    for (const image of piece?.images ?? []) image.destroy();
+    for (const { picture } of piece?.hedges ?? []) spareHedges.push(picture);
     scene.textures.remove(groundKey(ci));
+    groundPieces.delete(ci);
   };
+  const chunksIn = (viewX: number, viewWidth: number) => [
+    Math.max(0, Math.floor(viewX / GROUND_CHUNK_WIDTH)),
+    Math.min(chunkCount - 1, Math.floor((viewX + viewWidth) / GROUND_CHUNK_WIDTH))
+  ] as const;
+  function* layGround(viewX: number, viewWidth: number): Generator<void, void> {
+    const [first, last] = chunksIn(viewX, viewWidth);
+    for (let ci = first; ci <= last; ci++) {
+      while (!complete(ci)) {
+        layNext(ci);
+        yield;
+      }
+    }
+  }
   const streamGround = (viewX: number, viewWidth: number): void => {
-    const first = Math.max(0, Math.floor(viewX / GROUND_CHUNK_WIDTH));
-    const last = Math.min(chunkCount - 1, Math.floor((viewX + viewWidth) / GROUND_CHUNK_WIDTH));
-    // Whatever the camera sees is baked at once; the next chunk ahead or behind is baked in
-    // the background, a few milliseconds per frame, well before the camera reaches it.
-    for (let ci = first; ci <= last; ci++) if (!groundSlots[ci]) showGroundChunk(ci);
-    if (!pendingBake) {
-      const ahead = [last + 1, first - 1].find(ci => ci >= 0 && ci < chunkCount && !groundSlots[ci] &&
-        Math.abs((ci + .5) * GROUND_CHUNK_WIDTH - (viewX + viewWidth / 2)) < viewWidth / 2 + GROUND_PREFETCH);
-      if (ahead !== undefined) pendingBake = startBake(ahead);
-    }
-    if (pendingBake) {
-      const job = pendingBake;
-      const until = performance.now() + GROUND_BAKE_BUDGET_MS;
-      let done = false;
-      while (!done && performance.now() < until) done = Boolean(job.steps.next().done);
-      if (done) {
-        pendingBake = null;
-        finishBake(job);
-        if (!groundSlots[job.ci]) showGroundChunk(job.ci);
-      }
-    }
-    for (let ci = 0; ci < chunkCount; ci++) {
-      if (groundSlots[ci] && (ci < first - GROUND_KEEP_CHUNKS || ci > last + GROUND_KEEP_CHUNKS)) releaseGroundChunk(ci);
+    const [first, last] = chunksIn(viewX, viewWidth);
+    // Whatever the camera sees has to be there now. The next chunk ahead or behind is prepared in
+    // the background, well before the camera reaches it.
+    for (let ci = first; ci <= last; ci++) while (!complete(ci)) layNext(ci);
+    const ahead = [last + 1, first - 1].find(ci => ci >= 0 && ci < chunkCount && !complete(ci) &&
+      Math.abs((ci + .5) * GROUND_CHUNK_WIDTH - (viewX + viewWidth / 2)) < viewWidth / 2 + GROUND_PREFETCH);
+    if (ahead !== undefined && (groundPieces.has(ahead) || ground.prepare(ahead))) layNext(ahead);
+    for (const ci of groundPieces.keys()) {
+      if (ci < first - GROUND_KEEP_CHUNKS || ci > last + GROUND_KEEP_CHUNKS) releaseGround(ci);
     }
   };
+  // A phone may take the graphics memory away from a game in the background. Phaser brings back every
+  // picture that was uploaded; the hedges have to be drawn once more.
+  const redrawHedges = () => {
+    for (const { hedges } of groundPieces.values()) hedges.forEach(drawHedges);
+  };
+  scene.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, redrawHedges);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    scene.renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, redrawHedges);
+    // Textures outlive their scene. Whoever plays several games in a row would run out of memory.
+    for (const ci of groundPieces.keys()) releaseGround(ci);
+    for (const picture of hedgePictures) scene.textures.remove(picture);
+  });
 
-  // 2. Outer southern perimeter hedge foreground strip (also chunked at 1024px!)
-  const southBandHeight = world.tileSize * 3 + 24;
-  const southBandTop = worldHeight - southBandHeight;
-  const firstSouthKey = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_0`;
-  if (!scene.textures.exists(firstSouthKey)) {
-    // Each chunk is stamped on its own: one canvas as wide as the journey would exceed the
-    // canvas limits of phones.
-    const fgBorderProps = world.props
-      .filter((p) => isOuterForegroundBorder(p))
-      .sort((a, b) => a.y - b.y);
-    for (let ci = 0; ci < chunkCount; ci++) {
-      const sx = ci * GROUND_CHUNK_WIDTH;
-      const sw = Math.min(GROUND_CHUNK_WIDTH, worldWidth - sx);
-      const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
-      if (scene.textures.exists(key)) scene.textures.remove(key);
-      const chunkTex = scene.textures.createCanvas(key, sw, southBandHeight);
-      if (!chunkTex) continue;
-      const sCtx = chunkTex.context;
-      sCtx.imageSmoothingEnabled = false;
-      sCtx.save();
-      sCtx.translate(-sx, 0);
-      for (const prop of fgBorderProps) {
-        if (prop.x < sx - 64 || prop.x > sx + sw + 64) continue;
-        const frameKey = resolvePropFrame(prop, hedgeTiles, wallTiles);
-        if (frameKey) stampAtlasFrameOntoCanvas(sCtx, propAtlas, frameKey, prop.x, prop.y, 0.5, 0.94, southBandTop);
-      }
-      sCtx.restore();
-      chunkTex.refresh();
-    }
-  }
-
-  for (let ci = 0; ci < chunkCount; ci++) {
-    const sx = ci * GROUND_CHUNK_WIDTH;
-    const key = `${BAKED_SOUTH_BORDER_PREFIX}${worldWidth}_${ci}`;
-    if (scene.textures.exists(key)) {
-      scene.add.image(sx, southBandTop, key).setOrigin(0, 0).setDepth(worldHeight + 10);
-    }
-  }
-
-  // 3. Merge contiguous static colliders + barrier & water shore rects into Arcade Physics bodies
+  // 2. Merge contiguous static colliders + barrier & water shore rects into Arcade Physics bodies
   const rawColliders: WorldRect[] = [...world.solidColliders];
   const deadwoodShelter = world.shelters.find((s) => s.id === 'shelter_deadwood_pile');
   if (deadwoodShelter) {
@@ -820,56 +814,30 @@ export function buildGardenWorld(
 
   const solidColliders = mergeSolidColliders(rawColliders);
   const solidGroup = scene.physics.add.staticGroup();
-  for (const rect of solidColliders) {
-    const zone = scene.add.rectangle(
-      rect.x + rect.width / 2,
-      rect.y + rect.height / 2,
-      rect.width,
-      rect.height
-    );
-    zone.setVisible(false);
+  for (const { x, y, width, height } of [...solidColliders, ...barrierSystem?.getCollisionRects() ?? [], ...extraSolidColliders]) {
+    const zone = scene.add.zone(x + width / 2, y + height / 2, width, height).setVisible(false);
     scene.physics.add.existing(zone, true);
     solidGroup.add(zone);
+    yield;
   }
+  if (barrierSystem) drawWorldBarriers(scene, world.barriers, barrierSystem);
+  yield;
 
-  if (barrierSystem) {
-    for (const rect of barrierSystem.getCollisionRects()) {
-      const zone = scene.add.rectangle(
-        rect.x + rect.width / 2,
-        rect.y + rect.height / 2,
-        rect.width,
-        rect.height
-      );
-      zone.setVisible(false);
-      scene.physics.add.existing(zone, true);
-      solidGroup.add(zone);
-    }
-    drawWorldBarriers(scene, world.barriers, barrierSystem);
+  // 3. Render water bodies, unsuitable shelter cues & ecology inspectables
+  for (const body of world.waterBodies) {
+    drawWaterBodies(scene, [body]);
+    yield;
   }
-
-  for (const rect of extraSolidColliders) {
-    const zone = scene.add.rectangle(
-      rect.x + rect.width / 2,
-      rect.y + rect.height / 2,
-      rect.width,
-      rect.height
-    );
-    zone.setVisible(false);
-    scene.physics.add.existing(zone, true);
-    solidGroup.add(zone);
-  }
-
-  // 4. Render water bodies, unsuitable shelter cues & ecology inspectables
-  drawWaterBodies(scene, world.waterBodies);
   drawUnsuitableShelters(scene, world.unsuitableShelters);
   drawInspectableSpots(scene, world.inspectableSpots);
 
-  // 5. Instantiate interior & interactive 3/4 depth-sorted props
+  // 4. Instantiate interior & interactive 3/4 depth-sorted props
   const coverBushes: CoverBushVisual[] = [];
   const overhangingCanopies: CanopyVisual[] = [];
 
   for (const prop of world.props) {
     if (isOuterBackgroundBorder(prop) || isOuterForegroundBorder(prop)) continue;
+    yield;
 
     if (prop.kind === 'compost_heap') {
       scene.add.image(prop.x, prop.y, SCENERY_SPRITES.compostHeap).setOrigin(0.5, 1).setDepth(prop.y);
@@ -965,9 +933,14 @@ export function buildGardenWorld(
     }
   }
 
-  // 6. Gentle ambient nocturnal fireflies across both zones
+  // 5. Gentle ambient nocturnal fireflies. The journey is fifty screens long, so they only glow around the one in view.
+  // Every place that can come into view while a firefly lives is part of their strip already when it appears.
+  const strip = Math.min(FIREFLY_STRIP, worldWidth - 192);
   const fireflyEmitter = scene.add.particles(0, 0, FX_KEYS.PARTICLE_SOFT, {
-    x: { min: 96, max: worldWidth - 96 },
+    x: {
+      onEmit: () => Phaser.Math.Clamp(scene.cameras.main.midPoint.x - strip / 2, 96, worldWidth - 96 - strip) +
+        Math.random() * strip
+    },
     y: { min: 96, max: worldHeight - 96 },
     lifespan: { min: 3200, max: 5600 },
     speedX: { min: -7, max: 7 },
@@ -978,16 +951,16 @@ export function buildGardenWorld(
       onUpdate: (_particle, _key, t) => Math.sin(t * Math.PI) * 0.72
     },
     tint: [0xe8f593, 0xffe48f, 0xc3eb9b],
-    // Keep the density of the original garden strip across the whole journey.
-    frequency: 260 * 6528 / worldWidth,
+    // As many to a stretch of ground as in the original garden, which was 6528 px long.
+    frequency: 260 * 6528 / strip,
     quantity: 1,
-    maxParticles: Math.round(34 * worldWidth / 6528)
+    maxParticles: Math.round(34 * strip / 6528)
   });
   fireflyEmitter.setDepth(2150);
 
   return {
-    groundImages,
     streamGround,
+    layGround,
     solidGroup,
     coverBushes,
     overhangingCanopies,
