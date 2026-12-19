@@ -48,6 +48,8 @@ What keeps the game light enough for a phone, and what to watch when you add som
 
 - **Fullscreen** begins with the tap that starts the game, on phones only (shorter screen side below 600 px). iPhones do not allow it; there the game fills the screen once it has been added to the home screen.
 - **Screen:** stays on while somebody plays, and up to three minutes after the last touch (`screenAwake.ts`).
+- **Offline:** the published game keeps itself on the phone (`public/sw.js`, `offline.ts`). Files in `assets/` come from the phone, all others from the server if it answers within four seconds. So a new version shows at the next start. The spoken lines are not kept, there are 48 MB of them. The dev server does not use any of this.
+- **Icons:** `node tools/art/make-app-icons.mjs` draws them from the hedgehog of the game.
 
 ## Tests
 
@@ -55,6 +57,7 @@ What keeps the game light enough for a phone, and what to watch when you add som
 |---|---|
 | `node tests/run-story-tests.mjs /tests/phoneDrawing.test.ts` | finished drawings and their outlines, the pixel pen |
 | `node tests/run-story-tests.mjs /tests/phoneStart.test.ts` | slices and pauses, the pace on screens from 60 to 240 Hz |
+| `node tests/run-story-tests.mjs /tests/serviceWorker.test.ts` | what the game keeps on the phone, and when it asks the server |
 | `node tests/e2e/render-performance.mjs` | the garden looks exactly as if Phaser had drawn everything. Needs `npm run build` first. |
 | `node tests/e2e/mobile-ux.mjs` | start screen, talking and reading on touch screens |
 

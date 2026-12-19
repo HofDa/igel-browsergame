@@ -179,7 +179,7 @@ Du kannst hochkant und quer spielen. Unter **Pause → Steuerung** wechselst du 
 - **Aktion** – Die große Taste leuchtet gold, sobald du etwas tun kannst. Das Bild und der Text zeigen dir, was passiert. Beim Wühlen darf dein Daumen auf dem Stick ruhen.
 - **Einrollen** – Tippe bei Gefahr auf die Igelkugel. Tippe erneut, wenn du dich wieder ausrollen willst.
 
-Auf Handys startet das Spiel im Vollbild.
+Auf Handys startet das Spiel im Vollbild. Du kannst es auch über das Browser-Menü zum Startbildschirm hinzufügen. Auf dem iPhone ist das der einzige Weg zum Vollbild. Hast du das veröffentlichte Spiel einmal vollständig geladen, läuft es auch ohne Internet. Nur die gesprochenen Zeilen brauchen eine Verbindung, ihr Text erscheint trotzdem.
 
 ### Tastatur
 

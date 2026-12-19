@@ -30,6 +30,8 @@ function startOver(error: unknown): void {
 }
 
 async function loadGame(screen?: StartScreen): Promise<void> {
+  // The browser's list of loaded files, which keepOnPhone() needs, ends at 250 otherwise.
+  performance.setResourceTimingBufferSize(1000);
   const engine = import('./game/main'), { fetchPictures, firstLoad } = await import('./game/firstLoad');
   if (screen) fetchPictures(!!screen.saved);
   const [{ startGame }] = await Promise.all([engine, firstLoad()]);

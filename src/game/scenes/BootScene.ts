@@ -10,6 +10,7 @@ import { nameScenery } from '../art/scenerySprites';
 import { queueSheet, type PictureSheet } from '../art/sheetTables';
 import { drawPictures } from '../assets/ProceduralAssetGenerator';
 import { createdWorld } from '../firstLoad';
+import { keepOnPhone } from '../offline';
 import { atOnce } from '../steps';
 import { GAME_EVENTS, LOADED, SCENE_KEYS } from './SceneEvents';
 
@@ -98,9 +99,10 @@ export class BootScene extends Phaser.Scene {
     this.onTheirWay = true;
     queuePictures(this, this.late);
     queueSheets(this, WINTER_ACTOR_ASSETS);
-    if (this.load.list.size === 0) return;
+    if (this.load.list.size === 0) return void keepOnPhone();
     unpackGently();
     this.load.maxParallelDownloads = 2;
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => { void keepOnPhone(); });
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.game.events.emit(GAME_EVENTS.LATE_ART));
     this.load.start();
   }
