@@ -14,6 +14,10 @@ import type { FoodSpawnDef, WorldPoint } from '../config/worldData';
 
 const DIRS: readonly Direction8[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 
+/** Nothing comes out of hiding right in front of a hedgehog's nose. It looks again after this many seconds. */
+const SHY_DISTANCE = 80;
+const PEEK_SECONDS = 0.5;
+
 function dirFromVector(dx: number, dy: number, fallback: Direction8): Direction8 {
   if (Math.hypot(dx, dy) < 1e-3) return fallback;
   const angle = Math.atan2(dy, dx);
@@ -225,15 +229,43 @@ export class FoodItem {
     this.microOverrideActive = false;
   }
 
-  /** Temporarily hides prey inside a burrow or rock/log refuge (no resource duplication!). */
+  /** Temporarily hides prey inside a burrow or rock/log refuge (no resource duplication!). It turns up again at home. */
   public hideTemporarily(seconds: number): void {
     if (this.collected) return;
     this.microOverrideActive = false;
     this.tempHiddenRemaining = Math.max(this.tempHiddenRemaining, seconds);
+    this.vanish();
+    this.goHome();
+  }
+
+  /** Its time in hiding has to pass wherever the hedgehog is. It is not available for `update` until then. */
+  public waitInHiding(deltaSeconds: number, playerX: number, playerY: number): void {
+    const watched = Math.hypot(this.x - playerX, this.y - playerY) < SHY_DISTANCE;
+    this.tempHiddenRemaining = Math.max(watched ? PEEK_SECONDS : 0, this.tempHiddenRemaining - deltaSeconds);
+    if (this.tempHiddenRemaining > 0) return;
+    this.sprite.setVisible(true);
+    this.shade?.setVisible(true);
+    this.scene.tweens.add({ targets: this.parts, alpha: { from: 0, to: 1 }, duration: 600 });
+  }
+
+  /** Not the weather for it: nowhere to be seen until `restore`. */
+  public stayAway(): void {
+    this.tempHiddenRemaining = 0;
+    this.vanish();
+  }
+
+  private vanish(): void {
     this.highlighted = false;
     this.sprite.setVisible(false);
     this.shade?.setVisible(false);
     this.showScent(false);
+  }
+
+  private goHome(): void {
+    this.x = this.def.x;
+    this.y = this.def.y;
+    this.sprite.setPosition(this.x, this.y);
+    this.shade?.setPosition(this.x, this.y + 3);
   }
 
   public setSniffHighlight(active: boolean): void {
@@ -264,18 +296,6 @@ export class FoodItem {
     }
 
     const dt = Math.min(0.05, Math.max(0, deltaSeconds));
-    if (this.tempHiddenRemaining > 0) {
-      this.tempHiddenRemaining = Math.max(0, this.tempHiddenRemaining - dt);
-      if (this.tempHiddenRemaining <= 0) {
-        // Re-emerge gently near home position once danger has passed
-        this.x = this.def.x;
-        this.y = this.def.y;
-        this.sprite.setPosition(Math.round(this.x), Math.round(this.y)).setVisible(true);
-        this.shade?.setPosition(Math.round(this.x), Math.round(this.y) + 3).setVisible(true);
-      }
-      return;
-    }
-
     if (this.microOverrideActive) {
       if (this.highlighted) {
         this.updateScentVisual(dt);
@@ -366,7 +386,6 @@ export class FoodItem {
   public collect(): void {
     if (this.collected) return;
     this.collected = true;
-    this.highlighted = false;
 
     const burst = this.scene.add.particles(this.x, this.y - 2, FX_KEYS.PARTICLE_SPARK, {
       speed: { min: 16, max: 45 },
@@ -379,19 +398,16 @@ export class FoodItem {
     burst.explode(9);
     this.scene.time.delayedCall(500, () => burst.destroy());
 
-    this.sprite.setVisible(false);
-    this.shade?.setVisible(false);
-    this.showScent(false);
+    this.vanish();
   }
 
   public restore(): void {
     this.collected = false;
     this.microOverrideActive = false;
     this.tempHiddenRemaining = 0;
-    this.x = this.def.x;
-    this.y = this.def.y;
-    this.sprite.setPosition(this.x, this.y).setVisible(true);
-    this.shade?.setPosition(this.x, this.y + 3).setVisible(true);
+    this.goHome();
+    this.sprite.setVisible(true);
+    this.shade?.setVisible(true);
     this.showScent(this.highlighted);
   }
 

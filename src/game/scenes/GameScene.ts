@@ -1935,8 +1935,7 @@ export class GameScene extends Phaser.Scene {
       if (this.foodSystem.isCollected(id)) {
         item.collect();
       } else if ((item.def.rainOnly && !wormBoom) || (frost && !item.def.frostSafe)) {
-        item.sprite.setVisible(false);
-        item.setSniffHighlight(false);
+        item.stayAway();
       } else {
         item.restore();
       }
@@ -2147,6 +2146,7 @@ export class GameScene extends Phaser.Scene {
         if (near) this.scenery.wake(item.parts);
         else this.scenery.rest(item.parts);
       }
+      if (item.isTemporarilyHidden()) item.waitInHiding(deltaSeconds, footX, footY);
       if (!near || !this.isFoodAvailable(item)) continue;
       item.setSniffHighlight(sniffing && sniffedIds.has(id));
       item.update(deltaSeconds, footX, footY);
