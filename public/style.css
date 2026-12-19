@@ -706,6 +706,40 @@ select { color-scheme:dark; }
 .journey-dialog .story-board button.lit { background:#ffce72; color:#24192a; border-color:#ffebbe; }
 .story-board button:disabled { opacity:1; }
 .story-card img.small-animal { transform:scale(1.6); transform-origin:55% 65%; }
+/* Breathing in time: neither Rosi's next line nor a distraction may push the button away from under the thumb. */
+.story-card p.story-rosi { min-height:calc(2.7em + 20px); }
+.journey-ui .journey-dialog .story-card .story-rosi ~ button[hidden] { display:block; visibility:hidden; }
+@media (max-width:380px), (orientation:landscape) and (max-width:660px) and (max-height:540px) {
+  .story-card p.story-rosi { min-height:calc(4.05em + 20px); }
+}
+@media (max-width:345px) { .story-card img { width:64px; height:56px; } }
+/* Small screens: the two ways out of a puzzle share a line. */
+@media (max-height:700px) {
+  .story-card:has(.story-board) > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+  .story-card:has(.story-board) > div > :not(button) { grid-column:1 / -1; }
+  .story-card:has(.story-board) > div > p { margin-top:0; }
+  .story-card:has(.story-board) > div > button { padding:6px 8px; font-size:14px; line-height:1.2; }
+}
+/* A phone held sideways: the words on the left and the whole puzzle on the right, with nothing to scroll to. */
+@media (orientation:landscape) and (max-height:540px) {
+  .journey-dialog .story-card { width:min(100%,640px); padding:12px 16px; }
+  .story-card img.small-animal { transform-origin:80% 65%; }
+  .story-card h2 { margin:3px 0 10px; }
+  .story-card > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+  .story-card > div > :not(button) { grid-column:1 / -1; }
+  .journey-dialog .story-card:has(.story-board) { display:grid; width:min(100%,760px); gap:0 10px;
+    grid-template:auto auto auto 1fr auto / repeat(2,minmax(0,1fr)) minmax(0,2.1fr); }
+  .story-card:has(.story-board) > div { display:contents; }
+  .story-card:has(.story-board) > img { grid-area:1 / 2 / 3; justify-self:end; width:64px; height:54px; }
+  .story-card:has(.story-board) > strong { grid-area:1 / 1 / 2 / 3; }
+  .story-card:has(.story-board) > h2 { grid-area:2 / 1 / 3 / 3; padding-right:56px; font-size:clamp(20px,3.6vw,26px); }
+  .story-card:has(.story-board) > div > p { grid-area:3 / 1 / 4 / 3; margin:0 0 8px; font-size:15px; line-height:1.35; }
+  .story-card:has(.story-board) > div > strong { grid-area:4 / 1 / 5 / 3; min-height:2.4em; font-size:16px; line-height:1.2; }
+  .story-card:has(.story-board) > div > button { grid-row:5; margin-top:8px; }
+  .story-card:has(.story-board) > div > .story-board { grid-area:1 / 3 / -1 / 4; align-content:start; margin:0 0 0 8px; }
+  .journey-ui .journey-dialog .story-card .story-board button { min-height:clamp(50px,17dvh,72px); }
+  .journey-ui .journey-dialog .story-card .story-board :is(.story-rosi + button,button:only-of-type) { min-height:clamp(72px,27dvh,110px); }
+}
 .encounter { width:min(94%,400px); margin:0 auto; padding:7px 10px 10px; text-align:center;
   background:#102924f5; color:#fff5da; border:2px solid #90ce91; border-radius:6px; position:relative; overflow:hidden; }
 .journey-ui:not(.mobile) .encounter { margin-top:1.5vh; }

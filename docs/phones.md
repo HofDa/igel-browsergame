@@ -60,5 +60,6 @@ What keeps the game light enough for a phone, and what to watch when you add som
 | `node tests/run-story-tests.mjs /tests/serviceWorker.test.ts` | what the game keeps on the phone, and when it asks the server |
 | `node tests/e2e/render-performance.mjs` | the garden looks exactly as if Phaser had drawn everything. Needs `npm run build` first. |
 | `node tests/e2e/mobile-ux.mjs` | start screen, talking and reading on touch screens |
+| `node tests/e2e/story-cards.mjs` | the five garden puzzles fit small screens, upright and sideways |
 
 Browsers can slow down their main thread for measurements, but not their workers and not the graphics chip. On a real phone both take several times as long as in the developer tools of a PC.
