@@ -5,10 +5,11 @@
   "description": "IGEL – Mein erstes Jahr: 2D Pixel-Art Exploration-, Survival- und Umweltbildungsspiel",
   "type": "module",
   "scripts": {
-    "dev": "vite --config vite/config.dev.mjs",
-    "build": "tsc --noEmit && vite build --config vite/config.prod.mjs",
+    "dev": "npm run pack:art && vite --config vite/config.dev.mjs",
+    "build": "tsc --noEmit && npm run pack:art && vite build --config vite/config.prod.mjs",
     "preview": "vite preview --config vite/config.prod.mjs",
     "typecheck": "tsc --noEmit",
+    "pack:art": "node tools/art/pack-sheets.mjs",
     "test:story": "node tests/run-story-tests.mjs",
     "test:micro": "node tests/run-micro-tests.mjs",
     "test:editor": "node tests/run-story-tests.mjs /tests/editorMaze.test.ts && node tests/run-story-tests.mjs /tests/editorPack.test.ts",
