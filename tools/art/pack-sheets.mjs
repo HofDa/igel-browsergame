@@ -5,7 +5,7 @@
  * - Landscape (props/scenery-v9): packed into 3 targeted lossless WebP atlases:
  *     props/scenery-near.webp      (Year-1 first garden)
  *     props/scenery-far.webp       (Year-1 beyond first garden, minus Year-2-only landmarks)
- *     props/scenery-beutezug.webp  (Year-2 South Tyrol Beutezug 122 sprites in 1 compact sheet)
+ *     props/scenery-beutezug.webp  (Year-2 South Tyrol Beutezug 124 sprites in 1 compact sheet)
  * - Compact binary-packed frame tables written to:
  *     assets/packed/tables.json           (all sheets, ~230 KB vs 806 KB raw)
  *     assets/packed/tables-beutezug.json  (Year-2 subset only, ~70 KB — 10× smaller!)
@@ -51,7 +51,7 @@ const IMG_EXT = hasVips ? '.webp' : '.png';
 /** Year-2-only landmarks & props (excluded from Year-1's scenery-far so Year 1 stays lighter too!). */
 const BEUTEZUG_ONLY = new Set(`
   bozen-museum walther-park zeltfest glurns-tor biathlon-stand seceda-turnstile vinschger-bahn ersatzbus
-  piaggio-ape krampus-mask watten-barrel palabirne waal-dam ortsschild marende-board
+  piaggio-ape piaggio-ape-road piaggio-ape-road-2 krampus-mask watten-barrel palabirne waal-dam ortsschild marende-board
   drei-zinnen kloster-saeben villa-sonnenschein reschensee-turm munich-suv alpine-ebike vespa-scooter
   vintage-oldtimer cyber-mower immo-vault immo-drone photo-spot guard-lantern grasshopper vernatsch-grape
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
@@ -59,7 +59,7 @@ const BEUTEZUG_ONLY = new Set(`
 `.trim().split(/\s+/));
 
 /**
- * Exact 122 scenery sprites used by Year-2 South Tyrol Beutezug (packed into one single props/scenery-beutezug atlas).
+ * Exact 124 scenery sprites used by Year-2 South Tyrol Beutezug (packed into one single props/scenery-beutezug atlas).
  */
 const BEUTEZUG_SCENERY = new Set(`
   acorn agave alm-hut alpine-ebike apple-tree-grand autumn-crocus avs-marker barrel-stack biathlon-stand boathouse
@@ -69,7 +69,7 @@ const BEUTEZUG_SCENERY = new Set(`
   glitzer-gem glurns-tor grape-tub grasshopper guard-lantern hail-net-row hay-barn hedgehog-gap hemp-palm hiker-pack
   immo-drone immo-vault insect-hotel juniper kloster-saeben krampus-mask lantern larch-fence larch-post-v larch-tree
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv
-  mushroom-small notice-board olive-tree ortsschild palabirne pergola-row photo-spot piaggio-ape poppy porcini
+  mushroom-small notice-board olive-tree ortsschild palabirne pergola-row photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
   pot-marigold powder-tower prickly-pear promenade-bench promenade-lamp reschensee-turm rosehip rosi-lifeguard
   rowing-boat seceda-turnstile sleeping-cow sleeping-swan spruce-tree standing-cow stone-cairn stone-pine stone-wall
   stoney-gate torggl-hut tractor vernatsch-grape vespa-scooter villa-bar villa-leuchter villa-lounge villa-moos

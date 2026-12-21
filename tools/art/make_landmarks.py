@@ -3272,6 +3272,84 @@ def bus_stop():
     finish(c, 'bus-stop')
 
 
+def e_mtb(c, cx, ground, s, frame, accent):
+    """An E-MTB on its stand, facing right. s scales it (1: 66 px long); frame runs dark to light."""
+    dark, base, light = frame
+
+    def p(x, y):
+        return cx + (x - 37) * s, ground + (y - 47) * s
+
+    def ln(pts, w, col):
+        c.line([p(x, y) for x, y in pts], max(.4, w * s), col)
+
+    def dot(x, y, rad, col):
+        c.disc(*p(x, y), rad * s, col)
+
+    def tube(a, b, w, tones=None):
+        d, m, l = tones or frame
+        ln([a, b], w + .9, d)
+        ln([a, b], w, m)
+        ln([(a[0] - .3, a[1] - w * .26), (b[0] - .3, b[1] - w * .26)], w * .36, l)
+
+    rear, front, bb = (15.5, 35.6), (58.5, 35.6), (33, 37)
+    for wx, wy in (rear, front):
+        x, y = p(wx, wy)
+        for k in range(26):  # knobs on the tread
+            a = k / 26 * math.tau
+            dot(wx + math.cos(a) * 11, wy + math.sin(a) * 11, .62, '#26262a')
+        ring(c, x, y, 9.9 * s, 2.3 * s, '#1c1c20')
+        ring(c, x - .2, y - .3, 9.9 * s, .7 * s, '#4c4c54')
+        ring(c, x, y, 8.3 * s, .8 * s, '#a4aaae')
+        for k in range(7):
+            a = k / 7 * math.pi + .2
+            u, v = math.cos(a) * 8, math.sin(a) * 8
+            ln([(wx - u, wy - v), (wx + u, wy + v)], .45, '#8c9296')
+        ring(c, x, y, 3 * s, .8 * s, '#c4cacc', 20)  # brake disc
+        dot(wx, wy, 1.5, '#33373b')
+    # Cassette and chain.
+    dot(*rear, 2.4, '#5c6266')
+    dot(*rear, 1.1, '#24272a')
+    ln([(15.5, 33.4), (33, 33.6)], .6, '#3a3e42')
+    ln([(16.4, 39.4), (33, 40.2)], .6, '#3a3e42')
+    # Fork: bright stanchions running into dark lowers.
+    ln([(50.4, 22), (54.2, 28.6)], 1.9, '#d0a04a')
+    ln([(53.6, 27.4), front], 2.9, '#17191b')
+    ln([(53.3, 27.6), (57.6, 34.6)], .8, '#5a6268')
+    # Swing arm and shock, then the main frame.
+    tube(rear, (30.6, 36), 1.7)
+    tube(rear, (30, 25.4), 1.4)
+    tube((28.6, 21.6), (32.4, 35), 2.2)
+    ln([(31, 27.6), (38.6, 24.2)], 1.9, '#17191b')
+    ln([(32.6, 26.9), (36.4, 25.2)], 1, accent)
+    tube((28.8, 23), (48.6, 18.4), 2.1)
+    tube((34, 35.4), (49.6, 21.4), 5.2)
+    ln([(37.4, 33.8), (47.2, 25)], 2.9, '#1b1f22')  # battery cover
+    ln([(40, 31.2), (43.4, 28.2)], .9, '#6cf0b0')  # charge lights
+    tube((48.2, 16.6), (50.2, 22), 2.6)
+    # Motor, chainring, cranks and flat pedals.
+    ln([bb, (29.4, 32.4)], 1.3, '#4c5256')
+    ln([(27.2, 32), (31, 32)], 1.2, '#17191b')
+    dot(bb[0], bb[1], 4.3, '#17191b')
+    dot(bb[0] - .3, bb[1] - .4, 3.5, '#343a3f')
+    dot(bb[0], bb[1], 1.9, '#9aa2a6')
+    ln([bb, (36.4, 42)], 1.4, '#c0c6c8')
+    ln([(34.4, 42.4), (39, 42.4)], 1.5, '#17191b')
+    # Stand.
+    ln([(29.6, 38.4), (25.6, 46.6)], 1, '#50565a')
+    # Dropper post and saddle.
+    ln([(28.4, 21), (27, 14.8)], 1.5, '#23272a')
+    c.poly([p(*q) for q in ((20.6, 12.4), (24, 12.8), (33.4, 13), (33.2, 14.4), (27, 15.8), (21.4, 15.2))], hexc('#17191b'))
+    ln([(21.6, 12.9), (32.6, 13.4)], .7, '#5c6468')
+    # Stem, bar with grips, display and lamp.
+    ln([(48, 16.6), (47.2, 12.8), (50, 12)], 1.7, '#23272a')
+    ln([(43.6, 10.6), (50, 12), (53, 11.2)], 1.4, '#23272a')
+    ln([(42.8, 10.4), (46, 11)], 2.1, accent)
+    ln([(47.6, 10.6), (49.8, 9.4)], 1.5, '#2c3a40')
+    ln([(51, 12.6), (53.6, 15)], .6, '#17191b')
+    dot(52.6, 13.4, 1.5, '#23272a')
+    dot(53.1, 13.4, .9, '#fff2bc')
+
+
 def ebike_charger():
     """An e-bike charging point by the cycle path: a slim steel column with a green light ring,
     an e-bike leaning on its stand with the cable plugged in."""
@@ -3288,28 +3366,9 @@ def ebike_charger():
     ring(c, 59, 27, 2.4, .9, '#3ae07a', 18)
     c.disc(59, 27, 1, '#bafad0')
     rect(c, 56, 32, 62, 34, '#5a6262')
-    # The bike: two wheels, a dark frame with the battery on the down tube.
-    for wx in (14, 42):
-        ring(c, wx, 38, 9, 1.8, '#18181a')
-        ring(c, wx, 38, 7.6, .6, '#8a8e92')
-        for k in range(8):
-            t = k / 8 * math.pi
-            c.line([(wx - math.cos(t) * 7.4, 38 - math.sin(t) * 7.4), (wx + math.cos(t) * 7.4, 38 + math.sin(t) * 7.4)], .35, '#6a6e72')
-        c.disc(wx, 38, 1.4, '#3a3e42')
-    frame = '#2a4a5a'
-    c.line([(14, 38), (24, 38), (20, 24)], 1.6, frame)
-    c.line([(20, 24), (37, 25), (24, 38)], 1.6, frame)
-    c.line([(37, 25), (42, 38)], 1.4, frame)
-    c.line([(37, 25), (36, 20), (40, 19)], 1.2, '#18181a')
-    c.line([(14, 38), (20, 24)], 1.2, frame)
-    c.poly([(23, 27), (34, 27.6), (27, 36), (24, 36)], hexc('#1a1c1e'))
-    c.line([(24, 28), (33, 28.4)], .6, '#5a6066')
-    c.line([(18, 22), (23, 22)], 1.6, '#18181a')
-    c.line([(20, 24), (20, 22)], 1, '#18181a')
-    rect(c, 22, 36.4, 26, 40, '#3a3e42')
-    c.line([(24, 40), (27, 47)], .9, '#3a3e42')
+    e_mtb(c, 28, 48, .82, ('#1e4468', '#3c7cb4', '#90c4e8'), '#e8842c')
     # The charging cable from the column to the battery.
-    c.line([(56, 33), (50, 36), (44, 41), (38, 43), (32, 40), (29, 33)], .8, '#101012')
+    c.line([(57, 33), (54, 40), (47, 44), (39, 43), (32, 37)], .9, '#101012')
     grass_fringe(c, 2, 68, 48, 26, r)
     finish(c, 'ebike-charger')
 

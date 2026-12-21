@@ -15,6 +15,7 @@ from make_landmarks import (  # noqa: E402
     GROUND_SHADOW,
     STEEL,
     dabs,
+    e_mtb,
     finish,
     gable_planks,
     gothic,
@@ -85,56 +86,132 @@ def glass_pane(c, q, glare=True):
 # 1. VEHICLES & MECHANICAL BOSS (3/4 oblique tractor/ebike_charger craft)
 # ==============================================================================
 
-def piaggio_ape():
-    """South Tyrol Piaggio Ape 50 three-wheeler: 3/4 view, turquoise cab, larch slat bed & apples."""
+def ape_wheel(c, x, y, rad, spin=0., far=False):
+    """The Ape's little road wheel: smooth tyre, cream steel rim with slots, chrome hub cap."""
+    c.disc(x, y, rad, '#121214')
+    c.disc(x - .3, y - .4, rad * .9, '#1c1c20' if far else '#2e2e34')
+    c.disc(x, y, rad * .7, '#141416')
+    if far:
+        c.disc(x, y, rad * .56, '#4a4a46')
+        return
+    c.disc(x, y, rad * .62, '#8e8874')
+    c.disc(x - .3, y - .4, rad * .56, '#ded6bc')
+    for k in range(4):
+        a = k / 4 * math.tau + spin
+        c.disc(x + math.cos(a) * rad * .4, y + math.sin(a) * rad * .4, rad * .12, '#4e4a40')
+    c.disc(x, y, rad * .24, '#7c848a')
+    c.disc(x - .3, y - .4, rad * .15, '#f0f4f4')
+
+
+def piaggio_ape(name='piaggio-ape', road=False, spin=0.):
+    """Piaggio Ape 50, seen from its front corner so that it reads as what it is: one wheel under a
+    snub nose with a single headlamp, a cab for one and a larch bed full of apples.
+    road: the one in traffic, with a farmer at the bars and no grass round the wheels."""
     c = Canvas(104, 72)
     r = random.Random(4109)
     ground = 66
-    c.blob(52, ground, 46, 4.2, 0, GROUND_SHADOW, shift=.02)
-    mint = ('#1e4f52', '#357e82', '#64b0b4')
-    anth = ('#1a1c1e', '#303438', '#52585e')
-    # Far rear wheel (3/4 depth like tractor)
-    lug_tyre(c, 81, ground - 10, 9.5, '#c4cacd', r, far=True)
-    # Dark chassis & rear axle underbed
-    c.poly([(22, 54), (88, 54), (92, 50), (28, 50)], hexc(anth[0]))
-    rect(c, 22, 53, 86, 58, anth[1])
-    # Wooden larch flatbed side & receding rear/top face using planks()!
-    bed_back = [(86, 42), (94, 37), (94, 50), (86, 55)]
-    planks(c, bed_back, 3, LARCH_DARK, r, vertical=False)
-    bed_side = [(44, 42), (86, 42), (86, 55), (44, 55)]
-    planks(c, bed_side, 3, LARCH, r, vertical=False)
-    c.line([(44, 42.4), (86, 42.4)], .7, '#c4945e')
-    # Muted orchard apples piled in the larch flatbed (matching apple_bins scale!)
-    for ax, ay, col in (
-        (53, 40, ('#6a1c18', '#a62e24', '#d45242')), (61, 41, ('#6a1c18', '#9c2a22', '#ca4c3c')),
-        (69, 40, ('#7a5e18', '#b8942c', '#dfc054')), (77, 41, ('#6a1c18', '#a62e24', '#d45242')),
-        (58, 36, ('#6a1c18', '#b03428', '#dc5a48')), (66, 36, ('#6a1c18', '#9e2c22', '#c84a3a')),
-        (74, 37, ('#7a5e18', '#be9a32', '#e4c65c')), (82, 38, ('#6a1c18', '#9c2a22', '#c84a3a')),
-    ):
-        c.blob(ax, ay, 3.6, 3.2, 0, col, shift=.2)
-    # 3/4 Piaggio Ape cab: front slope + shaded cab roof + door panel
-    cab_roof = [(19, 21), (39, 20), (47, 16), (28, 17)]
-    c.poly(cab_roof, hexc(mint[2]))
-    c.poly([(14, 56), (14, 38), (19, 21), (39, 20), (44, 24), (44, 56)], hexc(mint[1]))
-    c.poly([(39, 20), (47, 16), (48, 22), (48, 52), (44, 56), (44, 24)], hexc(mint[0]))
-    c.poly([(14, 51), (44, 51), (44, 56), (14, 56)], hexc(mint[0]))
-    c.line([(19, 21.5), (39, 20.5)], .6, '#90d2d6')
-    # Tinted windscreen & door window with diagonal specular glare
-    glass_pane(c, [(16, 37), (20, 23), (26, 23), (24, 37)])
-    glass_pane(c, [(28, 23), (41, 23), (41, 37), (28, 37)])
-    c.line([(27, 22), (26, 38)], 1.2, '#14181a')
-    # Door handle, wing mirror & classic single round headlamp + front mudguard
-    c.line([(36, 42), (39, 42)], 1.0, '#1a1c1e')
-    c.line([(18, 28), (13, 27)], .8, '#1a1c1e')
-    rect(c, 11, 24, 13.5, 29, '#1a1c1e')
-    c.disc(13.5, 42, 3.2, '#2a3034')
-    c.disc(13, 42, 2.1, '#f4ecc4')
-    c.poly([(10, 52), (27, 50), (28, 54), (10, 55)], hexc(mint[2]))
-    # Near front single tyre & sturdy rear tyre
-    lug_tyre(c, 22, ground - 9, 9, '#c4cacd', r)
-    lug_tyre(c, 74, ground - 10, 10, '#c4cacd', r)
-    grass_fringe(c, 6, 96, ground + 1, 20, r)
-    return finish(c, 'piaggio-ape')
+    mint = ('#2a6664', '#4c9c96', '#7cc4ba', '#b4e4d8')
+    ink = '#16282a'
+    # Every face runs back from the near side to the far one by the same step.
+    dx, dy = -17, -6
+
+    def back(q, t=1.):
+        return [(x + dx * t, y + dy * t) for x, y in q]
+
+    c.blob(56, ground - 1, 44, 4.4, 0, GROUND_SHADOW, shift=.02)
+    # Wheels on the far side and the dark works under the bed.
+    ape_wheel(c, 83 + dx * .8, ground - 8.5 + dy * .5, 8, far=True)
+    c.poly([(34, 53), (97, 53), (95, 59), (36, 59)], hexc('#17191b'))
+    c.line([(40, 57), (70, 57)], 1.2, '#3a3f44')
+    # The bed: far board and tailboard from inside, apples between them, then the near side.
+    x0, x1, top, low = 57, 99, 39, 54
+    planks(c, [(x0 + dx, top + dy), (x1 + dx, top + dy), (x1 + dx, top + 4), (x0 + dx, top + 4)], 2, LARCH_DARK, r, vertical=False)
+    c.poly([(x1, top), (x1 + dx, top + dy), (x1 + dx, top + 4), (x1, top + 8)], hexc('#5a3a1e'))
+    c.poly([(x0, top), (x0 + dx, top + dy + 3), (x1 + dx, top + dy + 3), (x1, top + 2)], hexc('#3a2010'))
+    reds = ('#701c16', '#b23022', '#e2604a')
+    dark_reds = ('#5e1814', '#96281e', '#c84c3a')
+    golds = ('#80641c', '#c49c34', '#ecd06e')
+    greens = ('#4e6420', '#86a036', '#bcd064')
+    rows = ((-4.6, 60, 6, (reds, golds, dark_reds, reds, greens)),
+            (-7.4, 64, 5.8, (dark_reds, reds, golds)),
+            (-2., 61.5, 6.1, (dark_reds, reds, greens, reds, golds, reds)))
+    for oy, start, step, cols in rows:
+        for i, col in enumerate(cols):
+            ax, ay = start + i * step + r.uniform(-.5, .5), top + oy + r.uniform(-.4, .4)
+            c.blob(ax, ay, 3.3, 3.1, 0, col, shift=.2)
+            c.line([(ax + .2, ay - 2.6), (ax + .8, ay - 3.8)], .6, '#3a2412')
+    planks(c, [(x0, top), (x1, top), (x1, low), (x0, low)], 3, LARCH, r, vertical=False)
+    c.line([(x0, top + .3), (x1, top + .3)], .9, '#d0a064')
+    for px in (60, 78, 97):  # steel stakes with their bolts
+        rect(c, px - 1, top - 1, px + 1, low + 1, '#4a5054')
+        c.line([(px - .6, top - 1), (px - .6, low)], .5, '#8c969a')
+    rect(c, 93.5, low + .5, 98, low + 3, '#b03028')
+    # Mudguard and rear wheel on the near side.
+    c.disc(83, ground - 8.5, 10.2, '#1c2022')
+    ape_wheel(c, 83, ground - 8.5, 8.6, spin)
+    # The single front wheel, in the middle under the nose.
+    ape_wheel(c, 27, ground - 9, 8, spin)
+    # Cab: roof, near side with its door, and the front that catches the light.
+    side = [(36.5, 58), (34, 55), (33, 40), (38, 19), (40, 17), (54, 17), (56, 19), (56, 58)]
+    c.poly(side, hexc(mint[1]))
+    c.poly([(34, 52), (56, 52), (56, 58), (36.5, 58)], hexc(mint[0]))
+    c.poly([(53.5, 17), (56, 19), (56, 58), (53.5, 58)], hexc(mint[0]))
+    roof = [(38, 19), (40, 17), (54, 17), (55, 17.6), (55 + dx, 17.6 + dy), (54 + dx, 16.6 + dy), (41 + dx, 16.8 + dy), (38 + dx, 19 + dy)]
+    c.poly(roof, hexc(mint[2]))
+    c.poly([(41, 16.4), (53, 16.4), (53 + dx, 17.6 + dy), (43 + dx, 17.6 + dy)], hexc(mint[3]))
+    # Windscreen part of the front, raked, and the snub nose below, rounded to both sides.
+    a_near, a_top = (33, 40), (38, 19)
+    screen = [(a_top[0] + dx, a_top[1] + dy), a_top, a_near, (a_near[0] + dx, a_near[1] + dy)]
+    c.poly(screen, hexc(mint[2]))
+    nose = [(16, 34), (33, 40), (34, 55), (31.5, 57.5), (27, 55), (22, 53.4), (17, 52), (14.6, 48.6), (14.2, 38)]
+    c.poly(nose, hexc(mint[2]))
+    c.poly([(16, 34), (25, 37.2), (24.6, 53.8), (17, 52), (14.6, 48.6), (14.2, 38)], hexc(mint[3]))
+    c.poly([(14.2, 38), (16, 34), (17.4, 34.6), (16.6, 50), (14.6, 48.6)], hexc(mint[2]))
+    c.poly([(30.4, 39), (33, 40), (34, 55), (31.5, 57.5), (30.4, 56)], hexc(mint[1]))
+    c.line([(16, 34.4), (33, 40.4)], .9, '#d8f4ea')
+    glass = qsub(screen, .1, .1, .9, .9)
+    c.poly(glass, hexc('#1c2c34'))
+    c.poly(qsub(screen, .15, .14, .86, .86), hexc('#35525e'))
+    # Door with its own seam, window, handle and a vent behind.
+    door = [(37, 41), (40.6, 21), (51.5, 21), (51.5, 54), (38, 54)]
+    c.line(door + [door[0]], .7, mint[0])
+    pane = [(41.6, 23), (50, 23), (50, 37), (39, 37)]
+    c.poly(pane, hexc('#1c2c34'))
+    c.poly(qsub(pane, .08, .07, .93, .93), hexc('#35525e'))
+    if road:
+        # The farmer behind the screen: loden hat, white moustache, blue apron; his shoulder in the door.
+        c.poly([(41.4, 31), (45, 30), (48, 33), (48.4, 37), (40, 37)], hexc('#2f5596'))
+        c.poly([(21.6, 32.6), (25, 31.4), (30.4, 32.4), (32.4, 37.6), (21, 34)], hexc('#2f5596'))
+        c.blob(27, 28, 3.3, 3.9, 0, ('#8a5a3e', '#cf9670', '#eab88e'))
+        c.disc(25.2, 27.6, .6, '#20140e')
+        c.disc(28, 27.9, .6, '#20140e')
+        c.line([(24.4, 30.2), (28.8, 30.6)], 1.3, '#e6dfd0')
+        c.line([(22.6, 24.6), (31.6, 25.4)], 1.3, '#28341e')
+        c.line([(24.8, 23), (29.6, 23.4)], 2.6, '#56683c')
+    else:
+        c.line([(23, 32.6), (30, 35)], 1.1, '#141c20')
+        c.poly([(43.6, 31), (48.6, 31), (48.6, 37), (42.8, 37)], hexc('#20323a'))
+    for q, u in ((pane, .5), (glass, .1 if road else .2)):
+        c.poly([qpt(q, u, .04), qpt(q, u + .2, .04), qpt(q, u + .02, .5), qpt(q, u - .16, .5)], hexc('#7aa4ae'))
+    c.line([qpt(glass, .3, .98), qpt(glass, .62, .5)], .6, '#0e1416')  # wiper
+    c.line([(47, 42), (50, 42)], 1.1, '#d8dee0')
+    for vy in (44.6, 46.4, 48.2):
+        c.line([(53, vy), (55.4, vy)], .6, ink)
+    # The face: one lamp in a chrome ring, indicators, badge, plate.
+    c.disc(23.4, 42.6, 4.1, '#50585c')
+    c.disc(23.2, 42.4, 3.7, '#dfe6e6')
+    c.disc(23.2, 42.6, 2.9, '#e2b84c')
+    c.disc(22.8, 42.2, 2.2, '#fff2bc')
+    c.disc(17, 41.4, 1.2, '#d87a24')
+    c.disc(30.4, 45.6, 1.3, '#d87a24')
+    c.line([(21.4, 48.2), (25.4, 49.4)], .9, '#3c4448')
+    # Mirror on its arm.
+    c.line([(17, 26), (12.6, 24)], .9, '#1a1c1e')
+    c.poly([(9.6, 20.4), (13, 20.8), (13, 27), (9.6, 26.6)], hexc('#1a1c1e'))
+    c.poly([(10.4, 21.6), (12, 21.8), (12, 25.6), (10.4, 25.4)], hexc('#7c98a2'))
+    if not road:
+        grass_fringe(c, 14, 100, ground + 1, 20, r)
+    return finish(c, name)
 
 
 def munich_suv():
@@ -187,32 +264,13 @@ def munich_suv():
 
 
 def alpine_ebike():
-    """Delicate Alpine E-MTB matching ebike_charger's exact native 1:1 scale & fine spokes."""
-    c = Canvas(58, 42)
+    """The rental E-MTB: long-travel fork, knobbly tyres, battery in the down tube, motor at the cranks."""
+    c = Canvas(74, 52)
     r = random.Random(4206)
-    ground = 37
-    c.blob(29, ground, 24, 2.6, 0, GROUND_SHADOW, shift=.02)
-    for wx in (13, 45):
-        ring(c, wx, ground - 9, 9, 1.8, '#18181a')
-        ring(c, wx, ground - 9, 7.6, .6, '#8a8e92')
-        for k in range(8):
-            t = k / 8 * math.pi
-            c.line([(wx - math.cos(t) * 7.4, ground - 9 - math.sin(t) * 7.4),
-                    (wx + math.cos(t) * 7.4, ground - 9 + math.sin(t) * 7.4)], .35, '#6a6e72')
-        c.disc(wx, ground - 9, 1.4, '#3a3e42')
-    frame = '#2b5856'
-    c.line([(13, ground - 9), (26, ground - 9), (21, ground - 22)], 1.6, frame)
-    c.line([(21, ground - 22), (39, ground - 21), (26, ground - 9)], 1.6, frame)
-    c.line([(39, ground - 21), (45, ground - 9)], 1.5, '#485056')
-    c.line([(39, ground - 21), (37, ground - 26), (42, ground - 27)], 1.2, '#18181a')
-    c.line([(13, ground - 9), (21, ground - 22)], 1.2, frame)
-    # Downtube battery pack + subtle green charge pip
-    c.poly([(25, ground - 19), (36, ground - 19.5), (29, ground - 11), (26, ground - 11)], hexc('#1a1e20'))
-    c.line([(27, ground - 18), (34, ground - 18.2)], .6, '#58a888')
-    c.line([(19, ground - 24), (24, ground - 24)], 1.6, '#18181a')
-    c.line([(21, ground - 22), (21, ground - 24)], 1.0, '#18181a')
-    c.line([(26, ground - 7), (29, ground)], .9, '#3a3e42')
-    grass_fringe(c, 4, 54, ground + 1, 14, r)
+    ground = 47
+    c.blob(37, ground, 32, 2.8, 0, GROUND_SHADOW, shift=.02)
+    e_mtb(c, 37, ground, 1., ('#1c5a58', '#36a49a', '#8ce0d0'), '#e8842c')
+    grass_fringe(c, 6, 68, ground + 1, 16, r)
     return finish(c, 'alpine-ebike')
 
 
@@ -1230,6 +1288,8 @@ ALL = {
     'vinschger-bahn': vinschger_bahn,
     'ersatzbus': ersatzbus,
     'piaggio-ape': piaggio_ape,
+    'piaggio-ape-road': lambda: piaggio_ape('piaggio-ape-road', road=True),
+    'piaggio-ape-road-2': lambda: piaggio_ape('piaggio-ape-road-2', road=True, spin=math.tau / 8),
     'krampus-mask': krampus_mask,
     'watten-barrel': watten_barrel,
     'palabirne': palabirne,

@@ -226,6 +226,8 @@ export const SCENERY_SPRITES = {
   vinschgerBahn: 'vinschger-bahn',
   ersatzbus: 'ersatzbus',
   piaggioApe: 'piaggio-ape',
+  piaggioApeRoad: 'piaggio-ape-road',
+  piaggioApeRoad2: 'piaggio-ape-road-2',
   krampusMask: 'krampus-mask',
   wattenBarrel: 'watten-barrel',
   palabirne: 'palabirne',
@@ -270,7 +272,7 @@ const sheet = (key: string) => ({ key, files: { png: `props/${key}.png`, json: `
 export const NEAR_SCENERY = sheet('scenery-near');
 /** Everything beyond the first garden in Year-1 Classic (see tools/art/pack-sheets.mjs). */
 export const FAR_SCENERY = sheet('scenery-far');
-/** Single compact atlas holding all 122 sprites used by Year-2 South Tyrol Beutezug! */
+/** Single compact atlas holding all 124 sprites used by Year-2 South Tyrol Beutezug! */
 export const BEUTEZUG_SCENERY = sheet('scenery-beutezug');
 
 /** Cuts loaded scenery sheets up so every picture is a texture of its own with the name from SCENERY_SPRITES. */

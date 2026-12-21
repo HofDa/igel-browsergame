@@ -152,6 +152,7 @@ const names: Record<string, string> = {
   'bozen-museum': 'Bozen · Ötzi-Museum', 'walther-park': 'Walther-Maus-Park', zeltfest: 'Musikkapelle-Zeltfest',
   'glurns-tor': 'Glurns · Stadttor', 'biathlon-stand': 'Antholz Biathlon-Stand', 'seceda-turnstile': 'Seceda 5-€-Drehkreuz',
   'vinschger-bahn': 'E-Vinschger Bahn', ersatzbus: 'Schienenersatz-Bus', 'piaggio-ape': 'Piaggio Ape 50',
+  'piaggio-ape-road': 'Piaggio Ape mit Fahrer', 'piaggio-ape-road-2': 'Piaggio Ape mit Fahrer (Rad gedreht)',
   'krampus-mask': 'Krampus-Maske', 'watten-barrel': 'Watten-Weinfass', palabirne: 'Glurnser Palabirne',
   'waal-dam': 'Waal-Ast-Damm', ortsschild: 'Südtiroler Ortsschild', 'marende-board': 'Südtiroler Marende-Brett',
   'drei-zinnen': 'Drei Zinnen', 'kloster-saeben': 'Kloster Säben', 'villa-sonnenschein': 'Villa Sonnenschein',
@@ -169,7 +170,7 @@ const names: Record<string, string> = {
 /** Scenery the hedgehog walks around rather than through, unless the author unticks **Fest**. */
 export const solidByDefault = ['insect-hotel', 'hollow-log', 'mossy-stump', 'bird-bath', 'chestnut-roaster', 'wine-barrel',
   'barrel-stack', 'crate', 'birdhouse', 'notice-board', 'riddle-stone', 'immo-vault', 'watten-barrel', 'munich-suv',
-  'piaggio-ape', 'ersatzbus', 'vintage-oldtimer', 'seceda-turnstile', 'cable-box', 'dry-stone-wall', 'stoney-gate'];
+  'piaggio-ape', 'piaggio-ape-road', 'piaggio-ape-road-2', 'ersatzbus', 'vintage-oldtimer', 'seceda-turnstile', 'cable-box', 'dry-stone-wall', 'stoney-gate'];
 export const assets = [...sheets.keys(), ...collectibles, ...readables,
   ...new Set(Object.values(SCENERY_SPRITES).filter(id => !collectibles.includes(id) && !readables.includes(id)))];
 export function label(id: string) {
