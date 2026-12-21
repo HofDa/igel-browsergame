@@ -9,19 +9,38 @@ let disappointedUntil = 0;
 
 addEventListener('install', () => { skipWaiting(); });
 
-/** The page sends a list of everything it has needed. The old version goes only when the new one is complete. */
-addEventListener('message', event => { event.waitUntil(keep(event.data)); });
+/**
+ * The page sends what it has needed, and which version of the game it is. Classic and Year 2 need different files: what
+ * one start of a version needed is kept along with what the others needed. The old version goes only when the new one is
+ * complete. Files the page asks for after its first list come as an addition to it. Pages from before this message
+ * carried a version send a bare list.
+ */
+let queue = Promise.resolve();
+addEventListener('message', event => {
+  const { build = '', files, more = false } = Array.isArray(event.data) ? { files: event.data } : event.data;
+  const work = queue.then(() => keep(build, files, more));
+  queue = work.catch(() => {});
+  event.waitUntil(work);
+});
 
-async function keep(files) {
-  const store = await caches.open(STORE);
-  const wanted = new Set(files.filter(isOurs).map(plain));
+/** Where the list of what the current version has needed so far is kept, apart from the files themselves. */
+const LIST = 'igel-list', LIST_KEY = 'list.json';
+
+async function keep(build, files, more) {
+  const [store, lists] = await Promise.all([caches.open(STORE), caches.open(LIST)]);
+  const known = await (await lists.match(LIST_KEY))?.json().catch(() => undefined);
+  const sent = new Set(files.filter(isOurs).map(plain));
+  const wanted = new Set(known?.build === build ? [...known.files, ...sent] : sent);
   // Whatever the page has just loaded comes from the browser's own memory here, in the version the page has seen.
-  await Promise.all([...wanted].map(async file => {
+  await Promise.all([...sent].map(async file => {
     if (isLasting(file) && await store.match(file)) return;
     const answer = await fetch(file, { cache: 'force-cache' });
     if (!answer.ok) throw Error(`${file}: ${answer.status}`);
     await store.put(file, answer);
   }));
+  // An addition from another version, say from a second tab, must not take the place of a whole list.
+  if (more && known?.build !== build) return;
+  await lists.put(LIST_KEY, new Response(JSON.stringify({ build, files: [...wanted] })));
   for (const { url } of await store.keys()) if (!wanted.has(url)) await store.delete(url);
 }
 

@@ -16,7 +16,9 @@
     "test:mobile": "node tests/run-story-tests.mjs /tests/mobileControls.test.ts",
     "test:mobile:e2e": "node tests/e2e/mobile-controls.mjs",
     "test:beutezug": "node tests/run-story-tests.mjs /tests/beutezug.test.ts",
-    "test:beutezug:e2e": "node tests/e2e/beutezug.mjs"
+    "test:beutezug:e2e": "node tests/e2e/beutezug.mjs",
+    "test:offline": "node tests/run-story-tests.mjs /tests/serviceWorker.test.ts",
+    "test:offline:e2e": "node tests/e2e/offline-modes.mjs"
   },
   "dependencies": {
     "phaser": "^4.2.1"
