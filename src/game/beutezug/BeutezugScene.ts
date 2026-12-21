@@ -763,8 +763,9 @@ export class BeutezugScene extends Phaser.Scene {
     x: number,
     y: number,
     text: string,
-    style: Phaser.Types.GameObjects.Text.TextStyle
+    given: Phaser.Types.GameObjects.Text.TextStyle
   ): Phaser.GameObjects.Text {
+    const style = readableSign(given);
     const font = `${style.fontStyle ?? ''} ${style.fontSize ?? '16px'} ${style.fontFamily ?? 'Courier'}`.trim();
     let metrics = this.textMetricsCache.get(font);
     if (!metrics && typeof document !== 'undefined') {
@@ -4507,4 +4508,24 @@ export class BeutezugScene extends Phaser.Scene {
     this.touchOverlay?.destroy();
     this.hud?.destroy();
   }
+}
+
+/** One clear face for every sign in the world, a little larger than the sizes the signs were laid out with. */
+const SIGN_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+/**
+ * Signs are drawn at the camera's zoom, so that a letter covers whole screen pixels instead of being blown up from a
+ * tiny texture. Bold and at least 10 px; without a plate of their own they get a dark outline against grass and snow.
+ */
+function readableSign(style: Phaser.Types.GameObjects.Text.TextStyle): Phaser.Types.GameObjects.Text.TextStyle {
+  const size = Number.parseFloat(String(style.fontSize ?? '16'));
+  const plain = !style.backgroundColor && !style.strokeThickness;
+  return {
+    ...style,
+    fontFamily: SIGN_FONT,
+    fontSize: `${Math.max(10, Math.round(size * 1.15 * 2) / 2)}px`,
+    fontStyle: 'bold',
+    resolution: renderResolution(),
+    ...(plain ? { stroke: '#0b1712', strokeThickness: 3 } : {})
+  };
 }
