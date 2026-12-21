@@ -260,13 +260,13 @@ export const HEDGEHOG_OPT_SHEET: SpriteSheetSpec = {
     },
     {
       name: 'walk',
-      frames: 12,
-      fps: 23,
+      frames: 16,
+      fps: 29.4,
       loop: true,
       perDirection: true,
       priority: 'required',
       description:
-        'Geerdete, kompakte Diagonalschritte (Stützpfote fest auf y=40), Tempo skaliert mit Weltbewegung'
+        'Trippelnde Schritte auf sichtbaren Beinen, Pfoten bleiben am Boden: 21 px Weg pro Zyklus, an die Weltbewegung gekoppelt'
     },
     {
       name: 'sniff',
@@ -518,7 +518,8 @@ export const MARTEN_SHEET: SpriteSheetSpec = {
   shadowFrame: 'shadow_small',
   animations: [
     { name: 'idle', frames: 12, fps: 5, loop: true, perDirection: true, priority: 'required', description: 'Wachsam sichern' },
-    { name: 'walk', frames: 12, fps: 12, loop: true, perDirection: true, priority: 'required', description: 'Vorsichtiges Schleichen und Laufen' },
+    { name: 'walk', frames: 16, fps: 14.3, loop: true, perDirection: true, priority: 'required', description: 'Vorsichtiges Schleichen und Gehen' },
+    { name: 'trot', frames: 16, fps: 26.3, loop: true, perDirection: true, priority: 'optional', description: 'Lockerer Trab in diagonalen Paaren' },
     { name: 'run', frames: 10, fps: 18, loop: true, perDirection: true, priority: 'required', description: 'Schnelle Flucht' },
     { name: 'carry', frames: 12, fps: 16.67, loop: true, perDirection: true, priority: 'optional', description: 'Maus im Maul tragen' },
     { name: 'carry_run', frames: 10, fps: 22.73, loop: true, perDirection: true, priority: 'optional', description: 'Mit Beute flüchten' },

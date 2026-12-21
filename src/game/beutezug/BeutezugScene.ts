@@ -231,6 +231,11 @@ interface CyberBossRuntime {
 export type WeatherMode = 'dusk' | 'fireflies' | 'rain' | 'bergfeuer';
 
 const KEGEL_LANE = {x: 16164, y: 534};
+/**
+ * Ground Stoney's gait clips cover per cycle, in world pixels (STRIDES in tools/animation/marten.py):
+ * a planted paw sweeps twice its reach while it bears weight.
+ */
+const STONEY_STRIDE_PX = { walk: 30, trot: 50, run: 76.5 } as const;
 const MOSS_TABLE = { x: 16018, y: 596 };
 
 interface ContextInteraction {
@@ -257,6 +262,10 @@ export class BeutezugScene extends Phaser.Scene {
   private stoneyShadow!: Phaser.GameObjects.Ellipse;
   private stoneyAura!: Phaser.GameObjects.Arc;
   private stoneyFrameClock = 0;
+  /** Where Stoney is within the current gait cycle (0–1), advanced by distance walked. */
+  private stoneyStride = 0;
+  private stoneyLastX = Number.NaN;
+  private stoneyLastY = Number.NaN;
 
   private guards: GuardRuntime[] = [];
   private wallVisuals = new Map<string, { rect: WorldWall; gfx: Phaser.GameObjects.GameObject & { destroy(): void }; lockedBorder?: RegionId }>();
@@ -1841,6 +1850,8 @@ export class BeutezugScene extends Phaser.Scene {
         MARTEN_SHEET.anchor.y / MARTEN_SHEET.frame.height
       );
       setSpriteWorldScale(sprite);
+      // The clips live on the sprite: without them every frame lookup falls through and Stoney glides.
+      sprite.anims.createFromAseprite(MARTEN_SHEET.key);
       this.stoneySprite = sprite;
     } else {
       this.stoneySprite = this.add
@@ -1967,7 +1978,7 @@ export class BeutezugScene extends Phaser.Scene {
       cam.setFollowOffset(cam.followOffset.x + k * (leadX - cam.followOffset.x),
         cam.followOffset.y + k * (leadY - cam.followOffset.y));
     }
-    this.hedgehog.setFootPosition(resolved.x, resolved.y);
+    this.hedgehog.walkFootTo(resolved.x, resolved.y);
     this.hedgehog.applyMovement(movement, dt);
     this.hedgehog.sprite.setVelocity(0, 0);
 
@@ -3762,21 +3773,36 @@ export class BeutezugScene extends Phaser.Scene {
       .setDepth(snap.y - 1);
 
     this.stoneySprite.setPosition(snap.x, snap.y - snap.liftPx).setDepth(snap.y);
+    const moved = Number.isFinite(this.stoneyLastX) ? Math.hypot(snap.x - this.stoneyLastX, snap.y - this.stoneyLastY) : 0;
+    this.stoneyLastX = snap.x;
+    this.stoneyLastY = snap.y;
     if (this.stoneySprite instanceof Phaser.GameObjects.Sprite && this.textures.exists(MARTEN_SHEET.key)) {
       this.stoneyFrameClock += dt;
       const clip =
         snap.liftPx > 4
           ? 'jump'
-          : snap.speed > 140
+          : snap.speed > 150
             ? 'run'
-            : snap.speed > 10
-              ? 'walk'
-              : snap.aiState === 'chilling'
-                ? 'lie'
-                : 'idle';
-      const fps = clip === 'run' ? 16 : clip === 'walk' ? 12 : clip === 'jump' ? 14 : 6;
-      const frameIndex = Math.floor(this.stoneyFrameClock * fps);
-      applyDirectionalSpriteFrame(this.stoneySprite, MARTEN_SHEET, `${clip}_${snap.facing8}`, false, frameIndex);
+            : snap.speed > 60
+              ? 'trot'
+              : snap.speed > 10
+                ? 'walk'
+                : snap.aiState === 'chilling'
+                  ? 'lie'
+                  : 'idle';
+      const tag = `${clip}_${snap.facing8}`;
+      let frameIndex: number;
+      const stride = clip === 'walk' || clip === 'trot' || clip === 'run' ? STONEY_STRIDE_PX[clip] : 0;
+      if (stride) {
+        // The paws keep pace with the ground: one cycle per stride of distance, never per second.
+        this.stoneyStride = (this.stoneyStride + Math.min(moved, stride) / stride) % 1;
+        const frames = this.stoneySprite.anims.get(tag)?.frames.length ?? 16;
+        frameIndex = Math.floor(this.stoneyStride * frames);
+      } else {
+        const fps = clip === 'jump' ? 14 : 6;
+        frameIndex = Math.floor(this.stoneyFrameClock * fps);
+      }
+      applyDirectionalSpriteFrame(this.stoneySprite, MARTEN_SHEET, tag, false, frameIndex);
     }
   }
 

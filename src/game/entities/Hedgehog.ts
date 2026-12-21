@@ -43,7 +43,12 @@ export class Hedgehog {
   private readonly sniffWisps: Phaser.GameObjects.Graphics;
   private readonly sniffParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly rustleParticles: Phaser.GameObjects.Particles.ParticleEmitter;
-  private readonly behavior = new HedgehogBehaviorController({ initialFacing8: 'e' });
+  /**
+   * Ground the walk clip covers per cycle (tools/animation/hedgehog_walk.py: a planted paw sweeps
+   * 2 × 6 px over 56% of the cycle). Matching it keeps the paws from skating over the ground.
+   */
+  private static readonly STRIDE_PX = 21;
+  private readonly behavior = new HedgehogBehaviorController({ initialFacing8: 'e', stridePxPerCycle: Hedgehog.STRIDE_PX });
 
   private facing: Direction4 = 'right';
   private facing8: Direction8 = 'e';
@@ -156,6 +161,19 @@ export class Hedgehog {
         ? this.sprite.y + this.activeLiftPx
         : this.sprite.y + FOOT_OFFSET_Y + this.activeLiftPx
     };
+  }
+
+  /**
+   * Moves the feet to where this frame's walking took them, for scenes that place the hedgehog
+   * themselves instead of letting physics move it. Unlike setFootPosition (a jump to a new place)
+   * the walk cycle carries on: applyMovement measures the step from the last frame's feet.
+   */
+  public walkFootTo(footX: number, footY: number): void {
+    this.activeLiftPx = 0;
+    this.clearManualCurl();
+    this.sprite.setPosition(footX, this.artSheet ? footY : footY - FOOT_OFFSET_Y);
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    body.reset(footX, this.artSheet ? footY : footY - FOOT_OFFSET_Y);
   }
 
   public setFootPosition(footX: number, footY: number): void {

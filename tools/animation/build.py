@@ -13,6 +13,7 @@ import dog
 import garden_bugs
 import doze
 import hedgehog_comfort
+import hedgehog_walk
 import hare
 import hen
 import marmot
@@ -38,6 +39,7 @@ def main():
         if atlas.path.name == 'dog_v9':
             clips.update(dog.build(atlas))
         if atlas.path.name == 'hedgehog_juvenile_opt':
+            clips.update(hedgehog_walk.build(atlas)[1])
             clips.update(hedgehog_comfort.build(atlas))
     built += list(creatures.build())
     built.append(owl.build())

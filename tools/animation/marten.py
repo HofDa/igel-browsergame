@@ -19,6 +19,15 @@ CURL = {**STAND, 'chest': (7, -2, 7.5), 'rump': (-7, -1, 8.5), 'girth': (6.8, 8)
         'tail': ((-13, 2, 5), (-12, 9, 4), (-5, 13, 3.6), (4, 13.5, 3.6), (12, 11.5, 3.6))}
 
 
+# Moving, it rises off its belly a little, so the legs show their whole length.
+WALKING = {**STAND, 'chest': (12, 0, 19), 'rump': (-13, 0, 20), 'head': (25, 0, 27.5)}
+# Diagonal pairs: near hind with far fore, far hind with near fore.
+TROT = {'lh': 0, 'rf': .03, 'rh': .5, 'lf': .53}
+# Ground covered per cycle, in pixels: a planted paw sweeps 2 x reach while it bears weight.
+# BeutezugScene advances the clips by distance with these, so the paws never skate.
+STRIDES = {'walk': 2 * 9 / .6, 'trot': 2 * 11 / .44, 'run': 2 * 13 / .34}
+
+
 class Marten(cat.Cat):
     iris, nose, size = (36, 24, 28), (74, 50, 48), 1.
 
@@ -166,7 +175,8 @@ def animations():
 
     return {
         'idle': (look, [420, 420, 90, 260, 300, 160, 360, 300, 90, 420, 120, 360]),
-        'walk': ([moving(i / 12, WALK, .62, 8, 4, stand=STAND) for i in range(12)], [60] * 12),
+        'walk': ([moving(i / 16, WALK, .6, 9, 5, bob=.9, tail=1, stand=WALKING) for i in range(16)], [70] * 16),
+        'trot': ([moving(i / 16, TROT, .44, 11, 6.5, bob=1.5, tail=1.8, stand=WALKING) for i in range(16)], [38] * 16),
         'run': ([moving(i / 10, GALLOP, .34, 13, 7, bob=2.6, stand=STAND) for i in range(10)], [44] * 10),
         'jump': leap(),
         'lie': (down, [80, 80, 80, 80, 90, 90, 100, 110, 130, 180]),

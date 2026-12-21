@@ -90,7 +90,8 @@ ANIMALS = {
             'nw': dict(belly=[(0, 36), (47, 37)], body=(40, 12), head=(14, 20), tail=None,
                        legs=[('NF', [(11, 34), (15, 34), (15, 39), (11, 39)]), ('NH', [(20, 36), (28, 36), (28, 41), (20, 41)]), ('FH', [(32, 35), (38, 35), (38, 40), (32, 40)])]),
         },
-        clips={'walk': dict(gait='walk', reach=4, lift=2, duty=.58, bob=.6, nod=.6, tail=0, roll=.8, ms=44)}),
+        # The walk is drawn in hedgehog_walk.py: the idle legs are too short to be cut out and moved.
+        clips={}),
     'dog': dict(
         path='characters/dog_v9', idle='idle', outline=(72, 38, 36),
         views={
