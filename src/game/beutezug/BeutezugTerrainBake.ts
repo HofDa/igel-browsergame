@@ -202,12 +202,15 @@ const PAL = {
   gravelMid: rgbToAbgr(0x7e878c),
   gravelDark: rgbToAbgr(0x636c72),
   // Warm Alpine porphyry / flagstone plaza (Bozen Lauben, Meran Tappeinerweg, Glurns Tor, Villa Sonnenschein)
-  patioHi: rgbToAbgr(0xa8a08e),
-  patioWarm: rgbToAbgr(0x948777),
   patioShade: rgbToAbgr(0x6c675f),
-  patioMid: rgbToAbgr(0x817d72),
-  patioDark: rgbToAbgr(0x58564e),
   patioCurb: rgbToAbgr(0x4a463d),
+  settJoint: rgbToAbgr(0x4d463e),
+  settShade: rgbToAbgr(0x5f544c),
+  settRed: rgbToAbgr(0x7a655b),
+  settGrey: rgbToAbgr(0x736d64),
+  settViolet: rgbToAbgr(0x6e6060),
+  settOchre: rgbToAbgr(0x847259),
+  settHi: rgbToAbgr(0x8e7d6e),
   // Warm packed alpine courtyard earth & mossy turf blends (replaces cold noisy grey boxes!)
   yardHi: rgbToAbgr(0x766248),
   yardMid: rgbToAbgr(0x65543e),
@@ -1173,17 +1176,19 @@ function paintMacroGround(
       let tag = SURF_GRASS;
 
       if (padKind === PAD_PATIO && padWeight > 0.52) {
-        const u = (px + (py & 16)) & 31;
-        const v = py & 15;
-        let sn = (Math.imul(px - u, 374761393) + Math.imul(py - v, 668265263) + stoneSeedY) | 0;
+        // Bozner Porphyr: small setts in staggered rows (kept in step with the shader in BeutezugTerrainGpu.ts).
+        const row = py >> 3;
+        const u = (px + row * 4) % 9;
+        const v = py & 7;
+        let sn = (Math.imul(px - u, 374761393) + Math.imul(row, 668265263) + stoneSeedY) | 0;
         sn = Math.imul(sn ^ (sn >>> 13), 1274126177);
         const stone = ((sn ^ (sn >>> 16)) >>> 0) * INV_U32;
+        const corner = (u === 1 || u === 8) && (v === 1 || v === 7);
         if (padEdgeDist < 3) abgr = dither > 0.55 ? PAL.patioCurb : PAL.patioShade;
-        else if (padEdgeDist < 9 && dither > 0.78 && (!u || !v)) abgr = PAL.mossMid;
-        else if (!u || !v) abgr = PAL.patioDark;
-        else if (u === 30 || v === 14 || relief < 0.22) abgr = PAL.patioShade;
-        else if (u === 2 || v === 2 || relief > 0.77) abgr = PAL.patioHi;
-        else abgr = stone > 0.58 ? PAL.patioWarm : PAL.patioMid;
+        else if (!u || !v || corner) abgr = (padEdgeDist < 12 || relief < 0.24) && dither > 0.5 ? PAL.mossDark : PAL.settJoint;
+        else if (u === 8 || v === 7) abgr = PAL.settShade;
+        else if (v === 1 && stone > 0.3) abgr = PAL.settHi;
+        else abgr = stone < 0.4 ? PAL.settRed : stone < 0.62 ? PAL.settGrey : stone < 0.84 ? PAL.settViolet : PAL.settOchre;
         tag = SURF_PATIO;
       } else if (padKind === PAD_GRAVEL && padWeight > 0.5) {
         const grit = relief * 0.68 + dither * 0.32;

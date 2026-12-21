@@ -235,15 +235,16 @@ vec3 sampleMacroGround(float px, float py, ivec2 halfCoord) {
   if (padKind == 1 && padWeight > 0.52) {
     int ipx = int(px);
     int ipy = int(py);
-    int u = (ipx + (ipy & 16)) & 31;
-    int v = ipy & 15;
-    float stone = hashInt(ipx - u, ipy - v, 87);
+    int row = ipy >> 3;
+    int u = (ipx + row * 4) % 9;
+    int v = ipy & 7;
+    float stone = hashInt(ipx - u, row, 87);
+    bool corner = (u == 1 || u == 8) && (v == 1 || v == 7);
     if (padEdgeDist < 3.0) hex = dither > 0.55 ? 0x4a463d : 0x6c675f;
-    else if (padEdgeDist < 9.0 && dither > 0.78 && (u == 0 || v == 0)) hex = 0x51723b;
-    else if (u == 0 || v == 0) hex = 0x58564e;
-    else if (u == 30 || v == 14 || relief < 0.22) hex = 0x6c675f;
-    else if (u == 2 || v == 2 || relief > 0.77) hex = 0xa8a08e;
-    else hex = stone > 0.58 ? 0x948777 : 0x817d72;
+    else if (u == 0 || v == 0 || corner) hex = (padEdgeDist < 12.0 || relief < 0.24) && dither > 0.5 ? 0x3c5f36 : 0x4d463e;
+    else if (u == 8 || v == 7) hex = 0x5f544c;
+    else if (v == 1 && stone > 0.3) hex = 0x8e7d6e;
+    else hex = stone < 0.4 ? 0x7a655b : (stone < 0.62 ? 0x736d64 : (stone < 0.84 ? 0x6e6060 : 0x847259));
   } else if (padKind == 2 && padWeight > 0.5) {
     float grit = relief * 0.68 + dither * 0.32;
     hex = grit > 0.66 ? 0x9ca4a8 : (grit < 0.35 ? 0x636c72 : 0x7e878c);

@@ -3,9 +3,9 @@
 Run: uv run --with pillow --with numpy python tools/art/make_autumn_props.py
 
 Hiding places: leaf-pile, insect-hotel, brush-pile
-Forest floor and meadow: fly-agaric, porcini, bracken-large, bracken-small, autumn-crocus, windfall, nettles
+Forest floor and meadow: bracken-large, bracken-small, autumn-crocus
 Garden and farm: plank-bridge, chestnut-roaster, leaf-rake
-Collectibles: chestnut, walnut, beechnuts, mushroom-small, beetle-shell
+Nuts, mushrooms, windfall and nettles are in make_finds.py.
 Crates, barrels, logs, pond and garden things are in make_yard_props.py.
 """
 import math
@@ -143,24 +143,6 @@ def mushroom(c, x, y, h, cap, stem=('#c8bca8', '#ebe2d2', '#fff8ec'), dots=False
             c.disc(x + dx * cap[3] / 5, y - h + dy * cap[3] / 5, .45 * cap[3] / 5 + .25, '#fff6e8')
 
 
-def fly_agaric():
-    c = Canvas(28, 22)
-    mushroom(c, 9, 20, 9, ('#7a0e0a', '#d02818', '#f26a4a', 6.5), dots=True)
-    mushroom(c, 20, 21, 5, ('#7a0e0a', '#d02818', '#f26a4a', 4), dots=True)
-    for x in (4, 14, 25):
-        c.blob(x, 20.5, 2.4, 1.2, 0, LEAVES[1])
-    finish(c, 'fly-agaric')
-
-
-def porcini():
-    c = Canvas(26, 20)
-    for x, y, h, rr in ((9, 19, 7, 6.4), (19, 19, 5, 4.6)):
-        c.blob(x, y - h / 2, 2.8, h / 2 + .6, 0, ('#b8a07a', '#e0cfa6', '#f6ead0'))
-        c.blob(x, y - h, rr, rr * .58, 0, ('#4a2410', '#7a4220', '#a86a3a'), shift=.22)
-    c.blob(14, 19.4, 3, 1.2, .2, LEAVES[0])
-    finish(c, 'porcini')
-
-
 def frond(c, x, y, length, ang, cols, lean=.35):
     pts = [(x + math.cos(ang + lean * t * t) * length * t, y + math.sin(ang + lean * t * t) * length * t) for t in (i / 10 for i in range(11))]
     c.line(pts, .7, cols[0])
@@ -227,36 +209,6 @@ def molehill_at(c, x, y, rx, ry, seed):
 def apple_at(c, x, y, cols):
     c.blob(x, y, 2.8, 2.5, 0, cols, shift=.2)
     c.line([(x, y - 2.2), (x + .4, y - 3.4)], .5, '#4a3020')
-
-
-def windfall():
-    c = Canvas(44, 16)
-    r = random.Random(21)
-    for x, y in ((6, 11), (13, 8), (19, 12), (28, 9), (34, 12), (40, 10)):
-        if r.random() < .6:
-            apple_at(c, x, y, r.choice((('#6e1410', '#b42a1a', '#e8604a'), ('#7a6a14', '#bfae2a', '#e8dc6a'))))
-        else:
-            c.blob(x, y, 2.3, 3.2, .2, ('#6a5a1a', '#a89a34', '#d8cc6a'))  # pear
-        if r.random() < .4:
-            c.disc(x + 1, y + .5, .8, '#5a3a18')  # bruise
-    leaf_scatter(c, r, 5, 4, 40, 6, 13, (1.8, 1.1))
-    finish(c, 'windfall')
-
-
-def nettles():
-    c = Canvas(38, 36)
-    r = random.Random(31)
-    cols = ('#23401a', '#3e6628', '#5f8c3c')
-    for i in range(6):
-        x = 5 + i * 5.6 + r.random() * 2
-        top = 3 + r.random() * 8
-        c.line([(x, 35), (x, top)], .9, '#3a5a24')
-        for k in range(4):
-            y = top + 3 + k * 6.5
-            for s in (-1, 1):
-                leaf(c, x, y, 5.5 - k * .4, 2.8, math.radians(90 - s * 70 - 60), cols)
-        c.line([(x, top + 2), (x + 2.4, top + 6)], .6, '#8aa05a')  # drooping flower strands
-    finish(c, 'nettles')
 
 
 # --- Water ---------------------------------------------------------------------------------------
@@ -360,57 +312,8 @@ def leaf_rake():
 
 
 
-# --- Collectibles --------------------------------------------------------------------------------
-
-def chestnut():
-    c = Canvas(14, 13)
-    # Half-open spiny husk with a shiny nut
-    c.blob(7, 8, 6, 4.4, 0, ('#4e5a1c', '#7a8a2e', '#a8b84e'))
-    for a in range(0, 360, 30):
-        t = math.radians(a)
-        c.line([(7 + math.cos(t) * 5, 8 + math.sin(t) * 3.6), (7 + math.cos(t) * 6.6, 8 + math.sin(t) * 4.8)], .35, '#c8d47a')
-    chestnut_at(c, 7, 6.4, 1.05)
-    finish(c, 'chestnut')
-
-
-def walnut():
-    c = Canvas(12, 12)
-    c.blob(6, 6.4, 5, 4.6, 0, ('#5a4428', '#8e7046', '#bfa06e'), shift=.2)
-    c.line([(6, 2), (6, 11)], .5, '#5a4428')
-    for dx, dy in ((-2.4, -1), (2.2, 1), (-1.6, 2.2), (2, -1.8)):
-        c.line([(6 + dx, 6.4 + dy), (6 + dx * 1.3, 6.4 + dy + .8)], .4, '#6a5232')
-    finish(c, 'walnut')
-
-
-def beechnuts():
-    c = Canvas(14, 11)
-    c.blob(5, 7, 3.6, 3, 0, ('#4a2e14', '#7a5024', '#a8783e'))  # open cupule
-    for a in (-1.6, -.9, -2.3):
-        c.line([(5, 7), (5 + math.cos(a) * 4.4, 7 + math.sin(a) * 3.6)], .7, '#6a4420')
-    for x, y in ((9, 7.6), (11.2, 6.4)):
-        c.poly([(x - 1.4, y + 1.6), (x + 1.4, y + 1.6), (x, y - 2.2)], hexc('#5a3216'))
-        c.poly([(x - .6, y + 1.4), (x + .2, y + 1.4), (x - .2, y - 1.4)], hexc('#9a6a3a'))
-    finish(c, 'beechnuts')
-
-
-def mushroom_small():
-    c = Canvas(10, 11)
-    mushroom(c, 5, 10.5, 5, ('#5a2e12', '#a06030', '#d0945a', 4))
-    finish(c, 'mushroom-small')
-
-
-def beetle_shell():
-    c = Canvas(11, 13)
-    c.blob(5.5, 7, 4.4, 5.4, 0, ('#0e3a2a', '#1e7a52', '#6ed4a0'), shift=.3)
-    c.line([(5.5, 2.4), (5.5, 12)], .5, '#0a241a')
-    c.disc(4, 5, .9, '#c8ffe8')
-    c.blob(5.5, 2, 2.2, 1.4, 0, ('#0a2a20', '#16503a', '#2e7a5a'))
-    finish(c, 'beetle-shell')
-
-
-ALL = (leaf_pile, insect_hotel, brush_pile, fly_agaric, porcini, lambda: bracken('large'), lambda: bracken('small'), autumn_crocus, windfall, nettles,
-       plank_bridge, chestnut_roaster, leaf_rake,
-       chestnut, walnut, beechnuts, mushroom_small, beetle_shell)
+ALL = (leaf_pile, insect_hotel, brush_pile, lambda: bracken('large'), lambda: bracken('small'), autumn_crocus, plank_bridge,
+       chestnut_roaster, leaf_rake)
 
 if __name__ == '__main__':
     only = set(sys.argv[1:])

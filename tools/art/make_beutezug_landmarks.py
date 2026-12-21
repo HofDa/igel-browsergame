@@ -21,7 +21,6 @@ from make_landmarks import (  # noqa: E402
     gable_planks,
     gothic,
     grass_fringe,
-    logs,
     lug_tyre,
     mix,
     planks,
@@ -1719,19 +1718,6 @@ def grasshopper():
     s.export(OUT / 'grasshopper.png', grain=.03)
 
 
-def vernatsch_grape():
-    """Delicate Kaltern Vernatsch grape cluster matching grape-tub fruit scale."""
-    s = Sprite(20, 24, seed=4214)
-    tones = ('#2c1438', '#4e2464', '#7a3e94', '#a66cc2')
-    m = s.mask()
-    for gx, gy in ((6.5, 10), (10, 9.5), (13.5, 10), (8, 13.5), (12, 13.5), (10, 17), (10, 20)):
-        m.ellipse(gx, gy, 2.6, 2.5)
-    s.shade(m, tones, radius=2.2, texture=.06)
-    s.shade(s.mask().line([(10, 7.5), (10, 3.5)], 1.4), ('#3a2514', '#664324', '#8f6236'), radius=1.)
-    s.shade(s.mask().ellipse(13.2, 5.4, 3.4, 1.9), ('#2a4d1e', '#497d32', '#76ab50'), radius=1.4)
-    s.export(OUT / 'vernatsch-grape.png', grain=.04)
-
-
 def glitzer_gem():
     """Glitzerkram: a cut crystal in a bent gold crown cork, facets catching the light."""
     s = Sprite(22, 22, seed=4215)
@@ -2101,7 +2087,6 @@ ALL = {
     'photo-spot': photo_spot,
     'guard-lantern': guard_lantern,
     'grasshopper': grasshopper,
-    'vernatsch-grape': vernatsch_grape,
     'glitzer-gem': glitzer_gem,
     'hiker-pack': hiker_pack,
     'villa-moos': villa_moos,

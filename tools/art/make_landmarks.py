@@ -59,7 +59,7 @@ Waalweg, the path along an irrigation channel on the sunny slope:
 - waaler-hut: the Waaler's dry-stone hut with a slab roof and his shovel
 - waal-sluice: a board gate lifted to let water off into the orchard ditches
 Tappeinerweg, the promenade on the Küchelberg above Meran:
-- hemp-palm, cypress, olive-tree, agave, pomegranate: the southern plants along it
+- cypress, olive-tree, agave: the southern plants along it
 - powder-tower: the Pulverturm, square keep of Burg Ortenstein, with battlements
 - promenade-bench, promenade-lamp: green slat bench and cast-iron lamp
 - promenade-wall: low dressed-stone parapet with an iron railing (run, tiles seamlessly)
@@ -2525,42 +2525,6 @@ def waal_sluice():
 CANOPY_SHADOW = ('#1c2218', '#262e20', '#303a28')
 
 
-def hemp_palm():
-    """Hanfpalme (Trachycarpus): a slender trunk wrapped in brown fibre, a head of stiff fan leaves."""
-    c = Canvas(56, 112)
-    r = random.Random(1400)
-    c.blob(28, 108, 12, 3, 0, CANOPY_SHADOW, shift=.03)
-    # Trunk, leaning a little, its fibre coat in ragged collars.
-    for k in range(34):
-        y = 107 - k * 2.4
-        x = 28 + (107 - y) * .03
-        c.blob(x, y, 4.2 - k * .03, 2, r.uniform(-.2, .2), ('#2a1c12', '#4a3422', '#6e5236'), shift=.2)
-        if k % 2:
-            c.line([(x - 4, y + .5), (x - 5.4, y + 2.4)], .5, '#7a5e40')
-            c.line([(x + 3.6, y), (x + 5, y + 2)], .5, '#3a2818')
-    tx, ty = 31, 26
-    # Dead leaves hanging under the crown, then the live fans.
-    for a in (.5, 1.3, 2.2, 2.7):
-        c.line([(tx, ty + 4), (tx + math.cos(a) * 14, ty + 4 + math.sin(a) * 14)], 1.2, '#6a5432')
-        c.blob(tx + math.cos(a) * 16, ty + 4 + math.sin(a) * 16, 4, 1.4, a, ('#4a3a22', '#7a6038', '#9a8050'), shift=.1)
-    # Live fans on long stalks all round the head: each a half-round of stiff, drooping segments.
-    tones = ('#12261a', '#1e3a24', '#2e5230', '#426c3a', '#5a8446')
-    fans = [(-1.57, 13), (-2.3, 15), (-.85, 15), (-2.95, 15), (-.2, 15), (2.6, 12), (.55, 12), (-1.9, 9), (-1.2, 9), (1.6, 7)]
-    for a, ln in fans:
-        cx, cy = tx + math.cos(a) * ln, ty + math.sin(a) * ln * .75
-        c.line([(tx, ty), (cx, cy)], .7, '#4a5a2a')
-        lit = -math.sin(a)
-        for k in range(11):
-            b = a + (k - 5) * .2
-            l2 = 10 + r.uniform(-1.2, 1.2)
-            mid = (cx + math.cos(b) * l2 * .6, cy + math.sin(b) * l2 * .6 * .8)
-            end = (cx + math.cos(b) * l2, cy + math.sin(b) * l2 * .8 + 2.2 + abs(k - 5) * .3)
-            shade = int(max(0, min(4, 2 + lit * 1.6 - abs(k - 5) * .15 + r.uniform(-.6, .6))))
-            c.line([(cx, cy), mid, end], .9, tones[shade])
-    c.disc(tx, ty, 2.4, '#3a4a22')
-    finish(c, 'hemp-palm')
-
-
 def cypress():
     """Säulenzypresse: a tall dark flame of scale foliage, tighter at the tip."""
     c = Canvas(34, 126)
@@ -2633,25 +2597,6 @@ def agave():
         a = -math.pi * (.3 + k * .1)
         c.poly([(25 + math.cos(a) * 6, 30 + math.sin(a) * 6), (25 - 2, 31), (25 + 2, 31)], hexc(tones[2]))
     finish(c, 'agave')
-
-
-def pomegranate():
-    """Granatapfel: a rounded shrub of small glossy leaves with red fruit, some split open."""
-    c = Canvas(48, 46)
-    r = random.Random(1440)
-    c.blob(24, 42, 18, 3.4, 0, CANOPY_SHADOW, shift=.03)
-    for dx in (-4, 0, 5):
-        pole(c, 24 + dx * .4, 43, 24 + dx * 1.6, 28, 1.4, BARK, r, grain=1)
-    leaves = ('#1a2a14', '#2a4220', '#3e5e2a', '#5a7e34', '#86a44a')
-    c.blob(24, 24, 19, 15, 0, leaves[:3], shift=.1)
-    dabs(c, 24, 24, 18, 14, 380, leaves, r, length=2, width=.6)
-    for _ in range(5):
-        x, y = r.uniform(12, 36), r.uniform(16, 34)
-        c.disc(x, y, 1.9, '#5a100c')
-        c.disc(x - .4, y - .4, 1.4, '#a42818')
-        c.disc(x - .8, y - .8, .5, '#e07050')
-        c.line([(x, y - 1.9), (x + .3, y - 2.9)], .5, '#3a1a10')
-    finish(c, 'pomegranate')
 
 
 def powder_tower():
@@ -3548,28 +3493,6 @@ def avs_marker():
     finish(c, 'avs-marker')
 
 
-def dog_warning_sign():
-    """Bilingual South Tyrolean yard sign ('Vorsicht Hund / Attenti al cane') on a wooden post."""
-    c = Canvas(32, 42)
-    r = random.Random(405)
-    c.blob(16, 38.5, 8.5, 2.2, 0, ('#1c1d17', '#26281e', '#303226'), shift=.02)
-    pole(c, 16, 16, 16, 38, 2.6, ('#3e2814', '#6a4a2a', '#9a7448'), r, grain=3)
-    # Yellow warning board with dark border and two bilingual lines + tiny book doodle.
-    rect(c, 4.5, 5.5, 27.5, 21.5, '#2b2416')
-    rect(c, 5.5, 6.5, 26.5, 20.5, '#e8be3a')
-    rect(c, 6.2, 7.2, 25.8, 8.4, '#f8dc6a')
-    # Tiny red top accent bar + dog silhouette dot + two bilingual text rules.
-    rect(c, 7, 8.5, 25, 10.0, '#c8282a')
-    c.line([(8, 12.2), (24, 12.2)], 1.0, '#2a2216')
-    c.line([(8, 15.0), (22, 15.0)], .9, '#2a2216')
-    # Little scribbled note underneath ("Bücher").
-    c.line([(10, 18.2), (20, 18.2)], .7, '#5a3a1e')
-    for _ in range(9):
-        x = 10 + r.random() * 12
-        c.line([(x, 38.5), (x + r.uniform(-1, 1), 38.5 - r.uniform(2, 4.5))], .7, r.choice(('#466628', '#608236')))
-    finish(c, 'dog-warning-sign')
-
-
 LANDMARKS = {
     'stone-heap': stone_heap,
     'hay-stack': hay_stack,
@@ -3624,11 +3547,9 @@ LANDMARKS = {
     'waal-flume': waal_flume,
     'waaler-hut': waaler_hut,
     'waal-sluice': waal_sluice,
-    'hemp-palm': hemp_palm,
     'cypress': cypress,
     'olive-tree': olive_tree,
     'agave': agave,
-    'pomegranate': pomegranate,
     'powder-tower': powder_tower,
     'promenade-bench': promenade_bench,
     'promenade-lamp': promenade_lamp,
@@ -3645,7 +3566,6 @@ LANDMARKS = {
     'hail-net-row': hail_net_row,
     'modern-winery': modern_winery,
     'avs-marker': avs_marker,
-    'dog-warning-sign': dog_warning_sign,
     'elder-bush': lambda: single_shrub('elder-bush', 'elder', 54, 72, 70, 82),
 }
 

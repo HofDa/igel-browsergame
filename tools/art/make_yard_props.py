@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_flowers import OUT, Canvas, hexc  # noqa: E402
 from make_landmarks import dabs, finish, leaf, mix, planks, pole, qpt, qsub, rect, ring, staves, stone  # noqa: E402
-from pixelform import Sprite, curve, wobble  # noqa: E402
+from pixelform import Sprite, curve, dome, wobble  # noqa: E402
 
 PINE = ('#5a3818', '#a87440', '#dcae70')
 PINE_SIDE = ('#3c2410', '#7c5028', '#a87640')
@@ -99,7 +99,7 @@ def mossy_stump():
     moss(s, ((7, 11, 5), (10, 16, 4), (5.6, 21, 3), (32, 9, 4.4), (34, 14, 3), (13, 30, 5), (33, 30.4, 4.4)), 5)
     for x, y, h in ((26, 26, 4), (29.4, 24, 5), (23.4, 24.6, 3)):
         s.shade(s.mask().line([(x, y), (x, y - h * .5)], 1.4), ('#a89468', '#e8d8ac', '#fff6d8'), radius=1.)
-        s.shade(s.mask().poly([(x - 2.3, y - h * .5)] + curve((x - 2, y - h), (x + 2, y - h), (x + 2.3, y - h * .5))), ('#7a3410', '#c86c28', '#f0a85c'), radius=1.2)
+        s.shade(s.mask().poly(dome(x, y - h * .5, 2.6, 2.4)), ('#7a3410', '#c86c28', '#f0a85c'), radius=1.2)
     s.export(OUT / 'mossy-stump.png', grain=.04)
 
 
@@ -415,7 +415,7 @@ def honey_fungus():
     honey = ('#7a3c0c', '#c87c1c', '#f0b040', '#ffe08c')
     for x, y, h, w in ((21, 9.6, 5.4, 3.6), (13.4, 10.6, 4, 2.8), (4.6, 25, 6, 3.6), (31.4, 24.6, 6, 3.6), (13, 28, 7, 4.6), (24.4, 28.4, 5.6, 3.8)):
         s.shade(s.mask().line([(x, y), (x + .2, y - h + 1)], 2), ('#9a7c44', '#e4d09c', '#fff4d4'), radius=1.)
-        s.shade(s.mask().poly([(x - w, y - h + 1)] + curve((x - w, y - h - w * 1.1), (x + w, y - h - w * 1.1), (x + w, y - h + 1))), honey, radius=1.8)
+        s.shade(s.mask().poly(dome(x, y - h + 1, w, w * .95 + .6)), honey, radius=1.8)
         s.paint(s.mask().line([(x - w + .8, y - h + 1.4), (x + w - .8, y - h + 1.4)], .8) , '#5a2c0c')
         s.pixel(x - .4, y - h - w * .3, '#8a4a10')
         s.pixel(x + 1, y - h + .2, '#a45c14')

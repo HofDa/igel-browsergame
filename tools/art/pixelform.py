@@ -63,6 +63,11 @@ def curve(p0, p1, p2, n=10):
              (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
 
 
+def dome(x, y, w, h):
+    """Outline of a cap: a flat underside at y from x - w to x + w, rounded up to y - h."""
+    return curve((x - w, y), (x - w * .95, y - h), (x, y - h)) + curve((x, y - h), (x + w * .95, y - h), (x + w, y))
+
+
 def wobble(cx, cy, rx, ry, amp, seed, n=48, top_only=False):
     """An irregular closed outline around an ellipse."""
     r = random.Random(seed)
