@@ -60,6 +60,8 @@ export class WorldEditor {
     this.panel.innerHTML = `
       <header><a href="./">← Menü</a><strong>${title}</strong><a class="we-switch" href="${switchHref}" title="Welt wechseln">⇄ ${switchLabel}</a><button id="we-save">Speichern</button></header>
       <div class="we-tools"><button id="we-undo">↶ Zurück</button><button id="we-minus">−</button><button id="we-plus">+</button>
+      <button id="we-export" title="Karte als Datei herunterladen">⤓ Export</button><button id="we-import" title="Karte aus einer Datei laden">⤒ Import</button>
+      <input id="we-file" type="file" accept=".json,application/json" hidden>
       <input type="range" min="0" max="${width}" aria-label="Kartenposition" id="we-scroll"></div>
       <div id="we-jumps" class="we-jumps" hidden></div>
       <nav><button id="we-library">Bibliothek</button><button id="we-edit">Auswahl</button><button id="we-terrain">Boden</button><button id="we-barriers">Barrieren</button><button id="we-lakes">Teiche</button></nav>
@@ -106,18 +108,16 @@ export class WorldEditor {
     this.el('undo').onclick = () => {
       const snapshot = this.history.pop();
       if (!snapshot) return;
-      this.images.forEach(image => image.destroy());
-      this.images.clear();
-      const state = readWorld(JSON.parse(snapshot));
-      this.items.splice(0, this.items.length, ...state.items);
-      this.paint.reset();
-      Object.assign(this.paint.land,state.land);
-      this.tools.redraw();
-      for (const p of this.items) this.draw(p);
-      if (!this.tools.mode) this.select();
-      else this.list();
-      this.el('save').textContent = snapshot === this.previous ? 'Speichern' : 'Speichern *';
+      this.load(snapshot);
       this.message('Änderung zurückgenommen.');
+    };
+    this.el('export').onclick = () => this.exportFile();
+    const file = this.el<HTMLInputElement>('file');
+    this.el('import').onclick = () => file.click();
+    file.onchange = () => {
+      const chosen = file.files?.[0];
+      file.value = '';
+      if (chosen) void this.importFile(chosen);
     };
     this.el<HTMLSelectElement>('list').onchange = e => {
       const p = this.items[(e.target as HTMLSelectElement).selectedIndex - 1];
@@ -629,6 +629,54 @@ export class WorldEditor {
       this.message('Vertonung fertig. Grüne Zeilen haben Ton. Jetzt speichern.');
     } catch (e) { this.message(String(e)); }
     finally { this.working = false; if (this.selected) this.detail(); }
+  }
+
+  /** Shows a stored state: the undo history and imported files go through here. */
+  private load(snapshot: string) {
+    this.images.forEach(image => image.destroy());
+    this.images.clear();
+    const state = readWorld(JSON.parse(snapshot));
+    this.items.splice(0, this.items.length, ...state.items);
+    this.paint.reset();
+    Object.assign(this.paint.land, state.land);
+    this.tools.redraw();
+    for (const p of this.items) this.draw(p);
+    if (!this.tools.mode) this.select();
+    else this.list();
+    this.el('save').textContent = this.snapshot() === this.previous ? 'Speichern' : 'Speichern *';
+  }
+
+  /** The map as it stands, unsaved changes included, in the same form as the files in public/created. */
+  private exportFile() {
+    const day = new Date().toISOString().slice(0, 10);
+    const name = (this.worldTarget === 'beutezug' ? 'suedtirol-karte-' : 'welt-karte-') + day + '.json';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(JSON.parse(this.snapshot()), null, 2) + '\n'], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.message(`${name} heruntergeladen. Diese Datei kannst du weitergeben oder später wieder importieren.`);
+  }
+
+  private async importFile(file: File) {
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      this.message(`${file.name} ist keine lesbare Kartendatei.`);
+      return;
+    }
+    const entries = Array.isArray(data) ? data : [];
+    const fits = Array.isArray(data) && entries.every(e => e && typeof e === 'object' &&
+      ((e as {kind?: unknown}).kind === 'landscape' || typeof (e as {asset?: unknown}).asset === 'string'));
+    if (!fits) {
+      this.message(`${file.name} ist keine Karte aus diesem Editor.`);
+      return;
+    }
+    this.remember();
+    this.load(JSON.stringify(entries));
+    this.message(`${file.name} geladen. Mit Speichern übernimmst du sie, ↶ Zurück stellt die vorige Karte wieder her.`);
   }
 
   private async save() {
