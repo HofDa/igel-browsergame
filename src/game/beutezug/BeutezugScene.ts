@@ -383,6 +383,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.alarm = new HofAlarmSystem();
     this.activeHeist = null;
     this.scoutSeconds = this.scentPulseSec = this.rollRamSec = 0;
+    this.firstTrailShown = false;
     this.heistMidpointShown.clear();
     this.guards = [];
     this.wallVisuals.clear();
@@ -1891,6 +1892,7 @@ export class BeutezugScene extends Phaser.Scene {
     }
     if (this.modalPaused) return;
 
+    this.showFirstTrail();
     this.scoutSeconds = Math.max(0, this.scoutSeconds - dt);
     const foot = this.hedgehog.getFootPosition();
     const inCover = this.isInCover(foot.x, foot.y);
@@ -2193,6 +2195,21 @@ export class BeutezugScene extends Phaser.Scene {
   }
 
   private scoutSeconds = 0;
+  private firstTrailShown = false;
+
+  /**
+   * The very first step in Sexten shows itself: the trail to the first crate runs once, as soon as the player can move,
+   * as if it had been asked for in Stoney's menu. Until a Sexten crate is cracked, every start of the scene shows it again.
+   */
+  private showFirstTrail(): void {
+    if (this.firstTrailShown) return;
+    const heist = this.activeHeist;
+    if (heist?.questId !== 'hq_sexten' || (heist.phase !== 'scout' && heist.phase !== 'infiltrate')) return;
+    this.firstTrailShown = true;
+    const cracked = this.world.crates.some(c => c.questId === 'hq_sexten' && this.save.brokenCrates.includes(c.id));
+    if (cracked || heist.lootSecured > 0) return;
+    this.scoutSeconds = Math.max(this.scoutSeconds, 12);
+  }
 
   // Prefer loose loot over opening more containers. Keep a single destination
   // for the world marker, compass, minimap and scent trail.

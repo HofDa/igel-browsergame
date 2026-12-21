@@ -68,6 +68,14 @@ try {
     assert.equal(initial.region, 'sexten');
     assert.ok(initial.x > 15500, `starts in East (Sexten), x=${initial.x}`);
     assert.equal(initial.activeHeist, 'hq_sexten');
+    const firstTrail = await page.evaluate(() => {
+      const s = window.__igelGame.scene.getScene('BeutezugScene');
+      return { seconds: s.scoutSeconds, label: s.resolveActiveObjectiveCoords()?.label };
+    });
+    assert.ok(firstTrail.seconds > 6, `the trail to the first crate shows by itself (${firstTrail.seconds} s)`);
+    assert.equal(firstTrail.label, 'Kiste knacken', 'and leads to a crate');
+    await page.waitForTimeout(400);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/sexten-first-trail.png' });
     assert.equal(await page.locator('.igel-btn-stoney').isVisible(), true, 'compact Stoney whistle pill visible on touch');
     assert.equal(await page.locator('.bz-heist-pill').isVisible(), true, 'compact mobile heist loot progress pill visible during active heist');
 
