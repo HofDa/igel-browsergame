@@ -1,6 +1,6 @@
 import { rivalDuel, planStroke, type FinishGame } from './RivalDuel';
 import { COLORS, HEIGHT, MossFrame, NAMES, WIDTH, type Knock, type Point } from './MossSnooker';
-import { mossTable, paintTable } from './MossTable';
+import { CURL_SECONDS, mossTable, paintTable } from './MossTable';
 import './moss-game.css';
 
 export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=>void, finish:FinishGame, rivalPic:string|null, challenge=false) {
@@ -43,7 +43,27 @@ export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=
   let raf = 0;
   let last = 0;
   let remainder = 0;
-  const draw = () => paintTable(c,table,frame,angle,Number(power.value)/100,portrait);
+  // At the start of each frame the woodlice walk onto their spots and roll up. Any touch or shot cuts it short.
+  let openedAt = -Infinity, opening = 0;
+  const openingTime = () => {
+    const t = (performance.now()-openedAt)/1000;
+    return t < CURL_SECONDS ? t : undefined;
+  };
+  const draw = () => paintTable(c,table,frame,angle,Number(power.value)/100,portrait,openingTime());
+  function rollUp() {
+    cancelAnimationFrame(opening);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return draw();
+    frame.balls.forEach((b,i) => { b.roll = i*2.4 + 0.7; });
+    openedAt = performance.now();
+    const play = () => { draw(); if (openingTime() !== undefined) opening = requestAnimationFrame(play); };
+    play();
+  }
+  function wakeUp() {
+    if (openingTime() === undefined) return;
+    cancelAnimationFrame(opening);
+    openedAt = -Infinity;
+    draw();
+  }
 
   function cancel() {
     if (!drag) return;
@@ -123,6 +143,7 @@ export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=
   }
   function strike() {
     if (drag || frame.moving || !frame.target) return;
+    wakeUp();
     if (!duel.cpu) strength=power.value;
     frame.shoot(angle,Number(power.value)/100);
     status();
@@ -153,6 +174,7 @@ export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=
   }
   canvas.onpointerdown = e => {
     if (duel.cpu || drag || e.button !== 0 || !frame.target || frame.moving) return;
+    wakeUp();
     canvas.setPointerCapture(e.pointerId);
     drag = {...point(e),id:e.pointerId,initial:angle,strength:power.value};
   };
@@ -180,6 +202,7 @@ export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       if (e.target === power) return;
       e.preventDefault();
+      wakeUp();
       angle += (e.key === 'ArrowLeft' ? -1 : 1)*(e.shiftKey ? 0.003 : 0.02);
       draw();
     } else if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
@@ -200,11 +223,13 @@ export function mountMossGame(body:HTMLElement, best:number, sound:(kind:Knock)=
     power.value = '65';
     angle = frame.aimAt(frame.balls[1]!);
     status();
-    draw();
+    rollUp();
   };
   status();
+  rollUp();
   return () => {
     duel.stop();
+    cancelAnimationFrame(opening);
     resize.disconnect();
     cancelAnimationFrame(raf);
     window.removeEventListener('keydown',key);

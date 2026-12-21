@@ -13,7 +13,7 @@
   grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
 }
 .moss-score, .moss-tools { display: flex; align-items: center; gap: 12px; }
-.moss-score { font: 700 15px system-ui; font-variant-numeric: tabular-nums; color: #ffdf97; }
+.moss-score { font: 700 16px system-ui; font-variant-numeric: tabular-nums; color: #ffdf97; }
 .moss-score strong { margin-right: auto; text-shadow: 0 1px 2px #160912; }
 .moss-surface { display:grid; place-items:center; container-type:size; position: relative; }
 .moss-surface canvas {
@@ -25,7 +25,8 @@
   padding:14px; background:#0f2725f7; border:2px solid #e8bb6c; border-radius:14px;
 }
 .moss-surface b { font: bold 23px Georgia, serif; color:#ffe09b; }
-.moss-tools output { flex: 1; font-size: 13px; color: #d3ead5; }
+.moss-tools output { flex: 1; font: 600 15px/1.25 system-ui; color: #e6f5e3; text-shadow: 0 1px 2px #06140f; }
+.moss-tools label { font: 600 14px system-ui; color: #e6f5e3; }
 .moss-tools label { display: flex; align-items:center; gap:6px; }
 .moss-tools input { width: clamp(85px,18vw,180px); height: 40px; accent-color: #ffca65; touch-action:none; }
 .moss-tools button { min-width: 100px; }
@@ -43,10 +44,10 @@
   .bz-modal-body.moss-game { display:contents; }
   .moss-surface { grid-area:1/1/3; }
   .moss-tools { grid-area:2/2; flex-direction:column; justify-content:end; gap:4px; padding:5px 8px; }
-  .moss-tools output { flex:0; text-align:center; font-size:12px; }
+  .moss-tools output { flex:0; text-align:center; font-size:13px; }
   .moss-tools label { flex-direction: column; gap:0; }
   .moss-tools button,.moss-tools input { width:100%; margin:0; }
-  .moss-score { grid-area:2/2; align-self:start; justify-content:center; flex-wrap:wrap; gap:1px 10px; font-size:12px; }
+  .moss-score { grid-area:2/2; align-self:start; justify-content:center; flex-wrap:wrap; gap:1px 10px; font-size:13.5px; }
   .moss-score strong { width:100%; text-align:center; margin:0; }
 }
 .moss-game dialog {
