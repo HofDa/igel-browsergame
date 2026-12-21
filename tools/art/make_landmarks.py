@@ -65,7 +65,7 @@ Tappeinerweg, the promenade on the Küchelberg above Meran:
 - promenade-wall: low dressed-stone parapet with an iron railing (run, tiles seamlessly)
 - cliff-face: layered gneiss rock face, the cut above and the drop below the promenade (run, tiles seamlessly)
 Across South Tyrol:
-- boathouse, rowing-boat, sleeping-swan: the shore of the Kalterer See
+- boathouse, sleeping-swan: the shore of the Kalterer See
 - alm-hut, stone-pine: a high Alm meadow
 South Tyrol today:
 - modern-house: a KlimaHaus, timber cube with larch cladding, big glass front and solar panels (Dorfrand)
@@ -2975,30 +2975,6 @@ def boathouse():
     finish(c, 'boathouse')
 
 
-def rowing_boat():
-    """A wooden rowing boat moored on the lake: green hull, pale gunwale, two thwarts, the oars inside."""
-    c = Canvas(62, 26)
-    r = random.Random(1610)
-    c.blob(31, 21, 28, 3, 0, RIPPLE, shift=.1)
-    hull = [(3, 11), (10, 18), (31, 20.5), (52, 18), (59, 10), (52, 13), (31, 14.6), (10, 13)]
-    c.poly(hull, hexc('#1e3e28'))
-    c.poly([(5, 11.4), (11, 16), (31, 18), (51, 16), (57, 10.6), (51, 13.4), (31, 15.2), (11, 13.4)], hexc('#2e5a3a'))
-    c.line([(8, 15), (31, 17), (54, 14.6)], .5, '#4a7a52')
-    # Inside, seen from above: the boards, two thwarts, the oars lying along them.
-    c.poly([(5, 10.6), (12, 6.4), (31, 5.4), (50, 6.4), (57, 10), (50, 12.6), (31, 14), (12, 12.6)], hexc('#6a5038'))
-    for k in range(4):
-        y = 7.4 + k * 1.6
-        c.line([(12 + k, y), (50 - k, y)], .35, '#4a3624')
-    for x in (22, 38):
-        rect(c, x - 2, 6, x + 2, 13.6, '#9a7a56')
-        rect(c, x - 2, 6, x + 2, 7, '#c4a47a')
-    c.line([(14, 9.4), (48, 8.4)], .9, '#c4a47a')
-    c.line([(15, 11), (47, 10.6)], .9, '#b08a5e')
-    c.line([(3, 10.6), (12, 5.8), (31, 4.8), (50, 5.8), (59, 10), (50, 13), (31, 14.6), (12, 13), (3, 10.6)], .9, '#d8d0b8')
-    c.line([(59, 10), (62, 8)], .5, '#a89a7a')
-    finish(c, 'rowing-boat')
-
-
 def sleeping_swan():
     """A mute swan asleep on the water, neck laid back along its body, head tucked in the wing."""
     c = Canvas(38, 24)
@@ -3659,7 +3635,6 @@ LANDMARKS = {
     'promenade-wall': promenade_wall,
     'cliff-face': cliff_face,
     'boathouse': boathouse,
-    'rowing-boat': rowing_boat,
     'sleeping-swan': sleeping_swan,
     'alm-hut': alm_hut,
     'stone-pine': stone_pine,

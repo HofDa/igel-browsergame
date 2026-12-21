@@ -4,7 +4,6 @@ Run: uv run --with pillow --with numpy python tools/art/make_props.py
 
 - flower-pot: terracotta pot with a geranium (ME-062)
 - balsam, balsam-burst: Himalayan balsam (Impatiens glandulifera) with ripe and burst seed pods (ME-055)
-- compost-heap: slatted wooden bin with fresh kitchen scraps on top (ME-061)
 - dung: a small dropping as found on lawns (ME-023 dung beetle)
 - mouse-carcass: a dead wood mouse lying on its side, eyes shut (ME-026 burying beetle)
 - fallen-branch: a dead oak twig with a few dry leaves (ME-049)
@@ -66,27 +65,6 @@ def balsam(burst=False):
             else:
                 c.blob(x, y + 2, 1.5, 3.6, 0.1, ('#3c6a26', '#6aa040', '#9ccc6a'))
     finish(c, 'balsam-burst' if burst else 'balsam')
-
-
-def compost_heap():
-    c = Canvas(64, 46)
-    r = random.Random(11)
-    # Heap above the slats: dark crumbly mass, then fresh scraps
-    c.blob(32, 18, 26, 13, 0, ('#2b1c10', '#4a3220', '#6a4a2e'), shift=.12)
-    for _ in range(26):
-        x, y = 12 + r.random() * 40, 9 + r.random() * 14
-        col = r.choice((('#a3471b', '#d4702a', '#f0a04a'), ('#3d6a22', '#5f9a32', '#8fc456'), ('#8a7a3a', '#bba85a', '#e2d28a'), ('#5a3a24', '#7d5432', '#a3784a')))
-        c.blob(x, y, 1.6 + r.random() * 2, 1.2 + r.random() * 1.4, r.random() * 3, col)
-    # Slatted wooden front, gaps showing the dark compost
-    c.poly([(5, 22), (59, 22), (59, 44), (5, 44)], hexc('#2a1a0e'))
-    for i in range(4):
-        y = 23 + i * 5.4
-        c.poly([(4, y), (60, y), (60, y + 4), (4, y + 4)], hexc('#8a6236' if i % 2 else '#7a5630'))
-        c.poly([(4, y), (60, y), (60, y + 1), (4, y + 1)], hexc('#b08452'))
-    for x in (4, 31, 58):
-        c.poly([(x, 20), (x + 3, 20), (x + 3, 45), (x, 45)], hexc('#5c3f22'))
-        c.poly([(x, 20), (x + 1, 20), (x + 1, 45), (x, 45)], hexc('#8a6438'))
-    finish(c, 'compost-heap')
 
 
 def dung():
@@ -158,7 +136,6 @@ PROPS = {
     'flower-pot': flower_pot,
     'balsam': balsam,
     'balsam-burst': lambda: balsam(burst=True),
-    'compost-heap': compost_heap,
     'dung': dung,
     'mouse-carcass': mouse_carcass,
     'fallen-branch': fallen_branch,

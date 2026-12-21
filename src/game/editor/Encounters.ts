@@ -154,10 +154,11 @@ const names: Record<string, string> = {
   'vinschger-bahn': 'E-Vinschger Bahn', ersatzbus: 'Schienenersatz-Bus', 'piaggio-ape': 'Piaggio Ape 50',
   'piaggio-ape-road': 'Piaggio Ape mit Fahrer', 'piaggio-ape-road-2': 'Piaggio Ape mit Fahrer (Rad gedreht)',
   'krampus-mask': 'Krampus-Maske', 'watten-barrel': 'Watten-Weinfass', palabirne: 'Glurnser Palabirne',
-  'waal-dam': 'Waal-Ast-Damm', ortsschild: 'Südtiroler Ortsschild', 'marende-board': 'Südtiroler Marende-Brett',
+  'waal-dam': 'Waal-Ast-Damm', ortsschild: 'Südtiroler Ortsschild', 'ortsschild-bozen': 'Ortsschild Bozen · Bolzano', 'marende-board': 'Südtiroler Marende-Brett',
   'drei-zinnen': 'Drei Zinnen', 'kloster-saeben': 'Kloster Säben', 'villa-sonnenschein': 'Villa Sonnenschein',
   'reschensee-turm': 'Reschensee-Kirchturm', 'munich-suv': 'Münchner Hybrid-SUV', 'alpine-ebike': 'Leih-E-MTB',
-  'vespa-scooter': 'Vespa-Roller', 'vintage-oldtimer': 'Alt-Graun Oldtimer', 'cyber-mower': 'Cyber-Mäher MK-VI',
+  'vespa-scooter': 'Vespa-Roller', 'vintage-oldtimer': 'Alt-Graun Oldtimer',
+  'vintage-oldtimer-road': 'Oldtimer mit Fahrerin', 'vintage-oldtimer-road-2': 'Oldtimer mit Fahrerin (Rad gedreht)', 'cyber-mower': 'Cyber-Mäher MK-VI',
   'immo-vault': 'ImmoMaus-Tresor', 'immo-drone': 'ImmoMaus-Drohne', 'photo-spot': 'Postkarten-Stativ',
   'guard-lantern': 'Hof-Laterne', grasshopper: 'Heuschrecke', 'vernatsch-grape': 'Vernatsch-Traube',
   'glitzer-gem': 'Glitzerkram', 'hiker-pack': 'Wander-Rucksack', 'villa-moos': 'Villa · Moos-Teppich',
@@ -170,7 +171,8 @@ const names: Record<string, string> = {
 /** Scenery the hedgehog walks around rather than through, unless the author unticks **Fest**. */
 export const solidByDefault = ['insect-hotel', 'hollow-log', 'mossy-stump', 'bird-bath', 'chestnut-roaster', 'wine-barrel',
   'barrel-stack', 'crate', 'birdhouse', 'notice-board', 'riddle-stone', 'immo-vault', 'watten-barrel', 'munich-suv',
-  'piaggio-ape', 'piaggio-ape-road', 'piaggio-ape-road-2', 'ersatzbus', 'vintage-oldtimer', 'seceda-turnstile', 'cable-box', 'dry-stone-wall', 'stoney-gate'];
+  'piaggio-ape', 'piaggio-ape-road', 'piaggio-ape-road-2', 'ersatzbus', 'vintage-oldtimer', 'vintage-oldtimer-road',
+  'vintage-oldtimer-road-2', 'seceda-turnstile', 'cable-box', 'dry-stone-wall', 'stoney-gate'];
 export const assets = [...sheets.keys(), ...collectibles, ...readables,
   ...new Set(Object.values(SCENERY_SPRITES).filter(id => !collectibles.includes(id) && !readables.includes(id)))];
 export function label(id: string) {

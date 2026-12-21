@@ -210,7 +210,7 @@ interface TrafficCarRuntime {
   sprite: Phaser.GameObjects.Image;
   headlight: Phaser.GameObjects.Graphics;
   /** Pictures to alternate between so that the wheels turn. */
-  wheelFrames?: readonly [string, string];
+  wheelFrames: readonly [string, string];
 }
 
 interface CyberBossRuntime {
@@ -1024,7 +1024,7 @@ export class BeutezugScene extends Phaser.Scene {
     }
 
     // Dedicated Bilingual BOZEN · BOLZANO Ortsschild + Pustertal Carved Krampus Mask prop!
-    this.add.image(9755, 452, SCENERY_SPRITES.ortsschild).setScale(1).setDepth(452);
+    this.add.image(9755, 452, SCENERY_SPRITES.ortsschildBozen).setScale(1).setDepth(452);
     this.addLazyWorldText(
       9755,
       424,
@@ -1498,7 +1498,7 @@ export class BeutezugScene extends Phaser.Scene {
     const trafficSpecs: readonly { tex: string; x: number; y: number; dir: 1 | -1; speed: number; minX: number; maxX: number }[] = [
       { tex: SCENERY_SPRITES.piaggioApeRoad, x: 15920, y: 654, dir: -1, speed: 52, minX: 12200, maxX: 16500 },
       { tex: SCENERY_SPRITES.piaggioApeRoad, x: 10900, y: 674, dir: 1, speed: 50, minX: 7300, maxX: 13900 },
-      { tex: SCENERY_SPRITES.vintageOldtimer, x: 5800, y: 652, dir: -1, speed: 58, minX: 2300, maxX: 8900 }
+      { tex: SCENERY_SPRITES.vintageOldtimerRoad, x: 5800, y: 652, dir: -1, speed: 58, minX: 2300, maxX: 8900 }
     ];
     for (const ts of trafficSpecs) {
       const sprite = this.add
@@ -1522,7 +1522,7 @@ export class BeutezugScene extends Phaser.Scene {
         wheelFrames:
           ts.tex === SCENERY_SPRITES.piaggioApeRoad
             ? [SCENERY_SPRITES.piaggioApeRoad, SCENERY_SPRITES.piaggioApeRoad2]
-            : undefined
+            : [SCENERY_SPRITES.vintageOldtimerRoad, SCENERY_SPRITES.vintageOldtimerRoad2]
       });
     }
 
@@ -4006,10 +4006,8 @@ export class BeutezugScene extends Phaser.Scene {
       car.sprite.setVisible(visible).setPosition(car.x, car.y).setDepth(car.y);
       car.headlight.setVisible(visible);
       if (visible) {
-        if (car.wheelFrames) {
-          // The wheel slots repeat every quarter turn: two pictures, swapped by distance, roll them.
-          car.sprite.setTexture(car.wheelFrames[Math.floor(Math.abs(car.x) / 7) % 2 ? 1 : 0]);
-        }
+        // The rims look the same after a part turn: two pictures, swapped by distance, roll them.
+        car.sprite.setTexture(car.wheelFrames[Math.floor(Math.abs(car.x) / 7) % 2 ? 1 : 0]);
         car.headlight.clear();
         const hx = car.x + car.dir * 24;
         car.headlight.fillStyle(0xffe69c, 0.14);

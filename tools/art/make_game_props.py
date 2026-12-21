@@ -12,7 +12,6 @@ Collectibles (the hedgehog picks them up by walking over them):
 
 Readable objects (the player reads their text with the action key):
 - riddle-stone: a mossy boulder with carved signs
-- notice-board: a small wooden board on a post
 """
 import math
 import random
@@ -103,26 +102,6 @@ def riddle_stone():
     finish(c, 'riddle-stone')
 
 
-def notice_board():
-    c = Canvas(28, 38)
-    c.poly([(12.5, 14), (15.5, 14), (15.5, 38), (12.5, 38)], hexc('#5b3a20'))
-    c.poly([(12.5, 14), (13.5, 14), (13.5, 38), (12.5, 38)], hexc('#7a5230'))
-    # Board with a small roof
-    c.poly([(2, 7), (26, 7), (26, 22), (2, 22)], hexc('#8a5e34'))
-    c.poly([(3, 8), (25, 8), (25, 21), (3, 21)], hexc('#c49460'))
-    for y in (12, 16):
-        c.line([(3, y), (25, y)], .5, '#a8794a')
-    c.poly([(0, 7), (14, 1), (28, 7), (26, 8), (14, 3), (2, 8)], hexc('#4b3220'))
-    # Pinned paper notes
-    c.poly([(5, 10), (13, 10), (13, 19), (5, 19)], hexc('#f2ead2'))
-    c.poly([(15, 11), (23, 11), (23, 18), (15, 18)], hexc('#e8dcb8'))
-    for y in (12.5, 14.5, 16.5):
-        c.line([(6, y), (12, y)], .4, '#6a6050')
-    c.disc(9, 10.5, .8, '#d8343a')
-    c.disc(19, 11.5, .8, '#3f74c4')
-    finish(c, 'notice-board')
-
-
 if __name__ == '__main__':
-    for draw in (acorn, hazelnut, feather, snail_shell, rosehip, marble, riddle_stone, notice_board):
+    for draw in (acorn, hazelnut, feather, snail_shell, rosehip, marble, riddle_stone):
         draw()
