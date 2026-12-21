@@ -385,6 +385,7 @@ body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
   color: #9ff3e4;
   font: 9px/1.35 ui-monospace, monospace;
   white-space: pre;
+  direction: ltr;
 }
 
 .is-qa .igel-joy-zone {
@@ -421,6 +422,24 @@ body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
   color: #ffedc5;
   image-rendering: pixelated;
   text-shadow: 0 3px 4px #071722;
+}
+.title-screen.beutezug-cover {
+  background:
+    linear-gradient(180deg, #140f24b5 0%, transparent 26%, transparent 58%, #120d1ee6 100%),
+    url('./beutezug-cover.jpg') 62% center / cover no-repeat,
+    #140f24;
+  image-rendering: auto;
+}
+.title-screen.beutezug-cover header span {
+  color: #ff9fd2;
+}
+.title-screen.beutezug-cover header span::before,
+.title-screen.beutezug-cover header span::after {
+  background: linear-gradient(90deg, #ff86c0, #ffd479);
+}
+.title-screen.beutezug-cover header p {
+  color: #fff2cf;
+  text-shadow: 0 2px 0 #2b1332, 0 0 14px #ff6fb566;
 }
 .title-screen header { text-align:center; position:absolute; top:max(4.5dvh,env(safe-area-inset-top)); }
 .title-screen header span { display:flex; align-items:center; justify-content:center; gap:12px; color:#ffd58b;
@@ -466,6 +485,12 @@ body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
 @media (orientation:landscape) {
   .title-screen { grid-template-columns:46% 54%; grid-template-rows:auto auto; align-content:center; gap:5vh 0;
     background:linear-gradient(90deg,#171931 7%,#171931e8 32%,transparent 57%),url('./rosengarten.png') calc(50% + 19vw) center / auto max(100%,36vw) no-repeat,#171931; }
+  .title-screen.beutezug-cover {
+    background:
+      linear-gradient(90deg, #161026f2 5%, #161026cf 32%, transparent 58%),
+      url('./beutezug-cover.jpg') right center / cover no-repeat,
+      #161026;
+  }
   .title-screen header { position:static; }
   .title-screen h1 img { width:min(32vw,48vh,380px); }
   .title-screen nav { grid-row:2; margin:0; }
@@ -542,6 +567,11 @@ select { color-scheme:dark; }
     --scene-height:clamp(65dvh, 135dvh - 355px, 100dvh);
     background:linear-gradient(transparent calc(var(--scene-height) - 65px), #171931 var(--scene-height)),
       url('./rosengarten.png') center top / auto var(--scene-height) no-repeat, #171931;
+  }
+  .title-screen.beutezug-cover:not(.touch-menu):has(.narrator-row:not([hidden])) {
+    background:
+      linear-gradient(180deg, #140f24b5 0%, transparent 25%, transparent calc(var(--scene-height) - 65px), #161026 var(--scene-height)),
+      url('./beutezug-cover.jpg') 62% top / auto var(--scene-height) no-repeat, #161026;
   }
 }
 @media (max-width:350px) {
@@ -634,6 +664,12 @@ select { color-scheme:dark; }
     z-index: -1;
     background: linear-gradient(transparent 65%, #191929 73%), url('./rosengarten.png') center top / cover;
   }
+  .touch-menu.beutezug-cover header::before {
+    inset: 0 0 -22%;
+    background:
+      linear-gradient(180deg, #140f24ba 0%, transparent 32%, transparent 72%, #191929 88%),
+      url('./beutezug-cover.jpg') 63% 32% / cover no-repeat;
+  }
   .touch-menu.title-screen nav { position: relative; width: min(336px, 92vw); margin-bottom: 1dvh; }
   .touch-menu .menu-wait { margin-block: 26px; }
   .touch-menu h1 img { width: min(28dvh, 68vw, 355px); }
@@ -646,6 +682,11 @@ select { color-scheme:dark; }
     gap: clamp(6px, 3dvh, 30px) 0;
     background: linear-gradient(90deg, #191929 5%, #191929eb 33%, transparent 62%),
       url('./rosengarten.png') calc(50% + 22vw) center / auto max(100%, 41vw) no-repeat, #191929;
+  }
+  .title-screen.touch-menu.beutezug-cover {
+    background:
+      linear-gradient(90deg, #161026f2 5%, #161026d0 33%, transparent 60%),
+      url('./beutezug-cover.jpg') right center / cover no-repeat, #161026;
   }
   .touch-menu nav { align-self: center; }
   .touch-menu header p { font-size: clamp(15px, 4dvh, 23px); }

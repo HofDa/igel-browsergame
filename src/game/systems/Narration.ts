@@ -1,104 +1,17 @@
-import { lineFile, narrationFile, narrationSample, narratorSpeaks } from './NarrationLines';
+import { lineFile, narrationFile, narratorSpeaks } from './NarrationLines';
 import { ANIMAL_VOICES, type AnimalVoiceId, type VoiceMood } from './AnimalVoices';
+import { getNarrationMode, getNarratorVoice, narrationPicker, type NarrationMode } from './narrationPrefs';
 import { toBuffer } from './SoundBank';
 import { ask } from '../workers/helper';
 import { converse, speak } from '../workers/tasks';
 
-export type NarrationMode = 'text' | 'voice' | 'both' | 'animal';
-const key = 'igel.narration';
-const narratorKey = 'igel.narrator';
-let mode: NarrationMode = 'both';
-let narrator: 'thorsten' | 'kerstin' = 'thorsten';
-try {
-  const saved = localStorage.getItem(key);
-  if (saved === 'text' || saved === 'voice' || saved === 'both' || saved === 'animal') mode = saved;
-  if (localStorage.getItem(narratorKey) === 'kerstin') narrator = 'kerstin';
-} catch { /* Settings also work without storage. */ }
-
-export function getNarrationMode(): NarrationMode {
-  return mode;
-}
-
-export function narrationPicker(getPlayer: () => Narration) {
-  const controls = document.createElement('div');
-  controls.className = 'narration-controls';
-  const label = document.createElement('label');
-  label.className = 'narration-picker';
-  label.textContent = 'Erzählung';
-  const select = document.createElement('select');
-  select.append(
-    new Option('Hörspiel + Blasen', 'both'),
-    new Option('Tierisch + Blasen', 'animal'),
-    new Option('Nur Hörspiel', 'voice'),
-    new Option('Leise (nur Text)', 'text')
-  );
-  select.value = mode;
-  label.append(select);
-
-  const row = document.createElement('div');
-  row.className = 'narrator-row';
-  const voiceLabel = document.createElement('label');
-  voiceLabel.textContent = 'Stimme';
-  const voice = document.createElement('select');
-  voice.append(new Option('Thorsten', 'thorsten'), new Option('Kerstin', 'kerstin'));
-  voice.value = narrator;
-  voiceLabel.append(voice);
-  const sample = document.createElement('button');
-  sample.type = 'button';
-  sample.textContent = 'Hörprobe';
-  const message = document.createElement('small');
-  message.setAttribute('role', 'status');
-  const syncRow = () => {
-    row.hidden = mode === 'text';
-    voiceLabel.hidden = mode === 'animal';
-    row.classList.toggle('animal-only', mode === 'animal');
-  };
-  syncRow();
-  let playing: { player: Narration } | undefined;
-  const stop = () => {
-    playing?.player.stop();
-    playing = undefined;
-    sample.textContent = 'Hörprobe';
-    message.textContent = '';
-  };
-  sample.onclick = async () => {
-    if (playing) return stop();
-    const player = getPlayer();
-    if (!player.enabled) {
-      message.textContent = 'Ton in der Pause einschalten.';
-      return;
-    }
-    const attempt = playing = { player };
-    sample.textContent = 'Stopp';
-    message.textContent = '';
-    const done = mode === 'animal'
-      ? await player.playAnimal('hedgehog', narrationSample, 'warm')
-      : await player.read(narrationSample);
-    if (playing !== attempt) return;
-    playing = undefined;
-    sample.textContent = 'Hörprobe';
-    if (!done) message.textContent = 'Hörprobe gerade nicht verfügbar.';
-  };
-  voice.onchange = () => {
-    stop();
-    narrator = voice.value === 'kerstin' ? 'kerstin' : 'thorsten';
-    try { localStorage.setItem(narratorKey, narrator); } catch { /* Session only. */ }
-  };
-  select.onchange = () => {
-    stop();
-    mode = select.value as NarrationMode;
-    syncRow();
-    try { localStorage.setItem(key, mode); } catch { /* Session only. */ }
-  };
-  row.append(voiceLabel, sample, message);
-  controls.append(label, row);
-  return controls;
-}
+export { getNarrationMode, narrationPicker, type NarrationMode };
 
 /** The recording of one comic scene line, or none in text/animal mode. Captions and editor dialogues (no `who`) stay text. */
 export function lineRecording(line: { text: string; who?: string; kind?: string }): string | undefined {
+  const mode = getNarrationMode();
   if (mode === 'text' || mode === 'animal' || line.who === undefined || line.kind === 'caption') return undefined;
-  const folder = narrator === 'kerstin' && narratorSpeaks(line.who) ? './voice/de/kerstin/' : './voice/de/';
+  const folder = getNarratorVoice() === 'kerstin' && narratorSpeaks(line.who) ? './voice/de/kerstin/' : './voice/de/';
   return folder + lineFile(line.who, line.text);
 }
 
@@ -112,7 +25,7 @@ export class Narration {
   constructor(private readonly output: () => GainNode | undefined) {}
 
   get enabled() {
-    return mode !== 'text' && !!this.output();
+    return getNarrationMode() !== 'text' && !!this.output();
   }
 
   /** A recording is loading or playing. */
@@ -156,10 +69,10 @@ export class Narration {
       const started = audio.play();
       if (started) {
         started.then(() => {
-          if (!signal.aborted) caption?.classList.toggle('voiced', mode === 'voice');
+          if (!signal.aborted) caption?.classList.toggle('voiced', getNarrationMode() === 'voice');
         }).catch(() => cleanup(false));
       } else {
-        caption?.classList.toggle('voiced', mode === 'voice');
+        caption?.classList.toggle('voiced', getNarrationMode() === 'voice');
       }
     });
   }
@@ -256,6 +169,7 @@ export class Narration {
   async read(lines: string | string[], caption?: HTMLElement): Promise<boolean> {
     this.stop();
     const bus = this.output();
+    const mode = getNarrationMode();
     if (mode === 'text' || !bus) return false;
     if (mode === 'animal') {
       const first = typeof lines === 'string' ? lines : lines[0] ?? '';
@@ -265,7 +179,7 @@ export class Narration {
     if (bus.context.state !== 'running') {
       void (bus.context as AudioContext).resume?.().catch(() => {});
     }
-    const directory = narrator === 'kerstin' ? './voice/de/kerstin/' : './voice/de/';
+    const directory = getNarratorVoice() === 'kerstin' ? './voice/de/kerstin/' : './voice/de/';
     const urls = (typeof lines === 'string' ? [lines] : lines).map(line => directory + narrationFile(line));
     const controller = this.request = new AbortController();
     const { signal } = controller;

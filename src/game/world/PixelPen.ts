@@ -21,13 +21,15 @@ const FINE = 8;
 /** How much of each pixel an ellipse covers, by its radii. */
 const ellipses = new Map<number, Float32Array>();
 
+/** Shared ink cache across all PixelPen instances (avoids re-parsing hex/rgba strings on every chunk). */
+const globalInks = new Map<string, Ink>();
+
 /**
  * Draws whole-pixel rectangles straight into the pixels of an ImageData. The ground of one screen
  * carries hundreds of thousands of tiny blades and leaves: a canvas call for each of them takes a
  * phone seconds, writing the few pixels takes milliseconds.
  */
 export class PixelPen implements RectPen {
-  private readonly inks = new Map<string, Ink>();
   private style = '';
   private ink: Ink = { abgr: 0xff000000, r: 0, g: 0, b: 0, alpha: FULL };
 
@@ -47,8 +49,8 @@ export class PixelPen implements RectPen {
   set fillStyle(style: string) {
     if (style === this.style) return;
     this.style = style;
-    let ink = this.inks.get(style);
-    if (!ink) this.inks.set(style, ink = parseInk(style));
+    let ink = globalInks.get(style);
+    if (!ink) globalInks.set(style, ink = parseInk(style));
     this.ink = ink;
   }
 
@@ -56,10 +58,25 @@ export class PixelPen implements RectPen {
     const { pixels, width: stride, ink } = this;
     const x0 = Math.max(0, x - this.left), x1 = Math.min(stride, x - this.left + width);
     const y0 = Math.max(0, y - this.top), y1 = Math.min(this.height, y - this.top + height);
-    if (x0 >= x1) return;
+    if (x0 >= x1 || y0 >= y1) return;
+    if (ink.alpha === FULL) {
+      const abgr = ink.abgr;
+      if (x1 - x0 <= 4) {
+        for (let row = y0; row < y1; row++) {
+          for (let at = row * stride + x0, end = row * stride + x1; at < end; at++) pixels[at] = abgr;
+        }
+      } else {
+        for (let row = y0; row < y1; row++) {
+          const at = row * stride + x0;
+          pixels.fill(abgr, at, row * stride + x1);
+        }
+      }
+      return;
+    }
+    const alpha = ink.alpha;
     for (let row = y0; row < y1; row++) {
       for (let at = row * stride + x0, end = row * stride + x1; at < end; at++) {
-        pixels[at] = ink.alpha === FULL ? ink.abgr : blend(pixels[at]!, ink, ink.alpha);
+        pixels[at] = blend(pixels[at]!, ink, alpha);
       }
     }
   }

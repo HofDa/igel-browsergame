@@ -23,7 +23,7 @@ async function test(name, run) {
     console.log(`  ok    ${name}`);
   } catch (error) {
     failed++;
-    console.log(`  FAIL  ${name}\n        ${String(error.message).split('\n').slice(0, 4).join('\n        ')}`);
+    console.log(`  FAIL  ${name}\n        ${String(error.message).split('\n').slice(0, 10).join('\n        ')}`);
   }
 }
 
@@ -36,7 +36,7 @@ async function open({ width, height, touch, forceTouch = false }) {
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  await page.goto(url + (forceTouch ? '?touch=qa' : ''), { waitUntil: 'domcontentloaded' });
+  await page.goto(url + (forceTouch ? '?mode=classic&touch=qa' : '?mode=classic'), { waitUntil: 'domcontentloaded' });
   const start = page.getByRole('button', { name: 'Neues Spiel' });
   if (touch) await start.tap();
   else {
@@ -143,6 +143,114 @@ console.log('Layout');
     });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}x${height}.png` });
   }
+
+  await test('safe areas keep both thumbs and the meters clear of cutouts', async () => {
+    const cdp = await page.context().newCDPSession(page);
+    for (const [width, height, left, top, right, bottom] of [
+      [390, 844, 0, 47, 0, 34], [844, 390, 47, 0, 47, 21], [667, 320, 24, 0, 24, 16]
+    ]) {
+      const insets = { left, top, right, bottom };
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const r = document.querySelector('canvas').getBoundingClientRect();
+        return Math.abs(r.width - innerWidth) < 3 && Math.abs(r.height - innerHeight) < 3;
+      }, null, { timeout: 5000 });
+      const outside = await page.evaluate(({ left, top, right, bottom }) =>
+        [...document.querySelectorAll('.igel-joy-rest,.igel-touch-btn,.igel-touch-btn-label,.journey-bar button,.vitals,.sky')]
+          .filter(e => {
+            const r = e.getBoundingClientRect();
+            return r.width && (r.left < left || r.top < top || r.right > innerWidth - right || r.bottom > innerHeight - bottom);
+          }).map(e => e.className), insets);
+      assert.deepEqual(outside, [], `safe area at ${width}×${height}`);
+    }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    await cdp.detach();
+  });
+
+  await test('pause and notes resume the current sentence once, even after its timer would have elapsed', async () => {
+    const lines = ['Im Garten ist es still.', 'Wo ist die Maus?', 'Unter dem Baum.'];
+    await inGame(page, (g, text) => {
+      g.sceneQueue.length = 0;
+      void g.encounters.scene(text.map(text => ({ text })), g.hedgehog.getFootPosition());
+    }, lines);
+    const caption = page.locator('.encounter-caption');
+    await caption.locator('.comic-next').tap();
+    await caption.getByText(lines[1], { exact: true }).waitFor();
+    await page.locator('.pause-button').tap();
+    await page.getByRole('button', { name: /Natur-Notizen/ }).tap();
+    await settle(page, 2700);
+    assert.ok(await caption.isHidden(), 'paused speech should stay hidden');
+    await page.getByRole('button', { name: 'Zurück ins Spiel' }).tap();
+    await caption.getByText(lines[1], { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await caption.locator('.comic-counter').textContent(), '2/3');
+    await caption.locator('.comic-next').tap();
+    await caption.getByText(lines[2], { exact: true }).waitFor();
+    await caption.locator('.comic-next').tap();
+    await caption.waitFor({ state: 'hidden' });
+    assert.deepEqual(await inGame(page, g => g.conversationLog[0]?.beats.map(b => b.text)), lines);
+  });
+
+  await test('camera lead stays consistent across frame rates and respects reduced motion', async () => {
+    const pan = () => inGame(page, g => {
+      g.encounters.stop();
+      const { x, y } = g.prevFootPos;
+      return [30, 60, 90, 120].map(hz => {
+        g.convCamX = g.convCamY = 0;
+        const run = (speed, frames) => {
+          for (let i = 0; i < frames; i++) g.updateCameraFraming({ x: x + speed / hz, y }, 1 / hz, 0);
+          return g.convCamX;
+        };
+        return [run(98, hz), run(-98, hz), run(0, hz * 2)];
+      });
+    });
+    const normal = await pan();
+    for (const [ahead, reversed, stopped] of normal) {
+      assert.ok(ahead < -20 && reversed > 20, 'look in the actual direction of travel');
+      assert.ok(Math.abs(ahead - normal[0][0]) < .01 && Math.abs(reversed - normal[0][1]) < .01, 'same response in real time');
+      assert.equal(stopped, 0);
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const offsets of await pan()) assert.deepEqual(offsets, [0, 0, 0]);
+    assert.deepEqual(page.errors, []);
+  });
+
+  await test('watching the coop clears the HUD and thumbs, then returns to the interrupted thought', async () => {
+    const text = 'Wer schleicht dort am Zaun entlang?';
+    await inGame(page, (g, text) => {
+      g.sceneQueue.length = 0;
+      g.journey.line = undefined;
+      g.foxArrivalNoted = true;
+      g.coopEvent.start(true);
+      void g.encounters.scene([{ kind: 'think', text }], g.hedgehog.getFootPosition());
+    }, text);
+    await page.locator('.igel-btn-sense').tap();
+    await page.locator('.coop-shot').waitFor({ timeout: 5000 });
+    await page.locator('.pause-button').tap();
+    await page.getByRole('button', { name: 'Steuerung' }).tap();
+    for (const name of ['Groß', 'Rechts']) await page.getByText(name, { exact: true }).tap();
+    await page.getByRole('button', { name: 'Weiterspielen' }).tap();
+    for (const [width, height] of [[568, 320], [320, 568], [740, 300]]) {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      const clear = await page.evaluate(() => {
+        const parts = [...document.querySelectorAll('.coop-shot, .coop-shot span')];
+        const obstacles = [...document.querySelectorAll('.journey-bar,.igel-joy-rest,.igel-touch-btn,.journey-status > *,.encounter-caption')];
+        return parts.length === 2 && parts.every(e => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+            !obstacles.some(el => {
+              const b = el.getBoundingClientRect();
+              return b.width && b.height && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+            });
+        });
+      });
+      assert.ok(clear, `live view and caption at ${width}×${height}`);
+    }
+    await inGame(page, g => { g.watchSeconds = 0; });
+    await page.locator('.encounter-caption').getByText(text, { exact: true }).waitFor({ timeout: 4000 });
+    assert.deepEqual(page.errors, []);
+  });
   await page.context().close();
 }
 
@@ -269,9 +377,17 @@ console.log('Touch');
 
   await test('without a target the interact button does nothing', async () => {
     await home(page);
-    await inGame(page, (g) => { window.__taps = 0; const q = g.inputController.queueVirtualInteract.bind(g.inputController); g.inputController.queueVirtualInteract = () => { window.__taps++; q(); }; });
-    await settle(page);
-    assert.equal((await state(page)).target, null);
+    const frame = await inGame(page, (g) => {
+      window.__taps = 0;
+      const interact = g.inputController.queueVirtualInteract.bind(g.inputController);
+      g.inputController.queueVirtualInteract = () => { window.__taps++; interact(); };
+      return g.game.loop.frame;
+    });
+    // The target follows the simulation, not the teleport or the browser clock.
+    await page.waitForFunction(last => window.__igelGame.loop.frame > last, frame);
+    const s = await state(page);
+    assert.equal(s.target, null, JSON.stringify(s));
+    assert.equal(await page.locator('.igel-btn-interact').getAttribute('aria-disabled'), 'true');
     await f.tap(2, act);
     await settle(page);
     assert.equal(await page.evaluate(() => window.__taps), 0);
@@ -366,7 +482,11 @@ console.log('Touch');
     })
   );
   await page.getByRole('button', { name: 'Weiterspielen' }).tap();
-  await interrupted('rotation to portrait', async () => page.setViewportSize({ width: 390, height: 844 }));
+  await interrupted('rotation to portrait', async () => {
+    // A slow frame can leave the post-menu lock in place when the screen turns.
+    await inGame(page, g => { g.modalLockRemaining = .2; });
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
 
   await test('rotation releases movement and keeps pause usable in both orientations', async () => {
     assert.equal((await state(page)).modal, true);
@@ -391,8 +511,7 @@ console.log('Touch');
     const started = await inGame(page, (g) => g.coopEvent.start(true));
     await f.down(1, JX, JY);
     await f.move(1, JX + 66, JY);
-    await settle(page);
-    const s = await state(page);
+    const s = await until(page, x => x.speed > 50);
     await f.up(1);
     assert.equal(started, true, 'story event started');
     assert.ok(s.speed > 50 && !s.modal, JSON.stringify(s));
@@ -412,8 +531,7 @@ console.log('Touch');
     await home(page);
     await f.down(1, JX, JY);
     await f.move(1, JX + 66, JY);
-    await settle(page);
-    assert.ok((await state(page)).speed > 60);
+    assert.ok((await until(page, x => x.speed > 60)).speed > 60);
     await f.up(1);
   });
 
@@ -459,7 +577,12 @@ console.log('Touch');
     await choices.last().waitFor();
     for (const [width, height] of [[568, 320], [320, 568], [390, 844], [844, 390]]) {
       await page.setViewportSize({ width, height });
-      await settle(page);
+      await page.waitForFunction(() => {
+        const caption = document.querySelector('.encounter-caption');
+        const canvas = document.querySelector('canvas').getBoundingClientRect();
+        return caption.hasAttribute('data-docked') === (innerWidth > innerHeight) &&
+          Math.abs(canvas.width - innerWidth) < 3 && Math.abs(canvas.height - innerHeight) < 3;
+      }, null, { timeout: 5000 });
       const conflicts = await page.evaluate(() => {
         const box = document.querySelector('.encounter-caption').getBoundingClientRect();
         const overlap = ({ left, top, right, bottom }) =>
@@ -467,10 +590,18 @@ console.log('Touch');
         const blocked = [...document.querySelectorAll('.igel-joy-rest, .igel-touch-btn, .journey-bar button, .vitals, .sky')]
           .filter(e => overlap(e.getBoundingClientRect())).map(e => e.className);
         if (box.left < 0 || box.top < 0 || box.bottom > innerHeight || box.right > innerWidth) blocked.push('viewport');
+        if (box.height < 160) blocked.push('reading area too short');
         return blocked;
       });
       assert.deepEqual(conflicts, [], `choices must clear the controls at ${width}×${height}`);
     }
+    await page.locator('.journal-button').tap();
+    await page.getByRole('button', { name: 'Zurück ins Spiel' }).waitFor();
+    assert.ok(await choices.first().isHidden(), 'the journal hides the question');
+    await page.keyboard.press('1');
+    await page.getByRole('button', { name: 'Zurück ins Spiel' }).tap();
+    await choices.last().waitFor({ timeout: 4000 });
+    assert.equal(await choices.count(), 5, 'a paused question ignores answer keys');
     await choices.last().tap();
     await page.locator('.encounter-answers').waitFor({ state: 'hidden' });
   });
@@ -500,8 +631,7 @@ console.log('Desktop');
   await test('keyboard: full speed, curl, uncurl and senses as before', async () => {
     await home(mixed);
     await mixed.keyboard.down('KeyD');
-    await settle(mixed);
-    const s = await state(mixed);
+    const s = await until(mixed, x => x.speed > 84 && x.facing === 'e');
     await mixed.keyboard.up('KeyD');
     assert.ok(s.speed > 84 && s.facing === 'e', JSON.stringify(s));
     await mixed.keyboard.press('KeyC', { delay: 60 });
@@ -512,8 +642,7 @@ console.log('Desktop');
     await settle(mixed, 300);
     assert.equal((await state(mixed)).veil, 0, 'the key does not darken the garden');
     await mixed.keyboard.press('Escape', { delay: 60 });
-    await settle(mixed, 300);
-    assert.ok((await state(mixed)).modal);
+    assert.ok((await until(mixed, x => x.modal)).modal);
   });
   await test('mouse works as a finger', async () => {
     await inGame(mixed, (g) => g.closeModal());
@@ -522,8 +651,7 @@ console.log('Desktop');
     await mixed.mouse.move(200, 560);
     await mixed.mouse.down();
     await mixed.mouse.move(270, 560);
-    await settle(mixed);
-    const s = await state(mixed);
+    const s = await until(mixed, x => x.speed > 60);
     await mixed.mouse.up();
     assert.ok(s.speed > 60, JSON.stringify(s));
   });

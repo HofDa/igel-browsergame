@@ -25,6 +25,7 @@ import { formatText, getDictionary } from '../i18n';
 import { setShown, setText } from '../pageWrites';
 import { canRequestFullscreen, requestGameFullscreen } from '../input/touchDevice';
 import type { MobileTouchOverlay } from '../input/MobileTouchOverlay';
+import './mobile-cards.css';
 import { mobilePause } from './MobilePause';
 import { statIcon } from './statIcons';
 import type { HudSnapshot, ModalAction, ModalPayload, ToastPayload } from './SceneEvents';
@@ -633,6 +634,15 @@ export class JourneyPanel {
         const skip = line('Zur Bilanz', 'button');
         skip.onclick = finish;
         break;
+      }
+    }
+    if (this.mobile) {
+      const buttons = card.querySelectorAll(':scope > button');
+      if (buttons.length) {
+        const actions = document.createElement('footer');
+        actions.className = 'rest-actions';
+        actions.append(...buttons);
+        card.append(actions);
       }
     }
   }

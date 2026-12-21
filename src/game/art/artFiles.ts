@@ -18,11 +18,14 @@ const files = import.meta.glob(['/assets/art/{props,tilesets}/**/*.{png,json}', 
  * cut to their pixels, so a phone needs a fifth of the graphics memory, and the landscape is two files instead of two
  * hundred. `npm run dev` and `npm run build` pack new ones.
  */
-const packed = import.meta.glob('/assets/packed/**/*.{png,json}', {
-  query: '?url',
-  import: 'default',
-  eager: true
-}) as Record<string, string>;
+const packed = import.meta.glob(
+  ['/assets/packed/**/*.{webp,png,json}', '!/assets/packed/tables*.json', '!/assets/packed/.pack-cache.json'],
+  {
+    query: '?url',
+    import: 'default',
+    eager: true
+  }
+) as Record<string, string>;
 
 /**
  * Löst root-relative Vite-Dev-URLs (`/assets/...`) relativ zum Projektstamm der aktuellen
@@ -38,7 +41,12 @@ export function normalizeArtUrl(raw: string, moduleUrl: string = import.meta.url
 
 /** Liefert die auslieferbare URL zu einem Pfad relativ zu /assets/art – oder null. */
 export function resolveArtFile(relativePath: string): string | null {
-  const raw = packed[`/assets/packed/${relativePath}`] ?? files[`/assets/art/${relativePath}`] ?? null;
+  const webpKey = relativePath.endsWith('.png') ? `/assets/packed/${relativePath.slice(0, -4)}.webp` : null;
+  const raw =
+    (webpKey ? packed[webpKey] : undefined) ??
+    packed[`/assets/packed/${relativePath}`] ??
+    files[`/assets/art/${relativePath}`] ??
+    null;
   return raw ? normalizeArtUrl(raw) : null;
 }
 

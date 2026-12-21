@@ -38,6 +38,31 @@ try {
       const g = window.__igelGame.scene.getScene('GameScene');
       g.openModal({ type: 'story', answered: 0, trails: 0, index, portrait: g.journey.portrait(index) });
     }, puzzle);
+    for (const [width, height] of [[320, 568], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      const intro = await page.locator('.story-card').evaluate(card => {
+        const bounds = card.getBoundingClientRect();
+        const actions = card.querySelector('.story-actions');
+        const buttons = [...actions.querySelectorAll('button')];
+        const positions = () => buttons.map(button => {
+          const r = button.getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && r.left >= bounds.left && r.right <= bounds.right &&
+            r.top >= bounds.top && r.bottom <= bounds.bottom && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === button
+              ? Math.round(r.top) : null;
+        });
+        card.scrollTop = 0;
+        const start = positions();
+        card.scrollTop = card.scrollHeight;
+        const end = positions();
+        const readable = card.querySelector('.story-beat:last-child').getBoundingClientRect().bottom <= actions.getBoundingClientRect().top + 1;
+        card.scrollTop = 0;
+        return { start, end, readable };
+      });
+      const where = `intro ${puzzle + 1} at ${width}×${height}`;
+      assert.ok(intro.start.length === 2 && !intro.start.includes(null), `${where}: both actions must be tappable immediately`);
+      assert.deepEqual(intro.end, intro.start, `${where}: actions must stay put during reading`);
+      assert.ok(intro.readable, `${where}: the last line must scroll clear of the buttons`);
+    }
     await page.getByRole('button', { name: puzzle ? 'Helfen' : 'Puls runter' }).tap();
 
     for (const [width, height] of [[360, 560], [360, 740], [390, 844], [568, 320], [667, 331], [740, 300], [844, 390]]) {

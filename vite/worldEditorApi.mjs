@@ -110,12 +110,15 @@ export async function handle(server, state, req, res) {
     const data = JSON.parse(Buffer.concat(chunks).toString());
     if (req.url === '/save') {
       if (!Array.isArray(data.items) || !data.items.every((item,i) => item?.kind === undefined ? valid(item) : i === data.items.length-1 && validLandscape(item))) return send(400, 'Ungültige Einträge.');
+      const targetWorld = data.target === 'beutezug' ? join(dir, 'beutezug-world.json') : world;
       if (state.writing) return send(409, 'Bitte erneut speichern.');
       state.writing = true;
       try {
-        const previous = JSON.parse(await readFile(world, 'utf8'));
+        let previous = [];
+        try { previous = JSON.parse(await readFile(targetWorld, 'utf8')); }
+        catch { previous = []; }
         if (JSON.stringify(previous) !== data.previous) return send(409, 'Welt wurde extern geändert. Bitte neu laden.');
-        await atomic(world, JSON.stringify(data.items, null, 2) + '\n');
+        await atomic(targetWorld, JSON.stringify(data.items, null, 2) + '\n');
         return send(200, true);
       } finally { state.writing = false; }
     }

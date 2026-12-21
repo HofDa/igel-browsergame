@@ -5,12 +5,28 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
   // The start screen comes first. Only once it is visible does the phone get to read the engine and the game.
-  const screen = new URLSearchParams(location.search).get('scene') ? undefined : openStartScreen();
+  const params = new URLSearchParams(location.search);
+  const screen = params.get('scene') ? undefined : openStartScreen();
   requestAnimationFrame(() => setTimeout(() => {
-    if (screen) void plantGarden(screen);
+    if (screen && params.get('mode') === 'classic') void plantGarden(screen);
+    else if (screen) void prebakeBeutezugEarly();
     void loadGame(screen).then(() => sessionStorage.removeItem(RETRIED), startOver);
   }));
 });
+
+/** Starts baking Sexten's terrain chunks in parallel Web Workers at t=0 while Phaser downloads! */
+async function prebakeBeutezugEarly(): Promise<void> {
+  const [{ prebakeBeutezugAround }, { BZ_START_POS }, { BeutezugSaveStore }] = await Promise.all([
+    import('./game/beutezug/BeutezugTerrainCache'),
+    import('./game/beutezug/BeutezugWorld'),
+    import('./game/beutezug/BeutezugState')
+  ]);
+  void prebakeBeutezugAround(BZ_START_POS.x);
+  const bzSaved = new BeutezugSaveStore().load();
+  if (bzSaved && Math.abs(bzSaved.playerX - BZ_START_POS.x) > 900) {
+    void prebakeBeutezugAround(bzSaved.playerX);
+  }
+}
 
 /** Meanwhile the second core of the phone lays out the garden and paints the ground where the game will begin. */
 async function plantGarden({ saved }: StartScreen): Promise<void> {
@@ -33,8 +49,11 @@ async function loadGame(screen?: StartScreen): Promise<void> {
   // The browser's list of loaded files, which keepOnPhone() needs, ends at 250 otherwise.
   performance.setResourceTimingBufferSize(1000);
   const engine = import('./game/main'), { fetchPictures, firstLoad } = await import('./game/firstLoad');
-  if (screen) fetchPictures(!!screen.saved);
-  const [{ startGame }] = await Promise.all([engine, firstLoad()]);
+  const params = new URLSearchParams(location.search);
+  const classicMode = params.get('mode') === 'classic';
+  const fullTables = classicMode || Boolean(params.get('scene'));
+  if (screen) fetchPictures(!!screen.saved, classicMode);
+  const [{ startGame }] = await Promise.all([engine, firstLoad(fullTables)]);
   const game = startGame('game-container');
   // Handle for the dev-server e2e tests (tests/e2e/world-landscape.mjs).
   if (import.meta.env.DEV) (window as unknown as { __igelGame?: typeof game }).__igelGame = game;

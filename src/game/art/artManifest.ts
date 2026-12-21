@@ -1059,6 +1059,61 @@ export const BOAR_SHEET: SpriteSheetSpec = {
   ]
 };
 
+/** Kolkrabe (Stefan Rabe): large glossy raven from tools/animation/birds.py + plumage.py. */
+export const RAVEN_SHEET: SpriteSheetSpec = {
+  key: 'art_bird_raven',
+  files: { png: 'creatures/bird_raven.png', json: 'creatures/bird_raven.json' },
+  priority: 'optional',
+  frame: { width: 176, height: 136 },
+  anchor: { x: 88, y: 108 },
+  footprint: { x: -10, y: -5, width: 20, height: 10 },
+  mirrorWestFromEast: false,
+  groundTolerance: 10,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 8, fps: 3.5, loop: true, perDirection: true, priority: 'required', description: 'Wachsam umschauen, glänzendes Gefieder' },
+    { name: 'hop', frames: 8, fps: 12, loop: true, perDirection: true, priority: 'optional', description: 'Kräftiger Hüpfer' },
+    { name: 'peck', frames: 8, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Nach Glitzerkram picken' },
+    { name: 'sing', frames: 8, fps: 6, loop: true, perDirection: true, priority: 'optional', description: 'Krächzen' },
+    { name: 'fly', frames: 8, fps: 16, loop: true, perDirection: true, priority: 'optional', description: 'Schwerer Flügelschlag' }
+  ]
+};
+
+/** European Alpine Wolf (Canis lupus italicus) from tools/animation/wolf.py. */
+export const WOLF_SHEET: SpriteSheetSpec = {
+  key: 'art_wolf',
+  files: { png: 'creatures/wolf.png', json: 'creatures/wolf.json' },
+  priority: 'optional',
+  frame: { width: 160, height: 128 },
+  anchor: { x: 80, y: 108 },
+  footprint: { x: -20, y: -8, width: 40, height: 16 },
+  mirrorWestFromEast: false,
+  groundTolerance: 14,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 10, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Ruhig stehen, sichern, Rute wiegt' },
+    { name: 'walk', frames: 12, fps: 12, loop: true, perDirection: true, priority: 'optional', description: 'Geschmeidiger Wolfstrab' },
+    { name: 'sit', frames: 8, fps: 4, loop: true, perDirection: true, priority: 'optional', description: 'Entspannt sitzen und warten' }
+  ]
+};
+
+/** Chiara Pfauragni (Indian Peacock / Pfau) from tools/animation/peacock.py. */
+export const PEACOCK_SHEET: SpriteSheetSpec = {
+  key: 'art_peacock',
+  files: { png: 'creatures/peacock.png', json: 'creatures/peacock.json' },
+  priority: 'optional',
+  frame: { width: 168, height: 144 },
+  anchor: { x: 84, y: 118 },
+  footprint: { x: -14, y: -6, width: 28, height: 12 },
+  mirrorWestFromEast: false,
+  groundTolerance: 12,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 10, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Posieren mit schimmerndem Rad' },
+    { name: 'strut', frames: 10, fps: 9, loop: true, perDirection: true, priority: 'optional', description: 'Stolzer Laufsteg-Gang' }
+  ]
+};
+
 export const SPRITE_SHEETS: readonly SpriteSheetSpec[] = [
   HEDGEHOG_SHEET,
   EARTHWORM_SHEET,

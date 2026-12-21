@@ -1,0 +1,214 @@
+import type Phaser from 'phaser';
+import type { WorldDefinition, WorldPoint } from '../config/worldData';
+import type { ShoreSide } from '../config/waterGarden';
+import type { Placement } from './Encounters';
+
+// Stable single-character IDs. An empty cell reveals the original generated ground.
+export const surfaces = {
+  g: ['Gras', 0x42673a], m: ['Blumenwiese', 0x607e43], l: ['Waldboden', 0x58402c],
+  e: ['Erde', 0x714e36], b: ['Schlamm', 0x493a30], k: ['Kies', 0x80796b],
+  s: ['Sand', 0xc3a574], w: ['Flachwasser', 0x347478], p: ['Weg', 0x89664a],
+  r: ['Straße', 0x505358], t: ['Pflaster', 0x8c8274]
+} as const;
+export type Surface = keyof typeof surfaces;
+
+export const walls = {
+  fence: 'Holzzaun', 'dry-stone': 'Steinmauer', concrete: 'Betonmauer', step: 'Kletterstufe',
+  hedge: 'Hecke', gate: 'Tor'
+} as const;
+
+/** A gate (type 'gate') stays shut until the story flag in `opens` is set.
+ *  Steps and stone walls can carry their own height (cm) and grip for climbing routes. */
+export interface Wall {
+  type: keyof typeof walls; x: number; y: number; dx: number; dy: number; opens?: string;
+  heightCm?: number; grip?: number;
+}
+
+export const lakePorts = {
+  bank: 'Flachufer', ramp: 'Holzrampe', drop: 'Steilkante · nur hinein', mud: 'Schlammufer · zu rutschig'
+} as const;
+export interface LakePort { side: ShoreSide; from: number; to: number; kind: keyof typeof lakePorts; goal?: boolean }
+
+/** A swimming challenge: breath runs out after `stamina` seconds (0 = no limit). */
+export interface Lake {
+  id: string; name: string; x: number; y: number; w: number; h: number;
+  ports: LakePort[];
+  stamina: number;
+  current: '' | 'n' | 'e' | 's' | 'w';
+  strength: number;
+  /** Story flag set when the hedgehog climbs out at a goal exit. */
+  sets: string;
+  /** Beetles on lily pads that give back breath. */
+  treats: WorldPoint[];
+}
+
+export interface Landscape {
+  kind: 'landscape';
+  chunks: Record<string, string>;
+  walls: Wall[];
+  lakes?: Lake[];
+}
+
+export const CUSTOM_WORLD_KEY = 'igel.customWorld';
+export const BEUTEZUG_WORLD_KEY = 'igel.beutezug.customWorld';
+
+/** Returns the browser-saved custom world in production builds if present, else the bundled world JSON. */
+export function loadWorldData(bundled: unknown, storageKey = CUSTOM_WORLD_KEY): (Placement | Landscape)[] {
+  if (!import.meta.env.DEV) {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed as (Placement | Landscape)[];
+      }
+    } catch { /* Fall back to bundled world. */ }
+  }
+  return Array.isArray(bundled) ? structuredClone(bundled) as (Placement | Landscape)[] : [];
+}
+
+export function readWorld(data: (Placement | Landscape)[]) {
+  const items = data.filter((entry): entry is Placement => !('kind' in entry));
+  const land = data.find((entry): entry is Landscape => 'kind' in entry) ??
+    { kind: 'landscape', chunks: {}, walls: [] } as Landscape;
+  land.lakes ??= [];
+  return { items, land };
+}
+
+const CELL = 8, SIDE = 32, SIZE = SIDE * CELL;
+const empty = '0'.repeat(SIDE * SIDE);
+const key = (x: number, y: number) => x + ',' + y;
+const base = {
+  grass: 'g', grass_lush: 'g', moss: 'g', meadow_flower: 'm', leaf_bed: 'l',
+  soil: 'e', path: 'p', gravel: 'k', patio: 't'
+} as const;
+
+export interface GroundPaintWorldBounds {
+  tilesX: number;
+  tilesY: number;
+  tileSize: number;
+  groundGrid?: WorldDefinition['groundGrid'];
+}
+
+export class GroundPaint {
+  private visible = new Map<string, Phaser.GameObjects.Image>();
+  private dirty = new Set<string>();
+
+  constructor(private scene: Phaser.Scene, readonly land: Landscape, private world: GroundPaintWorldBounds) {}
+
+  sample(x: number, y: number): Surface | undefined {
+    if (x < 0 || y < 0) return;
+    const chunk = this.land.chunks[key(Math.floor(x / SIZE), Math.floor(y / SIZE))];
+    const value = chunk?.[Math.floor(y / CELL) % SIDE * SIDE + Math.floor(x / CELL) % SIDE];
+    return value && value !== '0' ? value as Surface : undefined;
+  }
+
+  pick({ x, y }: WorldPoint) {
+    const tile = this.world.groundGrid?.[Math.floor(y / this.world.tileSize)]?.[Math.floor(x / this.world.tileSize)];
+    return this.sample(x, y) ?? (tile ? base[tile] : 'g');
+  }
+
+  stroke(a: WorldPoint, b: WorldPoint, radius: number, material: Surface | '0') {
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / CELL));
+    const updated = new Map<string, string[]>();
+    for (let i = 0; i <= steps; i++) {
+      const px = a.x + (b.x - a.x) * i / steps, py = a.y + (b.y - a.y) * i / steps;
+      for (let y = Math.max(0, Math.floor((py - radius) / CELL)); y * CELL <= py + radius; y++) {
+        for (let x = Math.max(0, Math.floor((px - radius) / CELL)); x * CELL <= px + radius; x++) {
+          const cx = x * CELL + CELL / 2, cy = y * CELL + CELL / 2;
+          if (cx >= this.world.tilesX * this.world.tileSize || cy >= this.world.tilesY * this.world.tileSize ||
+              (cx - px) ** 2 + (cy - py) ** 2 > radius ** 2) continue;
+          const id = key(Math.floor(x / SIDE), Math.floor(y / SIDE));
+          let cells = updated.get(id);
+          if (!cells) {
+            cells = (this.land.chunks[id] ?? empty).split('');
+            updated.set(id, cells);
+          }
+          cells[(y % SIDE) * SIDE + x % SIDE] = material;
+        }
+      }
+    }
+    for (const [id, cells] of updated) {
+      const text = cells.join('');
+      if (text === empty) delete this.land.chunks[id];
+      else this.land.chunks[id] = text;
+      const [x, y] = id.split(',').map(Number);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) this.dirty.add(key(x! + dx, y! + dy));
+    }
+  }
+
+  // Only allocate textures for edited chunks visible through the camera.
+  sync(view: Phaser.Geom.Rectangle) {
+    const needed = new Set<string>();
+    for (let y = Math.floor(view.y / SIZE); y <= Math.floor(view.bottom / SIZE); y++) {
+      for (let x = Math.floor(view.x / SIZE); x <= Math.floor(view.right / SIZE); x++) {
+        const id = key(x, y);
+        if (!this.land.chunks[id]) continue;
+        needed.add(id);
+        const name = 'paint-' + id;
+        let image = this.visible.get(id);
+        if (image && !this.dirty.has(id)) continue;
+        const texture = image ? image.texture as Phaser.Textures.CanvasTexture :
+          this.scene.textures.createCanvas(name, SIZE, SIZE)!;
+        this.render(texture.context, x * SIZE, y * SIZE);
+        texture.refresh();
+        if (!image) {
+          image = this.scene.add.image(x * SIZE, y * SIZE, name).setDepth(.5).setOrigin(0);
+          this.visible.set(id, image);
+        }
+      }
+    }
+    for (const [id, image] of this.visible) {
+      if (needed.has(id)) continue;
+      image.destroy();
+      this.scene.textures.remove('paint-' + id);
+      this.visible.delete(id);
+    }
+    this.dirty.clear();
+  }
+
+  reset() {
+    for (const [id, image] of this.visible) {
+      image.destroy();
+      this.scene.textures.remove('paint-' + id);
+    }
+    this.visible.clear();
+  }
+
+  private render(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+    const pixels = ctx.createImageData(SIZE, SIZE);
+    const data = pixels.data;
+    // Sample a one-cell margin so feathering is consistent across chunk seams.
+    const cells: (Surface | undefined)[] = [];
+    for (let y = -1; y <= SIDE; y++) for (let x = -1; x <= SIDE; x++) cells.push(this.sample(ox + x * CELL, oy + y * CELL));
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      const u = x + ox, v = y + oy;
+      let seed = Math.imul(u, 374761393) ^ Math.imul(v, 668265263);
+      seed = Math.imul(seed ^ (seed >>> 13), 1274126177);
+      const n = (seed >>> 16) / 65536;
+      const index = ((y >> 3) + 1) * (SIDE + 2) + (x >> 3) + 1;
+      const here = cells[index];
+      if (!here) continue;
+      const dx = (x % 8 < 4 ? -1 : 1), dy = (y % 8 < 4 ? -1 : 1) * (SIDE + 2);
+      const ex = cells[index + dx] !== here ? Math.min(x % 8, 7 - x % 8) : 5;
+      const ey = cells[index + dy] !== here ? Math.min(y % 8, 7 - y % 8) : 5;
+      const edge = Math.min(ex, ey);
+      let color: number = surfaces[here][1];
+      let shade = (n - .5) * 18 + Math.sin(u * .085 + Math.sin(v * .12)) * 4;
+      if (here === 't' && (v % 8 === 0 || (u + (v & 8)) % 16 === 0)) shade -= 34;
+      if (here === 'k') shade += ((Math.imul(u >> 1, 7127) ^ Math.imul(v >> 1, 3931)) % 43) - 20;
+      if (here === 'm' && n > .99) color = seed & 1 ? 0xffdc83 : 0xffefd6;
+      if (here === 'l' && n > .92) color = seed & 1 ? 0x99512e : 0xbc803b;
+      if (here === 'g' && n > .94) shade += 24;
+      if (here === 'w') {
+        shade += 9 * Math.sin(v * .52 + Math.sin(u * .07));
+        if (edge < 2 || (v % 9 === 0 && (u + v * 7) % 29 < 6)) color = 0x72aca0;
+      }
+      const i = (y * SIZE + x) * 4;
+      data[i] = (color >> 16) + shade;
+      data[i + 1] = ((color >> 8) & 255) + shade;
+      data[i + 2] = (color & 255) + shade;
+      data[i + 3] = edge < 4 ? 55 + edge * 48 + n * 68 : 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }
+}

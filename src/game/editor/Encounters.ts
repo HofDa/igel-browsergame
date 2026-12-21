@@ -7,7 +7,7 @@ import { atlasResolution } from '../art/assetValidation';
 import { BIRD_NAMES, BIRD_SPECIES, birdSheet } from '../art/birdSpecies';
 import { isTouchGameplayEnvironment, thumbSpace } from '../input/touchDevice';
 import { setShown, setText } from '../pageWrites';
-import { getNarrationMode } from '../systems/Narration';
+import { getNarrationMode } from '../systems/narrationPrefs';
 import {
   characterCadence,
   charStepDelayMs,
@@ -115,6 +115,8 @@ const critters: Record<string, [art.SpriteSheetSpec, string]> = {
   garden_frog: [extraSheet('art_garden_frog', 'creatures/garden_frog_v9', [64, 64], [32, 50]), 'Grasfrosch'],
   hen_white: [extraSheet('art_hen_white', 'characters/hen_white', [168, 144], [84, 118]), 'Weiße Henne'],
   chick: [extraSheet('art_chick', 'creatures/chick', [72, 64], [36, 42]), 'Küken'],
+  wolf: [art.WOLF_SHEET, 'Wolf mit Klemmbrett'],
+  peacock: [art.PEACOCK_SHEET, 'Chiara Pfauragni · Pfau'],
   ...Object.fromEntries(BIRD_NAMES.filter(name => name !== 'blackbird' && name !== 'sparrow' && name !== 'raven').map(name => {
     const bird = birdSheet(name);
     return [`bird_${name}`, [extraSheet(bird.key, bird.path, bird.frame, bird.anchor), BIRD_SPECIES[name].title]];
@@ -133,7 +135,7 @@ export const collectibles = ['acorn', 'hazelnut', 'feather', 'snail-shell', 'ros
   'chestnut', 'walnut', 'beechnuts', 'mushroom-small', 'beetle-shell'];
 export const readables = ['notice-board', 'riddle-stone', 'signpost', 'wayside-cross', 'wayside-shrine', 'stone-cairn'];
 const names: Record<string, string> = {
-  wood_mouse: 'Elon Maus · Waldmaus', hedgehog: 'Igel', dormouse: 'Rosi Haselhoff · Haselmaus',
+  wood_mouse: 'Elon Maus · Waldmaus', hedgehog: 'Igel', dormouse: 'Rosi Haselhoff · Haselmaus', marten: 'Stoney · Steinmarder',
   acorn: 'Eichel', hazelnut: 'Haselnuss', feather: 'Eichelhäherfeder', 'snail-shell': 'Schneckenhaus',
   rosehip: 'Hagebutte', marble: 'Glasmurmel', 'riddle-stone': 'Rätselstein', 'notice-board': 'Anschlagbrett',
   signpost: 'Wegweiser', 'wayside-cross': 'Wegkreuz', 'wayside-shrine': 'Bildstock', 'stone-cairn': 'Steinmann',
@@ -145,11 +147,29 @@ const names: Record<string, string> = {
   'chestnut-roaster': 'Kastanienpfanne', 'wine-barrel': 'Weinfass', 'barrel-stack': 'Fässerstapel', 'leaf-rake': 'Laubrechen',
   'watering-can': 'Gießkanne', birdhouse: 'Vogelhäuschen', lantern: 'Laterne', crate: 'Holzkiste', 'plank-ramp': 'Rampenbrett',
   chestnut: 'Kastanie', walnut: 'Walnuss', beechnuts: 'Bucheckern', 'mushroom-small': 'Kleiner Pilz', 'beetle-shell': 'Käferpanzer',
-  'avs-marker': 'AVS-Markierungsstein', 'dog-warning-sign': 'Hundewarnschild'
+  'avs-marker': 'AVS-Markierungsstein', 'dog-warning-sign': 'Hundewarnschild',
+  // Year-2 South Tyrol Beutezug landmarks, vehicles & props
+  'bozen-museum': 'Bozen · Ötzi-Museum', 'walther-park': 'Walther-Maus-Park', zeltfest: 'Musikkapelle-Zeltfest',
+  'glurns-tor': 'Glurns · Stadttor', 'biathlon-stand': 'Antholz Biathlon-Stand', 'seceda-turnstile': 'Seceda 5-€-Drehkreuz',
+  'vinschger-bahn': 'E-Vinschger Bahn', ersatzbus: 'Schienenersatz-Bus', 'piaggio-ape': 'Piaggio Ape 50',
+  'krampus-mask': 'Krampus-Maske', 'watten-barrel': 'Watten-Weinfass', palabirne: 'Glurnser Palabirne',
+  'waal-dam': 'Waal-Ast-Damm', ortsschild: 'Südtiroler Ortsschild', 'marende-board': 'Südtiroler Marende-Brett',
+  'drei-zinnen': 'Drei Zinnen', 'kloster-saeben': 'Kloster Säben', 'villa-sonnenschein': 'Villa Sonnenschein',
+  'reschensee-turm': 'Reschensee-Kirchturm', 'munich-suv': 'Münchner Hybrid-SUV', 'alpine-ebike': 'Leih-E-MTB',
+  'vespa-scooter': 'Vespa-Roller', 'vintage-oldtimer': 'Alt-Graun Oldtimer', 'cyber-mower': 'Cyber-Mäher MK-VI',
+  'immo-vault': 'ImmoMaus-Tresor', 'immo-drone': 'ImmoMaus-Drohne', 'photo-spot': 'Postkarten-Stativ',
+  'guard-lantern': 'Hof-Laterne', grasshopper: 'Heuschrecke', 'vernatsch-grape': 'Vernatsch-Traube',
+  'glitzer-gem': 'Glitzerkram', 'hiker-pack': 'Wander-Rucksack', 'villa-moos': 'Villa · Moos-Teppich',
+  'villa-lounge': 'Villa · Sonnenstein-Lounge', 'villa-bar': 'Villa · Insekten-Bar',
+  'villa-leuchter': 'Villa · Glitzer-Leuchter', 'villa-reschen': 'Villa · Reschen-Trophäe',
+  'cable-box': 'Stromkasten', 'loot-bundle': 'Beute-Bündel', 'hedgehog-gap': '13-cm-Igellücke',
+  'stoney-gate': 'Holztor mit Schloss', 'dry-stone-wall': 'Trockenmauer-Segment', 'larch-post-v': 'Lärchenzaun (vertikal)',
+  'rosi-lifeguard': 'Rosi · Rettungsboje & Mikro'
 };
 /** Scenery the hedgehog walks around rather than through, unless the author unticks **Fest**. */
 export const solidByDefault = ['insect-hotel', 'hollow-log', 'mossy-stump', 'bird-bath', 'chestnut-roaster', 'wine-barrel',
-  'barrel-stack', 'crate', 'birdhouse', 'notice-board', 'riddle-stone'];
+  'barrel-stack', 'crate', 'birdhouse', 'notice-board', 'riddle-stone', 'immo-vault', 'watten-barrel', 'munich-suv',
+  'piaggio-ape', 'ersatzbus', 'vintage-oldtimer', 'seceda-turnstile', 'cable-box', 'dry-stone-wall', 'stoney-gate'];
 export const assets = [...sheets.keys(), ...collectibles, ...readables,
   ...new Set(Object.values(SCENERY_SPRITES).filter(id => !collectibles.includes(id) && !readables.includes(id)))];
 export function label(id: string) {
@@ -336,6 +356,8 @@ export class Encounters {
   private audio = new Audio();
   private busy = false;
   private asking = false;
+  private paused = false;
+  private resumeSpeech?: () => void;
   private active?: Placement;
   private currentLine?: Line;
   private currentKind: BeatKind = 'say';
@@ -345,6 +367,8 @@ export class Encounters {
   private lastEchoKey = '';
   private readonly shortLandscape?: MediaQueryList;
   private availableHeight = 0;
+  private layoutObserver?: ResizeObserver;
+  private phoneLayout?: { bounds: BubbleBounds; width: number; height: number };
   /** Depends on its text and the window only. Measuring it in every frame would cost a phone two layouts each time. */
   private echoSize?: { width: number; height: number };
   private revealing = false;
@@ -353,6 +377,7 @@ export class Encounters {
   private cancel?: (action?: BeatAction) => void;
   private version = 0;
   private readonly onResize = () => {
+    this.phoneLayout = undefined;
     this.echoSize = undefined;
     this.caption.removeAttribute('data-docked');
     this.reposition();
@@ -509,6 +534,7 @@ export class Encounters {
   }
 
   get talking() { return this.busy; }
+  get scripted() { return this.active?.id === 'scene'; }
 
   private clearReveal() {
     window.clearTimeout(this.revealTimer);
@@ -612,6 +638,18 @@ export class Encounters {
   /** Updates the active comic bubble and optional ping-pong echo bubble to track their speakers. */
   reposition() {
     if (this.caption.hidden || !this.currentLine || !this.active) return;
+    // The camera moves every frame. Measuring the controls and caption that often
+    // also forces the browser to lay out every letter of the ongoing text reveal.
+    if (this.view.touch && !this.layoutObserver) {
+      this.layoutObserver = new ResizeObserver(entries => {
+        this.phoneLayout = undefined;
+        if (entries.some(e => e.target !== this.caption)) this.caption.removeAttribute('data-docked');
+      });
+      this.layoutObserver.observe(this.caption);
+      for (const element of document.querySelectorAll('.journey-status, .journey-bar, .igel-joy-rest, .igel-action-cluster')) {
+        this.layoutObserver.observe(element);
+      }
+    }
     if (this.shortLandscape?.matches) {
       // Short screens have one fixed reading area between the meters and menu.
       // It stays put during a drag and doesn't measure the moving world every frame.
@@ -635,7 +673,7 @@ export class Encounters {
       return;
     }
     if (this.caption.hasAttribute('data-docked')) this.caption.removeAttribute('data-docked');
-    const bounds = this.view.bounds?.() ?? defaultBounds();
+    const bounds = this.phoneLayout?.bounds ?? this.view.bounds?.() ?? defaultBounds();
     if (this.view.touch && this.availableHeight !== bounds.bottom - bounds.top) {
       this.availableHeight = bounds.bottom - bounds.top;
       this.caption.style.setProperty('--reading-height', this.availableHeight + 'px');
@@ -644,8 +682,8 @@ export class Encounters {
     let activeRect = { left: 0, top: 0, width: 0, height: 0 };
 
     for (let pass = 0; pass < 2; pass++) {
-      const width = this.caption.offsetWidth;
-      const height = this.caption.offsetHeight;
+      const width = this.phoneLayout?.width ?? this.caption.offsetWidth;
+      const height = this.phoneLayout?.height ?? this.caption.offsetHeight;
       if (!width || !height) return;
       const layout = placeBubble({ kind: this.currentKind, anchor, bubble: { width, height }, bounds });
       activeRect = { left: layout.left, top: layout.top, width, height };
@@ -662,9 +700,11 @@ export class Encounters {
         // Re-measure once if toggling placement changed inner visibility (e.g. anchored thought cloud portrait).
         if (prevPlacement !== layout.placement && this.caption.offsetWidth !== width) {
           this.lastPosKey = '';
+          this.phoneLayout = undefined;
           continue;
         }
       }
+      if (this.view.touch) this.phoneLayout ??= { bounds, width, height };
       break;
     }
 
@@ -732,6 +772,7 @@ export class Encounters {
     const revealMs = this.startReveal(text, speaker, line);
     this.setEcho(echo);
     this.lastPosKey = '';
+    this.phoneLayout = undefined;
     this.caption.hidden = false;
     // Replay the comic pop-in on every new beat without flashing off-position.
     this.caption.style.animation = 'none';
@@ -751,6 +792,8 @@ export class Encounters {
 
     let i = 0;
     while (i < playable.length) {
+      if (this.paused) await new Promise<void>(resolve => { this.resumeSpeech = resolve; });
+      if (version !== this.version) return false;
       const line = playable[i]!;
       // Recompute active scene speaker up to beat i so Back navigation restores accurate sound anchors.
       let speakerCtx = firstOther;
@@ -884,8 +927,10 @@ export class Encounters {
         this.answers.append(button);
       });
       this.lastPosKey = '';
+      this.phoneLayout = undefined;
       this.reposition();
       window.addEventListener('keydown', e => {
+        if (this.paused) return;
         const choice = choices[Number(e.key) - 1];
         if (choice) { e.preventDefault(); done(choice); }
       }, {signal: keys.signal});
@@ -941,6 +986,30 @@ export class Encounters {
       id: 'scene', repeat: true});
   }
 
+  /** Stop the voice and timer together. Replay just this line when the player returns.
+   * An unanswered question keeps its buttons and scroll position. */
+  pause() {
+    if (!this.busy || this.paused) return;
+    this.paused = true;
+    if (!this.asking) this.cancel?.('replay');
+    this.setProgress(0);
+    this.clearEcho();
+    setShown(this.caption, false);
+    this.caption.removeAttribute('data-docked');
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.resumeSpeech?.();
+    this.resumeSpeech = undefined;
+    if (this.asking) {
+      this.phoneLayout = undefined;
+      setShown(this.caption, true);
+      this.reposition();
+    }
+  }
+
   stop() {
     this.version++;
     this.clearReveal();
@@ -950,6 +1019,7 @@ export class Encounters {
     this.cancel = undefined;
     this.busy = false;
     this.asking = false;
+    this.resume();
     this.active = undefined;
     this.currentLine = undefined;
     this.sceneSpeaker = undefined;
@@ -962,6 +1032,7 @@ export class Encounters {
   destroy() {
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
+    this.layoutObserver?.disconnect();
     this.stop();
     this.echo.remove();
     this.caption.remove();

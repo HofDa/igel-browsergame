@@ -64,7 +64,7 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(url + '?touch=qa');
+    await page.goto(url + '?mode=classic&touch=qa');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.getByRole('button', { name: 'Neues Spiel' }).tap();

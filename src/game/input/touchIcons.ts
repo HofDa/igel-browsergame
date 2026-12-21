@@ -1,6 +1,4 @@
-import type { InteractionAction } from '../systems/InteractionTargets';
-
-export type TouchIcon = InteractionAction | 'curl' | 'uncurl' | 'sense' | 'none';
+export type TouchIcon = keyof typeof GRIDS;
 
 /** Icon grid size; the buttons show icons at whole multiples of it, so every pixel stays square. */
 export const TOUCH_ICON_PX = 20;
@@ -36,7 +34,7 @@ const PALETTE: Readonly<Record<string, string>> = {
 };
 
 /** 20x20 pixel icons, one character per pixel ('.' is clear), kept as plain grids so they are easy to touch up. */
-const GRIDS: Readonly<Record<TouchIcon, readonly string[]>> = {
+const GRIDS = {
   // Rolled into a spiky ball, the face just peeping out below
   curl: [
     '....................',
@@ -174,6 +172,29 @@ const GRIDS: Readonly<Record<TouchIcon, readonly string[]>> = {
     'KsssSssssssssssssssK',
     'KssssssssssssssssssK',
     '.KKKKKKKKKKKKKKKKKK.'
+  ],
+  // One dry leaf to carry back to the nest
+  leaf: [
+    '....................',
+    '...............KKKK.',
+    '...........KKKKyhhK.',
+    '.........KKyyyhhygK.',
+    '.......KKyyhyygyOgK.',
+    '......KyygyyyhyOOgK.',
+    '.....KygyOyyhyOgOrK.',
+    '....KygyOOyhyggOrK..',
+    '....KygOyyhggOOrOK..',
+    '...KygOOyhOOOOrOK...',
+    '...KyOOyhOgOOorOK...',
+    '...KOgyhggggorOK....',
+    '...KOyhOOooorKK.....',
+    '...KyhoooorKK.......',
+    '...KroorKKK.........',
+    '...KrKKK............',
+    '..KrK...............',
+    '.KrK................',
+    '.KK.................',
+    '....................'
   ],
   // A mound of autumn leaves with a dark way in
   nest: [

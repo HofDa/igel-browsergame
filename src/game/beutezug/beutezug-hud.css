@@ -1,0 +1,1899 @@
+/* IGEL & STONEY · Year 2 Open-World HUD, Tappable Minimap, Südtirol Map & GTA Banners */
+.bz-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  pointer-events: none;
+  font: 600 13.5px/1.35 system-ui, -apple-system, sans-serif;
+  color: #fff3d6;
+  --bz-ink: #0d1d1a;
+  --bz-gold: #ffd479;
+  --bz-mint: #79e5c2;
+  --bz-danger: #ff6b57;
+}
+
+.bz-topbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+}
+
+.bz-panel {
+  pointer-events: auto;
+  background: linear-gradient(175deg, #213e36f2, #0e221df2);
+  border: 2px solid #16241f;
+  box-shadow: inset 0 0 0 1px #c29e65, 0 3px 10px #06120e88;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+
+.bz-stats {
+  display: grid;
+  gap: 4px;
+  min-width: 175px;
+  max-width: 245px;
+}
+
+.bz-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bz-bar {
+  flex: 1;
+  height: 9px;
+  background: #0a1916;
+  border: 1px solid #486455;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bz-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6ec468, #c4f28f);
+  transition: width 0.2s ease-out;
+}
+
+.bz-glitzer {
+  color: var(--bz-gold);
+  font-weight: 800;
+}
+
+.bz-pocket {
+  color: #ff9c66;
+  font-size: 12px;
+}
+
+.bz-cable-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #1a3c35;
+  border: 1px solid var(--bz-mint);
+  color: #d7fff1;
+}
+
+.bz-cable-pill[hidden] { display: none; }
+
+.bz-ride-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #14382c;
+  border: 1px solid #6fe3b5;
+  color: #e4fff4;
+}
+.bz-ride-chip.rain {
+  background: #162b3b;
+  border-color: #7cc5e8;
+  color: #daf3ff;
+}
+.bz-ride-chip.fest {
+  background: #3d1c24;
+  border-color: #ffcf70;
+  color: #fff2cc;
+}
+.bz-ride-chip.bergfeuer {
+  background: #471d0d;
+  border-color: #ff9d47;
+  color: #ffe6bf;
+}
+.bz-ride-chip[hidden] { display: none; }
+
+.bz-center {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bz-alarm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: linear-gradient(160deg, #4b1824f2, #260d14f2);
+  border: 1.5px solid #ff7d63;
+  color: #ffe3c4;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 14px #3c081299;
+}
+
+.bz-alarm[hidden] { display: none; }
+
+.bz-alarm.cooling {
+  border-color: #ffd479;
+  animation: bz-pulse 0.8s ease-in-out infinite alternate;
+}
+
+.bz-stealth {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #103324ee;
+  border: 1.5px solid #72e0a5;
+  color: #d6ffea;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 10px #061c1299;
+}
+.bz-stealth.musk {
+  background: #2b3818ee;
+  border-color: #c9e06c;
+  color: #f3ffbd;
+}
+.bz-stealth[hidden] { display: none; }
+
+.bz-radio-toast {
+  position: fixed;
+  left: 50%;
+  top: max(118px, calc(env(safe-area-inset-top) + 110px));
+  transform: translateX(-50%);
+  z-index: 58;
+  max-width: min(360px, 88vw);
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #271535f2, #122926f2);
+  border: 1.5px solid #ff91c7;
+  box-shadow: 0 6px 20px #09051099;
+  color: #ffeaf6;
+  text-align: center;
+  pointer-events: none;
+  animation: bz-banner-in 0.22s ease-out;
+}
+.bz-radio-toast[hidden] { display: none; }
+.bz-radio-toast b { display: block; font-size: 13px; color: #ffca7a; letter-spacing: 0.04em; text-transform: uppercase; }
+.bz-radio-toast small { display: block; font-size: 11.5px; color: #d5f4ea; }
+
+/* Interactive Side-Quest Mini-Games (Rosi Ruhepuls, Kim Jury, Igel Pop Trivia) */
+.bz-activity-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #0d211c;
+  border: 1px solid #4f7261;
+}
+.bz-activity-hero img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 35%, #f2e2bd, #d4bc89);
+  border: 2px solid #1f1810;
+  border-radius: 11px;
+}
+.bz-bpm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: #3a1922;
+  border: 1.5px solid #ff8c75;
+  color: #ffe2cc;
+  font: 800 13px/1.2 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.bz-bpm-badge.calm {
+  background: #143a2b;
+  border-color: #7ee8b4;
+  color: #dcffef;
+}
+.bz-breath-track {
+  position: relative;
+  height: 30px;
+  border-radius: 99px;
+  background: #091714;
+  border: 2px solid #486b5b;
+  overflow: hidden;
+}
+.bz-breath-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 56%;
+  width: 40%;
+  background: linear-gradient(90deg, #ffcb6238, #79e5c252);
+  border-left: 2px dashed #ffd479;
+  border-right: 2px dashed #79e5c2;
+}
+.bz-breath-cursor {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 14px;
+  margin-left: -7px;
+  border-radius: 99px;
+  background: linear-gradient(#fff2bc, #f4b64c);
+  box-shadow: 0 0 12px #ffd479aa;
+}
+.bz-choice-stack {
+  display: grid;
+  gap: 8px;
+}
+.bz-choice-btn {
+  text-align: left;
+  display: grid;
+  gap: 2px;
+}
+.bz-choice-btn small {
+  font-weight: 500;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.bz-decoy-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.bz-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 7px;
+}
+.bz-btn.active-station {
+  border-color: #ff91c7;
+  background: linear-gradient(155deg, #3c1e4a, #1d3c34);
+  color: #ffe8b8;
+}
+
+@keyframes bz-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
+.bz-waypoint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #102a23eb;
+  border: 1px solid #ffd57a;
+  color: #ffeaaf;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px #05100d88;
+}
+.bz-waypoint[hidden] { display: none; }
+.bz-waypoint.urgent {
+  background: #481822eb;
+  border-color: #ff8266;
+  color: #ffe3c9;
+}
+
+/* Compact Heist Loot Progress Bar (visible on both Mobile & Desktop during active heists!) */
+.bz-heist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: linear-gradient(155deg, #272013f0, #122620f0);
+  border: 1.5px solid #ffd479;
+  color: #fff0c2;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 10px #06120d99;
+}
+.bz-heist-pill[hidden] { display: none; }
+.bz-heist-meter {
+  width: 64px;
+  height: 7px;
+  border-radius: 99px;
+  background: #091714;
+  border: 1px solid #6c5d37;
+  overflow: hidden;
+}
+.bz-heist-meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f3a83b, #ffe885);
+  transition: width 0.2s ease-out;
+}
+.bz-combo-chip {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: linear-gradient(#ff9b42, #e04e38);
+  color: #fff6e0;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.bz-combo-chip[hidden] { display: none; }
+
+/* Elon Maus Cyber-Mäher MK-VI Boss HUD Bar */
+.bz-boss-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: linear-gradient(155deg, #3b1322f5, #181426f5);
+  border: 1.5px solid #ff6b8b;
+  color: #ffe2ec;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 3px 14px #2e0715aa;
+}
+.bz-boss-pill[hidden] { display: none; }
+.bz-boss-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.bz-boss-pips i {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border-radius: 3px;
+  background: linear-gradient(#ff94ad, #ff4567);
+  border: 1px solid #ffd4de;
+}
+.bz-boss-pips i.broken {
+  background: #2b1a22;
+  border-color: #5c3a47;
+}
+
+/* Camera flash overlay when snapping a Südtirol Postkarte */
+.bz-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  background: #fff9e8;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease-out;
+}
+.bz-flash.active {
+  opacity: 0.78;
+  transition: none;
+}
+
+/* Scenic Südtirol Postcard Album Cards */
+.bz-postcard {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: linear-gradient(175deg, #fff9ec, #f0dfc0);
+  color: #211810;
+  border: 2px solid #2b2014;
+  box-shadow: 0 3px 0 #09161288;
+  display: grid;
+  gap: 5px;
+}
+.bz-postcard.locked {
+  background: #122821;
+  color: #b5d2c4;
+  border-color: #466354;
+  opacity: 0.72;
+}
+.bz-postcard-stripe {
+  height: 7px;
+  border-radius: 4px;
+}
+.bz-postcard h4 { margin: 0; font: 800 14.5px Georgia, serif; }
+.bz-postcard p { margin: 0; font: 500 12.5px/1.35 system-ui, sans-serif; }
+.bz-postcard small { font: italic 600 12px/1.3 Georgia, serif; color: #3d5a46; }
+.bz-postcard.locked small { color: #8fb4a3; }
+
+/* Chiara Pfauragni #HiddenGem Livestream Parody Badge */
+.bz-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c9264a, #8a2468);
+  border: 1.5px solid #ff9ad2;
+  color: #fff2fa;
+  font: 800 11.5px/1.2 ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+.bz-live-chat {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #1b1526;
+  border: 1px solid #8a4f78;
+  color: #f8d8ee;
+  font: 600 12.5px/1.35 system-ui, sans-serif;
+}
+
+/* Armored ImmoMaus Safe-Cracking Dial Mini-Game */
+.bz-vault-pins {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.bz-vault-pin {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #0d1d1a;
+  border: 2px solid #597268;
+  font-size: 15px;
+  color: #88a89a;
+}
+.bz-vault-pin.unlocked {
+  background: linear-gradient(#ffe38a, #d99b32);
+  border-color: #fff4c4;
+  color: #261708;
+  box-shadow: 0 0 12px #ffd479aa;
+}
+.bz-dial-track {
+  position: relative;
+  height: 34px;
+  border-radius: 99px;
+  background: #0b161b;
+  border: 2px solid #6b808c;
+  overflow: hidden;
+}
+.bz-dial-target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28%;
+  margin-left: -14%;
+  background: linear-gradient(90deg, #ffba4938, #ffe58866, #ffba4938);
+  border-left: 2px solid #ffe07d;
+  border-right: 2px solid #ffe07d;
+}
+.bz-dial-needle {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 99px;
+  background: linear-gradient(#ffffff, #7ce6ff);
+  box-shadow: 0 0 12px #7ce6ffcc;
+}
+
+/* GTA Wanted Rank Hero & Cast Steckbrief Cards */
+.bz-wanted-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2d1b29, #152b25);
+  border: 2px solid #ffd479;
+  display: grid;
+  gap: 4px;
+}
+.bz-wanted-card span {
+  font: 800 11px ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  color: #ff9fd2;
+  text-transform: uppercase;
+}
+.bz-wanted-card h3 {
+  margin: 0;
+  font: 900 clamp(18px, 3vw, 23px)/1.15 Georgia, serif;
+  color: #ffe285;
+}
+.bz-wanted-card p { margin: 0; font-size: 13px; color: #e2f2e8; }
+.bz-dossier-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #4e6e5c;
+  background: #132c25;
+}
+.bz-dossier-card img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 35%, #f2e2bd, #d4bc89);
+  border: 2px solid #1f1810;
+  border-radius: 10px;
+}
+.bz-dossier-card h4 { margin: 0; font-size: 13.5px; color: var(--bz-gold); }
+.bz-dossier-card small { display: block; font-size: 11px; color: #9beed1; margin-bottom: 3px; }
+.bz-dossier-card p { margin: 0; font-size: 12px; color: #e2f0e4; line-height: 1.32; }
+
+/* Golden Trophy Unlock Toast */
+.bz-trophy-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  transform: translateX(-50%);
+  z-index: 62;
+  max-width: min(380px, 90vw);
+  padding: 8px 15px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #2f2310f5, #142a22f5);
+  border: 2px solid #ffe07d;
+  box-shadow: 0 8px 26px #050d0ab8;
+  color: #fff4d2;
+  text-align: center;
+  pointer-events: none;
+  animation: bz-banner-in 0.26s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.bz-trophy-toast[hidden] { display: none; }
+.bz-trophy-toast b { display: block; font-size: 13px; color: #ffe27a; letter-spacing: 0.03em; }
+.bz-trophy-toast small { display: block; font-size: 11.5px; color: #d8f2e4; margin-top: 2px; }
+
+/* Tab bar & „Dolomiten-Klatsche“ Newspaper inside Südtirol-Karte Modal */
+.bz-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bz-tabbar .bz-btn {
+  flex: 1 1 130px;
+  min-height: 40px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.bz-paper-masthead {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f7ebd2, #e6d4b0);
+  color: #1f170f;
+  border: 2px solid #2b2014;
+  text-align: center;
+  font-family: Georgia, serif;
+}
+.bz-paper-masthead h3 {
+  margin: 0;
+  font-size: clamp(18px, 3.2vw, 24px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bz-paper-masthead small {
+  display: block;
+  margin-top: 2px;
+  font: 700 11px system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  color: #5c3f21;
+  text-transform: uppercase;
+}
+.bz-article-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f5e9ce;
+  color: #1d160e;
+  border: 1.5px solid #4a3721;
+  box-shadow: 0 3px 0 #0a171488;
+  display: grid;
+  gap: 6px;
+}
+.bz-article-meta {
+  font: 800 10.5px ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: #8a2c24;
+  text-transform: uppercase;
+}
+.bz-article-card h4 {
+  margin: 0;
+  font: 900 16px/1.2 Georgia, serif;
+  color: #17110a;
+}
+.bz-article-card p {
+  margin: 0;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  color: #2b2116;
+}
+.bz-article-card blockquote {
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid #8a2c24;
+  background: #ead9b4;
+  font: italic 600 12.5px/1.35 Georgia, serif;
+  color: #362414;
+}
+
+.bz-objective {
+  max-width: min(440px, 52vw);
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: #102620e8;
+  border: 1px solid #9bb583;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-shadow: 0 1px 2px #07120e;
+}
+
+.bz-objective strong {
+  color: var(--bz-gold);
+}
+
+.bz-right {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.bz-minimap-btn {
+  pointer-events: auto;
+  appearance: none;
+  position: relative;
+  padding: 3px;
+  border-radius: 12px;
+  border: 2px solid #c9a468;
+  background: #0d1f1c;
+  box-shadow: 0 4px 12px #050f0c88;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: grid;
+  justify-items: center;
+}
+
+.bz-minimap-btn canvas {
+  display: block;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
+.bz-minimap-label {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #0a1815d6;
+  color: var(--bz-gold);
+}
+
+.bz-icon-btn {
+  pointer-events: auto;
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 2px solid #25342c;
+  box-shadow: inset 0 0 0 1px #c9a468, 0 3px 8px #07130f80;
+  background: linear-gradient(#2d4f44, #142c25);
+  color: #ffe8b0;
+  font: 700 14px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bz-icon-btn:active { transform: translateY(2px); }
+
+/* Desktop context action / Stoney hint strip at bottom center */
+.bz-bottom-hints {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 92vw;
+  pointer-events: none;
+}
+
+.bz-hint-pill {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #102822ed;
+  border: 1.5px solid #ffd57c;
+  color: #fff3d2;
+  font-size: 13px;
+  box-shadow: 0 4px 12px #06130f88;
+}
+
+.bz-hint-pill.stoney {
+  border-color: var(--bz-mint);
+  color: #d9fff0;
+}
+
+.bz-hint-pill[hidden] { display: none; }
+
+/* Floating Stoney banter toast */
+.bz-stoney-say {
+  position: fixed;
+  left: 50%;
+  top: max(76px, calc(env(safe-area-inset-top) + 68px));
+  transform: translateX(-50%);
+  max-width: min(460px, 88vw);
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf0, #f4e5c8);
+  color: #1e1811;
+  border: 2px solid #1e1811;
+  box-shadow: 3px 4px 0 #0e191599;
+  font: 600 14px/1.35 system-ui, sans-serif;
+  text-align: center;
+}
+
+.bz-stoney-say b {
+  color: #216b52;
+  margin-right: 5px;
+}
+
+.bz-stoney-say[hidden] { display: none; }
+
+/* Bold GTA-style Südtirol mission banner */
+.bz-banner {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.bz-banner[hidden] { display: none; }
+
+.bz-banner-card {
+  padding: 16px 32px;
+  border-radius: 14px;
+  background: linear-gradient(125deg, #10241ef2, #1d1a2ef2);
+  border: 2.5px solid var(--bz-gold);
+  box-shadow: 0 12px 40px #040d0bb8;
+  text-align: center;
+  animation: bz-banner-in 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.bz-banner-card.busted { border-color: var(--bz-danger); background: linear-gradient(125deg, #3b131ef2, #170a10f2); }
+.bz-banner-card.kick { border-color: var(--bz-mint); }
+.bz-banner-card.event { border-color: #63d8ff; background: linear-gradient(125deg, #102a3bf2, #151b32f2); }
+.bz-banner-card.event h2 { color: #7ce6ff; }
+
+.bz-grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  margin-left: 6px;
+  border-radius: 6px;
+  font: 900 12px/1 ui-monospace, monospace;
+  vertical-align: middle;
+}
+.bz-grade-badge.grade-S { background: linear-gradient(#ffe885, #f5a638); color: #2b1806; box-shadow: 0 0 8px #ffd47999; }
+.bz-grade-badge.grade-A { background: linear-gradient(#9ef5d8, #44b58f); color: #09241b; }
+.bz-grade-badge.grade-B { background: #3b5766; color: #e2f2ff; }
+
+.bz-banner-card h2 {
+  margin: 0;
+  font: 900 clamp(22px, 5vw, 38px)/1.05 Georgia, serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bz-gold);
+  text-shadow: 0 3px 0 #14120c;
+}
+
+.bz-banner-card.busted h2 { color: #ff8c75; }
+.bz-banner-card.kick h2 { color: var(--bz-mint); }
+
+.bz-banner-card p {
+  margin: 6px 0 0;
+  font-size: clamp(13px, 2.4vw, 16px);
+  color: #f7ebd0;
+}
+
+@keyframes bz-banner-in {
+  from { opacity: 0; transform: scale(0.86) translateY(10px); }
+}
+
+/* Dialog / Valley Map / Hehler Shop / Pause Modal */
+.bz-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #04120ec4;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.bz-modal-backdrop[hidden] { display: none; }
+
+.bz-modal {
+  width: min(100%, 740px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #102721;
+  border: 2px solid #c9a66b;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px #040d0ab8;
+  overflow: hidden;
+}
+
+.bz-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  background: #14322a;
+  border-bottom: 1px solid #597966;
+}
+
+.bz-modal-head h2 {
+  margin: 0;
+  font: 700 clamp(17px, 3vw, 22px)/1.15 Georgia, serif;
+  color: var(--bz-gold);
+}
+
+.bz-modal-body {
+  padding: 12px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: grid;
+  gap: 12px;
+}
+
+.bz-modal-foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #0d211c;
+  border-top: 1px solid #4c6958;
+}
+
+.bz-btn {
+  appearance: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #80a084;
+  background: #1d4036;
+  color: #fff1cc;
+  font: 700 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bz-btn.primary {
+  background: linear-gradient(#ffe396, #f5be59);
+  color: #2b1d10;
+  border-color: #fff2c4;
+  box-shadow: 0 2px 0 #8a5724;
+}
+.bz-btn.primary.in-zone {
+  box-shadow: 0 0 16px #ffd479cc, 0 2px 0 #8a5724;
+  filter: brightness(1.07);
+}
+
+.bz-btn:disabled { opacity: 0.48; cursor: default; }
+.bz-btn[hidden] { display: none; }
+
+/* Interactive Topographic South Tyrol (Südtirol / Alto Adige) Atlas */
+.bz-st-atlas {
+  display: grid;
+  gap: 8px;
+}
+
+.bz-st-map-frame {
+  position: relative;
+  border-radius: 14px;
+  border: 2px solid #c9a66b;
+  background: radial-gradient(circle at 52% 45%, #16332f 0%, #0d2122 62%, #09171a 100%);
+  box-shadow: inset 0 0 28px #040d0db0, 0 8px 22px #040c0a88;
+  overflow: hidden;
+}
+
+.bz-st-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.bz-st-grid {
+  stroke: rgba(214, 232, 220, 0.08);
+  stroke-width: 0.8;
+  stroke-dasharray: 3 4;
+}
+
+.bz-st-neighbor {
+  fill: rgba(183, 212, 198, 0.36);
+  font: 700 8.5px/1 ui-monospace, system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  text-anchor: middle;
+}
+
+.bz-st-land {
+  fill: url(#bz-st-land-grad);
+  stroke: #ebd08c;
+  stroke-width: 2.3;
+  stroke-linejoin: round;
+  filter: url(#bz-st-shadow);
+}
+
+.bz-st-highland {
+  fill: rgba(235, 224, 190, 0.09);
+  stroke: rgba(235, 224, 190, 0.14);
+  stroke-width: 0.7;
+}
+
+.bz-st-river {
+  fill: none;
+  stroke: #56b6e0;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+
+.bz-st-river-label {
+  fill: rgba(154, 224, 250, 0.75);
+  font: italic 600 8.5px/1 Georgia, serif;
+  text-anchor: middle;
+}
+
+.bz-st-rail {
+  fill: none;
+  stroke: #79ffe0;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  opacity: 0.85;
+}
+
+.bz-st-route {
+  fill: none;
+  stroke: #ffd875;
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  opacity: 0.78;
+}
+
+.bz-st-lake {
+  fill: #4eb8e6;
+  stroke: #bfefff;
+  stroke-width: 0.9;
+  opacity: 0.92;
+}
+
+.bz-st-peak-tri {
+  fill: #e8e0cc;
+  stroke: #2c352f;
+  stroke-width: 0.8;
+}
+
+.bz-st-peak-lbl {
+  fill: rgba(236, 232, 216, 0.72);
+  font: 600 7.5px/1 system-ui, sans-serif;
+  text-anchor: middle;
+}
+
+.bz-st-subpin {
+  fill: rgba(255, 238, 192, 0.78);
+  font: 700 8px/1 system-ui, sans-serif;
+  text-anchor: middle;
+}
+
+.bz-st-pin {
+  cursor: pointer;
+  outline: none;
+}
+
+.bz-st-pin .bz-st-pin-dot {
+  transition: transform 0.14s ease, filter 0.14s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bz-st-pin:hover .bz-st-pin-dot,
+.bz-st-pin:focus-visible .bz-st-pin-dot,
+.bz-st-pin.is-selected .bz-st-pin-dot {
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 6px #ffe388cc);
+}
+
+.bz-st-pin-lbl {
+  fill: #fff4d2;
+  font: 800 10.5px/1 system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #0a1815;
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
+}
+
+.bz-st-pin-sub {
+  fill: #b9deca;
+  font: 600 8.2px/1 system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #0a1815;
+  stroke-width: 2.6px;
+}
+
+.bz-st-pin.is-locked .bz-st-pin-lbl { fill: #9fb5ab; }
+.bz-st-pin.is-locked .bz-st-pin-sub { fill: #758f85; }
+.bz-st-pin.is-bonus .bz-st-pin-lbl { fill: #aee8ff; }
+
+.bz-st-pulse {
+  fill: none;
+  stroke: #ffe57f;
+  stroke-width: 2;
+  animation: bz-st-ping 1.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bz-st-quest-ring {
+  fill: none;
+  stroke: #79ffe0;
+  stroke-width: 1.8;
+  stroke-dasharray: 3 2;
+  animation: bz-st-ping 2.2s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes bz-st-ping {
+  0% { transform: scale(0.8); opacity: 0.95; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+.bz-st-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #cbe3d6;
+  background: #0b1b19e8;
+  border-top: 1px solid #3c5d50;
+}
+
+.bz-st-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #c9a66b;
+  background: linear-gradient(135deg, #16332b, #0f241f);
+}
+
+.bz-st-inspector-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 180px;
+  flex: 1 1 240px;
+}
+
+.bz-st-inspector-sign {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #f6f2e4;
+  color: #1b2b4a;
+  border: 1px solid #222b33;
+  font: 800 10px/1.15 ui-monospace, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.bz-st-inspector-copy h4 {
+  margin: 2px 0 0;
+  font: 700 15px/1.2 Georgia, serif;
+  color: var(--bz-gold);
+}
+
+.bz-st-inspector-copy p {
+  margin: 0;
+  font-size: 12px;
+  color: #d6eadc;
+}
+
+.bz-st-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* East -> West Südtirol Map Strip */
+.bz-map-compass {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #a9d1be;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bz-map-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.bz-region-card {
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1.5px solid #4c6c5d;
+  background: #0d201b;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.bz-region-card.current { border-color: var(--bz-gold); background: #19382e; }
+.bz-region-card.selected { box-shadow: 0 0 0 2px #79ffe080; }
+.bz-region-card.locked { opacity: 0.5; }
+.bz-region-card.bonus { border-color: #7bc7e8; background: #102533; }
+
+.bz-region-card h4 { margin: 0; font-size: 13.5px; color: #ffe39e; }
+.bz-region-card small { font-size: 11.5px; color: #c4ddd0; line-height: 1.25; }
+
+.bz-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.bz-item-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #4e6e5c;
+  background: #132c25;
+  display: grid;
+  gap: 5px;
+}
+
+.bz-item-card.done { border-color: #79cf8a; opacity: 0.8; }
+.bz-item-card[hidden], .bz-choice-stack[hidden], .bz-decoy-row[hidden], .bz-breath-track[hidden] { display: none; }
+.bz-item-card h4 { margin: 0; font-size: 14px; color: var(--bz-gold); }
+.bz-item-card p { margin: 0; font-size: 12.5px; color: #e2f0e4; line-height: 1.35; }
+
+/* Dialogue bottom card */
+.bz-dialogue-box {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, 94vw);
+  z-index: 65;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #fffaf0, #f3e4c5);
+  color: #1f1810;
+  border: 2.5px solid #1f1810;
+  border-radius: 16px;
+  box-shadow: 4px 5px 0 #0a1612a8;
+  padding: 12px 15px;
+  display: grid;
+  gap: 8px;
+}
+
+.bz-dialogue-box[hidden] { display: none; }
+.bz-dialogue-row { display: flex; align-items: flex-start; gap: 11px; }
+.bz-dialogue-face {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 35%, #f2e2bd, #d4bc89);
+  border: 2px solid #1f1810;
+  border-radius: 11px;
+}
+.bz-dialogue-face[hidden] { display: none; }
+.bz-dialogue-body { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.bz-dialogue-who { font: 800 12px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.05em; color: #7c3f16; }
+.bz-dialogue-text { font: 600 15px/1.4 system-ui, sans-serif; }
+.bz-dialogue-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Compact Stoney Whistle Button inside MobileTouchOverlay */
+.igel-btn-stoney {
+  position: absolute;
+  top: -52px;
+  inset-inline-end: 0;
+  height: 44px;
+  min-width: 96px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 2px solid #101e18;
+  background: linear-gradient(165deg, #2d7a64, #143b31 75%);
+  box-shadow: inset 0 0 0 1.5px #8ef0cf, 0 3px 0 #0a1815, 0 4px 10px #06120d75;
+  color: #e8fff5;
+  font: 800 12px/1.1 system-ui, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  direction: ltr;
+  white-space: nowrap;
+}
+
+.igel-btn-stoney[hidden] { display: none; }
+.igel-btn-stoney.is-kick {
+  background: linear-gradient(165deg, #f3b851, #a86420 78%);
+  box-shadow: inset 0 0 0 1.5px #fff1b8, 0 3px 0 #0a1815, 0 0 14px #ffc85788;
+  color: #24160a;
+}
+.igel-btn-stoney.is-pressed { transform: translateY(2px) scale(0.95); }
+.igel-btn-stoney[aria-disabled="true"] { opacity: 0.56; }
+
+/* Authentic South Tyrolean Weinfass-Watten Card Table */
+.bz-wt-root {
+  display: grid;
+  gap: 8px;
+}
+
+.bz-wt-scorebar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1b3126, #112219);
+  border: 1.5px solid #4d705c;
+}
+
+.bz-wt-score-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font: 800 12.5px/1.1 system-ui, sans-serif;
+  border: 1.5px solid #597c65;
+  background: #142a21;
+  color: #f3ead5;
+  white-space: nowrap;
+}
+.bz-wt-score-pill.us { border-color: #8ee6b4; color: #d9ffe8; }
+.bz-wt-score-pill.them { border-color: #e69d78; color: #ffe4d6; }
+.bz-wt-score-pill.gspannt {
+  border-color: #ffd76a;
+  background: linear-gradient(135deg, #4b2f12, #2b1a0c);
+  color: #ffe89e;
+  box-shadow: 0 0 10px #ffc85766;
+}
+.bz-wt-score-pill strong { font-size: 14px; color: #ffe388; }
+
+.bz-wt-round-meta {
+  text-align: center;
+  font: 700 12.5px/1.25 system-ui, sans-serif;
+  color: #f8eed4;
+}
+.bz-wt-meta-sub { font-size: 11.5px; color: #c4decb; margin-top: 2px; }
+.bz-wt-gspannt-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #3b1c0a;
+  border: 1px solid #ffd86e;
+  color: #ffe88f;
+  font-weight: 900;
+  font-size: 10.5px;
+}
+
+.bz-wt-table {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at center, #5c3a21 0%, #3d2413 58%, #26160b 100%);
+  border: 2px solid #9c6e3b;
+  box-shadow: inset 0 0 22px #140a04cc, 0 4px 14px #08120c88;
+}
+
+.bz-wt-north {
+  display: flex;
+  justify-content: center;
+}
+
+.bz-wt-mid {
+  display: grid;
+  grid-template-columns: 92px 1fr 92px;
+  align-items: center;
+  gap: 8px;
+}
+
+.bz-wt-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 7px;
+  border-radius: 12px;
+  background: #14221ad8;
+  border: 1.5px solid #6b543a;
+  color: #f7eed6;
+  text-align: center;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.bz-wt-seat.seat-north {
+  flex-direction: row;
+  gap: 8px;
+  padding: 5px 12px;
+}
+.bz-wt-seat.is-turn {
+  border-color: #ffe07c;
+  box-shadow: 0 0 12px #ffd46a88;
+}
+.bz-wt-seat img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 40%, #efe0bd, #c2a572);
+  border: 1.5px solid #2b1d10;
+  border-radius: 9px;
+  flex: none;
+}
+.bz-wt-seat-info { display: grid; gap: 1px; }
+.bz-wt-seat-info strong { font: 800 12px/1.1 system-ui, sans-serif; color: #ffe9b0; }
+.bz-wt-seat-info small { font: 700 11px/1 system-ui, sans-serif; color: #bcd9c7; }
+
+.bz-wt-tell-pill {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: #23473a;
+  border: 1px solid #8ef0cf;
+  color: #d8ffef;
+  font: 800 11px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.bz-wt-barrel {
+  min-height: 118px;
+  border-radius: 14px;
+  padding: 8px;
+  background: radial-gradient(circle at center, #6c4628 0%, #4b2d17 75%, #372010 100%);
+  border: 2px dashed #c4985a80;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+}
+
+.bz-wt-barrel-empty {
+  font: 700 13px/1.3 system-ui, sans-serif;
+  color: #f6e2b8;
+  text-align: center;
+  padding: 6px;
+}
+
+.bz-wt-trick-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.bz-wt-trick-skip {
+  appearance: none;
+  border: 1px solid #ffe49b;
+  background: #23150be6;
+  color: #ffe8a8;
+  border-radius: 99px;
+  padding: 4px 12px;
+  font: 800 11.5px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* Crisp Salzburger / Südtiroler Spielkarten */
+.bz-wt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-width: 66px;
+  height: 92px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  border: 2px solid #3c2a1b;
+  background: linear-gradient(175deg, #fffdf4 0%, #f5e7c4 100%);
+  color: #23170d;
+  box-shadow: 0 3px 0 #1e130aa8;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+  transition: transform 110ms ease, box-shadow 110ms ease;
+}
+.bz-wt-trick-grid .bz-wt-card {
+  min-width: 60px;
+  height: 84px;
+  padding: 4px 4px 14px;
+}
+.bz-wt-card.suit-herz { border-color: #b42b33; background: linear-gradient(175deg, #fff8f7, #f9ded8); }
+.bz-wt-card.suit-eichel { border-color: #7c4d21; background: linear-gradient(175deg, #fffaf0, #f0dfb8); }
+.bz-wt-card.suit-laub { border-color: #276e42; background: linear-gradient(175deg, #f6fff6, #d8f0dc); }
+.bz-wt-card.suit-schell { border-color: #b5851b; background: linear-gradient(175deg, #fffdf0, #faecc1); }
+
+.bz-wt-card.is-crit {
+  border-color: #d49617;
+  box-shadow: 0 0 0 2px #ffe488, 0 3px 8px #ffb92a88;
+}
+.bz-wt-card.is-schlag {
+  border-color: #2f8f6e;
+  box-shadow: 0 0 0 1.5px #96f2cf, 0 3px 0 #1b382e;
+}
+.bz-wt-card.is-trump {
+  box-shadow: inset 0 0 0 1.5px #f0be4d, 0 3px 0 #1e130aa8;
+}
+.bz-wt-card.is-winning {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2.5px #ffe57a, 0 4px 14px #ffd455aa;
+}
+.bz-wt-card.is-playable {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bz-wt-card.is-playable:hover,
+.bz-wt-card.is-playable:focus-visible {
+  transform: translateY(-5px);
+  box-shadow: 0 7px 14px #09140f99, 0 0 0 2px #ffe285;
+  outline: none;
+}
+.bz-wt-card.beats-table {
+  box-shadow: 0 0 0 2px #69e6a8, 0 3px 8px #2bc47e66;
+}
+
+.bz-wt-card-top {
+  align-self: flex-start;
+  font: 900 12.5px/1 system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.bz-wt-card-mid { font-size: 22px; line-height: 1; }
+.bz-wt-card-foot {
+  font: 900 9.5px/1.05 system-ui, sans-serif;
+  text-transform: uppercase;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: #22160c18;
+  color: #2b1a0c;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bz-wt-card.is-crit .bz-wt-card-foot { background: #2d1b0a; color: #ffe37a; }
+.bz-wt-card.is-schlag .bz-wt-card-foot { background: #144939; color: #baffdf; }
+
+.bz-wt-beat-pip {
+  position: absolute;
+  top: -8px;
+  right: -3px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #176c43;
+  border: 1px solid #9ff5c7;
+  color: #e4fff0;
+  font: 800 9px/1.2 system-ui, sans-serif;
+  font-style: normal;
+  pointer-events: none;
+}
+
+.bz-wt-card-owner {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #1d120ae0;
+  color: #ffe8b3;
+  font: 800 9px/1.1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.bz-wt-banter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #132820;
+  border: 1.5px solid #486e5c;
+  font: 600 12.5px/1.3 system-ui, sans-serif;
+  color: #f4ebd2;
+}
+.bz-wt-banter.tone-good { border-color: #6ee2a6; background: #133124; }
+.bz-wt-banter.tone-bad { border-color: #e58e6e; background: #2d1b18; }
+.bz-wt-banter.tone-bid { border-color: #ffd76a; background: #312210; }
+.bz-wt-banter img {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #efe0bc;
+  border-radius: 8px;
+  border: 1.5px solid #1f1710;
+}
+.bz-wt-banter strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #ffe189; margin-bottom: 2px; }
+.bz-wt-banter p { margin: 0; }
+
+.bz-wt-picker {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #152b22;
+  border: 1.5px solid #ffd47988;
+}
+.bz-wt-picker-label { font: 800 12.5px/1.25 system-ui, sans-serif; color: #ffe49c; }
+.bz-wt-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.bz-wt-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.bz-wt-rank-grid .bz-btn,
+.bz-wt-suit-grid .bz-btn {
+  min-height: 40px;
+  padding: 6px 6px;
+  font-size: 12.5px;
+}
+
+.bz-wt-bid-banner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #3a2310;
+  border: 2px solid #ffd46b;
+}
+
+.bz-wt-hand-wrap { display: grid; gap: 5px; }
+.bz-wt-hand-label { font: 700 11.5px/1.15 system-ui, sans-serif; color: #cfe6d8; text-align: center; }
+.bz-wt-hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 86px));
+  justify-content: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.bz-wt-hand .bz-wt-card { min-width: 0; width: 100%; height: 104px; }
+
+.bz-wt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bz-wt-actions .bz-btn {
+  flex: 1 1 110px;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.bz-wt-rules {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #102019;
+  border: 1px solid #496b59;
+  font: 500 12px/1.4 system-ui, sans-serif;
+  color: #dbefe2;
+}
+
+/* Olympia 2026 Antholz Biathlon Target Range */
+.bz-biathlon-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  justify-items: center;
+  height: 76px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f3f7fa, #cfdce3);
+  border: 2.5px solid #2b4454;
+  box-shadow: inset 0 2px 8px #0f1d2633;
+}
+.bz-biathlon-disc {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #161b1f;
+  border: 2.5px solid #475863;
+  color: #8b9ea8;
+  display: grid;
+  place-items: center;
+  font: 900 13px/1 system-ui, sans-serif;
+  transition: background 140ms ease, transform 140ms ease, border-color 140ms ease;
+}
+.bz-biathlon-disc.is-active {
+  border-color: #f5b942;
+  box-shadow: 0 0 0 3px #ffd87588;
+  color: #ffe49c;
+  transform: scale(1.08);
+}
+.bz-biathlon-disc.is-hit {
+  background: #ffffff;
+  border-color: #2f9e66;
+  color: #1c7c4c;
+  transform: scale(0.96);
+}
+.bz-biathlon-aim {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 99px;
+  background: #e63946;
+  box-shadow: 0 0 10px #ff5964cc;
+  pointer-events: none;
+}
+.bz-biathlon-aim::after {
+  content: '⊕';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #e63946;
+  font-size: 22px;
+  font-weight: 900;
+  text-shadow: 0 0 4px #ffffff;
+}
+
+@media (max-width: 680px) {
+  .bz-topbar { flex-wrap: wrap; row-gap: 6px; }
+  .bz-center { order: 3; flex: 1 0 100%; }
+  .bz-objective { display: none; }
+  .bz-stats { min-width: 126px; max-width: 162px; padding: 5px 7px; font-size: 11.5px; }
+  .bz-stats-row { flex-wrap: wrap; gap: 3px 6px; }
+  .bz-minimap-btn canvas { width: 102px; height: 42px; }
+  .bz-map-compass { font-size: 9.5px; gap: 8px; }
+  .bz-st-legend { font-size: 10px; gap: 4px 8px; padding: 5px 8px; }
+  .bz-icon-btn { min-width: 40px; padding: 0 8px; }
+  .bz-radio-toast { top: max(134px, calc(env(safe-area-inset-top) + 126px)); }
+  .bz-bottom-hints { display: none; }
+  .bz-wt-scorebar { grid-template-columns: 1fr 1fr; gap: 5px; padding: 6px 8px; }
+  .bz-wt-round-meta { grid-column: 1 / -1; order: 3; }
+  .bz-wt-mid { grid-template-columns: 68px 1fr 68px; gap: 5px; }
+  .bz-wt-seat { padding: 4px; }
+  .bz-wt-seat img { width: 30px; height: 30px; }
+  .bz-wt-seat.seat-north { flex-wrap: wrap; justify-content: center; padding: 4px 8px; gap: 5px; }
+  .bz-wt-table { padding: 7px; gap: 6px; }
+  .bz-wt-barrel { min-height: 98px; padding: 6px; }
+  .bz-wt-hand { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .bz-wt-hand .bz-wt-card { height: 84px; }
+  .bz-wt-card { height: 82px; padding: 4px 2px; border-radius: 7px; }
+  .bz-wt-card-top { font-size: 11px; }
+  .bz-wt-card-mid { font-size: 18px; }
+  .bz-wt-card-foot { font-size: 8.5px; padding: 1px 2px; }
+  .bz-wt-trick-grid .bz-wt-card { min-width: 50px; height: 74px; }
+  .bz-wt-rank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .bz-topbar { flex-wrap: nowrap; gap: 5px; }
+  .bz-center { order: 0; flex: 1 1 auto; }
+  .bz-minimap-btn canvas { width: 102px; height: 38px; }
+  .bz-banner-card { padding: 10px 20px; }
+  .bz-banner-card h2 { font-size: 22px; }
+  .bz-banner-card p { font-size: 12.5px; }
+  .bz-stoney-say { top: 58px; font-size: 12.5px; padding: 5px 10px; }
+  .bz-dialogue-box { bottom: 8px; padding: 8px 12px; }
+  .bz-dialogue-text { font-size: 13.5px; }
+  .igel-btn-stoney { top: -46px; height: 40px; font-size: 11px; }
+}
+
+/* 3-Act Narrative Arc progression strip inside Map / Quests modal */
+.bz-act-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bz-act-pill {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #10241ee8;
+  border: 1.5px solid #355a4d;
+  color: #dfeee5;
+}
+.bz-act-pill.active {
+  border-color: #ffd966;
+  background: linear-gradient(155deg, #173329f0, #1f2e22ee);
+  box-shadow: 0 0 0 1px #ffd96655;
+}
+.bz-act-pill.done {
+  border-color: #5cd69a;
+  background: #102d22ea;
+}
+.bz-act-pill.locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+.bz-act-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.bz-act-head span {
+  font: 800 10px/1.1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  color: #ffd966;
+}
+.bz-act-pill.done .bz-act-head span { color: #7ef0b5; }
+.bz-act-head strong {
+  font: 800 12.5px/1.2 system-ui, sans-serif;
+  color: #fff6dc;
+}
+.bz-act-pill p {
+  margin: 0;
+  font: 500 11.5px/1.35 system-ui, sans-serif;
+  color: #c8ded2;
+}
+.bz-act-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #17352b;
+  border: 1px solid #3c6958;
+  color: #ffe39c;
+  font: 800 10px/1.2 ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+
+/* A quick whistle and an explicit choice share the action cluster's width. */
+.igel-action-cluster:has(.igel-partner-menu) .igel-btn-stoney,
+.igel-partner-menu {
+  top: -53px;
+  height: 44px;
+  border-radius: 15px;
+}
+.igel-action-cluster:has(.igel-partner-menu) .igel-btn-stoney {
+  inset-inline-end: 49px;
+  width: calc(100% - 49px);
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 2px 4px;
+  font-size: 11px;
+  overflow: hidden;
+}
+.igel-partner-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 44px;
+  padding: 0;
+  border: 2px solid #101e18;
+  box-shadow: inset 0 0 0 1.5px #8ef0cf, 0 3px #0a1815;
+  background: linear-gradient(#266552, #113c33);
+  color: #b7ffe0;
+  font: bold 16px system-ui, sans-serif;
+  letter-spacing: 1px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.bz-modal:has(.bz-tactics-note) { width: min(100%, 520px); }
+.bz-tactics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bz-tactics .bz-btn {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 9px 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bz-tactics .bz-btn small { font-size: 12px; font-weight: 500; color: #bbedd7; }
+.bz-tactics .bz-btn:disabled { opacity: .6; }
+.bz-tactics:has(small) .bz-btn:first-child { border-color: #efc575; color: #ffda90; }
+.bz-tactics-note { margin: 0; font-size: 13px; color: #c1daca; }
+
+/* Keep messages in the HUD, away from the player and the thumbs. */
+.igel-action-cluster:has(.igel-partner-menu) .igel-btn-stoney {
+  direction: inherit;
+  unicode-bidi: plaintext;
+}
+.bz-touch .bz-bottom-hints, .bz-touch .bz-objective { display: none; }
+.bz-touch .bz-topbar { gap: 6px; }
+.bz-touch .bz-right { gap: 5px; }
+.bz-touch .bz-icon-btn { width: 44px; min-width: 44px; padding: 0; }
+.bz-touch .bz-minimap-label { white-space: nowrap; }
+.bz-touch .bz-center {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+}
+.bz-touch .bz-center > * { min-width: 0; max-width: 100%; }
+.bz-touch .bz-banner, .bz-touch .bz-stoney-say {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  flex-basis: 100%;
+}
+.bz-touch .bz-banner-card { padding: 8px 12px; }
+.bz-touch .bz-banner-card h2 { font-size: 17px; }
+.bz-touch .bz-banner-card p { margin: 3px 0 0; font-size: 12px; }
+.bz-touch .bz-stoney-say { padding: 7px 10px; font-size: 13px; }
+.bz-touch .bz-center:has(.bz-banner:not([hidden])) .bz-stoney-say,
+.bz-touch:has(.bz-dialogue-box:not([hidden])) .bz-stoney-say { display: none; }
+.bz-touch .bz-dialogue-box {
+  max-height: 76dvh;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.bz-touch .bz-dialogue-row { overflow-y: auto; touch-action: pan-y; }
+.bz-touch .bz-dialogue-actions button { min-width: 126px; }
+.bz-touch .bz-modal-foot { flex-wrap: wrap; padding: 7px; gap: 5px; }
+.bz-touch .bz-modal-foot button { flex: 1 1 auto; padding: 6px; font-size: 13px; }
+@media (max-width: 680px) {
+  .bz-touch .bz-stats { min-width: 0; width: auto; flex: 1 1 0; }
+  .bz-touch .bz-minimap-btn canvas { width: clamp(70px, 24vw, 102px); }
+  .bz-touch .bz-heist-meter { width: 36px; }
+  .bz-touch .bz-waypoint, .bz-touch .bz-heist-pill { padding-inline: 6px; }
+}
+@media (max-width: 355px) {
+  .bz-touch .bz-topbar { padding-inline: 6px; }
+  .bz-touch .bz-stats { font-size: 11px; }
+  .bz-touch .bz-heist-meter { display: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .bz-touch .bz-topbar { flex-wrap: nowrap; }
+  .bz-touch .bz-stats { flex: 0 0 116px; min-width: 0; padding: 4px 6px; font-size: 11px; }
+  .bz-touch .bz-center { flex: 1 1 0; order: 0; }
+  .bz-touch .bz-minimap-btn canvas { width: clamp(74px, 14vw, 114px); height: 38px; }
+  .bz-touch .bz-center:has(:is(.bz-stoney-say,.bz-banner):not([hidden])) :is(.bz-waypoint, .bz-heist-pill) { display: none; }
+  .bz-touch .bz-banner-card, .bz-touch .bz-stoney-say { padding: 5px 8px; font-size: 12px; }
+  .bz-touch .bz-banner-card h2 { font-size: 15px; }
+  .bz-touch .bz-banner-card p { font-size: 11px; }
+  .bz-touch .bz-heist-meter { display: none; }
+}

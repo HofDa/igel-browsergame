@@ -1,8 +1,12 @@
-import { valleySprites } from '../config/valleyFlora';
 import type * as Phaser from 'phaser';
 
 export const SCENERY_SPRITES = {
-  ...valleySprites,
+  yarrow: 'yarrow',
+  knapweed: 'knapweed',
+  vernatsch: 'vernatsch',
+  cattails: 'cattails',
+  ragwort: 'ragwort',
+  keschtn: 'keschtn',
   hollyhock: 'hollyhock',
   marigold: 'pot-marigold',
   sage: 'garden-sage',
@@ -211,22 +215,71 @@ export const SCENERY_SPRITES = {
   walnut: 'walnut',
   beechnuts: 'beechnuts',
   mushroomSmall: 'mushroom-small',
-  beetleShell: 'beetle-shell'
+  beetleShell: 'beetle-shell',
+  // Year-2 South Tyrol Beutezug landmarks, vehicles & props (tools/art/make_beutezug_landmarks.py)
+  bozenMuseum: 'bozen-museum',
+  waltherPark: 'walther-park',
+  zeltfest: 'zeltfest',
+  glurnsTor: 'glurns-tor',
+  biathlonStand: 'biathlon-stand',
+  secedaTurnstile: 'seceda-turnstile',
+  vinschgerBahn: 'vinschger-bahn',
+  ersatzbus: 'ersatzbus',
+  piaggioApe: 'piaggio-ape',
+  krampusMask: 'krampus-mask',
+  wattenBarrel: 'watten-barrel',
+  palabirne: 'palabirne',
+  waalDam: 'waal-dam',
+  ortsschild: 'ortsschild',
+  marendeBoard: 'marende-board',
+  dreiZinnen: 'drei-zinnen',
+  klosterSaeben: 'kloster-saeben',
+  villaSonnenschein: 'villa-sonnenschein',
+  reschenseeTurm: 'reschensee-turm',
+  munichSuv: 'munich-suv',
+  alpineEbike: 'alpine-ebike',
+  vespaScooter: 'vespa-scooter',
+  vintageOldtimer: 'vintage-oldtimer',
+  cyberMower: 'cyber-mower',
+  immoVault: 'immo-vault',
+  immoDrone: 'immo-drone',
+  photoSpot: 'photo-spot',
+  guardLantern: 'guard-lantern',
+  grasshopper: 'grasshopper',
+  vernatschGrape: 'vernatsch-grape',
+  glitzerGem: 'glitzer-gem',
+  hikerPack: 'hiker-pack',
+  villaMoos: 'villa-moos',
+  villaLounge: 'villa-lounge',
+  villaBar: 'villa-bar',
+  villaLeuchter: 'villa-leuchter',
+  villaReschen: 'villa-reschen',
+  cableBox: 'cable-box',
+  lootBundle: 'loot-bundle',
+  hedgehogGap: 'hedgehog-gap',
+  stoneyGate: 'stoney-gate',
+  dryStoneWall: 'dry-stone-wall',
+  larchPostV: 'larch-post-v',
+  rosiLifeguard: 'rosi-lifeguard'
 } as const;
 
 export type ScenerySprite = (typeof SCENERY_SPRITES)[keyof typeof SCENERY_SPRITES];
 
 const sheet = (key: string) => ({ key, files: { png: `props/${key}.png`, json: `props/${key}.json` } });
-/** Everything in the first garden, and whatever may turn up anywhere. */
+/** Everything in the first garden, and whatever may turn up anywhere (Year-1 Classic). */
 export const NEAR_SCENERY = sheet('scenery-near');
-/** Everything beyond (see the list in tools/art/pack-sheets.mjs). */
+/** Everything beyond the first garden in Year-1 Classic (see tools/art/pack-sheets.mjs). */
 export const FAR_SCENERY = sheet('scenery-far');
+/** Single compact atlas holding all 122 sprites used by Year-2 South Tyrol Beutezug! */
+export const BEUTEZUG_SCENERY = sheet('scenery-beutezug');
 
-/** Cuts the two sheets up, so that every picture is a texture of its own with the name from the list above. */
+/** Cuts loaded scenery sheets up so every picture is a texture of its own with the name from SCENERY_SPRITES. */
 export function nameScenery({ textures }: Phaser.Scene): void {
-  for (const { key } of [NEAR_SCENERY, FAR_SCENERY]) {
+  for (const { key } of [NEAR_SCENERY, FAR_SCENERY, BEUTEZUG_SCENERY]) {
+    if (!textures.exists(key)) continue;
     const whole = textures.get(key);
     for (const name of whole.getFrameNames()) {
+      if (textures.exists(name)) continue;
       const { cutX, cutY, cutWidth, cutHeight } = whole.get(name);
       const picture = textures.create(name, [] as never, cutWidth, cutHeight);
       if (!picture) continue;

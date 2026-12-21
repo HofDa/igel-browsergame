@@ -3,9 +3,9 @@ import * as Phaser from 'phaser';
 import { SCENERY_SPRITES, type ScenerySprite } from '../art/scenerySprites';
 import { PixelPen, type RectPen } from '../world/PixelPen';
 import type { Direction8 } from '../config/gameConfig';
+import { generateCoreFxTextures } from './CoreFxTextures';
 import {
   ATLAS_KEYS,
-  FX_KEYS,
   PROP_FRAMES,
   SPRITESHEET_KEYS,
   SPRITESHEET_REGISTRY,
@@ -13,6 +13,8 @@ import {
   type PropFrameKey,
   type UiFrameKey
 } from './AssetRegistry';
+
+export { generateCoreFxTextures };
 
 type DrawContext = CanvasRenderingContext2D;
 
@@ -1264,42 +1266,7 @@ function generateFoodSpriteSheets(scene: Phaser.Scene): void {
 }
 
 function generateParticlesAndFx(scene: Phaser.Scene): void {
-  createCanvasTexture(scene, FX_KEYS.PARTICLE_SOFT, 8, 8, (ctx) => {
-    drawEllipsePixels(ctx, 4, 4, 3, 3, '#ffffff');
-    px(ctx, 3, 3, 2, 2, '#fffbe8');
-  });
-
-  createCanvasTexture(scene, FX_KEYS.PARTICLE_SPARK, 8, 8, (ctx) => {
-    px(ctx, 3, 1, 2, 6, '#ffe588');
-    px(ctx, 1, 3, 6, 2, '#ffe588');
-    px(ctx, 3, 3, 2, 2, '#ffffff');
-  });
-
-  createCanvasTexture(scene, FX_KEYS.PARTICLE_LEAF, 8, 8, (ctx) => {
-    px(ctx, 2, 3, 4, 3, '#c87e36');
-    px(ctx, 3, 2, 2, 1, '#e0a24f');
-  });
-
-  // Soft player clarity aura (cool-warm moonlight halo, subtle and never harsh)
-  createCanvasTexture(scene, FX_KEYS.LIGHT_HALO_MOON, 256, 256, (ctx) => {
-    const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-    grad.addColorStop(0, 'rgba(255, 244, 214, 0.22)');
-    grad.addColorStop(0.5, 'rgba(196, 218, 255, 0.09)');
-    grad.addColorStop(1, 'rgba(196, 218, 255, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-  });
-
-  // Warm amber radial light pool for garden lanterns & cottage windows
-  createCanvasTexture(scene, FX_KEYS.LIGHT_HALO_WARM, 256, 256, (ctx) => {
-    const grad = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
-    grad.addColorStop(0, 'rgba(255, 224, 150, 0.65)');
-    grad.addColorStop(0.35, 'rgba(255, 186, 92, 0.30)');
-    grad.addColorStop(0.72, 'rgba(235, 140, 62, 0.10)');
-    grad.addColorStop(1, 'rgba(235, 140, 62, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-  });
+  generateCoreFxTextures(scene);
 }
 
 const HEDGEHOG_DIR8_ROWS: ReadonlyArray<{ dir: Direction8; row: number }> = [

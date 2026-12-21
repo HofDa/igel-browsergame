@@ -1,6 +1,38 @@
-# IGEL – Reise in den Winterschlaf
+# IGEL & STONEY – Der große Südtirol-Beutezug (Jahr 2) · & Reise in den Winterschlaf (Jahr 1)
 
-Ein 2D-Pixel-Art-Exploration-, Survival- und Umweltbildungsspiel im Browser, in dem du einen jungen Europäischen Igel (*Erinaceus europaeus*) in seinen ersten Nächten nach dem Verlassen des Geburtsnests begleitest.
+Ein 2D-Pixel-Art-Open-World-Abenteuer in Südtirol:
+
+- **Jahr 2 (Hauptspiel · „IGEL & STONEY – Der große Südtirol-Beutezug“):** Dein Igel hat seinen ersten Winter überlebt – doch in **Sexten an den Drei Zinnen** sind alle Laubhaufen als Glamping-Decks oder überteuerte Zweitwohnsitze besetzt. Gemeinsam mit seinem besten Freund **Stoney** (einem tiefenentspannten, herrlich streng riechenden Steinmarder mit Schwäche für warme Automotoren und fremde Marder-Duftmarken an Zündkabeln) zieht ihr von **Osten nach Westen** durch ganz Südtirol (**Sexten → Pustertal → Eisacktal/Säben → Kalterer See → Meran/Tappeinerweg → Vinschgau** plus geheimes Bonusgebiet am **Reschensee**), räumt 6 Hauptcoups samt Heist-Only **Hof-Alarm (★1–★5)** ab, tauscht Glitzerkram bei Stefan Rabe & Elon Maus und richtet euch im mietfreien Vinschgau eure **Villa Sonnenschein** ein. Steuerung: `WASD`/Stick, `[F]`/`Aktion`, `[C]`/`Einrollen` (+ **Kugel-Schub**), **`[Q]`/`Stoney-Taste`**, **`[M]`/`Minimap`**. Siehe [docs/vinschgau-beutezug-plan.md](docs/vinschgau-beutezug-plan.md).
+- **Jahr 1 („Jahr 1: Klassisch“ / `?mode=classic`):** Die ursprüngliche Natur- und Überlebensreise (*IGEL – Reise in den Winterschlaf*) bleibt direkt über das Hauptmenü vollständig spielbar.
+
+## Der erste Coup in Sexten
+
+- **Stoney schicken** · Ein Tipp auf die grüne Taste oder `Q` schickt Stoney zum markierten Ziel. Mit **•••** oder `T` hältst du das Spiel an und wählst einen Auftrag aus der Nähe. **Spur zeigen** markiert zwölf Sekunden lang den Weg zum Ziel.
+- **Schnell raus** · Knacke beide Kisten kurz hintereinander. Mit Kombobonus reicht die Beute für die Flucht. Im Versteck sicherst du sie mit der goldenen Taste.
+- **Leise raus** · Lass Stoney vor dem ersten Alarm das Bewegungsmelder-Kabel kappen. Hol die Beute und bring sie unentdeckt ins Versteck. Ein lautloser Coup ohne Festnahme bringt 12 ★ extra.
+- **Am Handy** · Unter **Pause → Touch-Steuerung** kannst du Seite, Größe und festen oder beweglichen Stick einstellen. Vibration gibt es auf unterstützten Geräten. Beim Drehen während einer Geste pausiert das Spiel.
+
+## Zwei Spuren im Hauptcoup
+
+In Sexten lädt dich Kuno zum Waldkegeln ein, im Pustertal fordert dich Gitti die Fuchs-Wirtin zum Moos-Snooker heraus. Spiel das jeweilige Duell zu Ende, auch wenn du zurückliegst. Stoney bekommt den Wartungscode für die jeweilige Kasse. Warst du bis zum Einsammeln der Beute unentdeckt, bleibt der automatische Alarm aus. Die Wachen bleiben auf ihrem Posten.
+
+Mit **Später** geht der Coup direkt weiter. Auf der Südtirol-Karte kannst du die Duelle unter **Hauptcoups** nachholen und die gefundenen Belege nachlesen. Beide Belege verändern die Begegnung in Meran und den Ausgang in Glurns.
+
+## Duelle mit Kuno und Gitti
+
+Wähle vor dem ersten Wurf oder Stoß **Gegen Kuno** oder **Gegen Gitti**. Beim Waldkegeln spielt jeder eine eigene Raute pro Runde. Beim Moos-Snooker wechselt ihr nach jedem Stoß, außer wenn du Rot versenkst und noch die Bonusfarbe spielen darfst. Ein Sieg bringt 10 ★. Deine Solo-Bestwerte bleiben getrennt.
+
+## Waldkegeln
+
+In Jahr 2 findest du die Kegelbahn oberhalb des Verstecks in Sexten oder über **Pause → Waldkegeln**. Wische zu den Zapfen oder tippe zum Zielen auf die Bahn, stell den Schwung ein und drücke **Rollen**. Mit den Pfeiltasten und der Leertaste geht es auch. Der Igel rollt sich ein und kegelt selbst.
+
+Drei Runden, je zwei Würfe und neun Tannenzapfen in einer Raute. Räumst du alle auf einmal ab, geht es sofort zur nächsten Runde. Ab neun Holz insgesamt gibt es beim ersten Erfolg 20 ★ und danach 5 ★. Der Bestwert liegt bei 27 Holz.
+
+## Moos-Snooker
+
+In Jahr 2 steht der Moostisch links oberhalb des Verstecks in Sexten. Du erreichst ihn auch über **Pause → Moos-Snooker**. Tippe eine Kugelassel an, stell die Stärke ein und drücke **Stoßen**. Alternativ ziehst du auf dem Tisch zurück und lässt los. Am Rechner kannst du mit ← und → zielen, mit Umschalt feiner nachjustieren und mit der Leertaste stoßen.
+
+Versenke zuerst Rot. Nach jedem erfolgreichen roten Stoß darfst du eine Farbe spielen, die danach zurückkehrt. Räume zum Schluss Gelb, Blau und Violett ab. Die erste abgeschlossene Runde bringt 20 ★, jede weitere 5 ★. Dein Bestwert bleibt gespeichert.
 
 ## Lokal starten
 
@@ -178,6 +210,7 @@ Du kannst hochkant und quer spielen. Unter **Pause → Steuerung** wechselst du 
 - **Schnüffeln** – Tippe auf die Nase oder halte sie beim Laufen gedrückt, um leise einer Spur zu folgen.
 - **Aktion** – Die große Taste leuchtet gold, sobald du etwas tun kannst. Das Bild und der Text zeigen dir, was passiert. Beim Wühlen darf dein Daumen auf dem Stick ruhen.
 - **Einrollen** – Tippe bei Gefahr auf die Igelkugel. Tippe erneut, wenn du dich wieder ausrollen willst.
+- **Gespräche** – Tippe auf **Weiter** für den nächsten Satz. Nach einer Pause oder einem Blick in die Notizen hörst du den letzten Satz noch einmal. Offene Fragen warten auf deine Antwort.
 
 Auf Handys startet das Spiel im Vollbild. Du kannst es auch über das Browser-Menü zum Startbildschirm hinzufügen. Auf dem iPhone ist das der einzige Weg zum Vollbild. Hast du das veröffentlichte Spiel einmal vollständig geladen, läuft es auch ohne Internet. Nur die gesprochenen Zeilen brauchen eine Verbindung, ihr Text erscheint trotzdem.
 

@@ -65,10 +65,15 @@ export function mobilePause(card: HTMLElement, touch: MobileTouchOverlay, elemen
     choices.append(group);
   }
   const prefs = touch.preferences;
+  const steering = () => touch.preferences.stickMode === 'fixed'
+    ? 'Nah an der Stickmitte schleichst du. Am Rand läufst du schnell.'
+    : 'Der Stick folgt deinem Daumen. Zieh nur ein kleines Stück zum Schleichen.';
   setting('Stick-Seite', 'stickSide', ['Links', 'Rechts'], prefs.stickSide === 'right',
     right => touch.configure({ stickSide: right ? 'right' : 'left' }));
-  setting('Stick', 'stickMode', ['Beweglich', 'Fest'], prefs.stickMode === 'fixed',
-    fixed => touch.configure({ stickMode: fixed ? 'fixed' : 'floating' }));
+  setting('Stick', 'stickMode', ['Beweglich', 'Fest'], prefs.stickMode === 'fixed', fixed => {
+    touch.configure({ stickMode: fixed ? 'fixed' : 'floating' });
+    movementTip.data = steering();
+  });
   setting('Größe', 'large', ['Normal', 'Groß'], prefs.large, large => touch.configure({ large }));
   if (typeof navigator.vibrate === 'function') {
     setting('Vibration', 'vibration', ['Aus', 'An'], prefs.vibration, vibration => touch.configure({ vibration }));
@@ -80,10 +85,12 @@ export function mobilePause(card: HTMLElement, touch: MobileTouchOverlay, elemen
     const row = document.createElement('p');
     const image = document.createElement('i');
     image.style.backgroundImage = touchIconUrl(icon);
-    row.append(image, text);
+    const description = document.createTextNode(text);
+    row.append(image, description);
     help.append(row);
+    return description;
   }
-  tip('uncurl', 'Zieh den Stick zum Laufen. Eine kleine Bewegung reicht zum Schleichen.');
+  const movementTip = tip('uncurl', steering());
   tip('sense', 'Tippe zum Schnüffeln. Halte die Taste, um leise einer Spur zu folgen.');
   tip('eat', 'Die goldene Taste zeigt, was du tun kannst. Tippe zum Fressen, Klettern oder Schlafen.');
   tip('curl', 'Rolle dich zum Schutz vor dem Fuchs ein. Tippe erneut zum Ausrollen.');

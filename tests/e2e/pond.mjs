@@ -51,6 +51,7 @@ try {
     move(-1,0,150);
     const retreat = state();
     move(1,0,400);
+    const steepBank = document.querySelector('.igel-btn-interact').getAttribute('aria-label');
     scene.inputController.queueVirtualInteract();
     move(1,0,75);
     const wall = state();
@@ -60,7 +61,7 @@ try {
     move(0,1,69);
     move(1,0,84);
     move(0,0,2);
-    return {entry, timeout, retreat, wall, exit, reachedMower:scene.robotMowers[0].boss.phase !== 'idle',
+    return {entry, timeout, retreat, steepBank, wall, exit, reachedMower:scene.robotMowers[0].boss.phase !== 'idle',
       note: scene.gameState.discoveredNotes.includes('note_water_ramp')};
   }, wx(2850));
   assert.equal(result.entry.wet, true);
@@ -68,6 +69,7 @@ try {
   assert.equal(result.timeout.x, wx(2948));
   assert.equal(result.retreat.wet, false);
   assert.ok(result.retreat.x < wx(2976));
+  assert.equal(result.steepBank, 'Ansehen', 'a steep bank invites inspection without promising an exit');
   assert.equal(result.wall.wet, true);
   assert.equal(result.wall.clip, 'swim_blocked');
   assert.equal(result.exit.wet, false);

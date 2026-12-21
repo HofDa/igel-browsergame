@@ -14,7 +14,9 @@
     "test:micro": "node tests/run-micro-tests.mjs",
     "test:editor": "node tests/run-story-tests.mjs /tests/editorMaze.test.ts && node tests/run-story-tests.mjs /tests/editorPack.test.ts",
     "test:mobile": "node tests/run-story-tests.mjs /tests/mobileControls.test.ts",
-    "test:mobile:e2e": "node tests/e2e/mobile-controls.mjs"
+    "test:mobile:e2e": "node tests/e2e/mobile-controls.mjs",
+    "test:beutezug": "node tests/run-story-tests.mjs /tests/beutezug.test.ts",
+    "test:beutezug:e2e": "node tests/e2e/beutezug.mjs"
   },
   "dependencies": {
     "phaser": "^4.2.1"

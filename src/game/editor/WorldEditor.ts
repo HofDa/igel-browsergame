@@ -19,6 +19,14 @@ async function post<T>(path: string, value: unknown): Promise<T> {
 }
 type Job = {id:string; state:string; done:number; files:string[]};
 
+export interface WorldEditorOptions {
+  worldTarget?: 'classic' | 'beutezug';
+  title?: string;
+  cacheKey?: string;
+  storageKey?: string;
+  quickJumps?: readonly { label: string; x: number; y: number }[];
+}
+
 export class WorldEditor {
   private tools: LandscapeTools;
   private panel = document.createElement('aside');
@@ -27,6 +35,8 @@ export class WorldEditor {
   private selected?: Placement;
   private brush = '';
   private previous: string;
+  private readonly worldTarget: 'classic' | 'beutezug';
+  private readonly storageKey: string;
   private history: string[] = [];
   private working = false;
   private saving = false;
@@ -36,15 +46,22 @@ export class WorldEditor {
   message(text: string) { this.el('status').textContent = text; }
 
   constructor(private scene: Phaser.Scene, private items: Placement[], private paint: GroundPaint, private width: number, private height: number,
-              private events: MicroEventDefinition[], private preview: (item: Placement) => void) {
-    this.previous = JSON.stringify(loadWorldData(scene.cache.json.get('created-world')));
+              private events: MicroEventDefinition[], private preview: (item: Placement) => void, options: WorldEditorOptions = {}) {
+    this.worldTarget = options.worldTarget ?? 'classic';
+    this.storageKey = options.storageKey ?? CUSTOM_WORLD_KEY;
+    const cacheKey = options.cacheKey ?? 'created-world';
+    const title = options.title ?? (this.worldTarget === 'beutezug' ? 'Südtirol gestalten' : 'Welt gestalten');
+    const switchHref = this.worldTarget === 'beutezug' ? '?scene=editor' : '?scene=editor&mode=beutezug';
+    const switchLabel = this.worldTarget === 'beutezug' ? 'Jahr 1' : 'Südtirol';
+    this.previous = JSON.stringify(loadWorldData(scene.cache.json.get(cacheKey), this.storageKey));
     this.camera = scene.cameras.main;
     this.ring = scene.add.graphics().setDepth(4000);
     this.panel.className = 'world-editor';
     this.panel.innerHTML = `
-      <header><a href="./">← Menü</a><strong>Welt gestalten</strong><button id="we-save">Speichern</button></header>
+      <header><a href="./">← Menü</a><strong>${title}</strong><a class="we-switch" href="${switchHref}" title="Welt wechseln">⇄ ${switchLabel}</a><button id="we-save">Speichern</button></header>
       <div class="we-tools"><button id="we-undo">↶ Zurück</button><button id="we-minus">−</button><button id="we-plus">+</button>
       <input type="range" min="0" max="${width}" aria-label="Kartenposition" id="we-scroll"></div>
+      <div id="we-jumps" class="we-jumps" hidden></div>
       <nav><button id="we-library">Bibliothek</button><button id="we-edit">Auswahl</button><button id="we-terrain">Boden</button><button id="we-barriers">Barrieren</button><button id="we-lakes">Teiche</button></nav>
       <section id="we-paint" hidden></section>
       <section id="we-assets"><input id="we-search" type="search" placeholder="Tier oder Objekt suchen …">
@@ -53,6 +70,21 @@ export class WorldEditor {
       <footer><select id="we-list" aria-label="Platzierte Objekte"></select><p id="we-status"></p></footer>`;
     document.body.classList.add('editing-world');
     document.body.append(this.panel);
+    if (options.quickJumps?.length) {
+      const jumpBar = this.el('jumps');
+      jumpBar.hidden = false;
+      for (const j of options.quickJumps) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = j.label;
+        btn.onclick = () => {
+          this.camera.centerOn(j.x, j.y);
+          this.el<HTMLInputElement>('scroll').value = String(Math.round(this.camera.scrollX + this.camera.width / 2));
+          this.message(`Ansicht: ${j.label}`);
+        };
+        jumpBar.append(btn);
+      }
+    }
     scene.scale.getParentBounds();
     scene.scale.refresh();
     for (const p of items) this.draw(p);
@@ -605,10 +637,14 @@ export class WorldEditor {
     const snapshot = this.snapshot();
     try {
       if (import.meta.env.DEV) {
-        await post('save', { items: JSON.parse(snapshot), previous: this.previous });
-        this.message('Gespeichert. Im Spiel startet die Begegnung beim Betreten des Kreises.');
+        await post('save', { items: JSON.parse(snapshot), previous: this.previous, target: this.worldTarget });
+        this.message(
+          this.worldTarget === 'beutezug'
+            ? 'In Südtirol (beutezug-world.json) gespeichert.'
+            : 'Gespeichert. Im Spiel startet die Begegnung beim Betreten des Kreises.'
+        );
       } else {
-        localStorage.setItem(CUSTOM_WORLD_KEY, snapshot);
+        localStorage.setItem(this.storageKey, snapshot);
         this.message('Im Browser gespeichert. Zurück im Menü kannst du deine Welt direkt spielen.');
       }
       this.previous = snapshot;

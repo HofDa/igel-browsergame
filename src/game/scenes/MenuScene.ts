@@ -1,12 +1,13 @@
 import * as Phaser from 'phaser';
 import { castComplete } from '../art/lateSheets';
-import { drawPictures } from '../assets/ProceduralAssetGenerator';
+import { generateCoreFxTextures } from '../assets/CoreFxTextures';
+import { BeutezugSaveStore } from '../beutezug/BeutezugState';
+import { prebakeBeutezugAround } from '../beutezug/BeutezugTerrainCache';
+import { BZ_START_POS } from '../beutezug/BeutezugWorld';
 import { bitByBit } from '../steps';
-import { StoryEventAudio } from '../systems/StoryEventAudio';
-import { FIRST_SHELTER, gardenPlanned, prepareGarden } from '../world/GardenPreparation';
+import { prepareAudioContext } from '../systems/audioContext';
 import type { BootScene } from './BootScene';
 import type { GameScene } from './GameScene';
-import { rehearse } from './Rehearsal';
 import { LOADED, SCENE_KEYS } from './SceneEvents';
 import { openStartScreen, type StartScreen } from './StartScreen';
 
@@ -27,34 +28,125 @@ export class MenuScene extends Phaser.Scene {
     // One picture and one shape, out of sight: so the graphics card translates its two programs now, not when the game starts.
     this.add.image(-64, -64, '__WHITE');
     this.add.rectangle(-64, -64, 8, 8, 0);
-    const screen = openStartScreen(), closeCurtain = rehearse();
+    const screen = openStartScreen();
+    let closeCurtain: (() => void) | undefined;
+    let alive = true;
+    if (new URLSearchParams(location.search).get('mode') === 'classic') {
+      void import('./Rehearsal').then(({ rehearse }) => {
+        if (alive) closeCurtain = rehearse();
+      });
+    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      alive = false;
       screen.close();
-      closeCurtain();
+      closeCurtain?.();
     });
     void this.open(screen);
   }
 
   private async open({ saved, start, progress }: StartScreen): Promise<void> {
-    const home = saved?.lastShelterId ?? FIRST_SHELTER;
-    // On the first visit this is under way already.
-    const homeGround = prepareGarden(home, FIRST_SHELTER), firstGround = prepareGarden(FIRST_SHELTER);
-    // After the tap nothing pauses any more. Only the message that the garden awakes has to reach the screen first.
+    const classicRequested = new URLSearchParams(location.search).get('mode') === 'classic';
     const told = start.then(nextFrame).then(() => patience(0));
     let tapped = false;
     void start.then(() => { tapped = true; });
-    await Promise.all([this.pictures(share => progress(share * .6)), gardenPlanned()]);
+    // Pre-fetch the active mode's JS chunk & off-thread terrain behind the Start Screen!
+    const beutezugChunkPromise = !classicRequested ? import('../beutezug/BeutezugScene') : null;
+    const classicChunksPromise = classicRequested
+      ? Promise.all([import('./GameScene'), import('./UIScene')])
+      : null;
+    if (!classicRequested) {
+      const bzSaved = new BeutezugSaveStore().load();
+      void prebakeBeutezugAround(BZ_START_POS.x);
+      if (bzSaved && Math.abs(bzSaved.playerX - BZ_START_POS.x) > 900) {
+        void prebakeBeutezugAround(bzSaved.playerX);
+      }
+    }
+    await this.pictures(share => progress(share * .7));
+    // Queue late animal sheets immediately so they decode in parallel with scene prep!
+    void (this.scene.get(SCENE_KEYS.BOOT) as BootScene).loadLaterAnimals(classicRequested);
+
+    if (!classicRequested) {
+      // Year 2 only needs the 5 tiny particle/halo FX textures (~1ms) instead of Year-1's full procedural atlases!
+      generateCoreFxTextures(this);
+      progress(.9);
+      if (!tapped) prepareAudioContext();
+      const data = await start;
+      await told;
+      if (data.mode === 'beutezug') {
+        const [{ BeutezugScene }] = await Promise.all([
+          beutezugChunkPromise ?? import('../beutezug/BeutezugScene'),
+          // Only saved games starting in western valleys wait for valleys 2–7 late sheets; new games in Sexten launch immediately!
+          data.loadSaved ? Promise.race([castComplete(), patience(CAST_PATIENCE_MS)]) : Promise.resolve()
+        ]);
+        if (!this.scene.get(SCENE_KEYS.BEUTEZUG)) {
+          this.scene.add(SCENE_KEYS.BEUTEZUG, BeutezugScene, false);
+        }
+        this.scene.start(SCENE_KEYS.BEUTEZUG, { loadSaved: data.loadSaved, audioContext: data.audioContext });
+        return;
+      }
+      await this.launchClassic(saved, data, told);
+      return;
+    }
+
+    const { drawPictures } = await import('../assets/ProceduralAssetGenerator');
     await bitByBit(drawPictures(this), told);
-    progress(.7);
+    progress(.9);
+    if (!tapped) prepareAudioContext();
+    const [, { FIRST_SHELTER, gardenPlanned, prepareGarden }] = await Promise.all([
+      this.registerClassicScenes(classicChunksPromise),
+      import('../world/GardenPreparation')
+    ]);
+
+    const home = saved?.lastShelterId ?? FIRST_SHELTER;
+    const homeGround = prepareGarden(home, FIRST_SHELTER), firstGround = prepareGarden(FIRST_SHELTER);
+    await gardenPlanned();
     const garden = await new Promise<GameScene>(takeOver => this.scene.launch(SCENE_KEYS.GAME, { takeOver }));
-    // Nothing moves in there before the game begins. garden.scene.pause() would wait for the next picture.
     garden.sys.pause();
     await bitByBit(garden.plant(), told);
-    (this.scene.get(SCENE_KEYS.BOOT) as BootScene).loadLaterAnimals();
     await Promise.race([start, homeGround]);
     if (!tapped) await garden.rehearse(home, told);
-    if (!tapped) StoryEventAudio.prepareContext();
     const data = await start;
+    await Promise.all([
+      told,
+      Promise.race([data.loadSaved ? homeGround : firstGround, patience(GROUND_PATIENCE_MS)]),
+      data.loadSaved && Promise.race([castComplete(), patience(CAST_PATIENCE_MS)])
+    ]);
+    garden.begin(data);
+    this.scene.stop();
+  }
+
+  private async registerClassicScenes(
+    prefetched?: Promise<[typeof import('./GameScene'), typeof import('./UIScene')]> | null
+  ): Promise<void> {
+    if (this.scene.get(SCENE_KEYS.GAME) && this.scene.get(SCENE_KEYS.UI)) return;
+    const [{ GameScene }, { UIScene }] = await (prefetched ??
+      Promise.all([import('./GameScene'), import('./UIScene')]));
+    if (!this.scene.get(SCENE_KEYS.GAME)) this.scene.add(SCENE_KEYS.GAME, GameScene, false);
+    if (!this.scene.get(SCENE_KEYS.UI)) this.scene.add(SCENE_KEYS.UI, UIScene, false);
+  }
+
+  private async launchClassic(
+    saved: StartScreen['saved'],
+    data: { loadSaved: boolean; audioContext: AudioContext | null },
+    told: Promise<void>
+  ): Promise<void> {
+    const boot = this.scene.get(SCENE_KEYS.BOOT) as BootScene;
+    const [{ FIRST_SHELTER, gardenPlanned, prepareGarden }, { drawPictures }] = await Promise.all([
+      import('../world/GardenPreparation'),
+      import('../assets/ProceduralAssetGenerator'),
+      boot.ensureClassicSheets()
+    ]);
+    void boot.loadLaterAnimals(true, true);
+    const home = saved?.lastShelterId ?? FIRST_SHELTER;
+    const homeGround = prepareGarden(home, FIRST_SHELTER), firstGround = prepareGarden(FIRST_SHELTER);
+    await Promise.all([
+      this.registerClassicScenes(),
+      bitByBit(drawPictures(this), told),
+      gardenPlanned()
+    ]);
+    const garden = await new Promise<GameScene>(takeOver => this.scene.launch(SCENE_KEYS.GAME, { takeOver }));
+    garden.sys.pause();
+    await bitByBit(garden.plant(), told);
     await Promise.all([
       told,
       Promise.race([data.loadSaved ? homeGround : firstGround, patience(GROUND_PATIENCE_MS)]),

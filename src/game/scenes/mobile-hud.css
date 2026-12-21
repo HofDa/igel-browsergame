@@ -112,6 +112,26 @@
 
 /* While a character speaks, keep the hint area free except for time-critical encounters. */
 body:has(> .encounter-caption.touch:not([hidden])) .journey-status > :not(.encounter) { display: none; }
+.journey-ui.mobile:has(.coop-shot:not([hidden])) .journey-status > :not(.encounter) { display: none; }
+.journey-ui.mobile .coop-shot span {
+  bottom: auto;
+  top: 100%;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 0 0 8px 8px;
+}
+@media (orientation: landscape) {
+  .journey-ui.mobile .coop-shot span {
+    display: grid;
+    place-items: center;
+    inset: -2px 100% -2px auto;
+    width: min(245px, 40vw);
+    padding-block: 3px;
+    background: linear-gradient(165deg, #19382f, #0d211c);
+    font-size: clamp(12px, 3.8dvh, 15px);
+    border-radius: 8px 0 0 8px;
+  }
+}
 @media (orientation: landscape) and (max-height: 540px) {
   .mobile .journey-bar { --control: 44px; margin-bottom: 7px; }
   .journey-status { font-size: 13px; }

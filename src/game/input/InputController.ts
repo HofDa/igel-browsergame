@@ -8,6 +8,9 @@ export interface InputSnapshot {
   senseHeld: boolean;
   interactPressed: boolean;
   curlPressed: boolean;
+  stoneyPressed: boolean;
+  mapPressed: boolean;
+  radioPressed: boolean;
   pausePressed: boolean;
   notesPressed: boolean;
   debugTogglePressed: boolean;
@@ -33,6 +36,9 @@ interface ActionQueue {
   sniff: boolean;
   interact: boolean;
   curl: boolean;
+  stoney: boolean;
+  map: boolean;
+  radio: boolean;
   pause: boolean;
   notes: boolean;
   debugToggle: boolean;
@@ -54,6 +60,9 @@ export class InputController {
     sniff: false,
     interact: false,
     curl: false,
+    stoney: false,
+    map: false,
+    radio: false,
     pause: false,
     notes: false,
     debugToggle: false,
@@ -127,6 +136,9 @@ export class InputController {
     bindAction(KC.SPACE, 'sniff', true);
     bindAction(KC.F, 'interact', true);
     bindAction(KC.C, 'curl', true);
+    bindAction(KC.Q, 'stoney', true);
+    bindAction(KC.M, 'map', true);
+    bindAction(KC.R, 'radio', true);
     bindAction(KC.ESC, 'pause', true);
     bindAction(KC.P, 'pause', true);
     bindAction(KC.N, 'notes', true);
@@ -162,8 +174,8 @@ export class InputController {
     this.queued.curl = true;
   }
 
-  public queueVirtualPause(): void {
-    this.queued.pause = true;
+  public queueVirtualStoney(): void {
+    this.queued.stoney = true;
   }
 
   /** Setzt gehaltene Tasten/Achsen zurück (z. B. bei Tab-Wechsel oder Fokusverlust). */
@@ -174,6 +186,9 @@ export class InputController {
     this.queued.sniff = false;
     this.queued.interact = false;
     this.queued.curl = false;
+    this.queued.stoney = false;
+    this.queued.map = false;
+    this.queued.radio = false;
     this.queued.pause = false;
     this.queued.notes = false;
     this.queued.debugToggle = false;
@@ -207,6 +222,9 @@ export class InputController {
       senseHeld: this.senseHeld,
       interactPressed: this.queued.interact,
       curlPressed: this.queued.curl,
+      stoneyPressed: this.queued.stoney,
+      mapPressed: this.queued.map,
+      radioPressed: this.queued.radio,
       pausePressed: this.queued.pause,
       notesPressed: this.queued.notes,
       debugTogglePressed: this.queued.debugToggle,
@@ -219,6 +237,9 @@ export class InputController {
     this.queued.sniff = false;
     this.queued.interact = false;
     this.queued.curl = false;
+    this.queued.stoney = false;
+    this.queued.map = false;
+    this.queued.radio = false;
     this.queued.pause = false;
     this.queued.notes = false;
     this.queued.debugToggle = false;

@@ -1,0 +1,645 @@
+import { recordDuelClue, duelConfrontation, duelVictory } from '../src/game/beutezug/DuelStory';
+import { Kegeln } from '../src/game/beutezug/Kegeln';
+import { MossFrame } from '../src/game/beutezug/MossSnooker';
+import assert from 'node:assert/strict';
+import {
+  activeCableSpec,
+  addPocketGlitzer,
+  applyCableKick,
+  bankPocketGlitzer,
+  BeutezugSaveStore,
+  CABLE_MENU,
+  canUnlockReschensee,
+  computeHeistGrade,
+  createInitialBeutezugState,
+  noiseMultiplier,
+  pocketCapacity,
+  purchaseShopItem,
+  recordHeistGrade,
+  SHOP_ITEMS,
+  sniffRadiusMultiplier
+} from '../src/game/beutezug/BeutezugState';
+import {
+  ENCOUNTER_TEMPLATES,
+  spawnRandomEncounter,
+  tickEncounter
+} from '../src/game/beutezug/BeutezugEncounters';
+import {
+  BEUTEZUG_TROPHIES,
+  CAST_DOSSIER,
+  comboBonusMultiplier,
+  computeWantedRank,
+  evaluateNewTrophies,
+  HEIST_VAULTS,
+  isSafeDialInSweetSpot,
+  NEWSPAPER_ARTICLES,
+  POSTCARD_SPOTS
+} from '../src/game/beutezug/BeutezugChronicle';
+import {
+  buildBeutezugWorld,
+  BZ_START_POS,
+  BZ_WORLD_HEIGHT,
+  regionAtX,
+  regionById
+} from '../src/game/beutezug/BeutezugWorld';
+import {
+  bakeBeutezugTerrainChunkPixels,
+  beutezugChunksAround,
+  BZ_TERRAIN_CHUNK_WIDTH
+} from '../src/game/beutezug/BeutezugTerrainBake';
+import {
+  buildJourneyRoutePath,
+  regionPinById,
+  SOUTH_TYROL_BORDER_POINTS,
+  SOUTH_TYROL_LAKES,
+  SOUTH_TYROL_PEAKS,
+  SOUTH_TYROL_REGION_PINS,
+  SOUTH_TYROL_RIVER_PATHS,
+  ST_VIEW_H,
+  ST_VIEW_W,
+  worldXToSouthTyrolPoint
+} from '../src/game/beutezug/SouthTyrolMap';
+import { HofAlarmSystem } from '../src/game/beutezug/HofAlarmSystem';
+import {
+  activeObjectiveText,
+  CYBER_BOSS_DEFEAT_BEATS,
+  CYBER_BOSS_PHASE_LINES,
+  MAIN_HEISTS,
+  RENTAL_ADS,
+  SIDE_QUESTS,
+  STORY_ACTS
+} from '../src/game/beutezug/QuestSystem';
+import { StoneyController } from '../src/game/beutezug/StoneyLogic';
+import { BeutezugAudio, RADIO_STATIONS } from '../src/game/beutezug/BeutezugAudio';
+import {
+  BIATHLON_COMMENTARY,
+  HIDDEN_SNIFF_STASHES,
+  IGEL_POP_TRIVIA,
+  isInCalmBreathZone,
+  KIM_ALM_JURY_OPTIONS,
+  PFAURAGNI_SABOTAGE_OPTIONS,
+  REGIONAL_BANTER,
+  ROSI_BREATH_STEPS,
+  WATTEN_ROUNDS,
+  WORLD_SIDE_SUBTARGETS
+} from '../src/game/beutezug/BeutezugSideActivities';
+import {
+  cardSpecialTag,
+  computeStoneyTell,
+  createWattenDeck,
+  evaluateCardPower,
+  evaluateTrickWinner,
+  WattenMatch
+} from '../src/game/beutezug/WattenGame';
+
+let passed = 0;
+function test(name: string, fn: () => void): void {
+  fn();
+  passed++;
+  console.log(`  ok  ${name}`);
+}
+
+test('world geography runs true East (Sexten) on right to West (Vinschgau & Reschensee) on left', () => {
+  const sexten = regionById('sexten');
+  const pustertal = regionById('pustertal');
+  const eisacktal = regionById('eisacktal');
+  const kaltern = regionById('kaltern');
+  const meran = regionById('meran');
+  const vinschgau = regionById('vinschgau');
+  const reschensee = regionById('reschensee');
+
+  assert.ok(sexten.xMin > pustertal.xMin);
+  assert.ok(pustertal.xMin > eisacktal.xMin);
+  assert.ok(eisacktal.xMin > kaltern.xMin);
+  assert.ok(kaltern.xMin > meran.xMin);
+  assert.ok(meran.xMin > vinschgau.xMin);
+  assert.ok(vinschgau.xMin > reschensee.xMin);
+  assert.equal(regionAtX(BZ_START_POS.x).id, 'sexten');
+});
+
+test('all 6 main regions + hidden Reschensee have heists, vehicles, landmarks, and abundant Vinschgau proviant', () => {
+  const world = buildBeutezugWorld();
+  assert.equal(MAIN_HEISTS.length, 7);
+  assert.ok(SIDE_QUESTS.length >= 10);
+  assert.equal(RENTAL_ADS.length, 6);
+  const strains = new Set(world.vehicles.map((v) => v.strain));
+  assert.deepEqual([...strains].sort(), ['ebike', 'suv', 'tractor', 'vespa']);
+  const vinschgauSnacks = world.proviant.filter((p) => p.regionId === 'vinschgau').length;
+  const sextenSnacks = world.proviant.filter((p) => p.regionId === 'sexten').length;
+  assert.ok(vinschgauSnacks > sextenSnacks, 'Vinschgau is the Land of Plenty for insects');
+});
+
+test('Kabel-Menü applies 4 vehicle perks, tasting notes, and Feinschmecker double duration', () => {
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  const suv = applyCableKick(save, 'veh_sexten_suv', 'suv');
+  assert.equal(suv.newlyTasted, true);
+  assert.equal(activeCableSpec(save)?.id, 'suv');
+  assert.equal(save.activeCableRemainingSec, CABLE_MENU.suv.durationSec);
+
+  save.perks.push('feinschmecker');
+  const vespa = applyCableKick(save, 'veh_kaltern_vespa', 'vespa');
+  assert.equal(vespa.newlyTasted, true);
+  assert.equal(vespa.masteredNow, false);
+  assert.equal(save.activeCableRemainingSec, CABLE_MENU.vespa.durationSec * 2);
+  assert.ok(CABLE_MENU.vespa.escapeSpeedBoost > 1.15);
+  assert.equal(CABLE_MENU.ebike.silentSabotage, true);
+  assert.ok(CABLE_MENU.tractor.bonusDropLoot > 0);
+
+  applyCableKick(save, 'veh_sexten_ebike', 'ebike');
+  const mastery = applyCableKick(save, 'veh_pustertal_tractor', 'tractor');
+  assert.equal(mastery.masteredNow, true, 'tasting all 4 vehicle strains awards Kabel-Sommelier mastery');
+  assert.equal(save.sommelierMastered, true);
+  assert.equal(save.bankedGlitzer, 40);
+});
+
+test('Heist-Only Hof-Alarm stays zero during free roam, escalates ★1..★5 in heist, and cools in cover', () => {
+  const alarm = new HofAlarmSystem();
+  // Free roam: sight cone & noise must NOT trigger stars
+  alarm.setHeistContext(false);
+  alarm.update(2, { inVisionCone: true, inCover: false, noiseLevel: 1, curled: false, guardContact: true });
+  assert.equal(alarm.stars, 0);
+
+  // Active heist: escalates on sight cone and cools down in hedge cover
+  alarm.setHeistContext(true, 5);
+  alarm.ensureMinimumStars(2);
+  assert.equal(alarm.stars, 2);
+  alarm.addHeat(60);
+  assert.equal(alarm.stars, 5);
+
+  // Hide in deep hedge cover until stars drop to 0
+  let escaped = false;
+  for (let i = 0; i < 60; i++) {
+    const res = alarm.update(0.25, {
+      inVisionCone: false,
+      inCover: true,
+      noiseLevel: 0,
+      curled: false,
+      guardContact: false
+    });
+    if (res.escaped) escaped = true;
+  }
+  assert.equal(escaped, true);
+  assert.equal(alarm.stars, 0);
+});
+
+test('Stoney AI prioritizes sabotage/gates, executes vehicle Kabel-Kick, and runs extended SUV distraction', () => {
+  const save = createInitialBeutezugState(15600, 500);
+  const stoney = new StoneyController(15640, 500);
+  const best = stoney.findBestTarget(15600, 500, [
+    { id: 'v1', kind: 'taste_vehicle', x: 15640, y: 500, label: 'SUV', strain: 'suv' },
+    { id: 'cb1', kind: 'chew_cable', x: 15690, y: 500, label: 'Kabel' }
+  ]);
+  assert.equal(best?.id, 'cb1', 'cable sabotage takes priority over vehicle taste when both are in range');
+
+  applyCableKick(save, 'veh_sexten_suv', 'suv');
+  const distracted = stoney.command(
+    { id: 'dog', kind: 'distract', x: 15610, y: 500, label: 'Kläff Bezos ablenken' },
+    save
+  );
+  assert.equal(distracted, true);
+  let completedId: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const tick = stoney.update(0.1, 15600, 500, save);
+    if (tick.completed) completedId = tick.completed.id;
+  }
+  assert.equal(completedId, 'dog');
+  assert.ok(stoney.distractRemainingSec > 10, 'SUV Kabel-Kick extends distraction duration by 1.6x');
+  assert.equal(stoney.getSnapshot(save).stinkIntensity, 1, 'Stoney emits full musk stink cloud during distraction');
+});
+
+test('Glitzerkram economy, Hehler upgrades, Reschensee unlock, and save store round-trip cleanly', () => {
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  assert.equal(pocketCapacity(save), 60);
+  assert.equal(noiseMultiplier(save), 1);
+  assert.equal(sniffRadiusMultiplier(save), 1);
+
+  addPocketGlitzer(save, 50);
+  assert.equal(save.pocketGlitzer, 50);
+  assert.equal(bankPocketGlitzer(save), 50);
+  assert.equal(save.bankedGlitzer, 50);
+  assert.equal(save.pocketGlitzer, 0);
+
+  const buy = purchaseShopItem(save, 'samtpfoten');
+  assert.equal(buy.ok, true);
+  assert.equal(noiseMultiplier(save), 0.6);
+
+  save.unlockedRegions.push('vinschgau');
+  assert.equal(canUnlockReschensee(save), false);
+  save.completedMainQuests.push('hq_vinschgau');
+  assert.equal(canUnlockReschensee(save), true);
+  assert.ok(activeObjectiveText(save, null).length > 5);
+
+  const memory = new Map<string, string>();
+  const store = new BeutezugSaveStore({
+    getItem: (k) => memory.get(k) ?? null,
+    setItem: (k, v) => void memory.set(k, v),
+    removeItem: (k) => void memory.delete(k)
+  });
+  assert.equal(store.save(save), true);
+  const restored = store.load();
+  assert.ok(restored);
+  assert.equal(restored.bankedGlitzer, save.bankedGlitzer);
+  assert.deepEqual(restored.perks, save.perks);
+  assert.deepEqual(restored.perks, ['samtpfoten']);
+});
+
+test('Südtirol FM radio cycles all 4 stations and tracks Hof-Alarm music state', () => {
+  const audio = new BeutezugAudio(null);
+  assert.equal(RADIO_STATIONS.length, 4);
+  assert.equal(audio.getStation().id, 'sonnenberg');
+  assert.equal(audio.cycleStation().id, 'zuendkabel');
+  assert.equal(audio.cycleStation().id, 'toerggelen');
+  assert.equal(audio.cycleStation().id, 'off');
+  assert.equal(audio.cycleStation().id, 'sonnenberg');
+  assert.equal(audio.setStation('toerggelen').id, 'toerggelen');
+  audio.tickMusic(0.2, 3, false);
+  assert.equal(audio.getAlarmStars(), 3);
+});
+
+test('interactive side-quest mini-games, hidden Trüffelnase stashes, and regional banter are well-formed', () => {
+  assert.equal(isInCalmBreathZone(0.2), false);
+  assert.equal(isInCalmBreathZone(0.75), true);
+  assert.equal(isInCalmBreathZone(0.99), false);
+  assert.equal(ROSI_BREATH_STEPS.at(-1)?.bpm, 14);
+  assert.equal(KIM_ALM_JURY_OPTIONS.length, 3);
+  assert.equal(IGEL_POP_TRIVIA.length, 2);
+  assert.equal(WORLD_SIDE_SUBTARGETS.filter((s) => s.questId === 'sq_bill_murmel').length, 3);
+  assert.equal(WORLD_SIDE_SUBTARGETS.filter((s) => s.questId === 'sq_saul_kaltern').length, 2);
+  assert.equal(WORLD_SIDE_SUBTARGETS.filter((s) => s.questId === 'sq_waalschelle_vinschgau').length, 2);
+  assert.equal(WATTEN_ROUNDS.length, 3);
+  assert.equal(HIDDEN_SNIFF_STASHES.length, 6);
+  for (const r of ['sexten', 'pustertal', 'eisacktal', 'kaltern', 'meran', 'vinschgau', 'reschensee'] as const) {
+    assert.ok(REGIONAL_BANTER[r].length >= 2, `banter exists for ${r}`);
+  }
+});
+
+test('heist S/A/B grading, best-grade persistence, and dynamic street encounters work cleanly', () => {
+  const sRank = computeHeistGrade({ peakAlarmStars: 2, usedCableKick: true, bustedInAttempt: false });
+  assert.equal(sRank.grade, 'S');
+  assert.equal(sRank.bonusGlitzer, 24);
+  const aRank = computeHeistGrade({ peakAlarmStars: 3, usedCableKick: true, bustedInAttempt: false });
+  assert.equal(aRank.grade, 'A');
+  const bRank = computeHeistGrade({ peakAlarmStars: 4, usedCableKick: false, bustedInAttempt: true });
+  assert.equal(bRank.grade, 'B');
+
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  assert.equal(recordHeistGrade(save, 'hq_sexten', 'A'), 'A');
+  assert.equal(recordHeistGrade(save, 'hq_sexten', 'S'), 'S');
+  assert.equal(recordHeistGrade(save, 'hq_sexten', 'B'), 'S', 'best grade never downgrades');
+
+  assert.equal(ENCOUNTER_TEMPLATES.length, 3);
+  const drone = spawnRandomEncounter('sexten', 15800, 660, 0);
+  assert.equal(drone.kind, 'immo_drone');
+  const startX = drone.x;
+  assert.equal(tickEncounter(drone, 1).expired, false);
+  assert.notEqual(drone.x, startX, 'ImmoMaus drone moves across the valley');
+  assert.equal(tickEncounter(drone, 40).expired, true);
+
+  const oldtimer = spawnRandomEncounter('kaltern', 8400, 660, 2);
+  assert.equal(oldtimer.kind, 'hot_oldtimer');
+  assert.ok(oldtimer.strain);
+});
+
+test('Dolomiten-Klatsche newspaper, 22 trophies, 7 postcards, 3 vaults, wanted ranks, influencer parody, Rosi Haselhoff, and 2026 South Tyrol lore work cleanly', () => {
+  const world = buildBeutezugWorld();
+  assert.ok(world.regions.every((r) => r.bilingualSign.includes('·')), 'every region has a bilingual Ortsschild');
+  assert.ok(world.proviant.some((p) => p.regionId === 'vinschgau' && p.kind === 'palabirne'), 'Glurns orchard has golden Palabirnen');
+  assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
+  assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
+  assert.equal(BIATHLON_COMMENTARY.length, 5);
+  assert.equal(NEWSPAPER_ARTICLES.length, 14);
+  assert.equal(BEUTEZUG_TROPHIES.length, 22);
+  assert.equal(POSTCARD_SPOTS.length, 7);
+  assert.equal(HEIST_VAULTS.length, 3);
+  assert.equal(CAST_DOSSIER.length, 9);
+  assert.ok(CAST_DOSSIER.some((d) => d.who === 'Igel Pop'), 'Igel Pop from Year 1 is featured in Cast Dossier');
+  assert.ok(
+    CAST_DOSSIER.some((d) => d.who === 'Rosi Haselhoff' && /Sängerin/i.test(d.role) && /Rettungsschwimmer/i.test(d.role)),
+    'Rosi Haselhoff dossier highlights singer & lifeguard-mouse career'
+  );
+  assert.equal(PFAURAGNI_SABOTAGE_OPTIONS.length, 3);
+  assert.equal(isSafeDialInSweetSpot(0.68, 0.68), true);
+  assert.equal(isSafeDialInSweetSpot(0.2, 0.68), false);
+  assert.equal(comboBonusMultiplier(1), 1);
+  assert.equal(comboBonusMultiplier(2), 1.25);
+  assert.equal(comboBonusMultiplier(3), 1.5);
+  assert.equal(comboBonusMultiplier(4), 1.75);
+
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  assert.equal(computeWantedRank(save).tier, 1);
+  assert.equal(evaluateNewTrophies(save).length, 0);
+  save.completedMainQuests.push('hq_sexten');
+  save.completedSideQuests.push(
+    'sq_pfauragni_kaltern',
+    'sq_watten_eisacktal',
+    'sq_waalschelle_vinschgau',
+    'sq_seceda_drehkreuz',
+    'sq_biathlon_antholz',
+    'sq_wolf_meran',
+    'sq_rosi_meran'
+  );
+  save.krampusScares = 1;
+  save.bestHeistGrades.hq_sexten = 'S';
+  save.mowersTipped = 1;
+  save.maxCombo = 3;
+  save.bossDefeated = true;
+  save.crackedVaults.push('vlt_meran');
+  save.unlockedRegions.push('vinschgau');
+  save.collectedPostcards.push('pc_sexten', 'pc_pustertal', 'pc_eisacktal', 'pc_kaltern', 'pc_meran');
+  const unlocked = evaluateNewTrophies(save);
+  assert.equal(unlocked.length, 16, 'unlocks all 16 earned trophies including Looking for Moos, Ohne Timeslot, Antholz-Gold & Formular-47B');
+  assert.ok(computeWantedRank(save).tier >= 4, 'high progression upgrades GTA Wanted Rank');
+  assert.ok(save.bankedGlitzer > 290, 'trophies award bonus Glitzerkram');
+  assert.equal(evaluateNewTrophies(save).length, 0, 'trophies never unlock twice');
+});
+
+test('South Tyrolean Kritisch-Watten engine enforces 33-card deck, Kritische/Rechter/Linker hierarchy, Deuten, Bieten, and full 2v2 match', () => {
+  const deck = createWattenDeck();
+  assert.equal(deck.length, 33, '33 cards including the legendary Schell-6 Weli');
+  assert.ok(deck.some((c) => c.id === 'schell_6'), 'Weli is in the deck');
+
+  const max = { id: 'herz_13', suit: 'herz' as const, rank: 13 as const };
+  const weli = { id: 'schell_6', suit: 'schell' as const, rank: 6 as const };
+  const spitz = { id: 'eichel_7', suit: 'eichel' as const, rank: 7 as const };
+  const rechter = { id: 'laub_12', suit: 'laub' as const, rank: 12 as const };
+  const linker1 = { id: 'herz_12', suit: 'herz' as const, rank: 12 as const };
+  const linker2 = { id: 'schell_12', suit: 'schell' as const, rank: 12 as const };
+  const trumpAce = { id: 'laub_14', suit: 'laub' as const, rank: 14 as const };
+
+  assert.equal(cardSpecialTag(max, 12, 'laub'), 'MAX');
+  assert.equal(cardSpecialTag(weli, 12, 'laub'), 'WELI');
+  assert.equal(cardSpecialTag(spitz, 12, 'laub'), 'SPITZ');
+  assert.equal(cardSpecialTag(rechter, 12, 'laub'), 'RECHTER');
+  assert.equal(cardSpecialTag(linker1, 12, 'laub'), 'LINKER');
+  assert.equal(cardSpecialTag(trumpAce, 12, 'laub'), 'TRUMPF');
+
+  assert.ok(evaluateCardPower(max, 12, 'laub', null) > evaluateCardPower(weli, 12, 'laub', null));
+  assert.ok(evaluateCardPower(weli, 12, 'laub', null) > evaluateCardPower(spitz, 12, 'laub', null));
+  assert.ok(evaluateCardPower(spitz, 12, 'laub', null) > evaluateCardPower(rechter, 12, 'laub', null));
+  assert.ok(evaluateCardPower(rechter, 12, 'laub', null) > evaluateCardPower(linker1, 12, 'laub', null));
+  assert.ok(evaluateCardPower(linker1, 12, 'laub', null) > evaluateCardPower(trumpAce, 12, 'laub', null));
+
+  // Two Linke colliding in the same trick: FIRST played Linker wins (authentic Watten rule)
+  const tieWinner = evaluateTrickWinner(
+    [
+      { seat: 1, card: linker1 },
+      { seat: 2, card: linker2 }
+    ],
+    12,
+    'laub'
+  );
+  assert.equal(tieWinner?.seat, 1, 'first-played Linker wins ties');
+
+  // Stoney Deuten detects Kritische in priority order
+  assert.equal(computeStoneyTell([weli, spitz, trumpAce], 12, 'laub').tag, 'WELI');
+  assert.equal(computeStoneyTell([max, weli], 12, 'laub').tag, 'MAX');
+
+  // Play a full deterministic 2v2 match to 7 points via the pure state machine
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const match = new WattenMatch({ targetScore: 7, rng });
+  assert.equal(match.phase, 'choose_schlag');
+  assert.equal(match.hands[0].length, 5);
+  assert.equal(match.chooseSchlag(12), true);
+  assert.equal(match.phase, 'playing');
+  assert.ok(match.stoneyTell, 'Stoney signals his tell once Schlag & Trumpf are set');
+  assert.ok(match.playerDeuten(), 'Player can Deuten to Stoney once per round');
+  assert.equal(match.playerDeuten(), null, 'Player cannot Deuten twice in the same round');
+
+  let guard = 0;
+  while (match.phase !== 'match_done' && guard < 400) {
+    guard++;
+    if (match.phase === 'choose_schlag') {
+      match.chooseSchlag(12);
+    } else if (match.phase === 'choose_trump') {
+      match.chooseTrump('herz');
+    } else if (match.phase === 'enemy_bid') {
+      match.respondToEnemyBid(true);
+    } else if (match.phase === 'trick_done') {
+      match.resolveTrick();
+    } else if (match.phase === 'round_done') {
+      match.startRound(false);
+    } else if (match.phase === 'playing') {
+      if (match.turnSeat === 0) {
+        match.playCard(0, match.hands[0][0]!.id);
+      } else {
+        match.stepAiTurn();
+      }
+    }
+  }
+  assert.equal(match.phase, 'match_done', '2v2 Watten match finishes cleanly');
+  assert.ok(match.scoreUs >= 7 || match.scoreThem >= 7, 'winning team reaches targetScore (7)');
+});
+
+test('South Tyrol cartography projects real provincial outline, rivers, lakes, peaks, and East->West valley coordinates', () => {
+  assert.ok(SOUTH_TYROL_BORDER_POINTS.length >= 40, 'detailed real South Tyrol border polygon');
+  for (const pt of SOUTH_TYROL_BORDER_POINTS) {
+    assert.ok(pt.x >= 0 && pt.x <= ST_VIEW_W && pt.y >= 0 && pt.y <= ST_VIEW_H, 'border fits SVG viewBox');
+  }
+  assert.equal(SOUTH_TYROL_REGION_PINS.length, 7, 'all 7 regions pinned on South Tyrol map');
+  assert.equal(SOUTH_TYROL_LAKES.length, 3, 'Reschensee, Kalterer See & Pragser Wildsee');
+  assert.ok(SOUTH_TYROL_PEAKS.length >= 5, 'Ortler, Drei Zinnen, Schlern, Seceda & Brenner peaks');
+  assert.ok(SOUTH_TYROL_RIVER_PATHS.etsch.startsWith('M') && SOUTH_TYROL_RIVER_PATHS.eisack.startsWith('M') && SOUTH_TYROL_RIVER_PATHS.rienz.startsWith('M'));
+  assert.ok(buildJourneyRoutePath(true).length > buildJourneyRoutePath(false).length, 'Reschensee extends valley journey route');
+
+  // Authentic real-world South Tyrol spatial relationships!
+  const sexten = regionPinById('sexten');
+  const pustertal = regionPinById('pustertal');
+  const eisacktal = regionPinById('eisacktal');
+  const kaltern = regionPinById('kaltern');
+  const meran = regionPinById('meran');
+  const vinschgau = regionPinById('vinschgau');
+  const reschensee = regionPinById('reschensee');
+  assert.ok(reschensee.x < meran.x && vinschgau.x < meran.x && meran.x < eisacktal.x && pustertal.x < sexten.x, 'true West -> East geographic longitude order');
+  assert.ok(reschensee.y < kaltern.y && pustertal.y < kaltern.y && meran.y < kaltern.y, 'Kalterer See lies south of Reschensee, Meran & Pustertal');
+
+  // Player world X interpolates smoothly onto real South Tyrol valleys
+  const startPt = worldXToSouthTyrolPoint(BZ_START_POS.x);
+  const reschenPt = worldXToSouthTyrolPoint(900);
+  assert.ok(startPt.x > reschenPt.x + 300, 'player in Sexten plots far east of player at Reschensee');
+});
+
+test('3-Act Projekt Alpen-Gold narrative arc, twists, Sau’l Meran shop, and marende_tafel persistence work cleanly', () => {
+  assert.equal(STORY_ACTS.length, 4, '3 main acts plus Alt-Graun epilogue');
+  const covered = STORY_ACTS.flatMap((a) => a.regions);
+  assert.equal(new Set(covered).size, 7, 'every South Tyrol region belongs to an Act');
+  for (const h of MAIN_HEISTS) {
+    assert.ok(h.actLabel.length > 0 && h.arcBeat.length > 0, `heist ${h.id} has Act label and arc beat`);
+    assert.ok(h.midpointLine.length > 10, `heist ${h.id} has mid-heist discovery beat`);
+    assert.ok(h.introBeats.length >= 2 && h.victoryBeats.length >= 2, `heist ${h.id} has multi-beat dialogue`);
+  }
+  assert.equal(CYBER_BOSS_PHASE_LINES.length, 2, '2 escalating Cyber-Mäher mid-fight meltdown lines');
+  assert.ok(CYBER_BOSS_DEFEAT_BEATS.length >= 3, 'dramatic post-boss confrontation dialogue');
+
+  // Elon Maus stays pure antagonist; Meran shop belongs to Sau'l Goodman
+  const world = buildBeutezugWorld();
+  assert.ok(
+    world.hehlers.some((h) => h.regionId === 'meran' && h.seller === 'saul_goodman'),
+    'Sau’l Goodman runs the Meran grey-market upgrade stand'
+  );
+  assert.ok(
+    SHOP_ITEMS.every((i) => i.seller === 'stefan_rabe' || i.seller === 'saul_goodman'),
+    'no shop upgrades sold by main antagonist Elon Maus'
+  );
+
+  // marende_tafel villa upgrade round-trips cleanly through BeutezugSaveStore
+  const mem = new Map<string, string>();
+  const store = new BeutezugSaveStore({
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => void mem.set(k, v),
+    removeItem: (k) => void mem.delete(k)
+  });
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  save.bankedGlitzer = 200;
+  assert.equal(purchaseShopItem(save, 'marende_tafel').ok, true);
+  store.save(save);
+  const loaded = store.load();
+  assert.ok(loaded?.villaUpgrades.includes('marende_tafel'), 'marende_tafel survives save/load');
+
+  // Pure DOM-free 512x1280 chunk terrain baker works cleanly for Web Worker off-thread streaming
+  const chunks = beutezugChunksAround(BZ_START_POS.x, 1280);
+  assert.ok(chunks.length >= 2 && chunks.length <= 5, `compact pre-bake chunk count (${chunks.length})`);
+  const baked = bakeBeutezugTerrainChunkPixels(0, world);
+  assert.equal(baked.width, BZ_TERRAIN_CHUNK_WIDTH);
+  assert.equal(baked.height, BZ_WORLD_HEIGHT);
+  assert.equal(baked.pixels.byteLength, BZ_TERRAIN_CHUNK_WIDTH * BZ_WORLD_HEIGHT * 4);
+  assert.equal(baked.pixels[3], 255, 'opaque pixel buffer ready for direct WebGL upload');
+});
+
+test('Heist checkpoints tolerate older versions and corrupt optional loot entries', () => {
+  let json = '';
+  const store = new BeutezugSaveStore({
+    getItem: () => json, setItem: (_, value) => { json = value; }, removeItem: () => { json = ''; }
+  });
+  const save = createInitialBeutezugState(16220, 660);
+  json = JSON.stringify({ ...save, cutCircuits: undefined });
+  assert.deepEqual(store.load()?.cutCircuits, []);
+  assert.equal(store.load()?.attempt, undefined);
+  save.cutCircuits.push('cb_sexten_light');
+  save.attempt = { questId: 'hq_sexten', lootSecured: 14, infiltrated: true, stars: 2,
+    peakAlarmStars: 3, bustedInAttempt: false, usedCableKick: true };
+  save.looseLoot = [{id:'crate_1', questId:'hq_sexten', x:15460, y:455, glitzer:12, proviant:20}];
+  store.save(save);
+  assert.deepEqual(store.load()?.attempt, save.attempt);
+  assert.deepEqual(store.load()?.looseLoot, save.looseLoot);
+  json = JSON.stringify({...save, attempt:{...save.attempt, stars:99}, looseLoot:[null, ...save.looseLoot, {x:23}]});
+  assert.equal(store.load()?.attempt?.stars, 5);
+  assert.deepEqual(store.load()?.looseLoot, save.looseLoot);
+});
+
+test('Silent exit rewards cutting power and avoiding detection all the way home', () => {
+  const clean = {peakAlarmStars:0, usedCableKick:false, bustedInAttempt:false};
+  const base = computeHeistGrade(clean).bonusGlitzer;
+  assert.equal(computeHeistGrade({...clean, silentExit:true}).bonusGlitzer, base + 12);
+  assert.equal(computeHeistGrade({...clean, silentExit:true, peakAlarmStars:1}).bonusGlitzer, base);
+  assert.ok(!computeHeistGrade({...clean, silentExit:true, bustedInAttempt:true}).badges.some(b => b.includes('Lautlos')));
+});
+
+test('Duel clues unlock with their chapters and only the pair exposes the copied permit', () => {
+  let json = '';
+  const store = new BeutezugSaveStore({
+    getItem: () => json, setItem: (_, value) => { json = value; }, removeItem: () => { json = ''; }
+  });
+  json = JSON.stringify({...createInitialBeutezugState(16220,660), kunoSexten:undefined, kunoPustertal:'false'});
+  const save = store.load()!;
+  assert.equal(save.kunoSexten,false);
+  assert.equal(save.kunoPustertal,false);
+  assert.equal(recordDuelClue(save,'moss'),undefined);
+  assert.equal(recordDuelClue(save,'kegel')?.quest,'hq_sexten');
+  assert.equal(recordDuelClue(save,'kegel'),undefined);
+  assert.equal(duelVictory(save,'hq_sexten').length,1);
+  assert.deepEqual(duelConfrontation(save,'hq_meran'),[]);
+  assert.deepEqual(duelVictory(save,'hq_vinschgau'),[]);
+  save.unlockedRegions.push('pustertal');
+  assert.equal(recordDuelClue(save,'moss')?.quest,'hq_pustertal');
+  store.save(save);
+  const loaded=store.load()!;
+  assert.equal(duelVictory(loaded,'hq_pustertal')[0]?.who,'Stoney');
+  assert.equal(duelVictory(loaded,'hq_pustertal')[1]?.who,'Gitti die Fuchs-Wirtin');
+  assert.equal(duelVictory(loaded,'hq_vinschgau').at(-1)?.who,'Gitti die Fuchs-Wirtin');
+  assert.equal(duelConfrontation(loaded,'hq_meran')[0]?.who,'Elon Maus');
+  assert.match(duelVictory(loaded,'hq_vinschgau')[0]!.text,/Bauschein 17/);
+  assert.deepEqual(duelVictory(loaded,'hq_reschensee'),[]);
+});
+
+function bowl(game: Kegeln, aim: number) {
+  game.roll(aim, 0.8);
+  game.roll(0, 0.2);
+  for (let i=0; i<600 && game.moving; i++) game.step();
+  assert.ok(!game.moving);
+}
+
+test('Ninepin clearance advances immediately and caps the score at 27', () => {
+  const game = new Kegeln();
+  for (const x of [155,163,185]) {
+    bowl(game,x);
+    assert.ok(game.cleared);
+    assert.equal(game.attempt,1);
+  }
+  assert.equal(game.score,27);
+  assert.ok(game.done);
+  game.roll(174,1);
+  assert.ok(!game.moving);
+});
+
+test('The second throw keeps standing cones and a gutter costs a throw', () => {
+  const game = new Kegeln();
+  bowl(game,174);
+  assert.ok(game.score>0 && game.score<9);
+  assert.equal(game.pins.length,9-game.score);
+  assert.equal(game.attempt,2);
+  const score = game.score;
+  bowl(game,0);
+  assert.ok(game.gutter);
+  assert.equal(game.score,score);
+  assert.equal(game.round,2);
+  assert.equal(game.pins.length,9);
+  for(let i=0; i<4; i++) bowl(game,0);
+  assert.ok(game.done);
+});
+
+function playStroke(frame: MossFrame, angle: number, power = 0.65) {
+  const count = frame.shots;
+  frame.shoot(angle, power);
+  frame.shoot(angle, power);
+  assert.equal(frame.shots, count + 1);
+  for (let i = 0; i < 1200 && frame.moving; i++) frame.step();
+  assert.ok(!frame.moving);
+}
+
+test('Snooker alternates reds and bonus colours before the final clearance', () => {
+  const frame = new MossFrame();
+  const targets = [1,-1,1,-1,1,-1,2,3,4];
+  const shots = [[1,65],[4,95],[2,80],[4,55],[3,65],[5,65],[4,65],[5,65],[6,80]] as const;
+  shots.forEach(([index, power], i) => {
+    const ball = frame.balls[index]!;
+    assert.equal(frame.target, targets[i]);
+    const angle = frame.aimAt(ball);
+    assert.equal(frame.trace(angle).hit,ball);
+    playStroke(frame, angle, power / 100);
+    assert.equal(ball.out, targets[i] !== -1);
+  });
+  assert.equal(frame.target,0);
+  assert.equal(frame.score,19);
+  frame.shoot(0,1);
+  assert.equal(frame.shots,9);
+});
+
+test('Snooker scratches respot the cue and wrong first contacts cost at most two points', () => {
+  const frame = new MossFrame();
+  frame.score = 3;
+  playStroke(frame, Math.atan2(50-174,50-159));
+  assert.equal(frame.score,1);
+  assert.equal(frame.cue.out,false);
+  assert.equal(frame.cue.x,frame.cue.home.x);
+  assert.equal(frame.cue.y,frame.cue.home.y);
+  playStroke(frame,-Math.PI/2,0.2);
+  assert.equal(frame.score,0);
+  assert.equal(frame.target,1);
+  assert.ok(frame.balls.every(b => !b.out));
+});
+
+console.log(`${passed} Year-2 Beutezug tests passed`);

@@ -39,7 +39,7 @@ assert.equal(label('raven'), 'Stefan Rabe · Kolkrabe');
 assert.equal(label('salamander'), 'Salamandra Bullock · Feuersalamander');
 assert.equal(label('lizard'), 'Echsl Rose · Mauereidechse');
 assert.equal(label('sparrow'), 'Käpt’n Jack Spatz · Spatz');
-assert.equal(label('marten'), 'Marder Moroder · Steinmarder');
+assert.equal(label('marten'), 'Stoney · Steinmarder');
 assert.equal(label('squirrel'), 'Reinhold Eichhörner · Eichhörnchen');
 assert.equal(label('spider'), 'Jannik Spinner · Kreuzspinne');
 assert.equal(label('avs-marker'), 'AVS-Markierungsstein');

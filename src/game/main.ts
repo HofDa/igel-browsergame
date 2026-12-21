@@ -6,9 +6,7 @@ import { preparePictureLoading, unpackInBackground } from './art/pictureLoading'
 import { reuseSheetClips } from './art/sheetClips';
 import { skipRepeatedUploads } from './art/textureUploads';
 import { BootScene } from './scenes/BootScene';
-import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
-import { UIScene } from './scenes/UIScene';
 import { keepScreenAwake } from './screenAwake';
 
 /** Scenes that stand alone (`?scene=birds`). Fetched on demand, like everything that is not part of the game. */
@@ -63,7 +61,7 @@ export function startGame(parent: string): Phaser.Game {
         debug: false
       }
     },
-    scene: gallery ? [] : [BootScene, MenuScene, GameScene, UIScene]
+    scene: gallery ? [] : [BootScene, MenuScene]
   };
 
   preparePictureLoading();

@@ -1,6 +1,7 @@
 import { getNarrationMode, type Narration } from '../systems/Narration';
 import { stories, storyIntroScene, switchLamp } from '../systems/GardenStories';
 import { CAST, prose, scene as scriptScene, type Beat } from '../story/Script';
+import { statIcon } from './statIcons';
 import '../story/comic-bubbles.css';
 
 /** Rosi's Ruhepuls: the pulse steps, one slower breath per step, and what she says at each. */
@@ -45,6 +46,7 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
   narration: Narration, finish: (moss: boolean) => void, leave: () => void) {
   const story = stories[index]!;
   card.classList.add('story-card');
+  const touch = Boolean(card.closest('.journey-ui.mobile'));
   let timer = 0;
   const clear = () => window.clearInterval(timer);
   function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', parent: HTMLElement = card) {
@@ -81,8 +83,15 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
     void narration.read(prose(beats), container);
   };
   voiceBeats(intro, introBox);
-  button(index === 0 ? 'Puls runter' : 'Helfen', play, scene);
-  button('Später', leave, scene);
+  function actionRow() {
+    if (!touch) return scene;
+    const row = node('footer', '', scene);
+    row.className = 'story-actions';
+    return row;
+  }
+  const actions = actionRow();
+  button(index === 0 ? 'Puls runter' : 'Helfen', play, actions);
+  button('Später', leave, actions);
   function win() {
     clear();
     scene.replaceChildren();
@@ -91,8 +100,16 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
     const fact = node('p', story.fact, scene);
     fact.className = 'story-fact';
     node('p', 'Käfer jetzt oder Moos fürs Winternest. Beides geht nicht, das wäre ja Wohlstand.', scene);
-    button('Käfer fressen', () => finish(false), scene);
-    button('Moos sammeln · 10 g weniger Verlust', () => finish(true), scene);
+    const rewards = actionRow();
+    const beetle = button('Käfer fressen', () => finish(false), rewards);
+    const moss = button(touch ? 'Moos sammeln' : 'Moos sammeln · 10 g weniger Verlust', () => finish(true), rewards);
+    if (touch) {
+      rewards.classList.add('story-rewards');
+      beetle.insertAdjacentHTML('afterbegin', statIcon('meal'));
+      moss.insertAdjacentHTML('afterbegin', statIcon('moss'));
+      node('small', 'Energie & Gewicht', beetle);
+      node('small', '10 g weniger Verlust', moss);
+    }
     card.scrollTop = 0;
   }
   function play() {
@@ -110,6 +127,36 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
     const cells = (n: number, click: (i: number) => void) =>
       Array.from({length:n}, (_, i) => button('?', () => click(i), board));
 
+    // Judge a timed tap on contact, even if the player lifts during the next phase.
+    // Non-pointer activation (keyboard or voice control) still sends a click.
+    function timedButton(press: () => void) {
+      const b = button('', press, board);
+      const label = node('span', '', b);
+      const meter = touch ? node('i', '', b) : null;
+      if (touch) {
+        b.className = 'story-timed';
+        let held: number | undefined;
+        b.onpointerdown = e => {
+          if (e.button !== 0 || held !== undefined) return;
+          e.preventDefault();
+          held = e.pointerId;
+          b.setPointerCapture(held);
+          press();
+        };
+        b.onlostpointercapture = e => { if (held === e.pointerId) held = undefined; };
+        b.onclick = e => { if (!e.detail) press(); };
+      }
+      let countdown: Animation | undefined;
+      return (text: string, lit: boolean, ms: number) => {
+        label.textContent = text;
+        b.classList.toggle('lit', lit);
+        countdown?.cancel();
+        if (meter && ms > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          countdown = meter.animate({ transform: ['scaleX(1)', 'scaleX(0)'] }, { duration: ms, fill: 'forwards' });
+        }
+      };
+    }
+
     if (index === 0) {
       // Ruhepuls: tap once while breathing out at each step. Every breath is slower than the last,
       // so the impatient tap too early; from the second step decoys flash up and must be ignored.
@@ -117,41 +164,42 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
       const {pulse, breathMs, says, early, decoys} = RUHEPULS;
       const rosi = node('p', '', board);
       rosi.className = 'story-rosi';
-      const breathe = button('Einatmen', tap, board);
+      const breathe = timedButton(tap);
       const decoy = button('', () => {
         decoy.hidden = true;
         setback(decoyLine);
       }, board);
       decoy.hidden = true;
-      let level = 0, start = performance.now(), breathed = false, decoyLine = '', decoyAt = 0;
+      let level = 0, start = performance.now(), phase = -1, decoyLine = '', decoyAt = 0;
       const say = (line: string) => { rosi.textContent = 'Rosi: „' + line + '“'; };
-      const exhaling = (now: number) => (now - start) % breathMs[level]! >= breathMs[level]! / 2;
       function setback(line: string) {
         level = Math.max(0, level - 1);
         start = performance.now();
-        breathed = false;
+        phase = -1;
         say(line);
         draw(start);
       }
       function tap() {
-        const now = performance.now();
-        if (!exhaling(now) || breathed) return setback(early);
-        breathed = true;
+        // Use the phase actually shown, including when a frame is late.
+        if (phase % 2 !== 1) return setback(early);
         if (++level === breathMs.length) {
           status.textContent = 'Puls ' + pulse[level] + ' · scheintot';
           return win();
         }
-        start = now;
-        breathed = false;
+        start = performance.now();
         say(says[level]!);
-        draw(now);
+        draw(start);
       }
       function draw(now: number) {
-        const out = exhaling(now);
-        status.textContent = 'Puls ' + pulse[level] + ' · ' + (out ? 'Ausatmen' : 'Einatmen');
-        breathe.textContent = out ? 'Ausatmen' : 'Einatmen';
-        breathe.classList.toggle('lit', out && !breathed);
-        if (Math.floor((now - start) / breathMs[level]!) > 0 && !out) breathed = false;
+        const half = breathMs[level]! / 2;
+        const current = Math.floor((now - start) / half);
+        if (current !== phase) {
+          phase = current;
+          const out = phase % 2 === 1;
+          const label = out ? 'Ausatmen' : 'Einatmen';
+          status.textContent = 'Puls ' + pulse[level] + ' · ' + label;
+          breathe(label, out, half - (now - start) % half);
+        }
         if (!decoy.hidden && now > decoyAt + 1300) decoy.hidden = true;
         if (level >= 1 && decoy.hidden && now > decoyAt + 2600 && Math.random() < .03) {
           const [label, line] = decoys[Math.floor(Math.random() * decoys.length)]!;
@@ -192,15 +240,15 @@ export function storyChallenge(card: HTMLElement, index: number, portrait: strin
       let moved = false;
       const draw = () => {
         status.textContent = (beat % 2 === 0 ? 'Lauscht' : 'Schläft') + ' · ' + steps + '/6';
-        sneak.classList.toggle('lit', beat % 2 === 1 && !moved);
+        sneak(moved && touch ? (beat % 2 ? '✓ Schritt' : 'Zu laut!') : 'Schritt', beat % 2 === 1 && !moved, moved ? 0 : 950);
       };
-      const sneak = button('Schritt', () => {
+      const sneak = timedButton(() => {
         if (moved) return;
         moved = true;
         steps = beat % 2 === 0 ? Math.max(0, steps - 2) : steps + 1;
         if (steps === 6) win();
         else draw();
-      }, board);
+      });
       node('p', 'Ein Schritt pro Schlafphase.', board);
       draw();
       timer = window.setInterval(() => { beat++; moved = false; draw(); }, 950);

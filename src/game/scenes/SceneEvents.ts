@@ -7,6 +7,7 @@ export const SCENE_KEYS = {
   BOOT: 'BootScene',
   MENU: 'MenuScene',
   GAME: 'GameScene',
+  BEUTEZUG: 'BeutezugScene',
   UI: 'UIScene',
   REFERENCE: 'ReferenceGardenScene',
   SHOWCASE: 'ShowcaseScene'
@@ -85,7 +86,7 @@ export interface DebugTelemetry {
   interactionTarget: string | null;
 }
 
-export type TouchAction = 'sniff' | 'interact' | 'curl' | 'pause' | 'sense_start' | 'sense_end';
+export type TouchAction = 'sniff' | 'interact' | 'curl' | 'stoney' | 'sense_start' | 'sense_end';
 
 export interface HudSnapshot {
   energy: number;

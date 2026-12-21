@@ -36,6 +36,9 @@ const leaves = [
   { x: 6020, y: 460 }, { x: 6110, y: 612 },
   { x: 6300, y: 415 }, { x: 6360, y: 585 }
 ].map(wp);
+const gather = { action: 'gather', prompt: 'Trockenes Laub aufnehmen' } as const;
+const insulate = { action: 'insulate', prompt: 'Laub ins Nest legen' } as const;
+const hibernate = { action: 'hibernate', prompt: 'Winterschlaf beginnen' } as const;
 // One shelter per chapter: the stage is the index of the last shelter slept in.
 const stops = ['shelter_birth_nest', 'shelter_deadwood_pile', 'shelter_shed_hollow',
   'shelter_hedgehog_house', 'shelter_roots', 'shelter_windthrow', 'shelter_tappeiner_wall'] as const;
@@ -604,20 +607,21 @@ export class AutumnJourney {
     return leaves.filter((_, i) => !this.used(i)).sort((a,b) => distance(p,a) - distance(p,b))[0];
   }
 
-  prompt(p: WorldPoint): string | null {
+  nestAction(p: WorldPoint) {
     if (this.stage < NEST_STAGE) return null;
     if (distance(p, nest) < 54) {
-      if (this.carrying >= 0) return 'Laub ins Nest legen';
-      if (this.insulation >= 3) return 'Winterschlaf beginnen';
+      if (this.carrying >= 0) return insulate;
+      if (this.insulation >= 3) return hibernate;
     }
     const leaf = this.nextLeaf(p);
-    return this.carrying < 0 && leaf && distance(p, leaf) < 42 ? 'Trockenes Laub aufnehmen' : null;
+    return this.carrying < 0 && leaf && distance(p, leaf) < 42 ? gather : null;
   }
 
   interact(p: WorldPoint) {
-    if (!this.prompt(p)) return false;
-    if (distance(p, nest) < 54) {
-      if (this.carrying < 0) return 'winter';
+    const choice = this.nestAction(p);
+    if (!choice) return false;
+    if (choice.action === 'hibernate') return 'winter';
+    if (choice.action === 'insulate') {
       this.state.missions.nestMask = (this.state.missions.nestMask ?? 0) | (1 << this.carrying);
       this.carrying = -1;
       this.line = {title: this.thoughtTitle('Mein Winternest'), text: nestThoughts[this.insulation - 1]!};

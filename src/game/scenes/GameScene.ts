@@ -1266,7 +1266,9 @@ export class GameScene extends Phaser.Scene {
       this.sceneQueue.unshift(chapterScene(chapter));
       return;
     }
-    if (this.storyAudio.narration.reading) return;
+    // On phones speech shares its reading area with discoveries. A silent
+    // chapter card needs its reading time even when there is no voice clip.
+    if (this.storyAudio.narration.reading || (this.phoneViewport && (this.journey.discovery || this.coopShot))) return;
     if (!this.sceneQueue.length || !this.encounters || this.encounters.talking || this.activeModalOpen || this.snowfall) return;
     const beats = this.sceneQueue.shift()!;
     if (beats.length) void this.encounters.scene(toLines(beats), this.hedgehog.getFootPosition());
@@ -1340,13 +1342,13 @@ export class GameScene extends Phaser.Scene {
 
   /** The first time at the finished nest a single snowflake lands on the nose: that is Winter. */
   private beginWinter(): void {
+    if (this.snowfall) return;
     const missions = this.gameState.missions;
     const bit = winterBit('snow');
     if ((missions.winter ?? 0) & bit) {
       this.showWinter('winter');
       return;
     }
-    if (this.snowfall) return;
     this.snowfall = true;
     missions.winter = (missions.winter ?? 0) | bit;
     this.persistState();
@@ -1369,36 +1371,57 @@ export class GameScene extends Phaser.Scene {
           flake.destroy();
           const context = this.winterContext();
           const lines = toLines(scriptScene(winterBeat('snow').scene(context)!));
-          void this.encounters!.scene(lines, this.hedgehog.getFootPosition()).then(() => {
+          void this.encounters!.scene(lines, this.hedgehog.getFootPosition()).then(completed => {
             this.snowfall = false;
-            if (!this.activeModalOpen) this.showWinter('winter');
+            if (completed && !this.activeModalOpen) this.showWinter('winter');
           });
         }
       })
     });
   }
 
+  /** Position the inset below the meters, inside the same safe edges as the menu and thumbs. */
+  private phoneCoopFrame() {
+    const canvas = this.scale.canvasBounds;
+    const menu = document.querySelector('.journey-bar .pause-button')?.getBoundingClientRect();
+    if (!menu || !canvas.width || !canvas.height) return;
+    const portrait = canvas.height > canvas.width;
+    const w = Math.min(canvas.width * (portrait ? .72 : .29), 340);
+    const y = menu.bottom + 10;
+    const h = Math.min(w * .52, canvas.height * .19, (thumbSpace()?.top ?? canvas.bottom) - y);
+    const x = portrait ? (canvas.width - w) / 2 : menu.right - canvas.left - w;
+    const sx = this.cameras.main.width / canvas.width, sy = this.cameras.main.height / canvas.height;
+    return { x: Math.round(x * sx), y: Math.round((y - canvas.top) * sy),
+      width: Math.round(w * sx), height: Math.max(1, Math.round(h * sy)) };
+  }
+
   /** Keep the player camera live while a second view follows the commotion. */
   private watchCoop(dt: number) {
     this.watchSeconds = Math.max(0, this.watchSeconds - dt);
     if (!this.coopEvent.isRunning() || this.watchSeconds <= 0 || this.waterSystem.isWet ||
-        this.robotMowers[0]?.boss.hud || this.journey.crossing.hud || this.journey.discovery) {
+        this.robotMowers[0]?.boss.hud || this.journey.crossing.hud || this.journey.discovery ||
+        (this.phoneViewport && this.encounters?.talking && !this.encounters.scripted)) {
+      if (this.coopShot && !this.activeModalOpen) this.encounters?.resume();
       this.coopShot = null;
       this.coopView?.setVisible(false);
       return;
     }
+    // A requested close-up takes the place of automatic thoughts, never of an NPC's question.
+    if (this.phoneViewport) this.encounters?.pause();
     const {width, height} = this.cameras.main;
+    const frame = this.phoneViewport ? this.phoneCoopFrame() : undefined;
     const portrait = height > width;
-    const w = Math.round(width * (portrait ? 0.72 : 0.29));
-    const h = Math.round(Math.min(w * 0.52, height * 0.19));
+    const w = frame?.width ?? Math.round(width * (portrait ? .72 : .29));
+    const h = frame?.height ?? Math.round(Math.min(w * .52, height * .19));
     const view = this.coopView ??= this.cameras.add();
     const phase = this.coopEvent.getPhase();
     const state = this.coopEvent.getRenderState();
     const focus = phase === 'DOG_WAKE_UP' || phase === 'DOG_RETURN' ? this.gardenDogs[0]!.getPosition()
       : phase === 'CHICKEN_ALARM' || phase === 'MARTEN_ENTER_COOP' ? state.coopPosition
       : phase === 'EGG_DROP' ? state.egg : state.marten;
-    view.setViewport(portrait ? (width - w) / 2 : width - w - 12, Math.round(height * 0.225), w, h)
-      .setZoom(w / 245).centerOn(focus.x, focus.y - 20).setVisible(true);
+    const zoom = frame ? Math.min(w / 245, h / 108) : w / 245;
+    view.setViewport(frame?.x ?? (portrait ? (width - w) / 2 : width - w - 12), frame?.y ?? Math.round(height * .225), w, h)
+      .setZoom(zoom).centerOn(focus.x, focus.y - 20).setVisible(true);
     const fox = this.coopEvent.raider === 'fox';
     // Master script 3.8: what the hedgehog cannot see, as captions and sound words.
     const caption = fox ? {
@@ -1431,7 +1454,7 @@ export class GameScene extends Phaser.Scene {
       INACTIVE: 'Am Hühnerstall'
     }[phase];
     // Map the inset to the displayed canvas, including letterboxing and phone safe areas.
-    const rect = this.game.canvas.getBoundingClientRect();
+    const rect = this.phoneViewport ? this.scale.canvasBounds : this.game.canvas.getBoundingClientRect();
     this.coopShot = {caption, left: rect.left + rect.width * view.x / width,
       top: rect.top + rect.height * view.y / height, width: rect.width * w / width, height: rect.height * h / height};
   }
@@ -2540,7 +2563,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openModal(payload: ModalPayload): void {
-    this.encounters?.stop();
+    if (this.phoneViewport && (payload.type === 'pause' || payload.type === 'notes')) {
+      // The snowflake starts a conversation when it lands. Freeze it with the dialogue.
+      this.tweens.pauseAll();
+      this.encounters?.pause();
+    } else this.encounters?.stop();
     this.storyAudio.modal(payload.type);
     this.activeModalOpen = true;
     this.modalLockRemaining = 0.2;
@@ -2551,10 +2578,12 @@ export class GameScene extends Phaser.Scene {
 
   private closeModal(): void {
     this.storyAudio.resume();
+    if (this.phoneViewport) this.tweens.resumeAll();
     this.activeModalOpen = false;
     this.modalLockRemaining = 0.2;
     this.timeSystem.setPaused(false);
     this.game.events.emit(GAME_EVENTS.CLOSE_MODAL);
+    if (!this.coopShot) this.encounters?.resume();
   }
 
   private recoverAtLastShelter(resetClock = false): void {
@@ -2900,7 +2929,6 @@ export class GameScene extends Phaser.Scene {
     if (action === 'sniff') this.inputController.queueVirtualSniff();
     else if (action === 'interact') this.inputController.queueVirtualInteract();
     else if (action === 'curl') this.inputController.queueVirtualCurl();
-    else if (action === 'pause') this.inputController.queueVirtualPause();
     else this.inputController.setVirtualSense(action === 'sense_start');
   };
 
@@ -3124,9 +3152,13 @@ export class GameScene extends Phaser.Scene {
       };
     } else {
       const story = stories[this.journey.storyAt(foot)];
-      const nest = !story && this.journey.prompt(foot);
+      const nest = !story && this.journey.nestAction(foot);
+      if (nest && nest.action === 'hibernate' && this.snowfall) {
+        choice.clear();
+        return;
+      }
       if (story) this.nearbyStory = { action: 'inspect', prompt: '[F] ' + story.title };
-      if (nest) this.nearbyStory = { action: 'nest', prompt: '[F] ' + nest };
+      if (nest) this.nearbyStory = { action: nest.action, prompt: '[F] ' + nest.prompt };
     }
     if (this.nearbyStory) {
       choice.clear();
@@ -3186,7 +3218,11 @@ export class GameScene extends Phaser.Scene {
     if (this.netStrugglesLeft > 0) return 'struggle';
     if (this.hedgehog.isDefending || this.climbController.getSnapshot() ||
       this.foragingController.isActive() || this.waterSystem.isTransitioning) return null;
-    if (this.waterSystem.isWet) return this.nearWaterContact ? 'swim_exit' : null;
+    if (this.waterSystem.isWet) {
+      const plan = this.nearWaterContact?.plan;
+      if (!plan) return null;
+      return plan.outcome === 'failed' ? 'inspect' : 'swim_exit';
+    }
     if (this.nearbyStory) return this.nearbyStory.action;
     const target = this.interactionSelector.target;
     switch (target?.kind) {
@@ -3577,7 +3613,11 @@ export class GameScene extends Phaser.Scene {
 
   /** Safe viewport bounds for comic bubbles: stays inside the displayed canvas, below the HUD bar and clear of mobile thumbs. */
   private comicBubbleBounds(): BubbleBounds {
-    const rect = this.game.canvas.getBoundingClientRect();
+    // The full-screen touch UI already has its new bounds on a turn of the phone.
+    // During that frame Phaser can still be fitting the previous canvas into it.
+    const rect = this.phoneViewport
+      ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+      : this.game.canvas.getBoundingClientRect();
     const left = Math.max(10, rect.left + 10);
     const right = Math.min(window.innerWidth - 10, rect.right - 10);
     const readouts = document.querySelector('.journey-status') ?? document.querySelector('.journey-bar');
@@ -3592,7 +3632,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Projects a world actor's head and feet into CSS viewport pixels for anchoring a comic bubble. */
   private projectSpeaker(x: number, y: number, headHeight: number): BubbleAnchor {
-    const rect = this.game.canvas.getBoundingClientRect();
+    const rect = this.phoneViewport ? this.scale.canvasBounds : this.game.canvas.getBoundingClientRect();
     const head = worldToViewport(x, y - headHeight, this.cameras.main, rect);
     const foot = worldToViewport(x, y + 4, this.cameras.main, rect);
     return { x: head.x, y: head.y, footY: foot.y };

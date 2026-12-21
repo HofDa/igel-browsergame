@@ -1,24 +1,36 @@
 import type * as Phaser from 'phaser';
 import { gaitForDeflection, MOBILE_CONTROLS } from '../config/mobileControls';
-import { GAME_EVENTS, type HudSnapshot, type TouchAction } from '../scenes/SceneEvents';
+import { GAME_EVENTS, type DebugTelemetry, type HudSnapshot, type TouchAction } from '../scenes/SceneEvents';
+import { setShown } from '../pageWrites';
 import { prepareTouchIcons, touchIconUrl, type TouchIcon } from './touchIcons';
 import type { InteractionAction } from '../systems/InteractionTargets';
 import { isTouchGameplayEnvironment, touchParam } from './touchDevice';
 import { readTouchPreferences, saveTouchPreferences, type TouchPreferences } from './touchPreferences';
 import { VirtualJoystick } from './VirtualJoystick';
 
-/** Caption under the action button: what a tap does right now. */
-const ACTION_LABELS: Readonly<Record<InteractionAction, string>> = {
-  eat: 'Fressen',
-  dig: 'Wühlen',
-  climb: 'Klettern',
-  nest: 'Schlafplatz',
-  inspect: 'Ansehen',
-  drink: 'Trinken',
-  swim_exit: 'Raus',
-  struggle: 'Befreien',
-  talk: 'Sprechen',
-  read: 'Lesen'
+export type TouchHudSnapshot = Pick<
+  HudSnapshot,
+  'interaction' | 'isCurled' | 'isSniffing' | 'isDigging' | 'isSwimming' | 'isEntangled' | 'isClimbing'
+> & {
+  actionLabel?: string;
+  debug: Pick<DebugTelemetry, 'speed' | 'facing' | 'interactionTarget'>;
+};
+
+/** The picture and caption describe the result of tapping right now. */
+const ACTIONS: Readonly<Record<InteractionAction, [TouchIcon, string]>> = {
+  eat: ['eat', 'Fressen'],
+  dig: ['dig', 'Wühlen'],
+  climb: ['climb', 'Klettern'],
+  nest: ['nest', 'Schlafplatz'],
+  gather: ['leaf', 'Aufheben'],
+  insulate: ['nest', 'Ablegen'],
+  hibernate: ['curl', 'Schlafen'],
+  inspect: ['inspect', 'Ansehen'],
+  drink: ['drink', 'Trinken'],
+  swim_exit: ['swim_exit', 'Raus'],
+  struggle: ['struggle', 'Befreien'],
+  talk: ['talk', 'Sprechen'],
+  read: ['read', 'Lesen']
 };
 
 class TouchButton {
@@ -122,6 +134,8 @@ export class MobileTouchOverlay {
   private readonly curlBtn: TouchButton;
   private readonly interactBtn: TouchButton;
   private readonly senseBtn: TouchButton;
+  private readonly stoneyBtn = document.createElement('button');
+  private stoneyPointerId: number | null = null;
   private readonly qaText: HTMLPreElement | null;
   private readonly portrait = window.matchMedia('(orientation: portrait)');
   private readonly sentAxis = { x: 0, y: 0 };
@@ -133,6 +147,7 @@ export class MobileTouchOverlay {
   private restX = 0;
   private restY = 0;
   private lastAction?: InteractionAction | null;
+  private lastActionLabel?: string;
   private lastCurled?: boolean;
   private lastSniffing?: boolean;
   private digging = false;
@@ -182,7 +197,32 @@ export class MobileTouchOverlay {
 
     const cluster = document.createElement('div');
     cluster.className = 'igel-action-cluster';
-    cluster.append(this.senseBtn.element, this.interactBtn.element, this.curlBtn.element);
+    this.stoneyBtn.type = 'button';
+    this.stoneyBtn.className = 'igel-btn-stoney';
+    this.stoneyBtn.hidden = true;
+    this.stoneyBtn.setAttribute('aria-label', 'Stoney rufen');
+    this.stoneyBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (e.button !== 0 || this.stoneyPointerId !== null || this.stoneyBtn.getAttribute('aria-disabled') === 'true') return;
+      this.stoneyPointerId = e.pointerId;
+      capture(this.stoneyBtn, e.pointerId);
+      this.stoneyBtn.classList.add('is-pressed');
+      act('stoney');
+    });
+    this.stoneyBtn.addEventListener('click', (e) => {
+      if (e.detail !== 0 || this.stoneyPointerId !== null || this.stoneyBtn.getAttribute('aria-disabled') === 'true') return;
+      act('stoney');
+    });
+    const endStoney = (e: PointerEvent): void => {
+      if (e.pointerId === this.stoneyPointerId) {
+        this.stoneyPointerId = null;
+        this.stoneyBtn.classList.remove('is-pressed');
+      }
+    };
+    this.stoneyBtn.addEventListener('pointerup', endStoney);
+    this.stoneyBtn.addEventListener('pointercancel', endStoney);
+    this.stoneyBtn.addEventListener('lostpointercapture', endStoney);
+    cluster.append(this.stoneyBtn, this.senseBtn.element, this.interactBtn.element, this.curlBtn.element);
     this.root.append(this.joyZone, this.joyRest, cluster);
 
     this.qaText = touchParam() === 'qa' && 'scene' in game ? document.createElement('pre') : null;
@@ -247,7 +287,7 @@ export class MobileTouchOverlay {
     if (open) this.releaseAll();
   }
 
-  public syncHud(snapshot: HudSnapshot): void {
+  public syncHud(snapshot: TouchHudSnapshot): void {
     if (!this.enabled || this.destroyed) return;
     const { interaction, isCurled, isSniffing } = snapshot;
     if (snapshot.isDigging && !this.digging && this.joystick.pointerId !== null) {
@@ -256,10 +296,12 @@ export class MobileTouchOverlay {
       this.sendAxis();
     }
     this.digging = snapshot.isDigging;
-    if (interaction !== this.lastAction) {
+    if (interaction !== this.lastAction || snapshot.actionLabel !== this.lastActionLabel) {
+      this.lastActionLabel = snapshot.actionLabel;
       this.lastAction = interaction;
-      const label = interaction ? ACTION_LABELS[interaction] : 'Aktion';
-      this.interactBtn.setIcon(interaction ?? 'none');
+      const [icon, fallback] = interaction ? ACTIONS[interaction] : ['none', 'Aktion'] as const;
+      const label = snapshot.actionLabel ?? fallback;
+      this.interactBtn.setIcon(icon);
       this.interactBtn.setLabel(label);
       this.interactBtn.attribute('aria-label', label);
       this.interactBtn.attribute('aria-disabled', String(!interaction));
@@ -284,6 +326,29 @@ export class MobileTouchOverlay {
     if (this.qaText) this.updateQa(this.qaText, snapshot);
   }
 
+  public enablePartnerMenu(open: () => void): void {
+    const menu = document.createElement('button');
+    menu.type = 'button';
+    menu.className = 'igel-partner-menu';
+    menu.setAttribute('aria-label', 'Stoney – Aufträge wählen');
+    menu.textContent = '•••';
+    menu.onpointerdown = e => {
+      if (e.button === 0 && !this.modalHidden) open();
+    };
+    menu.onclick = e => { if (!e.detail) open(); };
+    this.stoneyBtn.after(menu);
+  }
+
+  public setPartnerPrompt(label: string | null, opts?: { kick?: boolean; disabled?: boolean }): void {
+    setShown(this.stoneyBtn, Boolean(label));
+    if (!label) return;
+    if (this.stoneyBtn.textContent !== label) this.stoneyBtn.textContent = label;
+    if (this.stoneyBtn.getAttribute('aria-label') !== label) this.stoneyBtn.setAttribute('aria-label', label);
+    const disabled = String(Boolean(opts?.disabled));
+    if (this.stoneyBtn.getAttribute('aria-disabled') !== disabled) this.stoneyBtn.setAttribute('aria-disabled', disabled);
+    this.stoneyBtn.classList.toggle('is-kick', Boolean(opts?.kick));
+  }
+
   /** Lets go of everything: no finger may keep steering after an interruption. */
   public readonly releaseAll = (): void => {
     this.joystick.reset();
@@ -292,6 +357,8 @@ export class MobileTouchOverlay {
     this.curlBtn.release();
     this.interactBtn.release();
     this.senseBtn.release();
+    this.stoneyPointerId = null;
+    this.stoneyBtn.classList.remove('is-pressed');
   };
 
   public destroy(): void {
@@ -343,6 +410,10 @@ export class MobileTouchOverlay {
     if (e.pointerId === this.senseBtn.pointer) this.senseBtn.release();
     if (e.pointerId === this.curlBtn.pointer) this.curlBtn.release();
     if (e.pointerId === this.interactBtn.pointer) this.interactBtn.release();
+    if (e.pointerId === this.stoneyPointerId) {
+      this.stoneyPointerId = null;
+      this.stoneyBtn.classList.remove('is-pressed');
+    }
   };
 
   private readonly onGlobalTouchDetect = (e: PointerEvent): void => {
@@ -356,10 +427,11 @@ export class MobileTouchOverlay {
   /** Both orientations are playable. Pause if the rotation interrupted an active gesture. */
   private readonly onOrientationChange = (): void => {
     const interrupted = this.joystick.pointerId !== null || this.senseBtn.pointer !== null ||
-      this.curlBtn.pointer !== null || this.interactBtn.pointer !== null;
+      this.curlBtn.pointer !== null || this.interactBtn.pointer !== null || this.stoneyPointerId !== null;
     this.releaseAll();
     if (interrupted && this.enabled && !this.modalHidden) {
-      this.game.events.emit(GAME_EVENTS.TOUCH_ACTION, 'pause');
+      // Interruptions must still pause during the brief input lock after closing a menu.
+      this.game.events.emit(GAME_EVENTS.MODAL_ACTION, { type: 'open_pause' });
     }
   };
 
@@ -371,7 +443,7 @@ export class MobileTouchOverlay {
     joyBase.style.transform = held ? `translate3d(${joystick.originX - this.restX}px,${joystick.originY - this.restY}px,0)` : '';
     joyKnob.style.transform = held ? `translate3d(${joystick.knobX}px,${joystick.knobY}px,0)` : '';
     const { x, y } = joystick.axis;
-    this.joyHeading.hidden = !x && !y;
+    setShown(this.joyHeading, Boolean(x || y));
     if (x || y) this.joyHeading.style.transform = `rotate(${Math.atan2(y, x)}rad)`;
   }
 
@@ -383,7 +455,7 @@ export class MobileTouchOverlay {
     this.game.events.emit(GAME_EVENTS.TOUCH_AXIS, this.sentAxis);
   }
 
-  private updateQa(out: HTMLPreElement, snapshot: HudSnapshot): void {
+  private updateQa(out: HTMLPreElement, snapshot: TouchHudSnapshot): void {
     const { joystick, curlBtn, interactBtn, senseBtn } = this;
     out.textContent = [
       `Finger  Stick ${joystick.pointerId ?? '–'}  Rollen ${curlBtn.pointer ?? '–'}  Aktion ${interactBtn.pointer ?? '–'}  Sinne ${senseBtn.pointer ?? '–'}`,
