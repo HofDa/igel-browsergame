@@ -1,5 +1,6 @@
 import type { AlarmStars } from './HofAlarmSystem';
 import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
+import { PRAGS_COMPLETE, PRAGS_INTRO, PRAGS_QUEST, TERENCE } from './PragserStory';
 import { SECEDA_QUEST } from './SecedaStory';
 import { ELTON, VILLNOESS_COMPLETE, VILLNOESS_INTRO, VILLNOESS_QUEST } from './VillnoessStory';
 import type { BeutezugSaveData, HeistPhase, RegionId } from './BeutezugState';
@@ -729,6 +730,20 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     ]
   },
   {
+    id: PRAGS_QUEST,
+    regionId: 'pustertal',
+    giver: 'Terence Murmel',
+    title: 'Boot neun, bitte zurück',
+    description:
+      'Am Pragser Wildsee steht ein Murmeltier in der Schlange für die Ruderboote, seit 2011. Es will nur heim: unter den Seekofel, durch eine Tür, zu der man nur übers Wasser kommt.',
+    kind: 'sabotage',
+    ...TERENCE,
+    rewardGlitzer: 34,
+    rewardProviant: 20,
+    introBeats: PRAGS_INTRO,
+    completeBeats: PRAGS_COMPLETE
+  },
+  {
     id: 'sq_kim_alm',
     regionId: 'pustertal',
     giver: 'Kim Kuhdashian',
@@ -1237,8 +1252,8 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
   {
     id: 'ad_pustertal',
     regionId: 'pustertal',
-    x: 13720,
-    y: 520,
+    x: 13462,
+    y: 566,
     headline: 'BETTENSTOPP-AUSNAHME § 56! · Parzelle 4B',
     body: '„Genehmigt als strukturschwache Luxus-Moos-Suite (Ausnahme-Gemeinde Nr. 56/2026)! Pflegeleichter Schottergarten, 24/7 Mähroboter, garantiert insektenfrei.“',
     stoneyComment: 'Stoney: „Bettenstopp? Elon Maus nennt einfach jeden Laubhaufen ‚strukturschwaches Luxus-Chalet‘!“'

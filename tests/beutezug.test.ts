@@ -62,6 +62,9 @@ import {
 import {
   BUS, BUS_FRONT, BUS_REAR, departure, DOOR, ELTON, FLAG, GACKIE, GUIDE, guideWatches, MAEHDONNA, outsideChurch, PHOTO_LINE, RANUI, STOP_SECONDS, TASKS, VILLNOESS_QUEST
 } from '../src/game/beutezug/VillnoessStory';
+import {
+  afloat, BOATHOUSE, dryFeet, GATE, GATE_LANDING, inLake, inPicture, JETTY, lakeEdgeY, MOORING, PICTURE_REACH, PRAGS_QUEST, QUEUE, rowStep, SELFIE_BOATS, SWAN, TERENCE
+} from '../src/game/beutezug/PragserStory';
 import { MEADOW_TALKS } from '../src/game/beutezug/MeadowTalks';
 import { HEARING_RANGE, HofAlarmSystem, isHeard } from '../src/game/beutezug/HofAlarmSystem';
 import {
@@ -211,6 +214,66 @@ test('the Stoanerne Mandln: twelve to count, one light to follow, and the way is
   assert.equal(WHISPERS.length, LIGHT_PATH.length);
   assert.equal(WHISPERS.at(-1), 'dreizehn');
   assert.equal(STONE_CHOICES.length, 3);
+});
+
+test('the Pragser Wildsee: paws stay dry, boats stay wet, and the door can be reached between two pictures', () => {
+  const q = SIDE_QUESTS.find(s => s.id === PRAGS_QUEST)!, world = buildBeutezugWorld();
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === PRAGS_QUEST));
+  const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const p of [TERENCE, ...QUEUE]) {
+    assert.ok(!inLake(p.x, p.y, 8), 'the queue stands on land');
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h));
+  }
+  for (const p of [SWAN, MOORING, GATE_LANDING, ...SELFIE_BOATS]) assert.ok(inLake(p.x, p.y), 'boats and the swan are on the water');
+  // Nothing anybody needs lies on the bottom of the lake.
+  for (const p of [...world.proviant, ...world.crates, ...world.vehicles, ...world.covers, ...world.cableBoxes, ...SIDE_QUESTS, ...RENTAL_ADS, ...POSTCARD_SPOTS]) {
+    assert.ok(!inLake(p.x, p.y, 6), `${JSON.stringify(p).slice(0, 60)} is under water`);
+  }
+
+  // Walking into the lake from any side ends on its shore, and never far from where the paws were.
+  for (let x = 13440; x <= 14270; x += 10) {
+    for (let y = 170; y <= 600; y += 10) {
+      const p = dryFeet(x, y);
+      if (!inLake(x, y, 4)) assert.deepEqual(p, { x, y });
+      const onJetty = Math.abs(p.x - JETTY.x) <= JETTY.half && p.y >= JETTY.end;
+      assert.ok(onJetty || !inLake(p.x, p.y, 2), `dry at ${x}/${y}`);
+      if (inLake(x, y, 4) && !inLake(x, y, -4) && !onJetty) assert.ok(far(p, { x, y }) < 14, `no leap at ${x}/${y}`);
+    }
+  }
+  assert.deepEqual(dryFeet(JETTY.x, JETTY.end + 8), { x: JETTY.x, y: JETTY.end + 8 }, 'the jetty carries');
+
+  // A boat keeps off the shore and out of the boathouse, and staying put is staying put.
+  for (let x = 13440; x <= 14270; x += 15) {
+    for (let y = 170; y <= 600; y += 15) {
+      const p = afloat(x, y);
+      if (far(p, { x, y }) > 60) continue; // nobody rows there
+      assert.ok(inLake(p.x, p.y, -20), `afloat from ${x}/${y}`);
+      assert.ok(far(afloat(p.x, p.y), p) < 6);
+    }
+  }
+  assert.ok(far(afloat(MOORING.x, MOORING.y), MOORING) < 48 && far(afloat(GATE_LANDING.x, GATE_LANDING.y), GATE_LANDING) < 2);
+  assert.ok(lakeEdgeY(BOATHOUSE.x)! < BOATHOUSE.y && far(GATE, GATE_LANDING) < 44);
+
+  // Rowing: surges and glides, tops out well below running, and stops by itself.
+  let v = { x: 0, y: 0, phase: 0 }, x = 0, top = 0;
+  for (let t = 0; t < 10; t += 1 / 60) {
+    v = rowStep(v, v.phase, 1, 0, 1 / 60);
+    x += v.x / 60;
+    top = Math.max(top, v.x);
+  }
+  assert.ok(x > 420 && x < 640 && top < 90, `ten seconds of rowing: ${Math.round(x)} px, at most ${Math.round(top)} px/s`);
+  let coarse = { x: 0, y: 0, phase: 0 }, cx = 0;
+  for (let t = 0; t < 10; t += 1 / 30) {
+    coarse = rowStep(coarse, coarse.phase, 1, 0, 1 / 30);
+    cx += coarse.x / 30;
+  }
+  assert.ok(Math.abs(cx - x) < x * 0.06, 'the same at 30 and 60 Hz');
+  for (let t = 0; t < 6; t += 1 / 60) v = rowStep(v, v.phase, 0, 0, 1 / 60);
+  assert.ok(Math.hypot(v.x, v.y) < 2 && v.phase === 0);
+
+  assert.ok(inPicture({ x: 0, y: 0 }, 0, 100, 20) && inPicture({ x: 0, y: 0 }, Math.PI, -100, -10), 'also across the seam of the circle');
+  assert.ok(!inPicture({ x: 0, y: 0 }, 0, 100, 80) && !inPicture({ x: 0, y: 0 }, 0, PICTURE_REACH + 1, 0) && !inPicture({ x: 0, y: 0 }, 0, -100, 0));
 });
 
 test('four minutes in Villnöss: everything can be reached before the coach leaves', () => {
@@ -499,18 +562,18 @@ test('heist S/A/B grading, best-grade persistence, and dynamic street encounters
   assert.ok(oldtimer.strain);
 });
 
-test('Dolomiten-Klatsche newspaper, 24 trophies, 7 postcards, 3 vaults, wanted ranks, influencer parody, Rosi Haselhoff, and 2026 South Tyrol lore work cleanly', () => {
+test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted ranks, influencer parody, Rosi Haselhoff, and 2026 South Tyrol lore work cleanly', () => {
   const world = buildBeutezugWorld();
   assert.ok(world.regions.every((r) => r.bilingualSign.includes('·')), 'every region has a bilingual Ortsschild');
   assert.ok(world.proviant.some((p) => p.regionId === 'vinschgau' && p.kind === 'palabirne'), 'Glurns orchard has golden Palabirnen');
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 17);
-  assert.equal(BEUTEZUG_TROPHIES.length, 24);
+  assert.equal(NEWSPAPER_ARTICLES.length, 18);
+  assert.equal(BEUTEZUG_TROPHIES.length, 25);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 12);
+  assert.equal(CAST_DOSSIER.length, 14);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);

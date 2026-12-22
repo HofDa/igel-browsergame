@@ -1,4 +1,5 @@
 import type { CableStrainId, RegionId } from './BeutezugState';
+import { inLake, SEEKOFEL } from './PragserStory';
 import { GEISLER } from './VillnoessStory';
 
 export const BZ_WORLD_WIDTH = 16800;
@@ -389,6 +390,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
 
   // --- 2. PUSTERTAL (x 11900..14300) ---
   landmarks.push(
+    { id: 'lm_seekofel', regionId: 'pustertal', textureKey: 'seekofel', ...SEEKOFEL, depth: 5 },
     { id: 'lm_pustertal_hof', regionId: 'pustertal', textureKey: 'hay-barn', x: 13080, y: 320, scale: 1.02, depth: 320 },
     { id: 'lm_zeltfest', regionId: 'pustertal', textureKey: 'zeltfest', x: 12120, y: 845, scale: 1.0, depth: 830 },
     { id: 'lm_biathlon_stand', regionId: 'pustertal', textureKey: 'biathlon-stand', x: 12580, y: 835, scale: 1.0, depth: 820 }
@@ -414,6 +416,9 @@ export function buildBeutezugWorld(): BeutezugWorldData {
     { id: 'gd_pustertal_dog', regionId: 'pustertal', questId: 'hq_pustertal', kind: 'dog', name: 'Kläff Bezos', x: 12910, y: 590, patrolToX: 13240, patrolToY: 590, speed: 78, coneRange: 145, coneHalfAngleRad: 0.5 },
     { id: 'gd_pustertal_mower', regionId: 'pustertal', questId: 'hq_pustertal', kind: 'mower', name: 'Mähroboter „Gras-Ex“', x: 12940, y: 475, patrolToX: 13250, patrolToY: 660, speed: 72, coneRange: 118, coneHalfAngleRad: 0.55 }
   );
+
+  // The Pragser Wildsee. Its round shore has rules of its own (PragserStory); this is the deep part, for everything that only knows walls.
+  walls.push({ id: 'prags_lake_water', regionId: 'pustertal', x: 13560, y: 186, w: 590, h: 262, kind: 'water' });
 
   // The Bauerngarten in Dietenheim, by Bruneck (extra heist): the road stays clear south of it.
   {
@@ -608,7 +613,8 @@ export function buildBeutezugWorld(): BeutezugWorldData {
     for (let i = 0; i < snackCount; i++) {
       const t = (i + 0.5) / snackCount;
       const sx = Math.round(r.xMin + 180 + t * (r.xMax - r.xMin - 360));
-      const sy = r.id === 'reschensee' ? 460 + ((i * 97) % 520) : 290 + ((i * 157) % 720);
+      const lane = r.id === 'reschensee' ? 460 + ((i * 97) % 520) : 290 + ((i * 157) % 720);
+      const sy = inLake(sx, lane, 30) ? 720 : lane; // no worms in the Wildsee
       const kind: ProviantSpotDef['kind'] =
         r.id === 'vinschgau'
           ? (i % 3 === 0 ? 'palabirne' : i % 2 === 0 ? 'grasshopper' : 'beetle')

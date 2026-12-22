@@ -39,6 +39,10 @@ export class Walker {
     this.shadow.setAlpha(alpha);
   }
 
+  public setShadow(visible: boolean): void {
+    this.shadow.setVisible(visible);
+  }
+
   public destroy(): void {
     this.sprite.destroy();
     this.shadow.destroy();

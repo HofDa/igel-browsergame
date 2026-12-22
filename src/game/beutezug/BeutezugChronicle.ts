@@ -149,6 +149,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'REISEBUS BLEIBT ZU LANGE STEHEN: GRUPPE SIEHT BERG!',
     lead: 'Wegen eines ausgesteckten Zündkabels, eines fehlenden Fähnchens und eines Schafs stand eine Gruppe der ImmoMaus Blitz-Reisen („Alpen in 6 Std.“) deutlich länger vor dem Kirchlein als gebucht. Mehrere Fahrgäste gaben an, dabei den Berg gesehen zu haben. Eine von ihnen wird seither vermisst. Sie lässt ausrichten, es gehe ihr gut.',
     quote: 'Reiseleiter Käpt’n Jack Spatz: „Das war im Preis nicht drin!“'
+  },
+  {
+    heistId: 'sq_pragser_boot',
+    issueNo: 18,
+    regionLabel: 'PRAGS · PRAGSER WILDSEE',
+    headline: 'BOOT NEUN VERMISST: VERLEIH HAT NUR ACHT!',
+    lead: 'Am Pragser Wildsee wird seit gestern nach Boot neun gesucht. Nach Angaben des Verleihs hat es nie existiert, was die Suche erschwert. Boot sechs kehrte mit einem Fahrgast weniger zurück; er sei umgestiegen, heißt es. Auf den Fotos der übrigen Gäste sind nur die übrigen Gäste zu sehen.',
+    quote: 'Bootsverleiher Schwan-Claude Van Damme: „Solange es nicht zurück ist, läuft die Zeit.“'
   }
 ];
 
@@ -315,6 +323,14 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     check: (s) => s.completedSideQuests.includes('sq_seceda_foto')
   },
   {
+    id: 'tr_nur_kurz_weg',
+    icon: '🛶',
+    title: 'Nur kurz weg',
+    description: 'Rudere Terence Murmel über den Pragser Wildsee nach Hause.',
+    rewardGlitzer: 24,
+    check: (s) => s.completedSideQuests.includes('sq_pragser_boot')
+  },
+  {
     id: 'tr_fuenf_minuten',
     icon: '🐑',
     title: 'Fünf Minuten',
@@ -423,6 +439,18 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
     role: 'Grundbesitzerin mit Drehkreuz',
     region: 'Seceda, Gröden',
     bio: 'Cousine von Bill Murmel. Er kassiert an den Drei Zinnen, weil er will. Sie kassiert auf der Seceda, weil ihr tausend Schuhe am Tag übers Schlafzimmer laufen. Taschen hat sie keine.'
+  },
+  {
+    who: 'Terence Murmel',
+    role: 'Murmeltier, früher beim Fernsehen',
+    region: 'Pragser Wildsee, hinten in der Schlange',
+    bio: 'Blaue Augen, wenig Text. Hat früher mit Buddel Spencer gedreht: Der eine hat gegraben, der andere hat geschaut. 2011 wollte er nur kurz zu einer Serie an den See. Die Serie ist weitergezogen, die Schlange ist geblieben.'
+  },
+  {
+    who: 'Schwan-Claude Van Damme',
+    role: 'Bootsverleih, Aufsicht, Nahkampf',
+    region: 'Pragser Wildsee, am Steg',
+    bio: 'Vermietet acht Boote für die ImmoMaus und vermisst neun. Den Spagat zwischen Dienst und Freizeit hat er nie geübt, er hat keine Freizeit.'
   },
   {
     who: 'Käpt’n Jack Spatz',

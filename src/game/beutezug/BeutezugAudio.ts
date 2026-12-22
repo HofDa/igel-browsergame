@@ -344,6 +344,36 @@ export class BeutezugAudio {
     this.tone(622.25, 0.01, 1.7, 'sine', 0.02);
   }
 
+  /** Oars, knocks and the silver trumpets of the Pragser Wildsee. */
+  public playLake(kind: 'oar' | 'splash' | 'bump' | 'knock' | 'gate' | 'trumpet'): void {
+    if (kind === 'oar') {
+      this.tone(210, 0, 0.16, 'sine', 0.045, 95);
+      this.tone(760, 0.06, 0.12, 'sine', 0.012, 320);
+    } else if (kind === 'splash') {
+      this.tone(320, 0, 0.2, 'sine', 0.06, 110);
+      this.tone(980, 0.04, 0.16, 'sine', 0.018, 360);
+      this.tone(640, 0.12, 0.14, 'sine', 0.014, 240);
+    } else if (kind === 'bump') {
+      this.tone(150, 0, 0.12, 'triangle', 0.13, 80);
+      this.tone(95, 0.03, 0.16, 'square', 0.04, 60);
+    } else if (kind === 'knock') {
+      for (const at of [0, 0.32, 0.64]) {
+        this.tone(190, at, 0.07, 'triangle', 0.15, 110);
+        this.tone(95, at + 0.05, 0.4, 'sine', 0.05, 70);
+      }
+    } else if (kind === 'gate') {
+      this.tone(58, 0, 1.6, 'triangle', 0.1, 74);
+      [523.25, 783.99, 1174.66].forEach((f, i) => this.tone(f, 0.5 + i * 0.28, 2.2, 'sine', 0.03));
+    } else {
+      // Three calls, very far away, each answered by the rock.
+      [[392, 0], [587.33, 0.42], [783.99, 0.84], [587.33, 1.9], [783.99, 2.3], [987.77, 2.72]].forEach(([f, at]) => {
+        this.tone(f!, at!, 0.9, 'triangle', 0.045);
+        this.tone(f! * 2, at! + 0.01, 0.6, 'sine', 0.016);
+        this.tone(f!, at! + 0.55, 1.1, 'sine', 0.014);
+      });
+    }
+  }
+
   /** Authentic rhythmic wooden Vinschgau Waalschelle water-hammer „klack!“. */
   public playWaalKlack(): void {
     this.tone(620, 0, 0.04, 'triangle', 0.09, 260);

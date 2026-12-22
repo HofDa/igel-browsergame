@@ -56,6 +56,7 @@ const BEUTEZUG_ONLY = new Set(`
   vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 cyber-mower immo-vault immo-drone photo-spot guard-lantern grasshopper vernatsch-grape
   hohe-reisch mandl-breit mandl-lang mandl-arme mandl-paar mandl-klein mandl-igel mandl-marder mandl-stein
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
+  seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
   weissburgunder-grape cable-box loot-bundle hedgehog-gap stoney-gate dry-stone-wall larch-post-v rosi-lifeguard
 `.trim().split(/\s+/));
@@ -72,6 +73,7 @@ const BEUTEZUG_SCENERY = new Set(`
   immo-drone immo-vault insect-hotel juniper kloster-saeben krampus-mask lantern larch-fence larch-post-v larch-tree
   hohe-reisch mandl-breit mandl-lang mandl-arme mandl-paar mandl-klein mandl-igel mandl-marder mandl-stein
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
+  seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv
   mushroom-small notice-board olive-tree ortsschild ortsschild-bozen palabirne pergola-row pergola-weissburgunder photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
   pot-marigold powder-tower prickly-pear promenade-bench promenade-lamp reschensee-turm rosehip rosi-lifeguard

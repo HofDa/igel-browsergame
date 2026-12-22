@@ -1,5 +1,6 @@
 import { PixelPen, type RectPen } from '../world/PixelPen';
 import { inLarchMeadow, LARCH_MEADOW } from './MandlnStory';
+import { inLake, JETTY, lakeEdgeY, LAKE_LEFT, LAKE_RIGHT, LAKE_TOP, SEEKOFEL } from './PragserStory';
 import {
   BZ_WORLD_HEIGHT,
   BZ_WORLD_WIDTH,
@@ -344,6 +345,13 @@ function buildBeutezugTrails(world: BeutezugWorldData): Knot[][] {
   }
   trails.push(northLane);
 
+  // The Pragser Wildsee lies across this path: it turns down to the road before the water and goes on behind the border.
+  const cut = northLane.findIndex(k => k[0] > 13300);
+  trails.push(northLane.splice(northLane.findIndex(k => k[0] > 14300)));
+  northLane.splice(cut);
+  northLane.push([13396, 336, 15], [13422, 430, 13], [13420, 540, 13], [13440, 650, 14]);
+  trails.push([[JETTY.x, JETTY.foot - 4, 11], [JETTY.x + 6, 594, 13], [JETTY.x - 4, 655, 15]]);
+
   // 3. Southern parking & orchard lane
   const southLane: Knot[] = [];
   for (let x = 140; x <= BZ_WORLD_WIDTH - 120; x += 340) {
@@ -358,6 +366,10 @@ function buildBeutezugTrails(world: BeutezugWorldData): Knot[][] {
     const yTop = r.id === 'reschensee' ? 425 : 316;
     for (const frac of [0.16, 0.5, 0.84]) {
       const cx = Math.round(r.xMin + span * frac);
+      if (inLake(cx, 400)) {
+        trails.push([[cx, 660, 14], [cx - 10, 790, 13], [cx + 6, 922, 13]]);
+        continue;
+      }
       trails.push([
         [cx - 8, yTop, 12],
         [cx + 10, Math.round((yTop + 660) / 2), 13],
@@ -1589,6 +1601,7 @@ export function bakeBeutezugTerrainChunkPixels(
   drawVinschgauWaal(pen, x0, x1);
   drawKaltererSee(pen, x0, x1);
   drawReschensee(pen, x0, x1);
+  drawPragserWildsee(pen, x0, x1);
 
   if (x0 === 0) {
     pen.fillStyle = 'rgba(7,18,16,.55)';
@@ -1621,6 +1634,101 @@ export function getBeutezugChunkPads(x0: number, x1: number): ChunkPadUniform[] 
     }
   }
   return out;
+}
+
+// --- Pragser Wildsee: emerald under the Seekofel, a pale gravel beach, a jetty for the larch boats ---
+
+/** From the beach inwards: how far out, colour. */
+const WILDSEE_BANDS: readonly (readonly [level: number, color: string])[] = [
+  [1.11, '#5c584c'], [1.06, '#8a8472'], [1.015, '#a8a28e'], [1, '#6e9c8c'], [0.985, '#bfeee0'], [0.965, '#6cc4b0'],
+  [0.92, '#58b6a2'], [0.87, '#49a896'], [0.81, '#3b998a'], [0.74, '#2f8a80'], [0.66, '#277d76'], [0.56, '#1f706d'],
+  [0.45, '#1b6464'], [0.33, '#17595b'], [0.2, '#145054'], [0.09, '#12494e']
+];
+
+function drawPragserWildsee(pen: PixelPen, x0: number, x1: number): void {
+  const left = Math.max(LAKE_LEFT - 30, x0), right = Math.min(LAKE_RIGHT + 30, x1);
+  if (left >= right) return;
+  const rect = (x: number, y: number, w: number, h: number, color: string) => {
+    pen.fillStyle = color;
+    pen.fillRect(x, y, w, h);
+  };
+  for (let x = left & ~1; x < right; x += 2) {
+    const wobble = Math.sin(x * 0.05) * 2 + Math.cos(x * 0.021) * 2.5, j = hashInt(x, 1, 1511);
+    for (let i = 0; i < WILDSEE_BANDS.length; i++) {
+      const [level, color] = WILDSEE_BANDS[i]!, y = lakeEdgeY(x, level);
+      if (y === null) break;
+      // The deeper the water, the softer its edge.
+      const drift = i > 5 ? Math.sin(x * 0.031 + i * 1.9) * (i - 4) * 0.9 + Math.sin(x * 0.083 + i) * 1.6 + (j - 0.5) * 3 : 0;
+      const bottom = Math.round(y + wobble * 0.6 + drift);
+      if (bottom > LAKE_TOP) rect(x, LAKE_TOP, 2, bottom - LAKE_TOP, color);
+    }
+    const shore = lakeEdgeY(x, 1.05);
+    if (shore !== null && hashInt(x, 2, 1523) > 0.45) {
+      const py = Math.round(shore - 2 - hashInt(x, 3, 1531) * 8);
+      rect(x, py, 2 + (x % 2), 1 + ((x >> 1) % 2), ['#d8d2c0', '#c4bca8', '#76705f'][(x >> 1) % 3]!);
+    }
+  }
+
+  // The far shore: dark woods down to the water, and what the water makes of them and of the rock.
+  for (let x = left & ~1; x < right; x += 2) {
+    if (lakeEdgeY(x) === null) continue;
+    const off = Math.abs(x - SEEKOFEL.x), rock = Math.max(0, 128 - Math.max(0, off - 14) * 1.18);
+    const deep = off > 96 ? 58 : 34;
+    rect(x, LAKE_TOP, 2, 10, '#0f3a36');
+    for (let d = 10; d < deep; d += 2) {
+      if (hashInt(x >> 2, d, 1543) * 0.5 + hashInt(x, d, 1545) * 0.5 > (d - 10) / (deep - 10)) rect(x, LAKE_TOP + d, 2, 2, d > deep * 0.6 ? 'rgba(15,58,54,.55)' : '#0f3a36');
+    }
+    if (rock > 8) {
+      for (let d = 6; d < rock; d += 2) {
+        if (hashInt(x, d, 1549) < 0.3 + (d / 128) * 0.4 || (d + Math.round(Math.sin(x * 0.07 + d) * 1.5)) % 7 < 2) continue;
+        rect(x, LAKE_TOP + d, 2, 1, x < SEEKOFEL.x + 6 ? 'rgba(196,190,172,.42)' : 'rgba(138,146,146,.38)');
+      }
+    }
+    rect(x, LAKE_TOP - 2, 2, 3, '#9a9486');
+    rect(x, LAKE_TOP + 1, 2, 1, '#2c5c58');
+  }
+  // Spruces first, then the few larches that have turned, in front of them.
+  for (const larch of [false, true]) {
+    for (let x = Math.floor((left - 14) / 7) * 7; x < right + 14; x += 7) {
+      if (x > SEEKOFEL.x - 168 && x < SEEKOFEL.x + 168) continue;
+      if (x < LAKE_LEFT - 6 || x > LAKE_RIGHT + 22 || hashInt(x, 7, 1567) > 0.9 !== larch) continue;
+      const h = (larch ? 16 : 20) + Math.floor(hashInt(x, 5, 1553) * (larch ? 8 : 20)), base = LAKE_TOP - 1 - (larch ? 0 : Math.floor(hashInt(x, 6, 1559) * 6));
+      for (let d = 0; d < h; d += 2) {
+        const half = 1 + Math.floor(((d % 8) + d * 0.55) * 0.34);
+        rect(x - half, base - h + d, half * 2 + 1, 2, larch ? '#8a6420' : '#12281e');
+        rect(x - half, base - h + d, half, 2, larch ? '#c89434' : '#24462f');
+      }
+    }
+  }
+
+  // Ripples, a little brighter where the evening falls between the mountains.
+  for (let x = left; x < right; x += 6) {
+    for (let row = 0; row < 7; row++) {
+      const h = hashInt(x, row, 1571);
+      if (h < 0.6) continue;
+      const y = LAKE_TOP + 44 + Math.floor(hashInt(x, row, 1579) * 300);
+      if (!inLake(x, y, -16) || !inLake(x + 10, y, -16)) continue;
+      const bright = Math.abs(x - 13800) < 60 + (y - LAKE_TOP) * 0.3;
+      rect(x, y, 3 + Math.floor(h * 9), 1, bright ? (h > 0.85 ? '#a8e0d0' : '#5cae9e') : '#2f8078');
+    }
+  }
+
+  // The jetty of the boat rental.
+  const { x: jx, half, end, foot } = JETTY, w = half + 3;
+  if (jx < x0 - 40 || jx > x1 + 40) return;
+  rect(jx - w + 3, end + 4, 2 * w + 3, foot - end, '#0d3438');
+  for (let y = end, i = 0; y < foot; y += 6, i++) {
+    rect(jx - w, y, 2 * w, 5, i % 2 ? '#7e5a34' : '#92683e');
+    rect(jx - w, y, 2 * w, 1, '#c49458');
+    rect(jx - w + 3 + ((i * 7) % 14), y + 2, 6 + (i % 5), 1, '#5c3e22');
+  }
+  for (let y = end + 4; y < foot - 8; y += 28) {
+    for (const px of [jx - w - 3, jx + w - 1]) {
+      rect(px, y - 4, 4, 11, '#3a2614');
+      rect(px, y - 4, 4, 2, '#a87c48');
+      rect(px - 3, y + 7, 10, 1, '#a8e0d0');
+    }
+  }
 }
 
 const SCRATCH_OVERLAY = new Uint8Array(BZ_TERRAIN_CHUNK_WIDTH * BZ_WORLD_HEIGHT * 4);
@@ -1693,6 +1801,7 @@ export function bakeBeutezugTerrainOverlay(
   drawVinschgauWaal(pen, x0, x1);
   drawKaltererSee(pen, x0, x1);
   drawReschensee(pen, x0, x1);
+  drawPragserWildsee(pen, x0, x1);
 
   if (x0 === 0) {
     pen.fillStyle = 'rgba(7,18,16,.55)';

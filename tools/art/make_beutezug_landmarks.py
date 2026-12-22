@@ -2135,6 +2135,251 @@ def tour_flag():
     return finish(c, 'tour-flag')
 
 
+# --- Pragser Wildsee: the Seekofel, the door under it, the larch boats and the swan who rents them out ---
+
+def seekofel():
+    """The north wall of the Seekofel above the Pragser Wildsee: one huge pale slab in ledges, dark woods running
+    down on both sides, a scree gully to the water, and low in the rock a cleft that most people take for a shadow."""
+    c = Canvas(270, 138)
+    r = random.Random(2810)
+    haze = ('#5c6474', '#7e8694', '#a4a8b0')
+    crag(c, [(0, 112), (10, 78), (22, 70), (36, 52), (48, 58), (62, 44), (78, 60), (92, 112)], 118, haze, r, slab=5)
+    crag(c, [(186, 112), (200, 66), (214, 56), (226, 62), (238, 48), (250, 58), (262, 74), (270, 112)], 118, haze, r, slab=5)
+    # One wall, but built of buttresses: the summit block behind, two shoulders, and the pillars that stand in front.
+    blocks = (([(70, 128), (80, 70), (92, 46), (101, 40), (108, 24), (118, 19), (124, 9), (133, 5), (139, 8), (146, 4), (157, 10), (161, 19), (171, 21), (180, 37), (188, 42), (196, 66), (206, 128)], 142, 0),
+              ([(48, 128), (56, 96), (63, 88), (68, 68), (77, 62), (82, 50), (90, 47), (98, 60), (104, 84), (112, 128)], 84, 1),
+              ([(172, 128), (178, 76), (185, 54), (192, 47), (199, 52), (205, 68), (213, 74), (219, 94), (230, 128)], 196, 1),
+              ([(98, 128), (105, 72), (112, 54), (118, 43), (125, 40), (130, 52), (137, 66), (143, 128)], 122, 2),
+              ([(136, 128), (143, 74), (148, 50), (155, 34), (163, 31), (169, 44), (174, 62), (181, 128)], 160, 2))
+    tones = (('#6a6468', '#9c9694', '#cfc6ba'), ('#6c6668', '#a69e98', '#ddd3c5'), ('#746c6a', '#b2a99f', '#efe5d6'))
+    for pts, split, t in blocks:
+        crag(c, pts, 130, tones[t], r, slab=5.4, cx=split)
+
+        def ledges(l, pts=pts, split=split):
+            # The strata lie almost flat, but none of them gets far; snow stays on the wider ones until July.
+            x0, x1, top = pts[0][0], pts[-1][0], min(p[1] for p in pts)
+            for _ in range(int((x1 - x0) * .62)):
+                x, y = r.uniform(x0, x1), r.uniform(top + 6, 122)
+                w = r.uniform(5, 17)
+                l.line([(x, y), (x + w * .5, y + r.uniform(-.6, .6)), (x + w, y + r.uniform(-1, 1.4))], 1, '#5c5458')
+                l.line([(x, y - 1), (x + w, y - 1)], .7, '#f2e8da' if x < split else '#b8aea6')
+                if r.random() < .42:
+                    l.poly([(x + 1, y - .8), (x + w * .4, y - 2.6), (x + w * .8, y - .8)], hexc('#f6f8fa' if x < split else '#ccd2dc'))
+            for _ in range(int((x1 - x0) * .1)):
+                x, y = r.uniform(x0 + 6, x1 - 6), r.uniform(top + 16, 92)
+                l.line([(x, y), (x + r.uniform(-1, 1), y + r.uniform(7, 16))], r.uniform(.8, 1.4), r.choice(('#c09a72', '#ccaa84', '#847a7a')))
+        clipped(c, pts, ledges)
+    # Scree from the wall down to the water.
+    for x, w in ((104, 20), (142, 17), (206, 16)):
+        c.poly([(x - 2, 92), (x + 2, 92), (x + w, 131), (x - w, 131)], hexc('#a49c94'))
+        for _ in range(70):
+            t = r.random()
+            c.disc(x + r.uniform(-w, w) * t, 93 + t * 38, r.uniform(.5, 1.2), r.choice(('#7e7672', '#c0b8ae', '#dcd4c8', '#948c86')))
+    # Broken pillars at the foot; between two of them a cleft, leaning a little, too straight on one side.
+    for pts in ([(156, 133), (158, 112), (163, 104), (168, 107), (172, 116), (174, 133)], [(176, 133), (177, 108), (181, 98), (187, 95), (192, 104), (198, 110), (203, 133)]):
+        crag(c, pts, 134, ('#565054', '#8c8580', '#c2b8aa'), r, slab=3.6, cx=pts[2][0] + 3)
+    c.poly([(171.6, 133), (172.6, 116), (175, 107.4), (178, 104), (178.8, 112), (179, 133)], hexc('#16141a'))
+    c.line([(171.2, 133), (172.2, 116), (174.6, 107)], .8, '#5a5458')
+    c.line([(179.4, 133), (179.2, 112), (178.2, 104)], .8, '#d2cabc')
+
+    def wood(x0, x1, y_of, n):
+        for x, y in sorted(((x, y_of(x) + r.uniform(0, max(8, 136 - y_of(x)))) for x in (r.uniform(x0, x1) for _ in range(n))), key=lambda t: t[1]):
+            y = min(y, 134 - r.uniform(0, 5))
+            h = r.uniform(9, 14)
+            dark, base, lit = ('#7a5418', '#ae7e24', '#deb044') if r.random() < .09 else ('#10231b', '#1c3a29', '#33593c')
+            for k in range(4):
+                w, yy = (4 - k) * h / 15 + .5, y - 1 - k * h / 5
+                c.poly([(x - w * 1.3, yy), (x + w * 1.3, yy), (x, yy - h / 2.9)], hexc(dark))
+                c.poly([(x - w * 1.1, yy - .4), (x + w * .2, yy - .4), (x - .2, yy - h / 3.2)], hexc(lit if k % 2 else base))
+    c.poly([(0, 134), (6, 116), (22, 98), (52, 106), (74, 121), (92, 134)], hexc('#14291f'))
+    c.poly([(270, 134), (263, 114), (250, 96), (228, 106), (212, 121), (204, 134)], hexc('#14291f'))
+    wood(2, 90, lambda x: 92 + max(0, x - 24) * .62 + max(0, 24 - x) * 1.5, 260)
+    wood(206, 268, lambda x: 90 + max(0, 250 - x) * .86 + max(0, x - 250) * 1.8, 190)
+    wood(92, 150, lambda x: 124, 14)
+    # The far shore: a pale line of gravel.
+    c.line([(2, 134.6), (268, 134.6)], 2.4, '#b8b0a4')
+    c.line([(2, 136.4), (268, 136.4)], 1.4, '#6e8a86')
+    return finish(c, 'seekofel')
+
+
+def fanes_tor():
+    """The cleft under the Seekofel, open: a stair going down into silver light, with the small marks of the Fanes round it."""
+    c = Canvas(40, 46)
+    r = random.Random(1000)
+    out = [(8, 44), (9, 22), (13, 10), (20, 4), (27, 10), (31, 22), (32, 44)]
+    crag(c, [(3, 44), (4, 20), (9, 6), (20, .5), (31, 6), (36, 20), (37, 44)], 45, ('#5c6474', '#8e98a8', '#d4dce6'), r, slab=4)
+    c.poly(out, hexc('#7c9cc0'))
+
+    def light(l):
+        for k, col in enumerate(('#94b4d4', '#b4d0e8', '#d2e6f4', '#ecf6fc', '#ffffff')):
+            m = 1 - k * .19
+            l.poly([(20 + (x - 20) * m, 44 + (y - 44) * (1 - k * .13)) for x, y in out], hexc(col))
+        for k in range(5):
+            y = 42 - k * 4.4
+            w = 11 - k * 1.5
+            l.poly([(20 - w, y - 1.6), (20 + w, y - 1.6), (20 + w + .8, y), (20 - w - .8, y)], hexc('#a8c0d8'))
+            l.line([(20 - w, y - 1.8), (20 + w, y - 1.8)], .8, '#ffffff')
+    clipped(c, out, light)
+    for x, y in ((6, 34), (6.6, 25), (9.4, 15), (34, 34), (33.4, 25), (30.6, 15)):
+        c.line([(x, y - 1.6), (x, y + 1.6)], .8, '#ffffff')
+        c.line([(x - 1.2, y), (x + 1.2, y)], .8, '#ffffff')
+    return finish(c, 'fanes-tor')
+
+
+BOAT_LARCH = ('#5a2c12', '#8a4a1e', '#b8692c', '#d88c42', '#f0b468')
+
+
+def holzboot(name, w, part, number=''):
+    """One of the larch rowing boats of the Pragser Wildsee, varnished the colour of honey. Two pictures, so that
+    somebody can sit in it: part 'back' is the inside with the far side, part 'front' the near side."""
+    c = Canvas(w, 38)
+    m = w / 2
+    far = curve((2, 9), (m, .5), (w - 2, 9), n=24)
+    near = curve((w - 2, 9), (m, 28), (2, 9), n=24)
+    dark, low, mid, lit, shine = BOAT_LARCH
+    if part == 'back':
+        c.poly(far + near, hexc('#3a1c0c'))
+        c.poly(curve((6, 9.6), (m, 4), (w - 6, 9.6), n=20) + curve((w - 6, 10), (m, 25), (6, 10), n=20), hexc(low))
+        for k in range(4):
+            c.line(curve((10 + k * 3, 9.8 + k * .5), (m, 7.6 + k * 4), (w - 10 - k * 3, 9.8 + k * .5), n=20), .6, dark)
+        for x in range(14, w - 12, 7):
+            t = 1 - ((x - m) / m) ** 2
+            c.line([(x, 9 - t * 3.4), (x + (x - m) * -.03, 10 + t * 7)], 1, mid)
+        # Three thwarts, worn pale where people sit.
+        for x in (w * .24, w * .5, w * .76):
+            t = 1 - ((x - m) / m) ** 2
+            q = [(x - 2.6, 9.6 - t * 3.6), (x + 2.6, 9.6 - t * 3.6), (x + 3, 10 + t * 7.4), (x - 3, 10 + t * 7.4)]
+            c.poly(q, hexc(lit))
+            c.line([q[1], q[2]], .9, dark)
+            c.line([(q[0][0] + 1.6, q[0][1] + 1), (q[3][0] + 1.8, q[3][1] - 1)], .9, shine)
+        c.line(far, 1.9, dark)
+        c.line([(x, y - .5) for x, y in far], 1.1, lit)
+        return finish(c, name)
+    keel = curve((2, 9), (7, 28), (22, 32), n=14) + curve((w - 22, 32), (w - 7, 28), (w - 2, 9), n=14)
+    c.poly(keel + near, hexc(dark))
+    # Lapped planks, each with its own shadow and one line of varnish.
+    for t, col in ((.78, low), (.52, mid), (.26, lit)):
+        hull = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(curve((2, 9), (m, 28), (w - 2, 9), n=26), curve((3, 9), (m, 47), (w - 3, 9), n=26))]
+        clipped(c, keel + near, lambda l, hull=hull, col=col: (l.poly(hull + near, hexc(col)), l.line(hull, .8, dark), l.line([(x, y - 1.1) for x, y in hull], .5, shine)))
+    r = random.Random(w)
+    for _ in range(w // 3):
+        x = r.uniform(12, w - 12)
+        t = 1 - ((x - m) / m) ** 2
+        y = 10 + t * r.uniform(9.6, 17)
+        clipped(c, keel + near, lambda l, x=x, y=y: l.line([(x, y), (x + r.uniform(3, 8), y + .2)], .5, r.choice((low, shine))))
+    c.line(near, 2.3, dark)
+    c.line([(x, y - .6) for x, y in near], 1.4, shine)
+    for x in (w * .4, w * .6):
+        t = 1 - ((x - m) / m) ** 2
+        c.disc(x, 9 + t * 9.2, 1.3, '#3c4248')
+        c.disc(x - .3, 8.6 + t * 9.2, .6, '#c4ccd0')
+    if number:
+        digits = {'2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111'}[number]
+        x0 = 17
+        rect(c, x0 - 2, 15.6, x0 + 8, 25.6, '#f4ecd8')
+        for k, bit in enumerate(digits):
+            if bit == '1':
+                x, y = x0 + k % 3 * 2, 16.4 + k // 3 * 1.7
+                rect(c, x, y, x + 2, y + 1.8, '#7a1e14')
+    # Where it meets the water.
+    c.line([(12, 32), (w * .3, 34.4), (w * .7, 34.4), (w - 12, 32)], 1.5, '#1c5a5e')
+    for a, b in ((.16, .34), (.42, .52), (.66, .84)):
+        c.line([(w * a, 34.6), (w * b, 35.4)], .9, '#b4e4dc')
+    return finish(c, name)
+
+
+def ruder():
+    """An oar of one of the larch boats, blade to the right."""
+    c = Canvas(52, 8)
+    c.line([(1, 4), (40, 4)], 2, '#8a4a1e')
+    c.line([(1, 3.5), (40, 3.5)], .8, '#f0b468')
+    c.line([(1, 4), (6, 4)], 2.8, '#5a2c12')
+    c.poly([(37, 2.8), (43, 1), (51, 1.4), (51, 6.6), (43, 7), (37, 5.2)], hexc('#b8692c'))
+    c.poly([(38, 3), (43, 1.4), (50.4, 1.8), (50.4, 3.4), (38, 3.8)], hexc('#f0b468'))
+    return finish(c, 'ruder')
+
+
+def schwan():
+    """Schwan-Claude Van Damme on duty: neck up, chest out, a whistle round his neck and the megaphone under his wing."""
+    sp = Sprite(50, 48, seed=2011)
+    white = ('#7f8a98', '#a9b2bc', '#d2d6d8', '#eeeeea', '#fdfcf8')
+    for x0, x1, y, col in ((3, 45, 43, '#1c5a5e'), (1, 47, 44, '#2a7274'), (6, 43, 45, '#1c5a5e')):
+        sp.paint(sp.mask().line([(x0, y + .5), (x1, y + .5)], 1), col)
+    for x0, x1, y in ((2, 9, 43), (33, 45, 45), (12, 20, 45)):
+        for x in range(x0, x1):
+            sp.pixel(x, y, '#b4e4dc')
+    # Body: tail up on the left, breast like a bow wave.
+    sp.shade(sp.mask().poly([(2, 27), (9, 29), (16, 25), (27, 25), (36, 27), (42, 32), (42, 39), (36, 44), (14, 44), (7, 39)]), white, radius=5, bias=.05)
+    # The wing half raised, as he does when somebody is late.
+    sp.shade(sp.mask().poly([(5, 24), (12, 22), (20, 18), (29, 22), (34, 30), (28, 37), (17, 38), (10, 32)]), white, radius=4, bias=.1)
+    for pts in (((9, 27), (16, 32), (25, 34)), ((10, 24), (18, 28), (28, 29)), ((15, 22), (21, 23.6), (28, 24.4))):
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            for k in range(9):
+                if k % 3 != 2:
+                    sp.pixel(ax + (bx - ax) * k / 8, ay + (by - ay) * k / 8, '#a9b2bc')
+    neck = curve((38, 33), (45, 24), (38, 17)) + curve((38, 17), (33, 11), (37, 6))
+    sp.shade(sp.mask().taper(neck, 6.4, 4.4), white, radius=2.2, bias=.08)
+    sp.shade(sp.mask().ellipse(38.4, 6, 4, 3.2), white, radius=2, bias=.1)
+    for x, y, col in ((42, 5, '#1a1614'), (41, 4, '#1a1614'), (42, 6, '#1a1614'), (43, 6, '#e88a34'), (44, 6, '#e88a34'), (45, 7, '#e88a34'), (46, 7, '#d8701e'), (47, 8, '#b85a18'),
+                      (43, 7, '#d8701e'), (44, 7, '#d8701e'), (45, 8, '#b85a18'), (39, 5, '#1a1614'), (38, 4, '#5a5a60')):
+        sp.pixel(x, y, col)
+    # Cord and whistle.
+    for x, y in ((35, 24), (36, 25), (37, 26), (38, 27), (39, 27), (40, 27), (41, 26)):
+        sp.pixel(x, y, '#c23a78')
+    for x, y, col in ((38, 28, '#8a6a14'), (39, 28, '#f0cc50'), (40, 28, '#f0cc50'), (39, 29, '#c89a28'), (40, 29, '#c89a28')):
+        sp.pixel(x, y, col)
+    # Megaphone, held ready.
+    sp.shade(sp.mask().poly([(24, 26), (33, 20), (35, 31), (25, 30)]), ('#8a1c18', '#c8342a', '#f07058'), radius=2.4, bias=.08)
+    sp.shade(sp.mask().ellipse(34.4, 25.4, 1.8, 6), ('#a8a49a', '#e8e4d8', '#ffffff'), radius=2)
+    sp.paint(sp.mask().ellipse(34.6, 25.4, .8, 3.8), '#3a1412')
+    sp.shade(sp.mask().poly([(21, 26.6), (24, 26.4), (24, 30), (21, 29.6)]), ('#3a3e42', '#6a7278', '#a0a8ae'), radius=1.4)
+    sp.export(OUT / 'schwan.png')
+
+
+def verleih_tafel():
+    """The price board of the boat rental, nailed to two larch posts."""
+    c = Canvas(56, 54)
+    r = random.Random(55)
+    c.blob(28, 50, 25, 2.6, 0, GROUND_SHADOW, shift=.02)
+    for x in (11, 45):
+        pole(c, x, 9, x, 50, 3.6, LARCH, r)
+    rect(c, 2, 4, 54, 36, '#3a2010')
+    planks(c, [(3, 5), (53, 5), (53, 35), (3, 35)], 1, LARCH, r)
+    rect(c, 4.6, 6.6, 51.4, 33.4, '#f4ecd8')
+    rect(c, 4.6, 6.6, 51.4, 12, '#c23a78')
+    glyphs = {'4': '101101111001001', '5': '111100111001111'}
+
+    def write(word, x, y, z, col):
+        for ch in word:
+            if ch == ' ':
+                x += 2 * z
+                continue
+            if ch == 'M':
+                rows = ('10001', '11011', '10101', '10001', '10001')
+            elif ch == 'N':
+                rows = ('1001', '1101', '1011', '1001', '1001')
+            elif ch == 'I':
+                rows = ('1',) * 5
+            else:
+                rows = [glyphs[ch][i:i + 3] for i in range(0, 15, 3)]
+            for j, row in enumerate(rows):
+                for i, bit in enumerate(row):
+                    if bit == '1':
+                        rect(c, x + i * z, y + j * z, x + (i + 1) * z, y + (j + 1) * z, col)
+            x += (len(rows[0]) + 1) * z
+    write('45 MIN', 14, 14, 1, '#3a2a22')
+    write('55', 13, 21, 2, '#a8241c')
+    c.line([(43.4, 23.2), (40, 21.8), (36.6, 23), (35, 26), (36.6, 29.2), (40, 30.4), (43.4, 29)], 2, '#a8241c')
+    for y in (24.8, 27.4):
+        c.line([(32.6, y), (40.4, y)], 1.3, '#a8241c')
+    # A mouse in gold on the pink bar: whose lake this is.
+    c.disc(28, 9.6, 2, '#f0cc50')
+    for ex in (26.2, 29.8):
+        c.disc(ex, 7.8, 1.1, '#f0cc50')
+    grass_fringe(c, 6, 50, 51, 18, r)
+    return finish(c, 'verleih-tafel')
+
+
 def ring_light():
     """An influencer's golden ring light on a thin tripod, phone clamped in the middle."""
     c = Canvas(26, 52)
@@ -2632,6 +2877,15 @@ ALL = {
     'ranui-kirchlein': ranui_kirchlein,
     'selfie-stick': selfie_stick,
     'tour-flag': tour_flag,
+    'seekofel': seekofel,
+    'fanes-tor': fanes_tor,
+    'holzboot-6': lambda: holzboot('holzboot-6', 118, 'front', '6'),
+    'holzboot-6-innen': lambda: holzboot('holzboot-6-innen', 118, 'back'),
+    **{f'holzboot-{n}': lambda n=n: holzboot(f'holzboot-{n}', 88, 'front', n) for n in '2345'},
+    'holzboot-4-innen': lambda: holzboot('holzboot-4-innen', 88, 'back'),
+    'ruder': ruder,
+    'schwan': schwan,
+    'verleih-tafel': verleih_tafel,
     'piaggio-ape': piaggio_ape,
     'piaggio-ape-road': lambda: piaggio_ape('piaggio-ape-road', road=True),
     'piaggio-ape-road-2': lambda: piaggio_ape('piaggio-ape-road-2', road=True, spin=math.tau / 8),
