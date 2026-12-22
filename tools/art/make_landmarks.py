@@ -23,14 +23,11 @@ Run: uv run --with pillow --with numpy python tools/art/make_landmarks.py [name 
 - standing-cow: the same Pinzgauer standing about, chewing, lashes down (the Kuhdashians, Kuhweide)
 - hedgehog-skin: the inside-out skin an eagle owl leaves of a hedgehog (under the linden)
 - marmot-burrow: a scree mound with the burrow entrance and a lookout stone (Alm)
-- larch-fence: one segment of a diagonal larch fence, a Schrägzaun (Kuhweide)
 Gardens along the way:
 - cabbage-row, leek-row: segments of vegetable rows on a bed of dark soil (Gemüseacker)
 - pumpkin-patch, scarecrow, rain-barrel (Gemüseacker); the rows and the patch are put together from
   the painted vegetable sprites; the beans and the fence are the painted pole-beans and wooden-fence
-- pergola-row: one bay of the painted Vernatsch pergola, repeated along the terraces (Weinleite)
 - torggl-hut: a Buschenschank with lit windows, where people go Törggelen in autumn (Weinleite)
-- grape-tub: a wooden tub full of picked grapes (Weinleite)
 - beehives: a small roofed Bienenstand with painted hives (Obstgarten am Hof)
 - orchard-ladder: a tall tapered three-legged Obstleiter (Obstgarten am Hof)
 - wheelbarrow: a wooden Scheibtruhe full of apples (Obstgarten am Hof)
@@ -42,17 +39,6 @@ The village edge (Dorfrand):
 - signpost: a Wegweiser, white arrow boards with the red-white-red mark
 - tractor: a brand-new green tractor with red rims and a big glass cab, parked behind the wall
 - laundry-line: washing on a sagging line between two posts
-Wild hedges (Feldhecken) along the open country, in autumn:
-- wild-hedge-a..d: hedge segments of mixed native shrubs, laid in a row along field edges:
-  hawthorn with red haws, blackthorn with blue sloes, dog rose with hips, yellowing hazel,
-  elder with black umbels, spindle with pink fruit; bramble and leaf litter at the foot
-- spindle-bush, dog-rose, elder-bush: single shrubs of the same kinds, standing on their own
-Traditional fences, one repeating bay each (Tyrolean fence types as listed in the Tyrol landscape
-funding guideline; the woven Speltenzaun as shown in the Trauttmansdorff gardens in Meran):
-- ring-fence: Stangenzaun mit Zaunringen, round poles between post pairs held by twisted withies (Kuhweide)
-- spelten-fence: geflochtener Speltenzaun, split larch laths woven through stakes round the Bauerngarten
-- cross-fence: Kreuzzaun, poles crossed in an X under a top rail (Lärchenhohlweg, Feldrain)
-- picket-fence: Staketenzaun of silvered larch laths round the house garden (Dorfrand, Obstgarten)
 Waalweg, the path along an irrigation channel on the sunny slope:
 - waalschelle: the paddle wheel whose hammer rings a bell while water flows
 - waal-flume: a Kandel, the wooden trough on trestles carrying the Waal over a rocky gully
@@ -1310,24 +1296,6 @@ def marmot_burrow():
     sp.export(OUT / 'marmot-burrow.png')
 
 
-def larch_fence():
-    """One bay of a Schrägzaun: paired split-larch uprights, rails leaning between them, a wire tie."""
-    c = Canvas(64, 32)
-    r = random.Random(139)
-    for i in range(7):
-        x = -6 + i * 11
-        pole(c, x, 29, x + 17, 4, 2.3, ('#4a2e18', '#8a5a32', '#c08a52'), r, grain=2)
-    for x in (4, 36):
-        pole(c, x, 31, x, 2, 2.4, ('#3a2410', '#6a4626', '#9a6c40'), r)
-        pole(c, x + 3, 31, x + 3, 4, 2.2, ('#4a2e18', '#8a5a32', '#c08a52'), r)
-        c.line([(x - 1.4, 14), (x + 4.4, 15)], .7, '#4a4a50')
-        c.line([(x - 1.4, 13.5), (x + 2, 14)], .3, '#a8a8b0')
-    for _ in range(6):
-        x = r.random() * 64
-        c.disc(x, 6 + r.random() * 20, .6, r.choice(('#7a8a4a', '#a8b070')))
-    finish(c, 'larch-fence')
-
-
 SOIL = ('#2a1a10', '#3e2818', '#56381f')
 
 
@@ -1453,13 +1421,6 @@ def rain_barrel():
     finish(c, 'rain-barrel')
 
 
-def pergola_row():
-    """One bay of the painted Vernatsch pergola: from its left posts to just before the right ones,
-    so a run of bays reads as one long Pergl with a post pair every bay."""
-    vine = sprite('vernatsch')
-    save(vine.crop((10, 0, 101, vine.height)), 'pergola-row')
-
-
 def torggl_hut():
     """Buschenschank in 3/4 view: whitewashed stone below, larch boards above, a balcony of geraniums."""
     c = Canvas(156, 136)
@@ -1544,25 +1505,6 @@ def torggl_hut():
         rect(c, x, 116.5, x + 2, 124, '#3e2410')
     c.blob(x1 + 18, 111, 2.6, 3.2, 0, ('#4a4a4a', '#9a9a9a', '#e0e0e0'), shift=.2)
     finish(c, 'torggl-hut')
-
-
-def grape_tub():
-    """A Bottich of picked Vernatsch: tapering staves, dusky blue clusters, a few golden vine leaves."""
-    c = Canvas(48, 36)
-    r = random.Random(127)
-    c.blob(24, 33, 22, 3, 0, ('#1e2418', '#2a3220', '#344028'), shift=.03)
-    staves(c, 24, 12, 32, 18, 10, ('#3a2410', '#7a5030', '#b07a48'), r, hoops=((15.5, 1.3), (28, 1.3)), taper=.18)
-    c.blob(24, 12, 18, 3.6, 0, ('#2a1a0e', '#3a2410', '#4a3018'), shift=.05)
-    for _ in range(16):
-        cx, cy = 8 + r.random() * 32, 7 + r.random() * 5
-        for k in range(10):
-            gx, gy = cx + r.uniform(-2.6, 2.6), cy + r.uniform(-1.5, 2.5) + k * .3
-            c.disc(gx, gy, 1.25, '#1e1028')
-            c.disc(gx - .2, gy - .2, 1, r.choice(('#3e2a5a', '#4e3268', '#5a3a7a')))
-            c.disc(gx - .5, gy - .5, .35, '#a898c8')
-    leaf(c, 37, 10, 8, 5, math.radians(200), ('#5a3a10', '#a8781e', '#d8b44a'))
-    c.line([(27, 6), (30, 2), (33, 3)], .5, '#5a4a22')
-    finish(c, 'grape-tub')
 
 
 def beehives():
@@ -2252,293 +2194,12 @@ def laundry_line():
     finish(c, 'laundry-line')
 
 
-# --- Wild hedges: Feldhecken of mixed native shrubs, in their autumn colours and fruit.
-
-SHRUBS = {
-    # leaves dark..light (back to the sunny side), twigs, fruit (dark, base, light), fruit size, leaf size
-    'hawthorn': dict(leaves=('#24381a', '#365222', '#4e6a2c', '#6e8238', '#8e9046'), twig='#3a2a1e',
-                     fruit=('#5a120e', '#a02a1e', '#d8604a'), fr=1, cluster=3, leaf=(2.6, 1.6), density=1.0),
-    'blackthorn': dict(leaves=('#1c2a16', '#2a3e1c', '#3e5226', '#56662e', '#707440'), twig='#1e1612',
-                       fruit=('#1e1e36', '#3a4470', '#8a96bc'), fr=1.2, cluster=2, leaf=(2.2, 1.2), density=.7),
-    'dogrose': dict(leaves=('#34341a', '#4e4c22', '#6e6a2a', '#8e8236', '#a89040'), twig='#5a2a1a',
-                    fruit=('#6a1a0c', '#b83a18', '#e8784a'), fr=1.2, cluster=1, leaf=(2.4, 1.6), density=.75),
-    'hazel': dict(leaves=('#3e3c1a', '#5a5422', '#7a6e2a', '#9a8a36', '#b4a04a'), twig='#4a3a2a',
-                  fruit=None, fr=0, cluster=0, leaf=(4, 3), density=.95),
-    'elder': dict(leaves=('#20321a', '#304822', '#46602a', '#5e7634', '#7a8a40'), twig='#5a4a3a',
-                  fruit=('#120a14', '#2e1a2e', '#6a4a6a'), fr=.8, cluster=9, leaf=(3.2, 1.6), density=.9),
-    'spindle': dict(leaves=('#3e1a16', '#5e2420', '#82342a', '#a24a34', '#ba6a44'), twig='#3a4a2a',
-                    fruit=('#7a2244', '#c8547a', '#eea0b8'), fr=1.1, cluster=2, leaf=(2.8, 1.5), density=.85),
-}
-
-
-def shrub(c, cx, base, w, h, kind, r, lean=0.):
-    """One wild shrub: a fan of stems, a loose crown of leaves lit from the upper left, fruit on
-    the outside where a hedgehog can smell it falling."""
-    sp = SHRUBS[kind]
-    tones = sp['leaves']
-    # Irregular crown down to the ground: a low tier of wide lobes, a ragged upper tier.
-    lobes = []
-    n_low, n_up = 2 + int(w / 22), 3 + int(w / 14)
-    for k in range(n_low):
-        lx = cx + ((k + .5) / n_low - .5) * w * .8 + r.uniform(-3, 3)
-        lobes.append((lx, base - h * r.uniform(.2, .3), w * r.uniform(.2, .28), h * r.uniform(.22, .3)))
-    for _ in range(n_up):
-        u = r.uniform(-.42, .42)
-        lx = cx + u * w + lean * h * .25
-        ly = base - h * (r.uniform(.5, .78) - abs(u) * .3)
-        lobes.append((lx, ly, w * r.uniform(.13, .22), h * r.uniform(.14, .24)))
-    def inside(x, y):
-        return any(((x - lx) / lrx) ** 2 + ((y - ly) / lry) ** 2 < 1 for lx, ly, lrx, lry in lobes)
-
-    # Stems fanning out of the ground.
-    for k in range(5 + int(w / 12)):
-        t = (k + .5) / (5 + int(w / 12)) - .5
-        x1 = cx + t * w * .9 + lean * h * .4 + r.uniform(-3, 3)
-        y1 = base - h * r.uniform(.45, .85)
-        mx = cx + t * w * .3 + r.uniform(-2, 2)
-        pts = [(cx + t * 6, base), (mx, base - h * .3), (x1, y1)]
-        c.line(pts, 1.4, mix(sp['twig'], '#000000', .3))
-        c.line([(p[0] - .3, p[1]) for p in pts], .5, mix(sp['twig'], '#a89070', .35))
-    # Dark interior mass, then leaves back to front, brighter where they face the light.
-    for lx, ly, lrx, lry in lobes:
-        c.blob(lx, ly + 2, lrx * .92, lry * .9, 0, (mix(tones[0], '#000000', .35), tones[0], tones[1]), shift=.05)
-    n = int(w * h * .16 * sp['density'])
-    leaves = []
-    tries = 0
-    while len(leaves) < n and tries < n * 12:
-        tries += 1
-        x = cx + r.uniform(-.75, .75) * w + lean * h * .3
-        y = base - r.random() * h
-        if not inside(x, y):
-            continue
-        # How much this spot faces the light: up and left of its lobe centre, and toward the outside.
-        best = min(lobes, key=lambda L: ((x - L[0]) / L[2]) ** 2 + ((y - L[1]) / L[3]) ** 2)
-        nx, ny = (x - best[0]) / best[2], (y - best[1]) / best[3]
-        edge = min(1, math.hypot(nx, ny))
-        b = .45 + .45 * (-.55 * nx - .8 * ny) * edge + r.uniform(-.18, .18) + (base - y) / h * .15
-        leaves.append((b, x, y))
-    ll, lw = sp['leaf']
-    for b, x, y in sorted(leaves):
-        i = max(0, min(4, int(b * 5)))
-        cols = (tones[max(0, i - 1)], tones[i], tones[min(4, i + 1)])
-        a = r.uniform(0, math.tau) if kind != 'hazel' else r.uniform(-2.6, -.5)
-        leaf(c, x, y, ll * r.uniform(.8, 1.2), lw, a, cols)
-    # Shoots poking out of the top: a wild hedge is never cut.
-    for _ in range(2 + int(w / 20)):
-        top = min(lobes, key=lambda L: L[1] - L[3] + r.random() * 8)
-        x = top[0] + r.uniform(-.6, .6) * top[2]
-        y = top[1] - top[3] * .7
-        a = -math.pi / 2 + r.uniform(-.8, .8) + (.5 if kind == 'dogrose' else 0) * r.choice((-1, 1))
-        L = r.uniform(4, 9)
-        c.line([(x, y), (x + math.cos(a) * L, y + math.sin(a) * L)], .5, sp['twig'])
-        if kind not in ('blackthorn',):
-            leaf(c, x + math.cos(a) * L, y + math.sin(a) * L, ll, lw, a, tones[2:5])
-    # A few holes into the hedge with bare twigs crossing them.
-    for _ in range(max(1, int(w / 30))):
-        x, y = cx + r.uniform(-.35, .35) * w, base - h * r.uniform(.2, .5)
-        if inside(x, y):
-            c.blob(x, y, r.uniform(2, 3.4), r.uniform(1.6, 2.6), 0, ('#0e140a', '#141c0e', '#1a2412'), shift=.05)
-            c.line([(x - 3, y + 1), (x + 3, y - 1.5)], .5, sp['twig'])
-    # Fruit, on the outside of the crown.
-    if sp['fruit']:
-        nf = int(w * h * .0075 * (1.3 if kind in ('dogrose', 'spindle') else 1))
-        for _ in range(nf):
-            for _ in range(20):
-                x = cx + r.uniform(-.7, .7) * w + lean * h * .3
-                y = base - h * r.uniform(.2, .95)
-                if inside(x, y) and not inside(x - 2, y - 3) or (inside(x, y) and r.random() < .35):
-                    break
-            else:
-                continue
-            fr = sp['fr']
-            if kind == 'elder':
-                c.line([(x, y - 3), (x - 2, y + 1)], .4, '#8a2a4a')
-                c.line([(x, y - 3), (x + 2.4, y + .6)], .4, '#8a2a4a')
-                for _ in range(sp['cluster']):
-                    c.disc(x + r.uniform(-2.6, 2.6), y + r.uniform(-.6, 1.8), fr, sp['fruit'][0])
-                for _ in range(3):
-                    c.disc(x + r.uniform(-2, 1), y + r.uniform(-.4, 1), fr * .6, sp['fruit'][2])
-                continue
-            for k in range(max(1, r.randint(1, sp['cluster']))):
-                fx, fy = x + r.uniform(-1.6, 1.6) * (k > 0), y + r.uniform(-1, 1.4) * (k > 0)
-                if kind == 'dogrose':
-                    c.blob(fx, fy, fr * .8, fr * 1.15, r.uniform(-.4, .4), sp['fruit'], shift=.25)
-                    c.disc(fx, fy + fr, .4, '#3a1a0a')
-                elif kind == 'spindle':
-                    c.blob(fx, fy, fr, fr, 0, sp['fruit'], shift=.2)
-                    c.disc(fx + .3, fy + fr * .6, fr * .45, '#f0a020')
-                else:
-                    c.blob(fx, fy, fr, fr, 0, sp['fruit'], shift=.22)
-
-
-def hedge_base(c, x0, x1, base, r, bramble=True):
-    """The foot of a hedge: shadow, leaf litter, grass and a bramble or two creeping out."""
-    for _ in range(int((x1 - x0) * .5)):
-        x = r.uniform(x0, x1)
-        c.blob(x, base + r.uniform(-1, 1.5), r.uniform(1.4, 2.6), 1, 0,
-               r.choice((('#5a2a12', '#8a4a1e', '#b8742e'), ('#6a5a1e', '#9a8a2e', '#c8b44a'), ('#4a2a1a', '#6a3a1e', '#8a5a2e'))), shift=.2)
-    if bramble:
-        for _ in range(int((x1 - x0) / 40) + 1):
-            bx = r.uniform(x0 + 6, x1 - 6)
-            for k in range(7):
-                a = -math.pi / 2 + r.uniform(-1.1, 1.1)
-                leaf(c, bx + r.uniform(-6, 6), base - 1 - r.random() * 4, 3.4, 2.6, a, ('#24381a', '#3e5a24', '#5e7e30'))
-            for _ in range(3):
-                c.disc(bx + r.uniform(-6, 6), base - 2 - r.random() * 5, .9, r.choice(('#1a1020', '#2a1a30', '#6a1a24')))
-    for _ in range(int((x1 - x0) * .5)):
-        x = r.uniform(x0, x1)
-        c.line([(x, base + 1.5), (x + r.uniform(-1.5, 1.5), base - r.uniform(2, 6))], .8,
-               r.choice(('#4e6e2e', '#6a8a3a', '#3a5a22', '#8a8a3a')))
-
-
-HEDGES = {
-    # name: canvas size and shrubs (kind, centre x, width, height, lean)
-    'wild-hedge-a': ((150, 84), (('hawthorn', 32, 50, 66, -.1), ('dogrose', 78, 46, 46, .1), ('hawthorn', 118, 54, 74, .05))),
-    'wild-hedge-b': ((150, 88), (('hazel', 34, 58, 78, -.15), ('blackthorn', 84, 52, 58, 0), ('spindle', 122, 40, 62, .1))),
-    'wild-hedge-c': ((150, 86), (('elder', 36, 60, 76, -.1), ('hawthorn', 92, 48, 60, 0), ('hazel', 124, 40, 70, .15))),
-    'wild-hedge-d': ((150, 70), (('blackthorn', 30, 46, 50, -.1), ('dogrose', 72, 54, 44, 0), ('blackthorn', 118, 56, 56, .1))),
-}
-
-
-def wild_hedge(name):
-    (w, h), shrubs = HEDGES[name]
-    c = Canvas(w, h)
-    r = random.Random(sum(map(ord, name)))
-    base = h - 6
-    c.blob(w / 2, base + 2, w / 2 - 2, 4.5, 0, ('#1a1c14', '#22261a', '#2c3022'), shift=.02)
-    # Back row first so the front shrubs overlap it.
-    for kind, x, sw, sh, lean in sorted(shrubs, key=lambda s: -s[3]):
-        shrub(c, x, base, sw, sh, kind, r, lean)
-    hedge_base(c, 4, w - 4, base, r)
-    finish(c, name)
-
-
-def single_shrub(name, kind, w, h, cw, ch):
-    c = Canvas(cw, ch)
-    r = random.Random(sum(map(ord, name)))
-    base = ch - 5
-    c.blob(cw / 2, base + 1.5, w / 2 + 4, 3.6, 0, ('#1a1c14', '#22261a', '#2c3022'), shift=.02)
-    shrub(c, cw / 2, base, w, h, kind, r)
-    hedge_base(c, cw / 2 - w / 2, cw / 2 + w / 2, base, r, bramble=False)
-    finish(c, name)
-
-
-# --- Traditional Tyrolean fences, each one repeating bay; runs tile them along the lane.
+# --- Wood. Hedges, walls and fences are drawn in make_borders.py, vines in make_vineyard.py.
 # Larch weathers silver-grey; fresh-split wood is warm brown.
 
 GREY_LARCH = ('#3a2e24', '#6e6252', '#a49882')
 OLD_LARCH = ('#3e2a1a', '#6e5238', '#a08260')
 BARK = ('#2e2016', '#54402c', '#7e6648')
-
-
-def ring_fence():
-    """Stangenzaun mit Zaunringen: long round poles laid between pairs of upright posts and held
-    by rings of twisted willow or spruce withies, no nail or wire in it."""
-    c = Canvas(64, 36)
-    r = random.Random(71)
-    for x in (6, 38):  # the back post of each pair
-        pole(c, x + 3.4, 35, x + 3.4, 5, 2.2, BARK, r, grain=2)
-    for k, y in enumerate((12, 20, 28)):
-        # Each pole spans a bay and rests on the next pair a little higher, the ends overlapping.
-        for x0 in (-28, 4, 36):
-            pole(c, x0, y + 1.6, x0 + 37, y - 1.6, 2.2 + (k == 0) * .2, BARK if (x0 // 32 + k) % 2 else GREY_LARCH, r, grain=3)
-    for x in (6, 38):
-        pole(c, x, 35, x, 4, 2.5, BARK, r, grain=3)
-        c.disc(x, 4.2, 1.3, '#7e6648')
-        for y in (12, 20, 28):
-            # The twisted ring around both posts, binding the poles.
-            for t in range(4):
-                c.line([(x - 2, y - 2.8 + t * 1.5), (x + 5.4, y - 2.2 + t * 1.5)], .75, ('#8a7a4a', '#b0a066')[t % 2])
-            c.line([(x - 2.2, y - 2.8), (x - 2.2, y + 2.4)], .7, '#6a5a32')
-    for _ in range(5):
-        x = r.random() * 64
-        c.disc(x, 8 + r.random() * 22, .6, r.choice(('#7a8a4a', '#a8b070')))
-    finish(c, 'ring-fence')
-
-
-def spelten_fence():
-    """Geflochtener Speltenzaun: thin split larch laths woven in and out of upright stakes,
-    the tight fence that keeps hens and deer out of the Bauerngarten."""
-    c = Canvas(64, 36)
-    r = random.Random(73)
-    stakes = [3 + i * 9.15 for i in range(7)]
-    rows = [8 + j * 3.9 for j in range(7)]
-    tones = [r.choice((GREY_LARCH, GREY_LARCH, GREY_LARCH, OLD_LARCH)) for _ in rows]
-
-    def lath_y(j, x):
-        # The lath bows toward the viewer where it passes in front of a stake.
-        k = (x - stakes[0]) / 9.15
-        return rows[j] + .45 * math.cos(k * math.pi + j * math.pi)
-
-    def lath(j, xa, xb):
-        dark, base, light = tones[j]
-        xs = [xa + (xb - xa) * t / 8 for t in range(9)]
-        top = [(x, lath_y(j, x) - 1.6) for x in xs]
-        bot = [(x, lath_y(j, x) + 1.6) for x in xs[::-1]]
-        c.poly(top + bot, hexc(base))
-        c.line(top, .55, light)
-        c.line([(x, y + 3.1) for x, y in top], .5, dark)
-
-    for j in range(len(rows)):
-        lath(j, -2, 66)
-        for _ in range(3):
-            gx = r.uniform(0, 60)
-            c.line([(gx, lath_y(j, gx) - .2), (gx + r.uniform(2, 4), lath_y(j, gx))], .35, tones[j][0])
-    for i, x in enumerate(stakes):
-        pole(c, x, 35, x + r.uniform(-.3, .3), 3.5, 2.2, BARK, r, grain=2)
-        c.poly([(x - 1.1, 4), (x, 1.4), (x + 1.1, 4)], hexc(BARK[1]))
-        for j in range(len(rows)):
-            if (i + j) % 2 == 0:  # this lath passes in front of the stake
-                lath(j, x - 2.2, x + 2.2)
-    for _ in range(14):
-        x = r.random() * 64
-        c.line([(x, 35), (x + r.uniform(-1, 1), 35 - r.uniform(2, 5))], .7, r.choice(('#4e6e2e', '#6a8a3a', '#3a5a22')))
-    finish(c, 'spelten-fence')
-
-
-def cross_fence():
-    """Kreuzzaun: two split poles crossing in an X in every bay, under a top rail on stout posts."""
-    c = Canvas(64, 32)
-    r = random.Random(79)
-    for x0 in (2, 34):
-        pole(c, x0 + 1, 28, x0 + 31, 9, 2, OLD_LARCH, r, grain=2)
-        pole(c, x0 + 1, 9, x0 + 31, 28, 2, GREY_LARCH, r, grain=2)
-        c.disc(x0 + 16, 18.5, .8, '#2a2a2e')  # the wooden peg where they cross
-    pole(c, -2, 7, 66, 6, 2.6, GREY_LARCH, r, grain=5)
-    for x in (2, 34):
-        pole(c, x, 31, x, 3, 3, BARK, r, grain=3)
-        c.disc(x - .5, 6.4, .7, '#2a2a2e')
-        c.poly([(x - 1.6, 3.4), (x, 1.6), (x + 1.6, 3.4)], hexc(BARK[1]))
-    for _ in range(12):
-        x = r.random() * 64
-        c.line([(x, 31), (x + r.uniform(-1, 1), 31 - r.uniform(2, 5))], .7, r.choice(('#4e6e2e', '#6a8a3a', '#3a5a22')))
-    finish(c, 'cross-fence')
-
-
-def picket_fence():
-    """Staketenzaun: pointed laths nailed to two rails, unpainted larch gone silver,
-    round the house garden."""
-    c = Canvas(64, 30)
-    r = random.Random(83)
-    for y in (11, 22):
-        pole(c, -2, y, 66, y, 2.2, OLD_LARCH, r, grain=4)
-    for i in range(8):
-        x = 4 + i * 8
-        top = 3 + r.uniform(-.6, .6)
-        col = r.choice((GREY_LARCH, GREY_LARCH, OLD_LARCH))
-        c.poly([(x - 2.2, 29), (x - 2.2, top + 2.2), (x, top), (x + 2.2, top + 2.2), (x + 2.2, 29)], hexc(col[1]))
-        c.poly([(x - 2.2, 29), (x - 2.2, top + 2.2), (x - 1.2, top + 1.2), (x - 1.2, 29)], hexc(mix(col[1], col[2], .55)))
-        c.line([(x + 1.9, top + 2.2), (x + 1.9, 29)], .6, col[0])
-        for y in (11, 22):
-            c.disc(x + .2, y, .35, '#2a2a2e')
-        if r.random() < .3:
-            c.line([(x + .4, top + 6), (x + .2, top + 12)], .35, col[0])
-        if r.random() < .15:
-            c.blob(x, r.uniform(16, 26), 1.4, 1.1, 0, ('#3c5a22', '#5e7e30', '#86a44a'), shift=.2)
-    for _ in range(16):
-        x = r.random() * 64
-        c.line([(x, 29), (x + r.uniform(-1, 1), 29 - r.uniform(2, 6))], .7, r.choice(('#4e6e2e', '#6a8a3a', '#3a5a22')))
-    finish(c, 'picket-fence')
 
 
 # --- Waalweg: the irrigation channel along the sunny slope and the things that keep it running.
@@ -3703,15 +3364,12 @@ LANDMARKS = {
     'standing-cow': standing_cow,
     'hedgehog-skin': hedgehog_skin,
     'marmot-burrow': marmot_burrow,
-    'larch-fence': larch_fence,
     'cabbage-row': cabbage_row,
     'leek-row': leek_row,
     'pumpkin-patch': pumpkin_patch,
     'scarecrow': scarecrow,
     'rain-barrel': rain_barrel,
-    'pergola-row': pergola_row,
     'torggl-hut': torggl_hut,
-    'grape-tub': grape_tub,
     'beehives': beehives,
     'orchard-ladder': orchard_ladder,
     'wheelbarrow': wheelbarrow,
@@ -3722,16 +3380,6 @@ LANDMARKS = {
     'signpost': signpost,
     'tractor': tractor,
     'laundry-line': laundry_line,
-    'wild-hedge-a': lambda: wild_hedge('wild-hedge-a'),
-    'wild-hedge-b': lambda: wild_hedge('wild-hedge-b'),
-    'wild-hedge-c': lambda: wild_hedge('wild-hedge-c'),
-    'wild-hedge-d': lambda: wild_hedge('wild-hedge-d'),
-    'spindle-bush': lambda: single_shrub('spindle-bush', 'spindle', 46, 62, 62, 72),
-    'dog-rose': lambda: single_shrub('dog-rose', 'dogrose', 50, 44, 66, 54),
-    'ring-fence': ring_fence,
-    'spelten-fence': spelten_fence,
-    'cross-fence': cross_fence,
-    'picket-fence': picket_fence,
     'waalschelle': waalschelle,
     'waal-flume': waal_flume,
     'waaler-hut': waaler_hut,
@@ -3755,7 +3403,6 @@ LANDMARKS = {
     'hail-net-row': hail_net_row,
     'modern-winery': modern_winery,
     'avs-marker': avs_marker,
-    'elder-bush': lambda: single_shrub('elder-bush', 'elder', 54, 72, 70, 82),
 }
 
 

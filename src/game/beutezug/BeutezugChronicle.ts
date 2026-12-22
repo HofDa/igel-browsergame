@@ -125,6 +125,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'EX-SÄNGERIN & RETTUNGSSCHWIMMERMAUS ROSI HASELHOFF GIBT ZEITLUPEN-COACHING!',
     lead: 'Zwischen Meraner Palmen, roter Mini-Rettungsboje und Retro-Bühnenmikrofon brachte die Kult-Haselmaus („I’ve Been Looking for Moos“) den gesuchten Igel und einen moschusduftenden Steinmarder auf 14 Schläge pro Minute.',
     quote: 'Rosi Haselhoff: „Erst Rettungsschwimmermaus am Lido, dann Platin-Nuss 1989, jetzt Winterschlaf. Alles andere ist Hektik.“'
+  },
+  {
+    heistId: 'hq_gemuesegarten',
+    issueNo: 15,
+    regionLabel: 'DIETENHEIM · PUSTERTAL',
+    headline: 'GEMÜSE-ABO GEPLÜNDERT: KASSE WEG, SCHNECKENKORN WEG, EIN KOHLKOPF FEHLT!',
+    lead: 'Unbekannte räumten nachts den eingezäunten Bauerngarten der ImmoMaus AG in Dietenheim aus. Der Jätroboter stand mit durchgebissenem Ladekabel zwischen den Rotkohlköpfen. Das Gemüse selbst blieb fast vollständig unberührt, was die Ermittler besonders verstört.',
+    quote: 'Augenzeuge Dalai Lahm: „Es ging … alles … sehr schnell.“'
   }
 ];
 

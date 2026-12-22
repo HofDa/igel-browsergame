@@ -69,6 +69,8 @@ export interface MainHeistDef {
   scoutObjective: string;
   infiltrateObjective: string;
   getawayObjective: string;
+  /** For extra heists: the main heist that has to be done first. */
+  requires?: string;
   /** Punchy non-blocking discovery line triggered halfway through the heist loot goal. */
   midpointLine: string;
   introBeats: readonly DialogueBeat[];
@@ -1239,12 +1241,111 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
   }
 ];
 
+/** Coups beside the main story. They open no valley and count for no act. */
+export const EXTRA_HEISTS: readonly MainHeistDef[] = [
+  {
+    id: 'hq_gemuesegarten',
+    act: 1,
+    actLabel: 'EXTRA-COUP · DIETENHEIM',
+    arcBeat: 'Schneckenkorn, Kohlköpfe & ein Zeuge ohne Eile',
+    regionId: 'pustertal',
+    nextRegionId: null,
+    requires: 'hq_pustertal',
+    title: 'Der Kohl-Coup',
+    subtitle: 'Dietenheim · Das Gemüse-Abo hinter dem Flechtzaun',
+    housingSatire:
+      'In Dietenheim stehen die alten Höfe im Volkskundemuseum. Der Bauerngarten daneben heißt jetzt „ImmoMaus Gemüse-Abo“: 89 Käfer im Monat, ein Kohlkopf inklusive, Betreten verboten.',
+    maxStars: 3,
+    lootGoal: 28,
+    rewardGlitzer: 30,
+    rewardProviant: 60,
+    targetX: 12190,
+    targetY: 400,
+    safehouseX: 11520,
+    safehouseY: 660,
+    scoutObjective: 'Späh den Bauerngarten in Dietenheim aus, ganz im Westen des Pustertals. Bohnen und Kürbisse sind gute Deckung.',
+    infiltrateObjective: 'Hol die Abo-Kasse und das Schneckenkorn aus den Beeten: 28 ★.',
+    getawayObjective: 'Alarm im Gemüse! Raus durch die 13-cm-Lücke und nach Westen in die Wurzelhöhle bei Klausen.',
+    midpointLine:
+      'Stoney: „Bruder, zwischen den Salaten liegen blaue Körner. Das ist das Schneckenkorn. Nicht kosten, nur einpacken!“',
+    introBeats: [
+      {
+        who: 'Dalai Lahm',
+        text: 'Du rennst … immer noch, Igel. Ich sitze … seit Dienstag … vor diesem Zaun. Dahinter … war mein Garten. Jetzt ist er … ein Abo.',
+        mood: 'chill'
+      },
+      {
+        who: 'Ich',
+        text: 'Dalai Lahm. Du hast mir einmal den besten Laubhaufen meines Lebens empfohlen. Ich esse übrigens immer noch Schnecken.',
+        mood: 'dry'
+      },
+      {
+        who: 'Dalai Lahm',
+        text: 'Und ich … bin immer noch … nicht beleidigt. Aber die ImmoMaus … streut Schneckenkorn … zwischen den Kohl. Daran sterben wir. Und wer uns danach frisst … dem bekommt es … auch nicht.',
+        mood: 'alert'
+      },
+      {
+        who: 'Ich',
+        text: 'Eine Todesanzeige und ein Ernährungstipp in einem Satz. Gut. Das Zeug kommt da raus.',
+        mood: 'dry'
+      },
+      {
+        who: 'Stoney',
+        text: 'Flechtzaun, Stirnlampe, ein Jätroboter am Ladekabel – und oben am Bohnengerüst hängt die Abo-Kasse! Du gehst unten durch, ich obendrüber. Und das ganze Gemüse gehört dir, Bruder!',
+        mood: 'chill'
+      },
+      {
+        who: 'Ich',
+        text: 'Ich fresse kein Gemüse. Ich fresse, was Gemüse frisst.',
+        mood: 'dry'
+      }
+    ],
+    getawayBeats: [
+      {
+        who: 'Stoney',
+        text: 'Die Stirnlampe kommt! Durch die Lücke und nach Westen – die Wurzelhöhle bei Klausen ist näher als unser altes Versteck!',
+        mood: 'alert'
+      }
+    ],
+    victoryBeats: [
+      {
+        who: 'Ich',
+        text: 'Eine Kasse, ein Sack Schneckenkorn und ein Kohlkopf. Den Kohlkopf hat Stoney eingepackt. Niemand weiß, warum.',
+        mood: 'dry'
+      },
+      {
+        who: 'Stoney',
+        text: 'Deko! Für später, wenn wir mal eine Wohnung haben. Der hält länger als jeder Mietvertrag.',
+        mood: 'chill'
+      },
+      {
+        who: 'Dalai Lahm',
+        text: 'Der Garten … ist wieder offen. Am Donnerstag … bin ich drin.',
+        mood: 'chill'
+      },
+      {
+        who: 'Ich',
+        text: 'Echt: Schneckenkorn kann auch Igel vergiften. Ein Garten mit Laubhaufen, Käfern und Igeln braucht es viel seltener. Erfunden: dass eine Schnecke je zu einem Termin erschienen ist.',
+        mood: 'dry'
+      }
+    ]
+  }
+];
+
+export const ALL_HEISTS: readonly MainHeistDef[] = [...MAIN_HEISTS, ...EXTRA_HEISTS];
+
+/** Whether an extra heist is on offer yet; main heists always are, once their valley is open. */
+export function heistOnOffer(heist: MainHeistDef, state: BeutezugSaveData): boolean {
+  return state.unlockedRegions.includes(heist.regionId) &&
+    (!heist.requires || state.completedMainQuests.includes(heist.requires));
+}
+
 export function heistForRegion(regionId: RegionId): MainHeistDef | undefined {
   return MAIN_HEISTS.find((h) => h.regionId === regionId);
 }
 
 export function heistById(id: string): MainHeistDef | undefined {
-  return MAIN_HEISTS.find((h) => h.id === id);
+  return ALL_HEISTS.find((h) => h.id === id);
 }
 
 export function sideQuestById(id: string): SideQuestDef | undefined {

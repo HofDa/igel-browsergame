@@ -453,7 +453,8 @@ class Placer {
     });
   }
 
-  /** Runs along y wherever there is room, broken where the path or a landmark is in the way. */
+  /** Runs along y wherever there is room, broken where the path or a landmark is in the way.
+   *  x1 - x0 must be a multiple of 12. */
   runWhereFree(sprite: string, x0: number, x1: number, y: number, height: number, solid: boolean,
     clearance: number, cover = false, minWidth = 72): void {
     let start: number | null = null;
@@ -747,7 +748,7 @@ function fieldMargin(p: Placer, c: StretchContent) {
   p.landmark('hay-stack', stackX + 140, Math.round(p.pathY(stackX + 140) + 190), { w: 38, h: 12 }, 40);
   p.wildHedge(s.left, at(s, .3), 190, ['wild-hedge-a', 'wild-hedge-d']);
   p.wildHedge(at(s, .55), s.right, 190, ['wild-hedge-a', 'wild-hedge-d']);
-  shrubs(p, 700, ['dog-rose', 'spindle-bush']);
+  shrubs(p, 700, ['dog-rose', 'spindle-bush', 'hazel-bush']);
   edgeTrees(p, ['pear', 'cherry', 'plum', 'ash', 'bird_cherry', 'valley_oak'], 300, 150);
   sprinkle(p, 230, (x, y) => p.bush(x, y), 44, 34);
   sprinkle(p, 520, (x, y) => (p.random() < .5 ? p.rock(x, y) : p.stump(x, y)), 70, 26);
@@ -962,7 +963,7 @@ function wetMeadow(p: Placer, c: StretchContent) {
     }
   }
   p.wildHedge(s.left, s.right, -130, ['wild-hedge-c']);
-  shrubs(p, 800, ['elder-bush']);
+  shrubs(p, 800, ['elder-bush', 'hazel-bush']);
   edgeTrees(p, ['alder', 'willow', 'birch', 'alder'], 360, 150, [.86, 1]);
   sprinkle(p, 240, (x, y) => p.bush(x, y), 46, 34);
   sprinkle(p, 140, (x, y) => p.decor(p.random() < .3 ? 'wildflower_patch' : 'grass_tuft', x, y), 34, 16);
@@ -1109,7 +1110,7 @@ function cowPasture(p: Placer, c: StretchContent) {
   }
   p.wildHedge(s.left, s.right, -130, HEDGE_ALL);
   p.wildHedge(s.left, s.right, 190, ['wild-hedge-a', 'wild-hedge-c', 'wild-hedge-d']);
-  shrubs(p, 760, ['spindle-bush', 'elder-bush', 'dog-rose']);
+  shrubs(p, 760, ['spindle-bush', 'hazel-bush', 'elder-bush', 'dog-rose']);
   sprinkle(p, 150, (x, y) => p.plant('dung', x, y, 12), 40, 12);
   edgeTrees(p, ['larch'], 560, 190, [.95, 1.08]);
   sprinkle(p, 320, (x, y) => p.bush(x, y), 50, 34);
@@ -1249,9 +1250,10 @@ function vineyardTerrace(p: Placer, c: StretchContent) {
     text: 'Direkt neben dem urigen Buschenschank steht ein Kubus aus rostrotem Stahl, mit Weinblatt-Ausschnitten und Reben auf dem Dach. Drinnen schwenken Menschen Designer-Gläser. Speck und Hochglanz, Wand an Wand.' });
   const tubX = at(s, .26);
   p.landmark('grape-tub', tubX, Math.round(p.pathY(tubX) + 84), { w: 36, h: 10 }, 30);
-  // Narrow terraces held up by dry stone walls, a Pergl of vines above each.
-  for (const y of [262, 398, 534, 670, 806]) {
-    p.runWhereFree('pergola-row', s.left + 90, s.right - 90, y - 34, 79, false, 70, false, 96);
+  p.landmark('grape-tub-white', tubX + 48, Math.round(p.pathY(tubX) + 88), { w: 36, h: 10 }, 30);
+  // Narrow terraces held up by dry stone walls, a Pergl of vines above each: red and white in turn.
+  for (const [i, y] of [262, 398, 534, 670, 806].entries()) {
+    p.runWhereFree(i % 2 ? 'pergola-weissburgunder' : 'pergola-row', s.left + 90, s.right - 90, y - 34, 79, false, 70, false, 96);
     p.runWhereFree('stone-wall', s.left + 80, s.right - 80, y, 20, true, 50, false, 96);
   }
   edgeTrees(p, ['chestnut', 'cherry', 'valley_oak'], 560, 200, [.9, 1]);
@@ -1301,7 +1303,7 @@ function waalPath(p: Placer, c: StretchContent) {
   sprinkle(p, 420, (x, y) => { if (y < p.pathY(x)) p.rock(x, y); }, 60, 26);
   // Watered side below: elder and hazel where the Waal seeps, larches and chestnuts along it.
   p.wildHedge(s.left, s.right, 190, ['wild-hedge-c', 'wild-hedge-c', 'wild-hedge-a'], 120);
-  shrubs(p, 900, ['elder-bush']);
+  shrubs(p, 900, ['elder-bush', 'hazel-bush']);
   edgeTrees(p, ['larch', 'chestnut', 'larch', 'scots_pine', 'valley_oak'], 380, 150, [.84, 1]);
   sprinkle(p, 120, (x, y) => p.decor(y > p.pathY(x) ? (p.random() < .6 ? 'grass_tuft' : 'wildflower_patch')
     : p.random() < .35 ? 'wildflower_patch' : 'grass_tuft', x, y), 34, 16);
@@ -1446,9 +1448,13 @@ function kalternLake(p: Placer, c: StretchContent) {
     p.plant('cattails', Math.round(x), Math.round(y + 2 + p.random() * 10), 8, i % 3 === 0);
   }
   // Vineyards on the slope above the lake, willows and poplars along it.
+  // Vernatsch on the Pergl first, then Gewürztraminer on wires towards Tramin.
   for (const dy of [150, 290]) {
     const y = Math.round(Math.min(...[.1, .5, .9].map(t => p.pathY(at(s, t)))) - dy);
-    if (y > TOP + 60) p.runWhereFree('pergola-row', s.left + 60, s.right - 60, y, 79, false, 80, false, 96);
+    const x = s.left + 60 + 12 * 98;
+    if (y <= TOP + 60) continue;
+    p.runWhereFree('pergola-row', s.left + 60, x, y, 79, false, 80, false, 96);
+    p.runWhereFree('vine-row-traminer', x + 24, s.right - 60, y, 56, false, 80, false, 96);
   }
   for (let x = s.left + 80; x < s.right - 80; x += 260 * (.7 + p.random() * .6)) {
     const py = p.pathY(x);
@@ -1543,10 +1549,13 @@ function saebenPath(p: Placer, c: StretchContent) {
       color: 0xffc46a, baseAlpha: .3, flickerAmplitude: .1, flickerSpeed: 4.4, kind: 'lantern' });
   }
   // Vines and dry-stone walls below the path, chestnuts at the edges, Klausen's lights in the valley.
+  // Mostly white up here: Kerner on wires, some red at the warm end.
   for (const dy of [140, 280]) {
     const y = Math.round(Math.max(...[.1, .5, .9].map(t => p.pathY(at(s, t)))) + dy);
     if (y < BOTTOM - 10) {
-      p.runWhereFree('pergola-row', s.left + 60, s.right - 60, y - 34, 79, false, 80, false, 96);
+      const x = s.left + 60 + 12 * 60;
+      p.runWhereFree('vine-row-kerner', s.left + 60, x, y - 28, 56, false, 80, false, 96);
+      p.runWhereFree('vine-row-lagrein', x + 24, s.right - 60, y - 28, 56, false, 80, false, 96);
       p.runWhereFree('stone-wall', s.left + 50, s.right - 50, y, 20, true, 60, false, 96);
     }
   }
@@ -1630,7 +1639,7 @@ function lindenMeadow(p: Placer, c: StretchContent) {
       const x = Math.round(b.x(y) + side * (b.halfWidth + 30 + p.random() * 22));
       if (!p.free(x, y, 24, 66)) continue;
       const k = p.random();
-      if (k < .3) p.plant('elder-bush', x, y, 30, true);
+      if (k < .3) p.plant(k < .15 ? 'hazel-bush' : 'elder-bush', x, y, 30, true);
       else if (k < .46) { p.claim(x, y, 40); p.tree('alder', x, y, .78 + p.random() * .14); }
       else if (k < .58) { p.claim(x, y, 40); p.tree('bird_cherry', x, y, .8 + p.random() * .14); }
       else if (k < .82) p.plant('cattails', Math.round(b.x(y) + side * (b.halfWidth + 8)), Math.round(y), 10, true);

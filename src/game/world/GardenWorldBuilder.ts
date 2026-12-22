@@ -441,30 +441,20 @@ export function drawWorldBarriers(
   }
 }
 
-/** A dense, clipped beech hedge (labyrinth walls). Sliced so animals sort in front of and behind it. */
-export function drawHedge(scene: Phaser.Scene, r: WorldRect, vertical: boolean): Phaser.GameObjects.Graphics[] {
-  const parts: Phaser.GameObjects.Graphics[] = [];
-  const rise = 30;
-  const slice = (x: number, y: number, w: number, h: number) => {
-    const g = scene.add.graphics().setDepth(y + h);
-    boundDrawing(g, { x, y: y - rise, width: w, height: h + rise }, 8);
-    fillRect(g, 0x10201a, x + 2, y + h - 2, w + 2, 5, 0.5);
-    fillRect(g, 0x1f3d22, x - 2, y - rise + 4, w + 4, h + rise - 2);
-    fillRect(g, 0x2f5a2c, x - 1, y - rise + 2, w + 2, h + rise - 8);
-    fillRect(g, 0x3f7434, x, y - rise, w, 7);
-    for (let py = y - rise + 2; py < y + h - 4; py += 3) {
-      for (let px = x - 1; px < x + w; px += 3) {
-        const n = hash2d(px, py) % 23;
-        if (n < 5) fillRect(g, n < 2 ? 0x5d9446 : 0x4b8239, px, py, 2, 2);
-        else if (n > 20) fillRect(g, 0x18311c, px, py, 2, 2);
-      }
-    }
-    parts.push(g);
-  };
-  if (vertical) {
-    for (let py = r.y; py < r.y + r.height; py += 16) slice(r.x, py, r.width, Math.min(16, r.y + r.height - py));
-  } else slice(r.x, r.y, r.width, r.height);
-  return parts;
+/** A dense, clipped hedge (labyrinth walls). Laid in tiles so animals sort in front of and behind it. */
+export function drawHedge(scene: Phaser.Scene, r: WorldRect, vertical: boolean): Phaser.GameObjects.Image[] {
+  const fronts = [SCENERY_SPRITES.hedgeFront0, SCENERY_SPRITES.hedgeFront1, SCENERY_SPRITES.hedgeFront2];
+  const crowns = [SCENERY_SPRITES.hedgeCrown0, SCENERY_SPRITES.hedgeCrown1, SCENERY_SPRITES.hedgeCrown2];
+  // A tile covers 32 px of ground, stands on its row 56 and reaches 47 px above it.
+  const tile = (key: string, x: number, groundY: number, width: number, rise: number) => scene.add.image(x, groundY, key)
+    .setOrigin(.5, 56 / 60).setScale(width / 32, rise / 47).setDepth(groundY);
+  const length = vertical ? r.height : r.width, count = Math.max(1, Math.round(length / (vertical ? 24 : 32)));
+  return Array.from({ length: count }, (_, i) => {
+    const pick = hash2d(r.x + (vertical ? 0 : i), r.y + (vertical ? i : 0)) % 3;
+    return vertical
+      ? tile((i === count - 1 ? fronts : crowns)[pick]!, r.x + r.width / 2, r.y + length * (i + 1) / count, r.width, 47)
+      : tile(fronts[pick]!, r.x + length * (i + .5) / count, r.y + r.height, length / count, r.height + 26);
+  });
 }
 
 function drawWaterBodies(scene: Phaser.Scene, bodies: readonly WaterBody[]): void {

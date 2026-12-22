@@ -14,6 +14,10 @@ import {
 } from './BeutezugState';
 import {
   activeObjectiveText,
+  ALL_HEISTS,
+  EXTRA_HEISTS,
+  heistById,
+  heistOnOffer,
   MAIN_HEISTS,
   RENTAL_ADS,
   SIDE_QUESTS,
@@ -163,6 +167,7 @@ export class BeutezugHud {
   private readonly trophyToast = document.createElement('div');
   private readonly flashOverlay = document.createElement('div');
   private readonly stoneySay = document.createElement('div');
+  private readonly stoneySayName = document.createElement('b');
   private readonly stoneySayBody = document.createTextNode('');
   private readonly actionHint = document.createElement('div');
   private readonly stoneyHint = document.createElement('div');
@@ -308,9 +313,7 @@ export class BeutezugHud {
     // --- FLOATING STONEY BANTER & HINTS ---
     this.stoneySay.className = 'bz-stoney-say';
     this.stoneySay.hidden = true;
-    const stoneySayPrefix = document.createElement('b');
-    stoneySayPrefix.textContent = 'Stoney:';
-    this.stoneySay.append(stoneySayPrefix, this.stoneySayBody);
+    this.stoneySay.append(this.stoneySayName, this.stoneySayBody);
 
     const hints = document.createElement('div');
     hints.className = 'bz-bottom-hints';
@@ -680,7 +683,12 @@ export class BeutezugHud {
     if (sayText !== this.prevStoneySay) {
       this.prevStoneySay = sayText;
       this.stoneySay.hidden = !sayText;
-      if (sayText) this.stoneySayBody.data = sayText;
+      if (sayText) {
+        // A line may name its own speaker („Stefan Rabe (aus den Ästen): …“); otherwise it is Stoney's.
+        const speaker = /^([^„:]+: )(?=„)/.exec(sayText)?.[1] ?? '';
+        this.stoneySayName.textContent = speaker.trimEnd() || 'Stoney:';
+        this.stoneySayBody.data = sayText.slice(speaker.length);
+      }
     }
 
     const actStr = actionPrompt ? `[F] ${actionPrompt}` : '';
@@ -1137,13 +1145,20 @@ export class BeutezugHud {
       }
       body.append(actStrip);
 
-      // Main Heists list
-      const h3Main = document.createElement('h3');
-      h3Main.textContent = `Hauptcoups (${heistCount(save)})`;
-      body.append(h3Main);
-      const mainGrid = document.createElement('div');
-      mainGrid.className = 'bz-list-grid';
-      for (const h of MAIN_HEISTS) {
+      // Main heists, then the extra ones
+      const heading = (text: string) => {
+        const h3 = document.createElement('h3');
+        h3.textContent = text;
+        body.append(h3);
+        const grid = document.createElement('div');
+        grid.className = 'bz-list-grid';
+        body.append(grid);
+        return grid;
+      };
+      const mainGrid = heading(`Hauptcoups (${heistCount(save)})`);
+      const extraDone = EXTRA_HEISTS.filter((h) => save.completedMainQuests.includes(h.id)).length;
+      const extraGrid = heading(`Extra-Coups (${extraDone}/${EXTRA_HEISTS.length})`);
+      for (const h of ALL_HEISTS) {
         if (h.regionId === 'reschensee' && !save.reschenseeUnlocked) continue;
         const done = save.completedMainQuests.includes(h.id);
         const grade = save.bestHeistGrades[h.id];
@@ -1153,7 +1168,12 @@ export class BeutezugHud {
         card.innerHTML =
           `<div class="bz-act-tag">${h.actLabel} · ${h.arcBeat}</div>` +
           `<h4>${done ? '✓' : '★'} ${h.title}${gradeHtml}</h4><p>${h.housingSatire}</p>`;
-        if (!done && save.unlockedRegions.includes(h.regionId)) {
+        const first = h.requires ? heistById(h.requires) : undefined;
+        if (!done && first && !heistOnOffer(h, save)) {
+          const note = document.createElement('p');
+          note.textContent = `🔒 Erst den Hauptcoup „${first.title}“ abschließen.`;
+          card.append(note);
+        } else if (!done && save.unlockedRegions.includes(h.regionId)) {
           const track = document.createElement('button');
           track.type = 'button';
           track.className = 'bz-btn';
@@ -1188,9 +1208,8 @@ export class BeutezugHud {
             card.append(play);
           }
         }
-        mainGrid.append(card);
+        (h.requires ? extraGrid : mainGrid).append(card);
       }
-      body.append(mainGrid);
 
       // Side Quests & Kabel-Sommelier Summary
       const h3Side = document.createElement('h3');
@@ -1366,7 +1385,7 @@ export class BeutezugHud {
     }
 
     // Active tracked quest beacon
-    const trackedHeist = MAIN_HEISTS.find((h) => h.id === save.trackedQuestId);
+    const trackedHeist = heistById(save.trackedQuestId);
     const trackedSide = SIDE_QUESTS.find((q) => q.id === save.trackedQuestId);
     const trackedRegionId = trackedHeist?.regionId ?? trackedSide?.regionId;
     if (trackedRegionId) {

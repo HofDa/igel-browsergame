@@ -225,6 +225,8 @@ export class BeutezugWildlife {
       this.spawn(BLACKBIRD_SHEET, 'idle', 'hop', mid + 340, 740, 50);
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid - 620, 410, 24);
       this.spawn(GARDEN_SNAIL_SHEET, 'idle', 'crawl', mid + 540, 860, 11);
+      // Dalai Lahm, waiting outside his garden
+      this.spawn(GARDEN_SNAIL_SHEET, 'idle', 'crawl', 12118, 632, 5);
     } else if (r.id === 'eisacktal') {
       this.spawn(BAT_SHEET, 'fly', 'fly', mid - 120, 240, 95, true);
       this.spawn(BAT_SHEET, 'fly', 'fly', mid + 360, 270, 90, true);

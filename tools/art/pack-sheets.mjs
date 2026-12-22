@@ -55,26 +55,27 @@ const BEUTEZUG_ONLY = new Set(`
   drei-zinnen kloster-saeben villa-sonnenschein reschensee-turm munich-suv alpine-ebike vespa-scooter
   vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 cyber-mower immo-vault immo-drone photo-spot guard-lantern grasshopper vernatsch-grape
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
-  cable-box loot-bundle hedgehog-gap stoney-gate dry-stone-wall larch-post-v rosi-lifeguard
+  weissburgunder-grape cable-box loot-bundle hedgehog-gap stoney-gate dry-stone-wall larch-post-v rosi-lifeguard
 `.trim().split(/\s+/));
 
 /**
- * Exact 127 scenery sprites used by Year-2 South Tyrol Beutezug (packed into one single props/scenery-beutezug atlas).
+ * Scenery sprites used by Year-2 South Tyrol Beutezug (packed into one single props/scenery-beutezug atlas).
  */
 const BEUTEZUG_SCENERY = new Set(`
   acorn agave alm-hut alpine-ebike apple-tree-grand autumn-crocus avs-marker barrel-stack biathlon-stand boathouse
   bozen-museum bracken-small bramble-bush brush-pile cable-box chestnut chestnut-amber chestnut-ancient chestnut-gold
   chestnut-roaster chestnut-russet chicken-coop cornflower crate cyber-mower cypress daisy dog-warning-sign doghouse
   drei-zinnen driftwood dry-stone-wall ebike-charger elder-bush ersatzbus fly-agaric garden-sage geranium giant-linden
-  glitzer-gem glurns-tor grape-tub grasshopper guard-lantern hail-net-row hay-barn hedgehog-gap hemp-palm hiker-pack
+  glitzer-gem glurns-tor grape-tub grape-tub-white grasshopper guard-lantern hail-net-row hay-barn hazel-bush hedgehog-gap hemp-palm hiker-pack
   immo-drone immo-vault insect-hotel juniper kloster-saeben krampus-mask lantern larch-fence larch-post-v larch-tree
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv
-  mushroom-small notice-board olive-tree ortsschild ortsschild-bozen palabirne pergola-row photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
+  mushroom-small notice-board olive-tree ortsschild ortsschild-bozen palabirne pergola-row pergola-weissburgunder photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
   pot-marigold powder-tower prickly-pear promenade-bench promenade-lamp reschensee-turm rosehip rosi-lifeguard
   rowing-boat seceda-turnstile sleeping-cow sleeping-swan spruce-tree standing-cow stone-cairn stone-pine stone-wall
-  stoney-gate torggl-hut tractor vernatsch-grape vespa-scooter villa-bar villa-leuchter villa-lounge villa-moos
-  villa-reschen villa-sonnenschein vinschger-bahn vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 waal-dam waal-flume waaler-hut waalschelle
-  walther-park watten-barrel wayside-cross wayside-shrine wild-hedge-a wild-hedge-b windfall wooden-fence zeltfest
+  stoney-gate torggl-hut tractor vernatsch-grape weissburgunder-grape vine-row-kerner vine-row-lagrein vine-row-traminer vespa-scooter villa-bar villa-leuchter villa-lounge villa-moos
+  villa-reschen cabbage-row leek-row pole-beans tomato red-cabbage salad1 zucchini rainbow-chard pumpkin-pair scarecrow rain-barrel sunflower compost-heap wheelbarrow spelten-fence
+  villa-sonnenschein vinschger-bahn vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 waal-dam waal-flume waaler-hut waalschelle
+  walther-park watten-barrel wayside-cross wayside-shrine wild-hedge-a wild-hedge-b wild-hedge-c wild-hedge-d dog-rose windfall wooden-fence zeltfest
 `.trim().split(/\s+/));
 
 /**
@@ -83,11 +84,11 @@ const BEUTEZUG_SCENERY = new Set(`
  */
 const FAR = new Set(`
   ash-tree hay-stack foxglove silver-poplar willow-tree notice-board alder-tree cattails riddle-stone giant-linden
-  hedgehog-skin elder-bush birch-tree moor-pool cabbage-row spelten-fence rain-barrel leek-row pumpkin-patch scarecrow
+  hedgehog-skin elder-bush hazel-bush birch-tree moor-pool cabbage-row spelten-fence rain-barrel leek-row pumpkin-patch scarecrow
   pole-beans vernatsch geranium chives sunflower rainbow-chard kohlrabi tomato strawberry red-cabbage carrots zucchini
   poplar-tree beets salad1 salad2 leek scots-pine onion juniper rock-outcrop stone-wall prickly-pear ragwort
   larch-tree avs-marker waal-flume waaler-hut chestnut-gold waalschelle chestnut-ancient waal-sluice hail-net-row
-  apple-bins driftwood stone-cairn dog-warning-sign doghouse beech-tree pergola-row sleeping-swan boathouse
+  apple-bins driftwood stone-cairn dog-warning-sign doghouse beech-tree pergola-row pergola-weissburgunder vine-row-kerner vine-row-lagrein vine-row-traminer grape-tub-white sleeping-swan boathouse
   rowing-boat picket-fence wheelbarrow beehives orchard-ladder tractor woodpile ebike-charger hay-barn modern-house
   wayside-shrine bus-stop signpost recycling-bins village-chapel laundry-line bread-oven water-trough milk-bench
   spruce-tree chestnut-twin keschtn chestnut-green chestnut-amber cross-fence ant-mound stone-pine alm-hut

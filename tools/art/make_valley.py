@@ -54,37 +54,6 @@ def cattails():
     finish(c,'cattails')
 
 
-def pergl():
-    c = Canvas(126,79)
-    rng = random.Random(108)
-    for x in (14,111):
-        for w, col in zip((6,4,1.5),wood):
-            c.line([(x,77),(x,16),(x+10,6)],w,col)
-        c.line([(x-2,73),(x+1,60),(x-2,49)],1,wood[0])
-    c.line([(3,20),(123,20)],5,wood[0])
-    c.line([(3,19),(123,19)],2,wood[2])
-    for x, side in [(24,1),(102,-1)]:
-        path=[(x,76),(x+side*3,61),(x,39),(x+side*6,25),(x+side*37,19)]
-        c.line(path,5,'#472623')
-        c.line(path,2,'#986342')
-    for x in (12,38,53,78,94,113):
-        y = rng.randrange(22,31)
-        c.line([(x-4,17),(x,y+5)],1.6,'#a78133')
-        for j in range(5):
-            for k in range(5-j):
-                u=x+(k-(4-j)/2)*3.2+rng.random()
-                c.blob(u,y+j*3,2.2,2.45,0,('#351e3a','#713855','#b6738d'))
-                c.disc(u-.7,y+j*3-.8,.55,'#ffbcb0')
-    for i in range(48):
-        x=10+i*7%106
-        y=rng.uniform(8,19)+4*math.sin(x/12)
-        palette=rng.choice([('#384323','#717a2c','#a5aa3d'),bronze,('#61601e','#b6a132','#e8c657')])
-        for a in range(-2,3):
-            leaf(c,x,y,10-abs(a)*1.5,5,1.6+a*.79,palette)
-        c.line([(x,y),(x,y+7)],.85,'#eed078')
-    finish(c,'vernatsch')
-
-
 def chestnut():
     c = Canvas(55,30)
     rng = random.Random(58)
@@ -112,5 +81,4 @@ if __name__ == '__main__':
     for name in ('yarrow','ragwort','knapweed'):
         verge(name)
     cattails()
-    pergl()
     chestnut()

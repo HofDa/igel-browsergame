@@ -65,6 +65,11 @@ import {
   activeObjectiveText,
   CYBER_BOSS_DEFEAT_BEATS,
   CYBER_BOSS_PHASE_LINES,
+  ALL_HEISTS,
+  EXTRA_HEISTS,
+  heistById,
+  heistOnOffer,
+  nextMainHeist,
   MAIN_HEISTS,
   RENTAL_ADS,
   SIDE_QUESTS,
@@ -129,6 +134,45 @@ test('all 6 main regions + hidden Reschensee have heists, vehicles, landmarks, a
   const vinschgauSnacks = world.proviant.filter((p) => p.regionId === 'vinschgau').length;
   const sextenSnacks = world.proviant.filter((p) => p.regionId === 'sexten').length;
   assert.ok(vinschgauSnacks > sextenSnacks, 'Vinschgau is the Land of Plenty for insects');
+});
+
+test('the vegetable garden is an extra heist: offered after the Pustertal job, winnable, and no part of the main count', () => {
+  const world = buildBeutezugWorld();
+  assert.equal(new Set(ALL_HEISTS.map(h => h.id)).size, MAIN_HEISTS.length + EXTRA_HEISTS.length);
+  for (const h of EXTRA_HEISTS) {
+    const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+    save.unlockedRegions.push(h.regionId);
+    assert.equal(heistOnOffer(h, save), false, 'closed until its main heist is done');
+    save.completedMainQuests.push(h.requires!);
+    assert.equal(heistOnOffer(h, save), true);
+    assert.equal(h.nextRegionId, null);
+    assert.equal(heistById(h.id), h);
+    assert.notEqual(nextMainHeist(save)?.id, h.id);
+    const loot = [...world.crates, ...world.highDrops].filter(c => c.questId === h.id);
+    assert.ok(loot.reduce((n, c) => n + c.glitzer, 0) >= h.lootGoal + 10, 'one container may be left behind');
+    assert.ok(world.regions.some(r => Math.hypot(r.safehouse.x - h.safehouseX, r.safehouse.y - h.safehouseY) < 62), 'the hideout exists');
+    assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === h.id));
+
+    // Everything can be reached on foot through the hedgehog gaps, gate shut.
+    const walls = world.walls.filter(w => w.id.startsWith(h.id));
+    const gaps = world.gaps.filter(g => g.id.startsWith(h.id));
+    const things = [...loot, ...world.cableBoxes.filter(c => c.questId === h.id), ...world.guards.filter(g => g.questId === h.id)];
+    const blocked = (x: number, y: number) => walls.some(w => x > w.x - 6 && x < w.x + w.w + 6 && y > w.y - 6 && y < w.y + w.h + 6);
+    for (const gap of gaps) {
+      const seen = new Set<string>();
+      const queue: [number, number][] = [[Math.round(gap.x / 6) * 6, Math.round(gap.y / 6) * 6]];
+      while (queue.length) {
+        const [x, y] = queue.pop()!;
+        const key = `${x},${y}`;
+        if (seen.has(key) || blocked(x, y) || Math.abs(x - h.targetX) > 400 || y < 250 || y > 720) continue;
+        seen.add(key);
+        queue.push([x + 6, y], [x - 6, y], [x, y + 6], [x, y - 6]);
+      }
+      const near = (x: number, y: number) => [...seen].some(k => { const [a, b] = k.split(',').map(Number); return Math.hypot(a! - x, b! - y) < 12; });
+      for (const t of things) assert.ok(near(t.x, t.y), `${t.id} is reachable through ${gap.id}`);
+      assert.ok(near(h.targetX, 660), `${gap.id} leads out to the road`);
+    }
+  }
 });
 
 test('Kabel-Menü applies 4 vehicle perks, tasting notes, and Feinschmecker double duration', () => {
@@ -352,7 +396,7 @@ test('Dolomiten-Klatsche newspaper, 22 trophies, 7 postcards, 3 vaults, wanted r
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 14);
+  assert.equal(NEWSPAPER_ARTICLES.length, 15);
   assert.equal(BEUTEZUG_TROPHIES.length, 22);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
@@ -515,7 +559,7 @@ test('3-Act Projekt Alpen-Gold narrative arc, twists, Sau’l Meran shop, and ma
   assert.equal(STORY_ACTS.length, 4, '3 main acts plus Alt-Graun epilogue');
   const covered = STORY_ACTS.flatMap((a) => a.regions);
   assert.equal(new Set(covered).size, 7, 'every South Tyrol region belongs to an Act');
-  for (const h of MAIN_HEISTS) {
+  for (const h of ALL_HEISTS) {
     assert.ok(h.actLabel.length > 0 && h.arcBeat.length > 0, `heist ${h.id} has Act label and arc beat`);
     assert.ok(h.midpointLine.length > 10, `heist ${h.id} has mid-heist discovery beat`);
     assert.ok(h.introBeats.length >= 2 && h.victoryBeats.length >= 2, `heist ${h.id} has multi-beat dialogue`);

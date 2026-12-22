@@ -532,6 +532,8 @@ const GROUND_PADS: readonly GroundPad[] = [
   { x0: 16120, y0: 610, x1: 16320, y1: 715, kind: PAD_MOSS, margin: 30 },
   // Pustertal: warm farmyard courtyard + trodden grass/woodchip Zeltfest & Biathlon meadow!
   { x0: 12825, y0: 415, x1: 13335, y1: 705, kind: PAD_ALPINE_YARD, margin: 30 },
+  // The Bauerngarten in the west: dug beds behind a wattle fence
+  { x0: 12004, y0: 372, x1: 12376, y1: 596, kind: PAD_SOIL, margin: 12 },
   { x0: 11975, y0: 785, x1: 12725, y1: 930, kind: PAD_FEST_MEADOW, margin: 30 },
   // Eisacktal Bozen: weathered Alpine porphyry plaza around Ötzi-Museum & Walther-Maus-Park (softly bordered!)
   { x0: 9545, y0: 315, x1: 9935, y1: 472, kind: PAD_PATIO, margin: 4, sharp: true },

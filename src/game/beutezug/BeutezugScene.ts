@@ -16,6 +16,7 @@ import {
   HEN_SHEET,
   MARMOT_SHEET,
   MARTEN_SHEET,
+  GARDEN_SNAIL_SHEET,
   MOLE_SHEET,
   MOTH_SHEET,
   PEACOCK_SHEET,
@@ -26,7 +27,7 @@ import {
   type SpriteSheetSpec
 } from '../art/artManifest';
 import { framePicture } from '../art/framePicture';
-import { SCENERY_SPRITES } from '../art/scenerySprites';
+import { drawSceneryRun, SCENERY_SPRITES } from '../art/scenerySprites';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteFrameHelper';
 import { renderResolution } from '../config/renderResolution';
 import {
@@ -124,8 +125,11 @@ import { HofAlarmSystem, isHeard, type AlarmStars } from './HofAlarmSystem';
 import {
   CYBER_BOSS_DEFEAT_BEATS,
   CYBER_BOSS_PHASE_LINES,
+  ALL_HEISTS,
+  EXTRA_HEISTS,
   heistById,
   heistForRegion,
+  heistOnOffer,
   MAIN_HEISTS,
   nextMainHeist,
   RENTAL_ADS,
@@ -1013,7 +1017,7 @@ export class BeutezugScene extends Phaser.Scene {
           const borderContainer = this.add.container(0, 0).setDepth(680);
           for (let py = borderRect.y + 22; py < borderRect.y + borderRect.h - 14; py += 42) {
             borderContainer.add(
-              this.add.image(borderRect.x + 10, py, SCENERY_SPRITES.larchPostV).setScale(1).setTint(0xd8b498)
+              this.add.image(borderRect.x + 10, py, SCENERY_SPRITES.larchPostV).setScale(1)
             );
           }
           borderContainer.add([
@@ -1113,10 +1117,21 @@ export class BeutezugScene extends Phaser.Scene {
     this.syncVillaProps();
 
     // Cover patches: baked dappled terrain shadows + dense pixel-art bushes/reeds (no artificial flat green ovals!)
-    const bushKeys = [SCENERY_SPRITES.wildHedgeA, SCENERY_SPRITES.wildHedgeB, SCENERY_SPRITES.brambleBush, SCENERY_SPRITES.elderBush];
+    // Neighbours in a row differ, as in a real field hedge.
+    const bushKeys = [SCENERY_SPRITES.wildHedgeA, SCENERY_SPRITES.brambleBush, SCENERY_SPRITES.wildHedgeC, SCENERY_SPRITES.hazelBush,
+      SCENERY_SPRITES.wildHedgeD, SCENERY_SPRITES.elderBush, SCENERY_SPRITES.wildHedgeB, SCENERY_SPRITES.dogRose];
     for (const [idx, c] of this.world.covers.entries()) {
-      const bushKey = c.kind === 'cactus_shade' ? SCENERY_SPRITES.pricklyPear : bushKeys[idx % bushKeys.length]!;
-      if (this.textures.exists(bushKey)) {
+      if (c.kind === 'pole_beans' || c.kind === 'pumpkins') {
+        const [key, step, scale] = c.kind === 'pole_beans' ? [SCENERY_SPRITES.poleBeans, 34, 0.7] as const : [SCENERY_SPRITES.zucchini, 32, 0.95] as const;
+        const count = Math.floor(c.w / step);
+        for (let i = 0; i < count; i++) {
+          const y = c.y + c.h * (i % 2 ? 0.72 : 0.94);
+          this.add.image(c.x + (i + 0.5) * c.w / count, y, c.kind === 'pumpkins' && i % 2 ? SCENERY_SPRITES.pumpkinPair : key)
+            .setOrigin(0.5, 0.94).setScale(scale).setDepth(y);
+        }
+        continue;
+      }
+      if (this.textures.exists(bushKeys[0]!)) {
         const count =
           c.kind === 'reeds'
             ? Math.max(6, Math.min(18, Math.round(c.w / 105)))
@@ -1127,7 +1142,8 @@ export class BeutezugScene extends Phaser.Scene {
           if (c.kind === 'reeds' && Math.abs(bx - 8280) < 42) continue; // Keep Kalterer See boathouse jetty clear
           const by = c.y + c.h * (0.58 + ((b * 3 + idx) % 3) * 0.16);
           const scale = c.kind === 'reeds' ? 0.72 + (b % 2) * 0.1 : 0.78 + (b % 2) * 0.06;
-          this.add.image(bx, by, bushKey).setOrigin(0.5, 0.92).setScale(scale).setDepth(by);
+          const bushKey = c.kind === 'cactus_shade' ? SCENERY_SPRITES.pricklyPear : bushKeys[(idx * 3 + b) % bushKeys.length]!;
+          this.add.image(bx, by, bushKey).setOrigin(0.5, 0.92).setScale(scale).setFlipX((idx + b) % 3 === 1).setDepth(by);
         }
       }
     }
@@ -1152,26 +1168,15 @@ export class BeutezugScene extends Phaser.Scene {
             this.add.image(w.x + w.w / 2, w.y + w.h / 2, SCENERY_SPRITES.stoneyGate).setScale(1)
           ]);
         } else {
+          const side = w.gateId === 'gate_hq_gemuesegarten' ? SCENERY_SPRITES.speltenFence : SCENERY_SPRITES.dryStoneWall;
           container.add([
-            this.add.image(w.x + 22, w.y + w.h / 2, SCENERY_SPRITES.dryStoneWall).setScale(0.54, 0.96),
-            this.add.image(w.x + w.w - 22, w.y + w.h / 2, SCENERY_SPRITES.dryStoneWall).setScale(0.54, 0.96),
+            this.add.image(w.x + 22, w.y + w.h / 2, side).setScale(side === SCENERY_SPRITES.speltenFence ? 0.72 : 0.54, side === SCENERY_SPRITES.speltenFence ? 0.75 : 0.96),
+            this.add.image(w.x + w.w - 22, w.y + w.h / 2, side).setScale(side === SCENERY_SPRITES.speltenFence ? 0.72 : 0.54, side === SCENERY_SPRITES.speltenFence ? 0.75 : 0.96),
             this.add.image(w.x + w.w / 2, w.y + w.h / 2 - 4, SCENERY_SPRITES.stoneyGate).setScale(1)
           ]);
         }
       } else if (w.kind === 'stone') {
-        const tileStep = 78;
-        const count = Math.max(1, Math.ceil(w.w / tileStep));
-        const actualStep = w.w / count;
-        for (let i = 0; i < count; i++) {
-          const sx = w.x + (i + 0.5) * actualStep;
-          const tileScaleX = Math.min(1.06, Math.max(0.76, (actualStep + 6) / 84));
-          container.add(
-            this.add
-              .image(sx, w.y + w.h / 2, SCENERY_SPRITES.dryStoneWall)
-              .setScale(tileScaleX, 1)
-              .setFlipX(i % 2 === 1)
-          );
-        }
+        container.add(drawSceneryRun(this, SCENERY_SPRITES.dryStoneWall, w.x, w.x + w.w, w.y + w.h / 2 + 13, 26));
       } else {
         const vertical = w.h > w.w;
         if (vertical) {
@@ -1186,15 +1191,7 @@ export class BeutezugScene extends Phaser.Scene {
             );
           }
         } else {
-          const tileStep = 44;
-          const count = Math.max(1, Math.ceil(w.w / tileStep));
-          const actualStep = w.w / count;
-          for (let i = 0; i < count; i++) {
-            const sx = w.x + (i + 0.5) * actualStep;
-            container.add(
-              this.add.image(sx, w.y + w.h / 2, SCENERY_SPRITES.larchFence).setScale(0.78)
-            );
-          }
+          container.add(drawSceneryRun(this, w.wattle ? SCENERY_SPRITES.speltenFence : SCENERY_SPRITES.larchFence, w.x, w.x + w.w, w.y + w.h / 2 + 13, 27));
         }
       }
       this.wallVisuals.set(w.id, { rect: w, gfx: container });
@@ -1421,7 +1418,7 @@ export class BeutezugScene extends Phaser.Scene {
       } else if (p.kind === 'grasshopper') {
         sprite = this.add.image(p.x, p.y, SCENERY_SPRITES.grasshopper).setScale(1).setDepth(p.y);
       } else if (p.kind === 'grape') {
-        sprite = this.add.image(p.x, p.y, SCENERY_SPRITES.vernatschGrape).setScale(1).setDepth(p.y);
+        sprite = this.add.image(p.x, p.y, idx % 2 ? SCENERY_SPRITES.weissburgunderGrape : SCENERY_SPRITES.vernatschGrape).setScale(1).setDepth(p.y);
       } else if (p.kind === 'palabirne') {
         sprite = this.add.image(p.x, p.y, SCENERY_SPRITES.palabirne).setScale(0.92).setDepth(p.y);
       } else {
@@ -1514,7 +1511,7 @@ export class BeutezugScene extends Phaser.Scene {
     }
 
     // Sweeping Compound Hof-Flutlichter (Security Searchlights, short-circuited when Stoney chews the compound cable!)
-    for (const [idx, h] of MAIN_HEISTS.entries()) {
+    for (const [idx, h] of ALL_HEISTS.entries()) {
       const spot = this.add
         .circle(h.targetX, h.targetY + 80, 34, 0xffe07d, 0.2)
         .setStrokeStyle(1.8, 0xfff0b3, 0.55)
@@ -1655,6 +1652,30 @@ export class BeutezugScene extends Phaser.Scene {
     stamp(SCENERY_SPRITES.modernHouse, 13740, 880, 0.72);
     stamp(SCENERY_SPRITES.sleepingCow, 12610, 372, 0.85);
 
+    // The Bauerngarten: beds in rows, with the paths between them clear for paws and robots.
+    for (const [key, x, y, scale] of [
+      [SCENERY_SPRITES.tomato, 12262, 416, 0.66], [SCENERY_SPRITES.tomato, 12300, 412, 0.7],
+      [SCENERY_SPRITES.poleBeans, 12196, 418, 0.74],
+      [SCENERY_SPRITES.cabbageRow, 12128, 500, 0.72], [SCENERY_SPRITES.leekRow, 12252, 500, 0.72],
+      [SCENERY_SPRITES.scarecrow, 12192, 512, 0.86],
+      [SCENERY_SPRITES.redCabbage, 12032, 588, 0.72], [SCENERY_SPRITES.butterhead, 12064, 588, 0.8],
+      [SCENERY_SPRITES.redCabbage, 12096, 588, 0.72], [SCENERY_SPRITES.butterhead, 12128, 588, 0.8],
+      [SCENERY_SPRITES.rainbowChard, 12034, 452, 0.72],
+      [SCENERY_SPRITES.rainBarrel, 12012, 480, 0.9],
+      [SCENERY_SPRITES.sunflower, 12362, 372, 0.72], [SCENERY_SPRITES.sunflower, 12326, 366, 0.62],
+      [SCENERY_SPRITES.compostHeap, 12440, 520, 0.9], [SCENERY_SPRITES.wheelbarrow, 12446, 590, 0.86],
+      [SCENERY_SPRITES.noticeBoard, 12334, 640, 0.86]
+    ] as const) stamp(key, x, y, scale);
+    this.addLazyWorldText(12340, 602, 'DIETENHEIM · TEODONE\n🥬 ImmoMaus Gemüse-Abo · 89 Käfer/Monat', {
+      align: 'center',
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '8px',
+      fontStyle: 'bold',
+      color: '#efffd6',
+      backgroundColor: '#1d3216de',
+      padding: { x: 4, y: 1 }
+    }, 2175);
+
     // 3. Eisacktal: golden chestnut trees, Torggl hut, chestnut roaster, wine barrels, wayside cross, lanterns
     for (const [x, y, key] of [
       [9820, 285, SCENERY_SPRITES.chestnutAncient],
@@ -1666,14 +1687,25 @@ export class BeutezugScene extends Phaser.Scene {
       stamp(key, x, y, 0.8);
     }
     stamp(SCENERY_SPRITES.grapeTub, 10530, 445, 0.9);
+    stamp(SCENERY_SPRITES.grapeTubWhite, 10578, 449, 0.9);
     stamp(SCENERY_SPRITES.chestnutRoaster, 10570, 560, 0.95);
     stamp(SCENERY_SPRITES.barrelStack, 10860, 555, 0.9);
     stamp(SCENERY_SPRITES.waysideCross, 11420, 610, 0.9);
     stamp(SCENERY_SPRITES.lantern, 10078, 360, 0.95);
 
-    // 4. Kalterer See & Überetsch: Vernatsch pergolas, rowing boat, sleeping swan, winery, lily pads
-    for (const px of [7520, 7880, 8680, 9020]) {
-      stamp(SCENERY_SPRITES.pergolaRow, px, 295, 0.85);
+    // 4. Kalterer See & Überetsch: red and white vines, rowing boat, sleeping swan, winery, lily pads
+    for (const [key, left, right, y, height] of [
+      [SCENERY_SPRITES.pergolaRow, 7360, 7660, 300, 68],
+      [SCENERY_SPRITES.pergolaWeissburgunder, 7760, 7990, 300, 68],
+      [SCENERY_SPRITES.vineRowTraminer, 8570, 8820, 250, 50],
+      [SCENERY_SPRITES.vineRowLagrein, 8590, 8840, 308, 50],
+      [SCENERY_SPRITES.pergolaRow, 8900, 9076, 300, 68],
+      // The slopes above Klausen grow white: Kerner on wires, one row of red below it.
+      [SCENERY_SPRITES.vineRowKerner, 10290, 10510, 245, 50],
+      [SCENERY_SPRITES.vineRowKerner, 10880, 11130, 245, 50],
+      [SCENERY_SPRITES.vineRowLagrein, 10870, 11110, 303, 50]
+    ] as const) {
+      drawSceneryRun(this, key, left, right, y, height);
     }
     stamp(SCENERY_SPRITES.modernWinery, 9160, 310, 0.72);
     stamp(SCENERY_SPRITES.rowingBoat, 8150, 1150, 0.9, 1150);
@@ -1871,6 +1903,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Ich' || who === 'Igel Pop' || who === KUNO) return croppedPic(HEDGEHOG_OPT_SHEET.key, 'idle_e', 0);
     if (who === 'Stoney') return croppedPic(MARTEN_SHEET.key, 'idle_e', 0);
     if (who === 'Elon Maus') return croppedPic(WOOD_MOUSE_SHEET.key, 'idle_s', 0);
+    if (who === 'Dalai Lahm') return croppedPic(GARDEN_SNAIL_SHEET.key, 'idle_e', 0);
     if (who === 'Hennifer Lopez') return croppedPic(HEN_SHEET.key, 'idle_e', 0);
     if (who === 'Rosi' || who === 'Rosi Haselhoff') return croppedPic(DORMOUSE_SHEET.key, 'idle_s', 0);
     if (who === 'Falter White') return croppedPic(MOTH_SHEET.key, 'fly_s', 0);
@@ -2172,6 +2205,20 @@ export class BeutezugScene extends Phaser.Scene {
     ) {
       this.startMainHeist(regHeist.id);
       this.checkpoint();
+    }
+
+    // Extra heists start at their fence, and only while no other job is under way.
+    if (!this.activeHeist || this.activeHeist.phase === 'scout') {
+      const extra = EXTRA_HEISTS.find((h) =>
+        h.id !== this.activeHeist?.questId &&
+        !this.save.completedMainQuests.includes(h.id) &&
+        heistOnOffer(h, this.save) &&
+        Math.hypot(newFoot.x - h.targetX, newFoot.y - h.targetY - 80) < 250
+      );
+      if (extra) {
+        this.startMainHeist(extra.id);
+        this.checkpoint();
+      }
     }
 
     // Update Stoney AI + handle Stoney command button (`Q` / mobile pill)
@@ -3206,7 +3253,9 @@ export class BeutezugScene extends Phaser.Scene {
     this.save.pocketGlitzer = 0;
     this.save.totalBusted += 1;
     this.alarm.clear();
-    const r = regionById(this.save.currentRegion);
+    // An extra heist may have its hideout in the next valley.
+    const extra = EXTRA_HEISTS.find((h) => h.id === this.activeHeist?.questId);
+    const r = extra ? regionAtX(extra.safehouseX) : regionById(this.save.currentRegion);
     this.save.playerX = r.safehouse.x;
     this.save.playerY = r.safehouse.y + 30;
     this.hedgehog.setFootPosition(this.save.playerX, this.save.playerY);
@@ -3614,11 +3663,8 @@ export class BeutezugScene extends Phaser.Scene {
         }
       } else {
         const isStone = ew.type === 'dry-stone' || ew.type === 'concrete';
-        const key = isStone ? SCENERY_SPRITES.dryStoneWall : SCENERY_SPRITES.larchFence;
-        const step = isStone ? 78 : 44;
-        for (let px = rect.x + step / 2; px < rect.x + rect.w; px += step) {
-          container.add(this.add.image(px, rect.y + rect.h / 2, key).setScale(isStone ? 1 : 0.86));
-        }
+        container.add(drawSceneryRun(this, isStone ? SCENERY_SPRITES.dryStoneWall : SCENERY_SPRITES.larchFence,
+          rect.x, rect.x + rect.w, rect.y + rect.h / 2 + 13, isStone ? 26 : 28));
       }
       this.wallVisuals.set(rect.id, { rect, gfx: container });
     }
@@ -4025,8 +4071,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.hedgehog.setFootPosition(def.safehouseX, def.safehouseY + 34);
     this.stoney.teleportNear(def.safehouseX, def.safehouseY + 34);
     this.cameras.main.centerOn(def.safehouseX, def.safehouseY + 34);
-    this.save.currentRegion = def.regionId;
-    this.lastRegionId = def.regionId;
+    this.save.currentRegion = this.lastRegionId = regionAtX(def.safehouseX).id;
     this.heistIntroShown.add(def.id);
     this.startMainHeist(def.id);
     this.save.playerX = def.safehouseX;
@@ -4613,8 +4658,8 @@ export class BeutezugScene extends Phaser.Scene {
       if (r.isHiddenBonus && !this.save.reschenseeUnlocked) continue;
       dots.push({ x: r.safehouse.x, y: r.safehouse.y, color: '#a3e4ff', size: 4 });
     }
-    for (const h of MAIN_HEISTS) {
-      if (this.save.completedMainQuests.includes(h.id)) continue;
+    for (const h of ALL_HEISTS) {
+      if (this.save.completedMainQuests.includes(h.id) || (h.requires && !heistOnOffer(h, this.save))) continue;
       if (h.regionId === 'reschensee' && !this.save.reschenseeUnlocked) continue;
       dots.push({ x: h.targetX, y: h.targetY, color: '#ffcf5c', size: 5 });
     }

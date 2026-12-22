@@ -1774,90 +1774,6 @@ def loot_bundle():
     s.export(OUT / 'loot-bundle.png', grain=.03)
 
 
-def dry_stone_wall():
-    """Fine-grained South Tyrol Trockenmauer matching OLD stone-wall (106x27) stone scale & tones!"""
-    c = Canvas(86, 26)
-    r = random.Random(4305)
-    c.blob(43, 22.5, 41, 2.8, 0, GROUND_SHADOW, shift=.02)
-    masonry_quad(c, [(3, 6), (83, 6), (83, 21), (3, 21)], 4, 14, r, shaded=False)
-    # Cap flat coping stones along top + delicate natural moss specks
-    for i in range(10):
-        sx = 7 + i * 8 + r.uniform(-1, 1)
-        c.blob(sx, 6.2, 4.4, 2.0, r.uniform(-.1, .1), MASONRY_TONES[i % 3], shift=.12)
-    for mx in (18, 52, 71):
-        dabs(c, mx, 5.4, 3.5, 1.4, 5, ('#2a481e', '#466c2c', '#688e3e'), r)
-    grass_fringe(c, 4, 82, 23, 14, r)
-    return finish(c, 'dry-stone-wall')
-
-
-def hedgehog_gap():
-    """Fine-stone arched 13-cm hedgehog culvert matching OLD stone-wall & dry-stone-wall scale."""
-    c = Canvas(44, 28)
-    r = random.Random(4303)
-    c.blob(22, 24, 18, 2.8, 0, GROUND_SHADOW, shift=.02)
-    masonry_quad(c, [(4, 6), (40, 6), (40, 23), (4, 23)], 4, 7, r, shaded=False)
-    # Recessed dark crawl-arch opening + weathered larch lintel beam
-    c.poly([(13, 24), (13, 15), (17, 10.5), (27, 10.5), (31, 15), (31, 24)], hexc('#0e1612'))
-    c.poly([(15, 24), (15, 16), (18, 12.5), (26, 12.5), (29, 16), (29, 24)], hexc('#18241e'))
-    pole(c, 11, 9.5, 33, 9.5, 3.0, LARCH, r)
-    dabs(c, 15, 6.5, 4, 1.8, 6, ('#2a481e', '#466c2c', '#688e3e'), r)
-    dabs(c, 29, 6.8, 4, 1.8, 6, ('#2a481e', '#466c2c', '#688e3e'), r)
-    grass_fringe(c, 4, 40, 24.5, 10, r)
-    return finish(c, 'hedgehog-gap')
-
-
-def larch_post_v():
-    """A larch fence seen end-on: split rails running away between square posts with chamfered caps."""
-    c = Canvas(18, 44)
-    r = random.Random(4306)
-    pole(c, 6.4, -1, 6.4, 45, 3, LARCH, r, grain=7)
-    pole(c, 11.4, -1, 11.4, 45, 3, LARCH_DARK, r, grain=7)
-    for py in (7, 22, 37):
-        c.poly([(3.6, py - 4), (14.4, py - 4), (15, py + 4), (3, py + 4)], hexc('#2a160a'))
-        planks(c, [(4, py - 1), (14, py - 1), (14, py + 4), (4, py + 4)], 2, LARCH_DARK, r)
-        c.poly([(4, py - 4), (14, py - 4), (14, py - .6), (4, py - .6)], hexc('#c08a50'))
-        c.poly([(5, py - 3.4), (12, py - 3.4), (10.6, py - 1.6), (5, py - 1.6)], hexc('#e8bc80'))
-        c.disc(9, py - 2.2, 1.1, '#8a5a2c')
-        c.disc(6, py + 1.6, .7, '#8a969e')
-        c.disc(12, py + 1.6, .7, '#8a969e')
-    return finish(c, 'larch-post-v')
-
-
-def stoney_gate():
-    """A yard gate of upright larch boards: strap hinges, Z-brace, a brass padlock worth cracking."""
-    c = Canvas(34, 44)
-    r = random.Random(4304)
-    c.blob(17, 40.4, 14, 2.6, 0, GROUND_SHADOW, shift=.02)
-    n = 6
-    for i in range(n):  # boards with uneven tops
-        xa = 5 + i * 4
-        t = 6 + (2.4, 1, 0, .4, 1.4, 2.8)[i] + r.uniform(-.4, .4)
-        planks(c, [(xa, t), (xa + 3.9, t), (xa + 3.9, 39), (xa, 39)], 1, LARCH, r, grain=5)
-        c.line([(xa, t), (xa + 3.9, t)], .8, '#dcaa6c')
-    for y in (13, 32):
-        planks(c, [(4.4, y - 2), (29.6, y - 2), (29.6, y + 2), (4.4, y + 2)], 1, ('#3a2010', '#80502a', '#b88450'), r, vertical=False)
-    c.line([(7, 30), (27, 15)], 4, '#3a2010')
-    c.line([(7, 29.6), (27, 14.6)], 3, '#8a582e')
-    c.line([(7, 28.6), (27, 13.6)], .8, '#c89660')
-    for y in (13, 32):  # strap hinges ending in a spade
-        c.line([(3.4, y), (14, y)], 1.8, '#1c2024')
-        c.line([(3.4, y - .5), (14, y - .5)], .6, '#76828a')
-        c.poly([(13.4, y - 1.8), (17, y), (13.4, y + 1.8)], hexc('#1c2024'))
-        for x in (6, 10):
-            c.disc(x, y, .7, '#a4b0b8')
-    # Hasp and lock.
-    rect(c, 20, 18, 29, 20.6, '#30383e')
-    c.line([(20, 18.4), (29, 18.4)], .6, '#8a969e')
-    ring(c, 23.6, 22.4, 2.9, 1.5, '#a4b0b8', 20)
-    c.poly([(18.8, 23), (28.4, 23), (28, 31), (19.2, 31)], hexc('#8a5c14'))
-    c.poly([(19.6, 23.6), (27.6, 23.6), (27.2, 30), (20, 30)], hexc('#d8a030'))
-    c.poly([(19.6, 23.6), (27.6, 23.6), (27.4, 25.4), (19.8, 25.4)], hexc('#ffe48c'))
-    c.disc(23.6, 26.8, 1.1, '#2a1a08')
-    c.line([(23.6, 26.8), (23.6, 29)], .9, '#2a1a08')
-    grass_fringe(c, 4, 30, 41.4, 10, r)
-    return finish(c, 'stoney-gate')
-
-
 def rosi_lifeguard():
     """Rosi's things: a chrome stage microphone on its stand, a red-white lifebuoy, her sunglasses."""
     s = Sprite(42, 40, seed=4307)
@@ -2073,10 +1989,6 @@ ALL = {
     'villa-reschen': villa_reschen,
     'cable-box': cable_box,
     'loot-bundle': loot_bundle,
-    'hedgehog-gap': hedgehog_gap,
-    'stoney-gate': stoney_gate,
-    'dry-stone-wall': dry_stone_wall,
-    'larch-post-v': larch_post_v,
     'rosi-lifeguard': rosi_lifeguard,
 }
 

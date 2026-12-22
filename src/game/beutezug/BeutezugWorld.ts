@@ -145,6 +145,8 @@ export interface WorldWall {
   w: number;
   h: number;
   kind: 'stone' | 'fence' | 'hedge_wall' | 'water';
+  /** A wattle fence round a farm garden instead of the usual larch poles. */
+  wattle?: boolean;
   /** If set, this gate opens once Stoney unlatches it. */
   gateId?: string;
 }
@@ -156,7 +158,7 @@ export interface CoverPatch {
   y: number;
   w: number;
   h: number;
-  kind: 'hedge' | 'reeds' | 'chestnut_leaves' | 'cactus_shade';
+  kind: 'hedge' | 'reeds' | 'chestnut_leaves' | 'cactus_shade' | 'pole_beans' | 'pumpkins';
 }
 
 export interface GapShortcut {
@@ -411,6 +413,47 @@ export function buildBeutezugWorld(): BeutezugWorldData {
     { id: 'gd_pustertal_dog', regionId: 'pustertal', questId: 'hq_pustertal', kind: 'dog', name: 'Kläff Bezos', x: 12910, y: 590, patrolToX: 13240, patrolToY: 590, speed: 78, coneRange: 145, coneHalfAngleRad: 0.5 },
     { id: 'gd_pustertal_mower', regionId: 'pustertal', questId: 'hq_pustertal', kind: 'mower', name: 'Mähroboter „Gras-Ex“', x: 12940, y: 475, patrolToX: 13250, patrolToY: 660, speed: 72, coneRange: 118, coneHalfAngleRad: 0.55 }
   );
+
+  // The Bauerngarten in Dietenheim, by Bruneck (extra heist): the road stays clear south of it.
+  {
+    const questId = 'hq_gemuesegarten', regionId: RegionId = 'pustertal';
+    const left = 11985, right = 12395, top = 352, bottom = 612;
+    const fence = (id: string, x: number, y: number, w: number, h: number, gateId?: string) =>
+      walls.push({ id: `${questId}_${id}`, regionId, x, y, w, h, kind: 'fence', ...(gateId ? { gateId } : { wattle: true }) });
+    fence('wall_n1', left, top, 139, 18);
+    fence('wall_n2', 12176, top, right - 12176, 18);
+    fence('wall_w1', left, top, 18, 146);
+    fence('wall_w2', left, 550, 18, bottom - 550);
+    fence('wall_e', right - 18, top, 18, bottom - top);
+    fence('wall_s1', left, bottom - 18, 172, 18);
+    fence('gate', 12157, bottom - 18, 92, 18, `gate_${questId}`);
+    fence('wall_s2', 12249, bottom - 18, right - 12249, 18);
+    gaps.push(
+      { id: `${questId}_gap_n`, regionId, x: 12150, y: top + 9, label: '13-cm-Igellücke' },
+      { id: `${questId}_gap_w`, regionId, x: left + 9, y: 524, label: '13-cm-Fluchtloch' }
+    );
+    covers.push(
+      { id: `${questId}_cov_beans`, regionId, x: 12012, y: 378, w: 116, h: 52, kind: 'pole_beans' },
+      { id: `${questId}_cov_pumpkins`, regionId, x: 12262, y: 528, w: 106, h: 50, kind: 'pumpkins' },
+      { id: `${questId}_cov_out`, regionId, x: 12010, y: 284, w: 104, h: 46, kind: 'hedge' }
+    );
+    crates.push(
+      { id: 'cr_gemuese_1', regionId, questId, x: 12058, y: 498, glitzer: 14, proviant: 22, requiresRollRam: true },
+      { id: 'cr_gemuese_2', regionId, questId, x: 12340, y: 470, glitzer: 12, proviant: 20 }
+    );
+    highDrops.push({
+      id: 'hd_gemuese_beans', regionId, questId,
+      x: 12196, y: 396, dropX: 12196, dropY: 462, label: 'Abo-Kasse vom Bohnengerüst werfen', glitzer: 14, proviant: 24
+    });
+    cableBoxes.push({
+      id: 'cb_gemuese_robot', regionId, questId,
+      x: 12352, y: 402, disablesGuardId: 'gd_gemuese_robot', label: 'Jätroboter-Ladekabel'
+    });
+    guards.push(
+      { id: 'gd_gemuese_robot', regionId, questId, kind: 'mower', name: 'Jätroboter „Unkraut-Ex“', x: 12080, y: 452, patrolToX: 12300, patrolToY: 452, speed: 66, coneRange: 112, coneHalfAngleRad: 0.5 },
+      { id: 'gd_gemuese_lantern', regionId, questId, kind: 'lantern', name: 'Abo-Stirnlampe', x: 12050, y: 560, patrolToX: 12240, patrolToY: 540, speed: 54, coneRange: 124, coneHalfAngleRad: 0.44 }
+    );
+  }
 
   // --- 3. EISACKTAL · KLAUSEN, SÄBEN, KESCHTNHAIN & BOZEN / BOLZANO ÖTZI-LAUBEN (x 9500..11900) ---
   landmarks.push(

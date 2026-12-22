@@ -149,21 +149,6 @@ def beetle_shell():
     s.export(OUT / 'beetle-shell.png')
 
 
-def vernatsch_grape():
-    s = Sprite(20, 24, seed=12)
-    stem = ('#4a2c12', '#8a5a2c', '#c08c50')
-    s.shade(s.mask().line([(10, 7), (9.4, 1.4)], 1.5), stem, radius=1.)
-    s.shade(s.mask().line([(7, 1.4), (12, 1.6)], 1.3), stem, radius=1.)
-    s.shade(s.mask().poly([(10.4, 5), (11, 1.4), (14, 2), (16, .4), (17, 3), (19.6, 4.4), (16.6, 6), (15.6, 8.4), (13, 6.6)]), GREEN, radius=1.6)
-    s.paint(s.mask().line([(11, 4.6), (17, 3.6)], .6), GREEN[3])
-    g = ('#2c0c30', '#5c1c50', '#983c78', '#dc90b8')
-    for y, xs in ((21, (10,)), (18, (8, 12)), (14.6, (6, 10, 14)), (11, (4.4, 8.2, 12, 15.6)), (8, (6.6, 10.4, 14))):
-        for x in xs:
-            s.shade(s.mask().ellipse(x, y, 2.5, 2.4), g, radius=1.4)
-            s.pixel(x - 1, y - 1, '#ffd8ec')
-    s.export(OUT / 'vernatsch-grape.png')
-
-
 def fly_agaric():
     s = Sprite(28, 22, seed=13)
     red = ('#74100c', '#c82418', '#f0503c', '#ff9c84')
@@ -343,7 +328,7 @@ def riddle_stone():
 ALL = {
     'acorn': acorn, 'hazelnut': hazelnut, 'snail-shell': snail_shell, 'rosehip': rosehip,
     'marble': marble, 'walnut': walnut, 'chestnut': chestnut, 'beechnuts': beechnuts, 'mushroom-small': mushroom_small,
-    'beetle-shell': beetle_shell, 'vernatsch-grape': vernatsch_grape, 'fly-agaric': fly_agaric, 'porcini': porcini,
+    'beetle-shell': beetle_shell, 'fly-agaric': fly_agaric, 'porcini': porcini,
     'windfall': windfall, 'nettles': nettles,
     'pomegranate': pomegranate, 'hemp-palm': hemp_palm, 'dog-warning-sign': dog_warning_sign, 'riddle-stone': riddle_stone,
 }
