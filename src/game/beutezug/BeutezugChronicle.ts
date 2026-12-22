@@ -165,6 +165,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'REGENBOGEN UM MITTERNACHT: RANGER PRÜFT GENEHMIGUNG!',
     lead: 'Über dem Karersee steht seit gestern Nacht ein Regenbogen. Er war zuletzt vor einigen hundert Jahren als zerbrochen gemeldet worden. Laut Augenzeugen hat sich ein Borkenkäfer im Umhang bei einem Bergmolch entschuldigt; die Entschuldigung sei angenommen worden, der Borkenkäfer nicht. Zwei Drohnen, die Aufnahmen hätten machen können, waren da schon im Insektenhotel.',
     quote: 'Ranger Sting: „Heimische Art. Darf bleiben.“'
+  },
+  {
+    heistId: 'sq_stempelpass_west',
+    issueNo: 20,
+    regionLabel: 'BURGGRAFENAMT · VINSCHGAU',
+    headline: 'GATTIN VERMISST GATTEN NICHT!',
+    lead: 'Seit dem Herbst sucht ein Urlauber namens Günther zwischen Meran und dem Reschen seine Frau. Gefunden wurden bisher eine Jacke und sein Stempelpass, dieser allerdings vollständig ausgefüllt, von wem, ist unklar. Ein Spezialist für Marmor, ein schlafender Grenzposten und eine Eule machten übereinstimmend keine Angaben. In Partschins ging unterdessen ein Brief an den Kaiser zur Post.',
+    quote: 'Renate, 58, per Ansichtskarte: „Welche Jacke?“'
   }
 ];
 
@@ -339,6 +347,14 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     check: (s) => s.completedSideQuests.includes('sq_pragser_boot')
   },
   {
+    id: 'tr_wandernadel',
+    icon: '🥾',
+    title: 'Nadeln hab ich',
+    description: 'Füll den Stempelpass: sieben Orte zwischen Meran und dem Reschen.',
+    rewardGlitzer: 28,
+    check: (s) => s.completedSideQuests.includes('sq_stempelpass_west')
+  },
+  {
     id: 'tr_ganzer_satz',
     icon: '🌈',
     title: 'Nein ist ein ganzer Satz',
@@ -467,6 +483,48 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
     role: 'Bootsverleih, Aufsicht, Nahkampf',
     region: 'Pragser Wildsee, am Steg',
     bio: 'Vermietet acht Boote für die ImmoMaus und vermisst neun. Den Spagat zwischen Dienst und Freizeit hat er nie geübt, er hat keine Freizeit.'
+  },
+  {
+    who: 'Sisi von Flatterreich',
+    role: 'Kaisermantel, zur Kur',
+    region: 'Schloss Trauttmansdorff, Meran',
+    bio: 'War zweimal hier und wird seither nicht mehr in Ruhe gelassen. Geht jeden Tag stundenlang spazieren und hat dabei noch nie auf jemanden gewartet. Trägt Sterne im Haar und Schwarz am Körper. Bilder von ihr gibt es nur ohne ihr Wissen.'
+  },
+  {
+    who: 'Kauz Richards',
+    role: 'Raufußkauz, Mieter auf Lebenszeit',
+    region: 'Urlärchen, Ulten, Loch im ersten Stock',
+    bio: 'Wohnt in einem Baum, dessen Alter umstritten ist, und ist selbst der Grund dafür, dass man danach nicht mehr fragt. Totgesagt seit 1973, jährlich. Steht um Mitternacht auf und findet das früh.'
+  },
+  {
+    who: 'Jürgen Klopf',
+    role: 'Buntspecht, Trainer der Schreibmaschine',
+    region: 'Partschins, am Wasserfall',
+    bio: 'Betreut die Schreibmaschine von Peter Mitterhofer und verliert dabei nie den Glauben. Schlägt zwölftausendmal am Tag den Kopf gegen einen Baum und nennt es Gegenpressing.'
+  },
+  {
+    who: 'Michelangemse',
+    role: 'Bildhauer ohne Hände',
+    region: 'Laas, im Marmorlager',
+    bio: 'Eine Gämse mit Papierhut und vier Jahren Vorlaufzeit. Sieht in jedem Block, was drin ist, und wartet, bis es jemand heraushaut. Bisher fertig: ein Igel.'
+  },
+  {
+    who: 'Fausto Hoppi',
+    role: 'Schneehase, Bergwertung',
+    region: 'Stilfser Joch, Kehre eins bis sechs',
+    bio: 'Urenkel eines Siegers, Besitzer einer Mütze. Fährt den Berg ohne Rad, weil er sonst zu schnell wäre. Halb schon weiß, halb noch braun; er sagt, das sei ein Sondertrikot.'
+  },
+  {
+    who: 'Hildegard von Singen',
+    role: 'Mönchsgrasmücke',
+    region: 'Kloster Marienberg, auf dem Stempelkasten',
+    bio: 'Achtet auf 1340 Metern darauf, dass niemand etwas sagt. Singt selbst, aber das zählt nicht. Hat Stoney einmal acht Sekunden lang schweigen gehört. Fast.'
+  },
+  {
+    who: 'Schlaf Lauren',
+    role: 'Siebenschläfer, Grenzposten',
+    region: 'Plamort, oberhalb von Reschen',
+    bio: 'Wurde 1939 aufgestellt und nie abgeholt. Bewacht eine Panzersperre mit einer Lücke. Verschläft davon sieben Monate im Jahr und hat trotzdem nichts verpasst. Sein Mantel gilt inzwischen als Mode.'
   },
   {
     who: 'Harry Rindini',

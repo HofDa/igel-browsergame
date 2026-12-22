@@ -1,6 +1,5 @@
 import { caseForQuest, KUNO, DUEL_CASES } from './DuelStory';
 import { mountKegeln } from './KegelGame';
-import type { StoneChoice } from './MandlnStory';
 import { mountPhotoGame, type PhotoArt } from './SecedaPhotoGame';
 import { mountMossGame } from './MossGame';
 import type { Knock } from './MossSnooker';
@@ -1946,9 +1945,9 @@ export class BeutezugHud {
     });
   }
 
-  /** At the small cairn on the Hohe Reisch: which stone to leave. Nobody gives points for it. */
-  public openStonePick(choices: readonly StoneChoice[], onPick: (choice: StoneChoice) => void): void {
-    this.openModalFrame('Was legst du dazu?', (body, _head, closeBtn) => {
+  /** A question with a few answers: which stone to leave on the Hohe Reisch, or how old an owl may be. */
+  public openPick<T extends { label: string; sublabel: string }>(question: string, choices: readonly T[], onPick: (choice: T) => void): void {
+    this.openModalFrame(question, (body, _head, closeBtn) => {
       closeBtn.textContent = 'Noch nicht';
       const stack = document.createElement('div');
       stack.className = 'bz-choice-stack';

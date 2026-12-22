@@ -85,7 +85,9 @@ try {
   await hurry();
   await until(s => s.villnoess.phase === 'away', 60000);
   assert.equal(await scene(s => s.villnoess.done.size), 0);
-
+  // The next coach waits, honking, for whoever still stands on the road.
+  await until(s => s.villnoess.phase === 'arriving' && s.villnoess.busSpeed === 0);
+  await go(11146, 452);
   }
 
   // The next one: the sheep first.
@@ -98,6 +100,8 @@ try {
   await act.tap();
   await until(s => !s.villnoess.open('kabel'));
   await go(11300, 398);
+  // From the moment he looks up again, so that the paw is quicker than his next look away.
+  await until(s => !s.villnoess.flagWatched);
   await until(s => s.villnoess.flagWatched);
   await act.tap();
   assert.equal(await scene(s => s.villnoess.open('faehnchen')), true, 'not while he is looking');

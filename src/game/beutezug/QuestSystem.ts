@@ -3,6 +3,7 @@ import { HARRY, KARER_COMPLETE, KARER_INTRO, KARER_QUEST } from './KarerStory';
 import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
 import { PRAGS_COMPLETE, PRAGS_INTRO, PRAGS_QUEST, TERENCE } from './PragserStory';
 import { SECEDA_QUEST } from './SecedaStory';
+import { STATIONS, WEST_COMPLETE, WEST_QUEST, INTROS, SISI } from './WestStory';
 import { ELTON, VILLNOESS_COMPLETE, VILLNOESS_INTRO, VILLNOESS_QUEST } from './VillnoessStory';
 import type { BeutezugSaveData, HeistPhase, RegionId } from './BeutezugState';
 
@@ -1079,6 +1080,20 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     completeBeats: MANDLN_COMPLETE
   },
   {
+    id: WEST_QUEST,
+    regionId: 'meran',
+    giver: SISI,
+    title: 'Der Stempelpass',
+    description:
+      'Sieben Orte zwischen Meran und dem Reschen, an jedem ein Stempelkasten, ein Gästebuch und jemand, der vorher etwas will. Den Pass hat ein gewisser Günther vergessen.',
+    kind: 'talk_fetch',
+    ...STATIONS[0]!.at,
+    rewardGlitzer: 36,
+    rewardProviant: 40,
+    introBeats: INTROS.schloss,
+    completeBeats: WEST_COMPLETE
+  },
+  {
     id: 'sq_buddel_meran',
     regionId: 'meran',
     giver: 'Buddel Spencer',
@@ -1428,6 +1443,20 @@ export function nextMainHeist(state: BeutezugSaveData): MainHeistDef | undefined
       (h.regionId !== 'reschensee' || state.reschenseeUnlocked) &&
       !state.completedMainQuests.includes(h.id)
   );
+}
+
+/**
+ * Which of the side jobs under way shows the way: the tracked one, just as the quest list says. The others wait
+ * as long as something else is tracked and not done; after that the first of them steps in.
+ */
+export function leadingSideJob(
+  underWay: readonly string[],
+  state: Pick<BeutezugSaveData, 'trackedQuestId' | 'completedSideQuests' | 'completedMainQuests'>
+): string | null {
+  const id = state.trackedQuestId;
+  if (underWay.includes(id)) return id;
+  const pending = sideQuestById(id) ? !state.completedSideQuests.includes(id) : Boolean(heistById(id)) && !state.completedMainQuests.includes(id);
+  return pending ? null : underWay[0] ?? null;
 }
 
 export function activeObjectiveText(

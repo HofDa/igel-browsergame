@@ -298,6 +298,8 @@ export interface BeutezugSaveData {
   coldOpenDone: boolean;
   /** Stoney has explained once that running is loud. */
   noiseHint?: boolean;
+  /** Where the pass has been stamped. */
+  stamps?: string[];
   totalHeistsCleared: number;
   totalBusted: number;
   bestHeistGrades: Record<string, HeistGrade>;
@@ -562,6 +564,7 @@ export class BeutezugSaveStore {
         tastedStrains: stringList(parsed.tastedStrains).filter((s): s is CableStrainId => s in CABLE_MENU),
         sommelierMastered: Boolean(parsed.sommelierMastered),
         noiseHint: parsed.noiseHint === true || undefined,
+        stamps: stringList(parsed.stamps),
         inspectedAds: stringList(parsed.inspectedAds),
         perks: stringList(parsed.perks).filter((p): p is DuoPerkId =>
           ['samtpfoten', 'backentaschen', 'trueffelnase', 'feinschmecker'].includes(p)

@@ -91,6 +91,11 @@ export class VillnoessMeadow {
     this.tooLate = this.phase !== 'away';
   }
 
+  /** No heist begins from here while a coach is being kept; the Eisacktal one reaches as far as the sheep. */
+  public holds(x: number): boolean {
+    return (this.stage === 'hold' || this.stage === 'looking') && x > BUS_FRONT.x - 60;
+  }
+
   /** The coach is here, it can still be kept, and this has not been seen to yet. */
   public open(task: Task): boolean {
     return this.stage === 'hold' && this.phase === 'stopped' && !this.tooLate && !this.done.has(task);

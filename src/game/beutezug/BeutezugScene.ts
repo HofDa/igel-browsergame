@@ -134,6 +134,7 @@ import {
   heistById,
   heistForRegion,
   heistOnOffer,
+  leadingSideJob,
   MAIN_HEISTS,
   nextMainHeist,
   RENTAL_ADS,
@@ -148,6 +149,8 @@ import { PragserLake } from './PragserLake';
 import { dryFeet, PRAGS_QUEST } from './PragserStory';
 import { SecedaMeadow } from './SecedaMeadow';
 import { VillnoessMeadow } from './VillnoessMeadow';
+import { WEST_PORTRAITS, WestPass } from './WestPass';
+import { aroundSights, station, STATIONS, WEST_QUEST } from './WestStory';
 import { BUS_GONE, BUS_REAR, BUS_STUCK, CABLE_ORDER, CABLE_OUT, EVERYBODY_LOOKED, FLAG, FLAG_SEEN, FLAG_TAKEN, outsideChurch, RANUI, SHEEP_SENT, VILLNOESS_CABLE, VILLNOESS_QUEST } from './VillnoessStory';
 import type { PhotoArt } from './SecedaPhotoGame';
 import { CHIARA_ASKS, CHIARA_SPOT, chiaraLeaves, SECEDA_QUEST, TURNSTILE } from './SecedaStory';
@@ -272,6 +275,12 @@ const GUARD_TURN = 5.5;
 const DUST_SEC = 0.42;
 const MOSS_TABLE = { x: 16018, y: 596 };
 
+/** A side quest that plays out in its own place and knows what comes next. */
+interface SideJob {
+  readonly objective: string | null;
+  target(x: number, y: number): { x: number; y: number; label: string } | null;
+}
+
 interface ContextInteraction {
   label: string;
   shortLabel?: string;
@@ -348,6 +357,9 @@ export class BeutezugScene extends Phaser.Scene {
   private villnoess!: VillnoessMeadow;
   private prags!: PragserLake;
   private karer!: KarerLake;
+  private west!: WestPass;
+  /** Those that can be under way side by side, in the order in which they step in for one another. */
+  private sideJobs: ReadonlyMap<string, SideJob> = new Map();
   private slippedUnder = false;
   /** How far „Nur ich und die Berge“ has come since the game was loaded. */
   private secedaStage: 'open' | 'camera' | 'leaving' | 'done' = 'open';
@@ -581,6 +593,28 @@ export class BeutezugScene extends Phaser.Scene {
         this.finalizeSideQuest(sideQuestById(KARER_QUEST)!);
       }
     });
+    this.west = new WestPass(this, this.save.stamps ?? [], {
+      reducedMotion: this.reducedMotion,
+      text: (x, y, words, style) => this.addWorldText(x, y, words, style),
+      float: (x, y, words, color) => this.spawnFloatingText(x, y, words, color),
+      say: (line, sec) => this.stoney.say(line, sec),
+      dialogue: (beats, then) => this.hud.startDialogue(beats, then),
+      sound: kind => this.audio.playWest(kind),
+      guess: (guesses, onPick) => this.hud.openPick('Wie alt ist Kauz Richards?', guesses, onPick),
+      chips: (x, y) => {
+        this.spawnBurst(x, y, 14, 0xf0f2f2);
+        this.triggerCameraPunch(90, 0.003);
+      },
+      stamped: (id, count) => {
+        this.save.stamps = [...(this.save.stamps ?? []), id];
+        this.save.bankedGlitzer += 5;
+        this.save.proviantGrams = Math.min(999, this.save.proviantGrams + 5);
+        if (count < STATIONS.length) this.save.trackedQuestId = WEST_QUEST;
+        this.checkpoint();
+        this.hud.showBanner(`STEMPEL ${count} VON ${STATIONS.length}`, `${station(id).place} · +5 ★`, 'region', 2400);
+      },
+      complete: () => this.finalizeSideQuest(sideQuestById(WEST_QUEST)!)
+    });
     this.villnoess = new VillnoessMeadow(this, this.save.completedSideQuests.includes(VILLNOESS_QUEST), {
       reducedMotion: this.reducedMotion,
       text: (x, y, words, style) => this.addWorldText(x, y, words, style),
@@ -619,6 +653,7 @@ export class BeutezugScene extends Phaser.Scene {
       tone: (kind, step) => this.audio.playMandl(kind, step),
       text: (x, y, words, style) => this.addWorldText(x, y, words, style)
     });
+    this.sideJobs = new Map<string, SideJob>([[MANDLN_QUEST, this.mandln], [VILLNOESS_QUEST, this.villnoess], [PRAGS_QUEST, this.prags], [KARER_QUEST, this.karer]]);
     this.wildlife = new BeutezugWildlife(
       this,
       this.world.regions,
@@ -1413,7 +1448,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Side Quest givers (?) with real pixel-art characters + interactive root piles / glaring streetlamp
     for (const q of SIDE_QUESTS) {
-      if (this.save.completedSideQuests.includes(q.id)) continue;
+      if (this.save.completedSideQuests.includes(q.id) || q.id === WEST_QUEST) continue;
       // Some already stand on their own meadow.
       if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST && q.id !== PRAGS_QUEST && q.id !== KARER_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
       const badgeOffsetY =
@@ -1829,11 +1864,11 @@ export class BeutezugScene extends Phaser.Scene {
 
     // 5. Meran · Tappeinerweg: Mediterranean palms, cypresses, olive trees, agave, Pulverturm, benches, hail nets, E-bike charger
     for (const [x, y, key] of [
-      [4920, 285, SCENERY_SPRITES.hempPalm],
+      [4972, 285, SCENERY_SPRITES.hempPalm],
       [5240, 270, SCENERY_SPRITES.cypress],
       [5540, 285, SCENERY_SPRITES.hempPalm],
       [6140, 285, SCENERY_SPRITES.hempPalm],
-      [6480, 275, SCENERY_SPRITES.oliveTree],
+      [6606, 285, SCENERY_SPRITES.oliveTree],
       [6780, 290, SCENERY_SPRITES.cypress]
     ] as const) {
       stamp(key, x, y, 0.85);
@@ -1846,16 +1881,16 @@ export class BeutezugScene extends Phaser.Scene {
     stamp(SCENERY_SPRITES.ebikeCharger, 5580, 935, 0.9);
 
     // 6. Vinschgau · Glurns Palabirnen-Streuobstwiese & Sonnenberg: heritage orchard pear trees, prickly-pear cacti, Waal & Waalschelle!
-    for (const [x, y] of [[2420, 360], [2780, 345], [3440, 345], [3740, 365], [2540, 780], [3460, 780]] as const) {
+    for (const [x, y] of [[2420, 360], [2780, 345], [3440, 345], [4104, 412], [2540, 780], [3460, 780]] as const) {
       stamp(SCENERY_SPRITES.appleTreeGrand, x, y, 0.78);
       this.add.image(x - 16, y - 54, SCENERY_SPRITES.palabirne).setScale(0.82).setDepth(y + 2);
       this.add.image(x + 14, y - 48, SCENERY_SPRITES.palabirne).setScale(0.82).setDepth(y + 2);
       this.add.image(x - 2, y - 72, SCENERY_SPRITES.palabirne).setScale(0.78).setDepth(y + 2);
     }
-    for (const [x, y] of [[2320, 310], [2680, 295], [3620, 305], [4080, 295], [2280, 880]] as const) {
+    for (const [x, y] of [[2084, 300], [2680, 295], [3620, 305], [4080, 295], [2280, 880]] as const) {
       stamp(SCENERY_SPRITES.pricklyPear, x, y, 0.95);
     }
-    for (const [x, y] of [[2480, 275], [3860, 285], [4340, 320]] as const) {
+    for (const [x, y] of [[2480, 275], [4020, 285], [4470, 320]] as const) {
       stamp(SCENERY_SPRITES.juniper, x, y, 0.9);
     }
     stamp(SCENERY_SPRITES.waalFlume, 2840, 628, 0.88);
@@ -2027,6 +2062,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Platz 37') return croppedPic(DORMOUSE_SHEET.key, 'idle_e', 0);
     if (who === 'Platz 38') return croppedPic(HEN_SHEET.key, 'idle_s', 0);
     if (who === 'Platz 39') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
+    if (WEST_PORTRAITS[who]) return croppedPic(WEST_PORTRAITS[who]!);
     if (who === 'Harry Rindini') return croppedPic(SCENERY_SPRITES.kupferstecher);
     if (who === 'Sting') return croppedPic(SCENERY_SPRITES.rangerHornisse);
     if (who === 'Drohne Johnson' || who === 'Zweite Drohne') return croppedPic(SCENERY_SPRITES.drohne);
@@ -2099,7 +2135,7 @@ export class BeutezugScene extends Phaser.Scene {
     const input = this.inputController.sample();
 
     // Adaptive Südtirol FM & automatic Hof-Alarm tension bass pulse
-    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen || ((this.mandln.hush || this.villnoess.hush || this.prags.hush || this.karer.watching) && !this.alarm.stars));
+    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen || ((this.mandln.hush || this.villnoess.hush || this.prags.hush || this.karer.watching || this.west.silent) && !this.alarm.stars));
 
     if (this.hud.isDialogueOpen) {
       // The second half of a nervous double press must not skip the first line.
@@ -2216,7 +2252,8 @@ export class BeutezugScene extends Phaser.Scene {
     const nextY = Phaser.Math.Clamp(foot.y + movement.vy * dt, 165, BZ_WORLD_HEIGHT - 24);
     const stones = this.mandln.keepOut(nextX, nextY);
     const chapel = outsideChurch(stones.x, stones.y);
-    const free = this.onShore(chapel.x, chapel.y);
+    const sights = aroundSights(chapel.x, chapel.y);
+    const free = this.onShore(sights.x, sights.y);
     const resolved = rowing ? this.prags.row(dt, input.moveX, input.moveY) : this.resolveWallCollision(foot.x, foot.y, free.x, free.y);
     if (this.phoneViewport && !this.reducedMotion && dt > 0) {
       // Look ahead only when the feet actually move, including against a wall.
@@ -2344,6 +2381,8 @@ export class BeutezugScene extends Phaser.Scene {
       !this.save.completedMainQuests.includes(regHeist.id) &&
       (!this.activeHeist || this.activeHeist.questId !== regHeist.id) &&
       !atKarersee(newFoot.x) &&
+      !this.west.holds(newFoot.x, newFoot.y) &&
+      !this.villnoess.holds(newFoot.x) &&
       Math.hypot(newFoot.x - regHeist.targetX, newFoot.y - regHeist.targetY) < 420
     ) {
       this.startMainHeist(regHeist.id);
@@ -2404,7 +2443,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient road-trip banter from Stoney during peaceful exploration
     this.banterTimer -= dt;
-    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.karer.watching && !rowing) {
+    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.karer.watching && !this.west.silent && !rowing) {
       this.banterTimer = 26;
       const lines = REGIONAL_BANTER[currentRegion.id];
       const idx = this.spokenBanterIndex.get(currentRegion.id) ?? 0;
@@ -2432,10 +2471,11 @@ export class BeutezugScene extends Phaser.Scene {
     this.villnoess.update(dt, newFoot);
     this.prags.update(dt, newFoot);
     this.karer.update(dt, newFoot);
+    this.west.update(dt, { ...newFoot, curled: this.hedgehog.isCurled, rolling, alarm: this.alarm.stars > 0 });
     this.sideQuestMarkers.get(VILLNOESS_QUEST)?.badge.setVisible(!this.villnoess.watching);
     this.sideQuestMarkers.get(PRAGS_QUEST)?.badge.setVisible(this.prags.waiting);
     this.sideQuestMarkers.get(KARER_QUEST)?.badge.setVisible(!this.karer.watching);
-    this.hud.objectiveNote = this.mandln.objective ?? this.villnoess.objective ?? this.prags.objective ?? this.karer.objective;
+    this.hud.objectiveNote = this.leadingJob()?.objective ?? this.passNote(newFoot);
     if (this.secedaStage === 'camera' && !this.slippedUnder && Math.abs(newFoot.x - TURNSTILE.x) < 9 && Math.abs(newFoot.y - TURNSTILE.y) < 24) {
       this.slippedUnder = true;
       this.spawnFloatingText(TURNSTILE.x, TURNSTILE.y - 44, 'Unten durch: 5 € gespart', '#ffe278');
@@ -2554,15 +2594,15 @@ export class BeutezugScene extends Phaser.Scene {
 
   private resolveActiveObjectiveCoords(): { x: number; y: number; label: string; urgent: boolean } | null {
     // 1. Live open-world side-quest sub-targets (Bill Murmel selfie items / Sau'l Goodman signs)
-    const liveSub = this.sideSubTargets.find((s) => !s.done);
-    if (liveSub && this.save.trackedQuestId === liveSub.def.questId) {
+    const liveSub = this.sideSubTargets.find((s) => !s.done && s.def.questId === this.save.trackedQuestId);
+    if (liveSub) {
       return { x: liveSub.def.x, y: liveSub.def.y, label: liveSub.def.label, urgent: false };
     }
     // 1b. Counting stone men, or lost in the fog among them
     if (!this.alarm.stars && this.karer.watching) return null; // there is only one place to look
-    if (!this.alarm.stars && this.activeHeist?.phase !== 'getaway') {
+    if (!this.alarm.stars) {
       const foot = this.hedgehog.getFootPosition();
-      const next = this.mandln.target(foot.x, foot.y) ?? this.villnoess.target() ?? this.prags.target() ?? this.karer.target();
+      const next = this.leadingJob()?.target(foot.x, foot.y);
       if (next) return { ...next, urgent: false };
     }
     // 2. Active heist target / getaway safehouse
@@ -2585,6 +2625,10 @@ export class BeutezugScene extends Phaser.Scene {
       return { ...CHIARA_SPOT, label: 'Chiara Pfauragni', urgent: false };
     }
     const trackedSide = sideQuestById(this.save.trackedQuestId);
+    if (trackedSide?.id === WEST_QUEST) {
+      const next = this.nextStamp(this.hedgehog.getFootPosition());
+      if (next) return { ...next.at, label: next.place, urgent: false };
+    }
     if (trackedSide && !this.save.completedSideQuests.includes(trackedSide.id)) {
       return { x: trackedSide.x, y: trackedSide.y, label: trackedSide.title, urgent: false };
     }
@@ -2594,6 +2638,26 @@ export class BeutezugScene extends Phaser.Scene {
       return { x: tracked.targetX, y: tracked.targetY, label: tracked.title, urgent: false };
     }
     return null;
+  }
+
+  /** The side job that text, signpost, ring and small map follow just now. On the run there is none. */
+  private leadingJob(): SideJob | null {
+    if (this.activeHeist?.phase === 'getaway') return null;
+    // A stamp is earned on the spot, and whoever walks off has given it up.
+    if (this.west.task) return this.west;
+    const id = leadingSideJob([...this.sideJobs].filter(([, job]) => job.objective !== null).map(([key]) => key), this.save);
+    return (id && this.sideJobs.get(id)) || null;
+  }
+
+  private nextStamp(foot: { x: number; y: number }): ReturnType<WestPass['next']> {
+    return this.west.next(foot.x, foot.y, s => this.save.unlockedRegions.includes(s.region));
+  }
+
+  /** What the pass in the pocket says while nothing else is going on. */
+  private passNote(foot: { x: number; y: number }): string | null {
+    if (this.save.trackedQuestId !== WEST_QUEST || !this.west.stamps.size || (this.activeHeist && this.activeHeist.phase !== 'scout')) return null;
+    const next = this.nextStamp(foot);
+    return next && `Stempelpass: ${this.west.stamps.size} von ${STATIONS.length}. Der nächste Stempel: ${next.place}.`;
   }
 
   private computeWaypoint(px: number, py: number): WaypointInfo | null {
@@ -3470,6 +3534,9 @@ export class BeutezugScene extends Phaser.Scene {
     const lake = this.prags.context(x, y, this.alarm.stars === 0) ?? this.karer.context(x, y);
     if (lake) return { label: lake.label, shortLabel: lake.shortLabel, actionKind: lake.kind, run: lake.run };
     if (this.prags.rowing) return null;
+    const pass = this.alarm.stars ? null : this.west.context(x, y);
+    if (pass) return { label: pass.label, shortLabel: pass.shortLabel, actionKind: pass.kind, run: pass.run };
+    if (this.west.task) return null; // one thing at a time
     if (Math.hypot(x-KEGEL_LANE.x,y-KEGEL_LANE.y) < 64) {
       return { label: 'Waldkegeln', shortLabel: 'Kegeln', actionKind: 'inspect',
         run: () => this.hud.openLaneGame(this.save,'kegel') };
@@ -3711,6 +3778,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // 3. Side Quest givers (?) & Buddel Spencer breakable tunnel root-piles
     for (const q of SIDE_QUESTS) {
+      if (q.id === WEST_QUEST) continue;
       if (this.save.completedSideQuests.includes(q.id)) {
         // The Eisacktal Weinfass stays playable anytime for Watten rematches!
         if (q.id === 'sq_watten_eisacktal' && Math.hypot(q.x - x, q.y - y) < 62) {
@@ -4000,7 +4068,7 @@ export class BeutezugScene extends Phaser.Scene {
   /** At the small cairn: one stone, one line, and then the fog lifts. */
   private pickStone(): void {
     const q = sideQuestById(MANDLN_QUEST)!;
-    this.hud.openStonePick(STONE_CHOICES, (choice) => this.hud.startDialogue(choice.says, () => {
+    this.hud.openPick('Was legst du dazu?', STONE_CHOICES, (choice) => this.hud.startDialogue(choice.says, () => {
       this.audio.playBarrelKnock();
       this.mandln.layStone(() => this.hud.startDialogue(q.completeBeats, () => this.finalizeSideQuest(q)));
     }));
@@ -4032,6 +4100,10 @@ export class BeutezugScene extends Phaser.Scene {
   }
 
   private triggerSideQuest(q: (typeof SIDE_QUESTS)[number]): void {
+    // Whoever asks again about a job that is under way is on that job again.
+    if (this.sideJobs.get(q.id)?.objective || this.activeWorldSideQuests.has(q.id) || (q.id === SECEDA_QUEST && this.secedaStage === 'camera')) {
+      this.save.trackedQuestId = q.id;
+    }
     // Interactive modal mini-games for Rosi, Kim Kuhdashian & Igel Pop!
     if (q.id === 'sq_rosi_meran') {
       this.hud.openRosiBreathingGame(() => this.finalizeSideQuest(q));

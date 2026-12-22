@@ -112,6 +112,12 @@ try {
     assert.ok(await scene(s => Math.abs(s.hedgehog.getFootPosition().x - 13680) < 14), 'back on the jetty');
   }
   if (part !== '1') {
+    if (part !== '2') {
+      // Caught and put ashore: boat nine is still there to be taken.
+      await go(13680, 474);
+      await act.tap();
+      await until(s => s.prags.rowing);
+    }
     // Across, with the phones down: whether anybody aims is a matter of timing, and of the rules in the unit test.
     await scene(s => { for (const o of s.prags.others) o.clock = -500; });
     await row(13850, 420, 40);

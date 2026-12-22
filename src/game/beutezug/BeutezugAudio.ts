@@ -393,6 +393,34 @@ export class BeutezugAudio {
     }
   }
 
+  /** The stamp pass: a stamp, a wooden key, a bell for silence, chisel on marble, a blackcap, concrete, and off you go. */
+  public playWest(kind: 'stamp' | 'key' | 'bell' | 'chip' | 'sing' | 'clank' | 'go'): void {
+    if (kind === 'stamp') {
+      this.tone(150, 0, 0.12, 'triangle', 0.2, 58);
+      this.tone(90, 0.02, 0.16, 'sine', 0.16, 48);
+      this.tone(420, 0.16, 0.05, 'square', 0.02, 300);
+    } else if (kind === 'key') {
+      this.tone(880, 0, 0.035, 'square', 0.04, 520);
+      this.tone(240, 0.012, 0.06, 'triangle', 0.09, 150);
+    } else if (kind === 'bell') {
+      [523.25, 1046.5, 1254].forEach((f, i) => this.tone(f, 0, 2.6 - i * 0.6, 'sine', 0.05 / (i + 1)));
+    } else if (kind === 'chip') {
+      this.tone(2100, 0, 0.05, 'square', 0.035, 1500);
+      this.tone(3150, 0.01, 0.12, 'sine', 0.02);
+      this.tone(130, 0, 0.12, 'triangle', 0.14, 60);
+    } else if (kind === 'sing') {
+      // A blackcap: a hurried chatter, and then the clear part everybody stops for.
+      [2300, 2750, 2480, 2900, 2600].forEach((f, i) => this.tone(f, 0.9 + i * 0.07, 0.06, 'sine', 0.02, f * 1.08));
+      [2093, 2637, 2349, 3136, 2794, 2093].forEach((f, i) => this.tone(f, 1.35 + i * 0.17, 0.2, 'sine', 0.035, f * 0.97));
+    } else if (kind === 'clank') {
+      this.tone(210, 0, 0.3, 'square', 0.05, 180);
+      this.tone(97, 0, 0.5, 'triangle', 0.16, 70);
+    } else {
+      this.tone(660, 0, 0.1, 'triangle', 0.07);
+      this.tone(990, 0.12, 0.2, 'triangle', 0.07);
+    }
+  }
+
   /** Authentic rhythmic wooden Vinschgau Waalschelle water-hammer „klack!“. */
   public playWaalKlack(): void {
     this.tone(620, 0, 0.04, 'triangle', 0.09, 260);

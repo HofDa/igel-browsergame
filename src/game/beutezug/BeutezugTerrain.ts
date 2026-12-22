@@ -14,6 +14,7 @@ import {
 import { renderBeutezugChunkOnGpu } from './BeutezugTerrainGpu';
 import { inLarchMeadow } from './MandlnStory';
 import { KARER_LAKE } from './KarerStory';
+import { WALL_GAPS } from './WestStory';
 import { inLake, LAKE_LEFT, LAKE_RIGHT } from './PragserStory';
 import {
   BZ_START_POS,
@@ -91,6 +92,19 @@ function uploadChunkTexture(
  *   so walking East → West across all 7 South Tyrol valleys runs with ZERO main-thread terrain stutter.
  * - Far-offscreen chunks are evicted so GPU VRAM stays light (~15-20 MB peak on mobile).
  */
+/** The wall in the west, in pieces: it stops where a mountain comes down to the path. */
+function aroundMountains(left: number, right: number): [number, number][] {
+  const runs: [number, number][] = [];
+  let from = left;
+  for (const [a, b] of WALL_GAPS) {
+    if (b < left || a > right) continue;
+    runs.push([from, a]);
+    from = b;
+  }
+  runs.push([from, right]);
+  return runs;
+}
+
 export function renderOrganicSuedtirolTerrain(
   scene: Phaser.Scene,
   world: BeutezugWorldData,
@@ -279,9 +293,9 @@ export function renderOrganicSuedtirolTerrain(
             ? SCENERY_SPRITES.larchFence
             : SCENERY_SPRITES.woodenFence;
       // The Pragser Wildsee and the Karersee reach up to the rock: no fence through the water.
-      const gaps: readonly (readonly [number, number])[] = r.id === 'pustertal' ? [[r.xMin + 40, LAKE_LEFT - 12]]
-        : r.id === 'eisacktal' ? [[r.xMin + 40, KARER_LAKE.left - 14], [KARER_LAKE.right + 14, r.xMax - 40]] : [[r.xMin + 40, r.xMax - 40]];
-      for (const [left, right] of gaps) drawSceneryRun(scene, borderKey, left, right, 178, 22);
+      const runs: readonly (readonly [number, number])[] = r.id === 'pustertal' ? [[r.xMin + 40, LAKE_LEFT - 12]]
+        : r.id === 'eisacktal' ? [[r.xMin + 40, KARER_LAKE.left - 14], [KARER_LAKE.right + 14, r.xMax - 40]] : aroundMountains(r.xMin + 40, r.xMax - 40);
+      for (const [left, right] of runs) drawSceneryRun(scene, borderKey, left, right, 178, 22);
     }
   }
 

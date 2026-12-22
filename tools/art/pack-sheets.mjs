@@ -58,6 +58,8 @@ const BEUTEZUG_ONLY = new Set(`
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   latemar karer-mond karer-regenbogen karer-stumpf karer-tafel karer-gelaender kaeferfichte kristall kupferstecher ranger-hornisse ranger-hornisse-2 drohne drohne-2 nixe gast-einhorn gast-prinzessin
+  trauttmansdorff urlaerche wasserfall marmorkran stilfserjoch marienberg bunker hoecker marmorblock-0 marmorblock-1 marmorblock-2 marmorblock-3 schreibmaschine stempelkasten kehrstein
+  kaisermantel kaisermantel-2 kauz specht specht-2 gaemse schneehase schneehase-2 grasmuecke grasmuecke-2 siebenschlaefer siebenschlaefer-2
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
   weissburgunder-grape cable-box loot-bundle hedgehog-gap stoney-gate dry-stone-wall larch-post-v rosi-lifeguard
 `.trim().split(/\s+/));
@@ -76,6 +78,8 @@ const BEUTEZUG_SCENERY = new Set(`
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   latemar karer-mond karer-regenbogen karer-stumpf karer-tafel karer-gelaender kaeferfichte kristall kupferstecher ranger-hornisse ranger-hornisse-2 drohne drohne-2 nixe gast-einhorn gast-prinzessin
+  trauttmansdorff urlaerche wasserfall marmorkran stilfserjoch marienberg bunker hoecker marmorblock-0 marmorblock-1 marmorblock-2 marmorblock-3 schreibmaschine stempelkasten kehrstein
+  kaisermantel kaisermantel-2 kauz specht specht-2 gaemse schneehase schneehase-2 grasmuecke grasmuecke-2 siebenschlaefer siebenschlaefer-2
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv
   mushroom-small notice-board olive-tree ortsschild ortsschild-bozen palabirne pergola-row pergola-weissburgunder photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
   pot-marigold powder-tower prickly-pear promenade-bench promenade-lamp reschensee-turm rosehip rosi-lifeguard

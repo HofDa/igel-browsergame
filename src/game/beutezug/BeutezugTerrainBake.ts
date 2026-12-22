@@ -1,6 +1,7 @@
 import { PixelPen, type RectPen } from '../world/PixelPen';
 import { inLarchMeadow, LARCH_MEADOW } from './MandlnStory';
 import { DECK, KARER_LAKE, LATEMAR } from './KarerStory';
+import { BENDS } from './WestStory';
 import type { LakeShape } from './MountainLake';
 import { inLake, JETTY, PRAGS_LAKE, SEEKOFEL } from './PragserStory';
 import {
@@ -360,6 +361,17 @@ function buildBeutezugTrails(world: BeutezugWorldData): Knot[][] {
   trails.push([[10452, 322, 13], ...east]);
   const deckX = (DECK.left + DECK.right) / 2;
   trails.push([[deckX, DECK.bottom - 2, 16], [deckX + 7, 572, 13], [deckX - 5, 655, 15]]);
+
+  // The places of the stamp pass: a few steps from the path to each of them, and six bends that lead nowhere but up.
+  trails.push(
+    [[6440, 318, 13], [6446, 350, 11], [6440, 392, 13]],
+    [[5404, 658, 13], [5398, 630, 12], [5400, 610, 14]],
+    [[4866, 322, 12], [4880, 362, 11], [4900, 410, 14], [4940, 418, 12]],
+    [[4190, 548, 12], [4250, 562, 12], [4320, 568, 14], [4392, 568, 15]],
+    [[2236, 320, 12], [2230, 360, 11], [2236, 420, 14]],
+    [[1682, 500, 12], [1716, 512, 12], [1744, 510, 13]],
+    [[3660, 590, 12], [3700, 588, 9], ...BENDS.map((b, i): Knot => [b.x + (i % 2 ? -6 : 6), b.y - 2, 8]), [3724, 360, 9], [3740, 320, 11]]
+  );
 
   // 3. Southern parking & orchard lane
   const southLane: Knot[] = [];

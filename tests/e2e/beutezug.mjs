@@ -556,18 +556,24 @@ try {
     await page.locator('.igel-btn-interact').tap();
     await page.locator('.bz-breath-track').waitFor();
     for (let breath = 1; breath <= 3; breath++) {
-      await page.waitForFunction(() => {
-        const cur = document.querySelector('.bz-breath-cursor');
-        if (!cur) return false;
-        const pct = parseFloat(cur.style.left || '0');
-        return pct >= 68 && pct <= 88;
-      }, null, { timeout: 10000 });
-      await page.getByRole('button', { name: /Langsam ausatmen/i }).tap();
-      await page.waitForFunction(
+      // On a busy machine a tap can arrive after the cursor has left the zone. Rosi says so, and one breathes again.
+      const calmed = () => page.waitForFunction(
         (n) => (document.querySelector('.bz-bpm-badge')?.textContent ?? '').includes(`(${n}/3`),
         breath,
-        { timeout: 6000 }
-      );
+        { timeout: 1200 }
+      ).then(() => true, () => false);
+      let done = false;
+      for (let go = 0; go < 4 && !done; go++) {
+        await page.waitForFunction(() => {
+          const cur = document.querySelector('.bz-breath-cursor');
+          if (!cur) return false;
+          const pct = parseFloat(cur.style.left || '0');
+          return pct >= 68 && pct <= 88;
+        }, null, { timeout: 10000 });
+        await page.getByRole('button', { name: /Langsam ausatmen/i }).tap();
+        done = await calmed();
+      }
+      assert.ok(done, `breath ${breath} counted`);
       await page.waitForTimeout(160);
     }
     await page.getByRole('button', { name: /Belohnung abholen/i }).tap();

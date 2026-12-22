@@ -69,6 +69,10 @@ import {
   aimPoint, atKarersee, COLOURS_AFTER, HARRY, DECK, DEEP, DRONE_LOSES, DRONE_NOTICES, DRONE_SPEED, DRONE_TALKS, droneFollows, DRONES, followLight, GUESTS,
   KARER_LAKE, KARER_QUEST, karerShore, RANGER, RANGER_REACH, SHARDS
 } from '../src/game/beutezug/KarerStory';
+import {
+  AGE_GUESSES, aroundSights, BEND_REACH, BENDS, BLOCK, BLOCK_REACH, CHIPS, GUEST_BOOK, HARE_SPEED, INTROS, LATER, LETTER, OUTROS, STATION_IDS, station, STATIONS, STROLL,
+  STROLL_LOST, STROLL_SPEED, TEETH, TOOTH_GAP, WALL_GAPS, WEST_QUEST
+} from '../src/game/beutezug/WestStory';
 import { MEADOW_TALKS } from '../src/game/beutezug/MeadowTalks';
 import { HEARING_RANGE, HofAlarmSystem, isHeard } from '../src/game/beutezug/HofAlarmSystem';
 import {
@@ -79,6 +83,7 @@ import {
   EXTRA_HEISTS,
   heistById,
   heistOnOffer,
+  leadingSideJob,
   nextMainHeist,
   MAIN_HEISTS,
   RENTAL_ADS,
@@ -218,6 +223,52 @@ test('the Stoanerne Mandln: twelve to count, one light to follow, and the way is
   assert.equal(WHISPERS.length, LIGHT_PATH.length);
   assert.equal(WHISPERS.at(-1), 'dreizehn');
   assert.equal(STONE_CHOICES.length, 3);
+});
+
+test('the stamp pass: seven places in the west that can be reached, played and told apart', () => {
+  const world = buildBeutezugWorld();
+  assert.equal(STATIONS.length, 7);
+  assert.deepEqual(STATIONS.map(s => s.id), [...STATION_IDS]);
+  const inside = (p: { x: number; y: number }, w: { x: number; y: number; w: number; h: number }, by = 0) => p.x > w.x - by && p.x < w.x + w.w + by && p.y > w.y - by && p.y < w.y + w.h + by;
+  // Everybody is talked to with dry paws, outside walls and hedges, and has something to say.
+  const ways = [...STATIONS.flatMap(s => [s.at, s.box]), ...STROLL, ...BENDS, TOOTH_GAP];
+  for (const p of ways) {
+    assert.deepEqual(aroundSights(p.x, p.y), { x: p.x, y: p.y }, `free ground at ${p.x},${p.y}`);
+    for (const w of world.walls) assert.ok(!inside(p, w, 12), `${w.id} at ${p.x},${p.y}`);
+  }
+  for (const s of STATIONS) {
+    const region = world.regions.find(r => r.id === s.region)!;
+    assert.ok(s.at.x > region.xMin + 60 && s.at.x < region.xMax - 60, s.id);
+    assert.ok(INTROS[s.id].length >= 5 && OUTROS[s.id].length >= 4 && LATER[s.id].length === 2, s.id);
+    assert.ok(INTROS[s.id].some(b => b.who === s.who) && OUTROS[s.id].some(b => b.who === s.who), s.who);
+    for (const o of STATIONS) assert.ok(o === s || Math.hypot(o.at.x - s.at.x, o.at.y - s.at.y) > 400, `${s.id} and ${o.id} do not talk over each other`);
+    for (const q of SIDE_QUESTS) if (q.id !== WEST_QUEST) assert.ok(Math.hypot(q.x - s.at.x, q.y - s.at.y) > 112, `${s.id} and ${q.id}`);
+  }
+  assert.equal(GUEST_BOOK.length, STATIONS.length);
+  assert.equal(AGE_GUESSES.filter(g => g.right).length, 1);
+  assert.equal(CHIPS.length, 3);
+  assert.equal(LETTER.length, 5);
+
+  // An empress can be kept up with at a walk of 122, and a hare can be beaten by whoever runs straight.
+  const length = (path: readonly { x: number; y: number }[]) => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y), 0);
+  assert.ok(STROLL_SPEED < 122 && STROLL_LOST > 120);
+  assert.ok(length(STROLL) / STROLL_SPEED > 7 && length(STROLL) / STROLL_SPEED < 12);
+  const climb = length([station('stelvio').at, ...BENDS]);
+  assert.ok((climb - BENDS.length * BEND_REACH) / 122 < climb / HARE_SPEED - 1.5, 'some seconds to spare');
+  assert.ok(climb / 122 > climb / HARE_SPEED - 4, 'but not for a detour');
+
+  // Concrete holds, the gap does not; and the block can be reached but not walked through.
+  for (const t of TEETH) assert.notDeepEqual(aroundSights(t.x, t.y - 6), { x: t.x, y: t.y - 6 });
+  for (let y = 520; y < 600; y += 4) assert.deepEqual(aroundSights(TOOTH_GAP.x, y), { x: TOOTH_GAP.x, y });
+  for (let a = 0; a < 16; a++) {
+    const p = aroundSights(BLOCK.x + Math.cos(a / 8 * Math.PI) * 8, BLOCK.y - 6 + Math.sin(a / 8 * Math.PI) * 8), d = Math.hypot(p.x - BLOCK.x, (p.y - BLOCK.y + 6) * 1.2);
+    assert.ok(d > 18 && d < BLOCK_REACH, 'a roll reaches the block: ' + d);
+  }
+  for (const [a, b] of WALL_GAPS) assert.ok(STATIONS.some(s => s.sight.x > a && s.sight.x < b));
+
+  const quest = SIDE_QUESTS.find(q => q.id === WEST_QUEST)!;
+  assert.equal(quest.regionId, 'meran');
+  assert.deepEqual([quest.x, quest.y], [STATIONS[0]!.at.x, STATIONS[0]!.at.y]);
 });
 
 test('the Karersee: drones can be led to the ranger, and the light finds a way through all five pieces', () => {
@@ -637,11 +688,11 @@ test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted r
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 19);
-  assert.equal(BEUTEZUG_TROPHIES.length, 26);
+  assert.equal(NEWSPAPER_ARTICLES.length, 20);
+  assert.equal(BEUTEZUG_TROPHIES.length, 27);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 17);
+  assert.equal(CAST_DOSSIER.length, 24);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);
@@ -905,6 +956,30 @@ function bowl(game: Kegeln, aim: number) {
   for (let i=0; i<600 && game.moving; i++) game.step();
   assert.ok(!game.moving);
 }
+
+test('With two side quests open, the tracked one shows the way', () => {
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  const both = [MANDLN_QUEST, PRAGS_QUEST];
+  assert.equal(leadingSideJob([], save), null);
+  // The toad was asked first, the boat second: the newer one leads, whatever its place in the row.
+  save.trackedQuestId = PRAGS_QUEST;
+  assert.equal(leadingSideJob(both, save), PRAGS_QUEST);
+  save.trackedQuestId = MANDLN_QUEST;
+  assert.equal(leadingSideJob(both, save), MANDLN_QUEST);
+  // Something else was picked on the map, a quest or a heist: no open job pushes in front of it.
+  save.trackedQuestId = 'sq_rosi_meran';
+  assert.equal(leadingSideJob(both, save), null);
+  save.trackedQuestId = 'hq_meran';
+  assert.equal(leadingSideJob(both, save), null);
+  // The boat is home, or the heist is over: what is still open steps in again.
+  save.completedMainQuests.push('hq_meran');
+  assert.equal(leadingSideJob(both, save), MANDLN_QUEST);
+  save.trackedQuestId = PRAGS_QUEST;
+  save.completedSideQuests.push(PRAGS_QUEST);
+  assert.equal(leadingSideJob([MANDLN_QUEST], save), MANDLN_QUEST);
+  save.trackedQuestId = 'gibt_es_nicht';
+  assert.equal(leadingSideJob(both, save), MANDLN_QUEST);
+});
 
 test('Ninepin clearance advances immediately and caps the score at 27', () => {
   const game = new Kegeln();
