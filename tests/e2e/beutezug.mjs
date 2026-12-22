@@ -305,25 +305,6 @@ try {
       'Kim Kuhdashian interactive jury side quest completed'
     );
 
-    // Test Seceda-Style 5 € Foto-Drehkreuz & Timeslot sabotage in Sexten!
-    await page.evaluate(() => {
-      const s = window.__igelGame.scene.getScene('BeutezugScene');
-      s.hedgehog.setFootPosition(15120, 760);
-    });
-    await page.waitForTimeout(120);
-    await page.locator('.igel-btn-interact').tap();
-    while (await nextBtn.isVisible()) {
-      await nextBtn.tap();
-      await page.waitForTimeout(60);
-    }
-    assert.ok(
-      await page.evaluate(() => {
-        const s = window.__igelGame.scene.getScene('BeutezugScene');
-        return s.save.completedSideQuests.includes('sq_seceda_drehkreuz') && s.save.unlockedTrophies.includes('tr_no_timeslot');
-      }),
-      'Seceda 5-Euro Foto-Drehkreuz bypassed & Ohne Timeslot trophy unlocked'
-    );
-
     // Test Pustertal Olympia 2026 Antholz Biathlon Target Range (hit 5/5 targets -> Antholz-Gold!)
     await page.evaluate(() => {
       const s = window.__igelGame.scene.getScene('BeutezugScene');
@@ -471,7 +452,7 @@ try {
     );
 
     // The named animals on the meadows chat: Gwen Stutefani in Meran, the Villnösser flock in the Eisacktal.
-    for (const name of ['Gwen Stutefani', 'Mähdonna']) {
+    for (const name of ['Gwen Stutefani', 'Schafkira']) {
       await page.evaluate((who) => {
         const s = window.__igelGame.scene.getScene('BeutezugScene');
         const h = s.wildlife.grazers.find((g) => g.name === who);

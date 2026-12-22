@@ -556,7 +556,8 @@ export class BeutezugSaveStore {
         unlockedRegions: regions,
         unlockedTunnels: tunnels,
         completedMainQuests: stringList(parsed.completedMainQuests),
-        completedSideQuests: stringList(parsed.completedSideQuests),
+        // The turnstile used to be a two-line job in Sexten; whoever did that one has not met Chiara yet.
+        completedSideQuests: stringList(parsed.completedSideQuests).filter((id) => id !== 'sq_seceda_drehkreuz'),
         tastedCables: stringList(parsed.tastedCables),
         tastedStrains: stringList(parsed.tastedStrains).filter((s): s is CableStrainId => s in CABLE_MENU),
         sommelierMastered: Boolean(parsed.sommelierMastered),

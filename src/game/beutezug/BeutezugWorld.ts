@@ -1,4 +1,5 @@
 import type { CableStrainId, RegionId } from './BeutezugState';
+import { GEISLER } from './VillnoessStory';
 
 export const BZ_WORLD_WIDTH = 16800;
 export const BZ_WORLD_HEIGHT = 1280;
@@ -457,6 +458,8 @@ export function buildBeutezugWorld(): BeutezugWorldData {
 
   // --- 3. EISACKTAL · KLAUSEN, SÄBEN, KESCHTNHAIN & BOZEN / BOLZANO ÖTZI-LAUBEN (x 9500..11900) ---
   landmarks.push(
+    { id: 'lm_geisler', regionId: 'eisacktal', textureKey: 'geisler', ...GEISLER, depth: 5 },
+    { id: 'lm_seceda', regionId: 'eisacktal', textureKey: 'seceda-ridge', x: 11612, y: 98, scale: 1.3, depth: 5 },
     { id: 'lm_saeben', regionId: 'eisacktal', textureKey: 'kloster-saeben', x: 10720, y: 112, scale: 1.32, depth: 5 },
     { id: 'lm_buschenschank', regionId: 'eisacktal', textureKey: 'torggl-hut', x: 10680, y: 322, scale: 1.08, depth: 322 },
     { id: 'lm_bozen_museum', regionId: 'eisacktal', textureKey: 'bozen-museum', x: 9640, y: 345, scale: 1.0, depth: 335 },
@@ -515,6 +518,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
 
   // --- 5. MERAN · OBSTWIESEN & TAPPEINERWEG (x 4600..7100) ---
   landmarks.push(
+    { id: 'lm_hohe_reisch', regionId: 'meran', textureKey: 'hohe-reisch', x: 6916, y: 98, scale: 1.3, depth: 5 },
     { id: 'lm_pulverturm', regionId: 'meran', textureKey: 'powder-tower', x: 5840, y: 256, scale: 1.15, depth: 256 }
   );
   addCompound({ regionId: 'meran', questId: 'hq_meran', cx: 5840, cy: 520, width: 640, height: 350, gateSide: 'east' });

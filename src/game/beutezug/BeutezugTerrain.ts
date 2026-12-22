@@ -12,6 +12,7 @@ import {
   takeBeutezugChunkPixels
 } from './BeutezugTerrainCache';
 import { renderBeutezugChunkOnGpu } from './BeutezugTerrainGpu';
+import { inLarchMeadow } from './MandlnStory';
 import {
   BZ_START_POS,
   BZ_WORLD_HEIGHT,
@@ -195,6 +196,7 @@ export function renderOrganicSuedtirolTerrain(
       if (r.id === 'reschensee' && fy < 430) continue;
       if (r.id === 'kaltern' && fy > 1055) continue;
       if (r.id === 'vinschgau' && Math.abs(fy - 622) < 30) continue;
+      if (inLarchMeadow(fx, fy)) continue; // no geraniums up there
       const key = floraPalette[f % floraPalette.length]!;
       if (scene.textures.exists(key)) {
         scene.add

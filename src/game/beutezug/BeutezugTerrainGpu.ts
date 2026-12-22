@@ -193,6 +193,7 @@ const int BIOME_TONES[35] = int[35](
   0x21462f, 0x2a5734, 0x356a3a, 0x437c3f, 0x548e45,
   0x223d2e, 0x2c4e33, 0x395e37, 0x496d3b, 0x5c7f41
 );
+const int LARCH_TONES[5] = int[5](0x3d4427, 0x51542b, 0x686432, 0x7f753a, 0x99884a);
 const int HAY_TONES[5] = int[5](0x36472a, 0x4b5c2c, 0x626e31, 0x78803e, 0x9a934c);
 const int SEEP_TONES[5] = int[5](0x23472d, 0x2f5a34, 0x3d6d3a, 0x4e7f40, 0x649147);
 const int SOIL_TONES[4] = int[4](0x2a1d16, 0x3a2a1e, 0x4b3626, 0x5f4630);
@@ -267,6 +268,9 @@ vec3 sampleMacroGround(float px, float py, ivec2 halfCoord) {
   } else if (padKind == 7 && padWeight > 0.52) {
     float fest = relief * 0.65 + dither * 0.35;
     hex = fest > 0.66 ? 0x69673c : fest > 0.42 ? 0x585934 : fest > 0.22 ? 0x474a2c : 0x3a3e27;
+  } else if (padKind == 8 && padWeight > 0.4 + dither * 0.22) {
+    if (nDetail > 0.66 && relief < 0.52) hex = dither > 0.55 ? 0x8a5f28 : 0x6b4a22;
+    else hex = LARCH_TONES[clamp(int(floor(relief * 6.0 - 0.5)), 0, 4)];
   } else if (padKind == 4 && padWeight > 0.48) {
     float moss = relief - max(0.0, 0.8 - padWeight) * 0.42;
     hex = moss > 0.62 ? 0x638445 : moss > 0.36 ? 0x51723b : 0x3c5f36;

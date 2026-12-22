@@ -52,8 +52,10 @@ const IMG_EXT = hasVips ? '.webp' : '.png';
 const BEUTEZUG_ONLY = new Set(`
   bozen-museum walther-park zeltfest glurns-tor biathlon-stand seceda-turnstile vinschger-bahn ersatzbus
   piaggio-ape piaggio-ape-road piaggio-ape-road-2 krampus-mask watten-barrel palabirne waal-dam ortsschild ortsschild-bozen marende-board
-  drei-zinnen kloster-saeben villa-sonnenschein reschensee-turm munich-suv alpine-ebike vespa-scooter
+  drei-zinnen kloster-saeben seceda-ridge ring-light pfau-bag villa-sonnenschein reschensee-turm munich-suv alpine-ebike vespa-scooter
   vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 cyber-mower immo-vault immo-drone photo-spot guard-lantern grasshopper vernatsch-grape
+  hohe-reisch mandl-breit mandl-lang mandl-arme mandl-paar mandl-klein mandl-igel mandl-marder mandl-stein
+  blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
   weissburgunder-grape cable-box loot-bundle hedgehog-gap stoney-gate dry-stone-wall larch-post-v rosi-lifeguard
 `.trim().split(/\s+/));
@@ -68,10 +70,12 @@ const BEUTEZUG_SCENERY = new Set(`
   drei-zinnen driftwood dry-stone-wall ebike-charger elder-bush ersatzbus fly-agaric garden-sage geranium giant-linden
   glitzer-gem glurns-tor grape-tub grape-tub-white grasshopper guard-lantern hail-net-row hay-barn hazel-bush hedgehog-gap hemp-palm hiker-pack
   immo-drone immo-vault insect-hotel juniper kloster-saeben krampus-mask lantern larch-fence larch-post-v larch-tree
+  hohe-reisch mandl-breit mandl-lang mandl-arme mandl-paar mandl-klein mandl-igel mandl-marder mandl-stein
+  blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv
   mushroom-small notice-board olive-tree ortsschild ortsschild-bozen palabirne pergola-row pergola-weissburgunder photo-spot piaggio-ape piaggio-ape-road piaggio-ape-road-2 poppy porcini
   pot-marigold powder-tower prickly-pear promenade-bench promenade-lamp reschensee-turm rosehip rosi-lifeguard
-  rowing-boat seceda-turnstile sleeping-cow sleeping-swan spruce-tree standing-cow stone-cairn stone-pine stone-wall
+  rowing-boat seceda-turnstile seceda-ridge ring-light pfau-bag sleeping-cow sleeping-swan spruce-tree standing-cow stone-cairn stone-pine stone-wall
   stoney-gate torggl-hut tractor vernatsch-grape weissburgunder-grape vine-row-kerner vine-row-lagrein vine-row-traminer vespa-scooter villa-bar villa-leuchter villa-lounge villa-moos
   villa-reschen cabbage-row leek-row pole-beans tomato red-cabbage salad1 zucchini rainbow-chard pumpkin-pair scarecrow rain-barrel sunflower compost-heap wheelbarrow spelten-fence
   villa-sonnenschein vinschger-bahn vintage-oldtimer vintage-oldtimer-road vintage-oldtimer-road-2 waal-dam waal-flume waaler-hut waalschelle

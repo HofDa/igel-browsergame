@@ -453,13 +453,17 @@ def vintage_oldtimer(name='vintage-oldtimer', road=False, spin=0.):
     return finish(c, name)
 
 
-def ersatzbus():
-    """The Schienenersatz-Bus from its front corner: big screen, amber matrix, folding door, ochre over green."""
+GLYPHS = {'A': '010101111101101', 'B': '110101110101110', 'D': '110101101101110', 'E': '111100110100111', 'I': '111010010010111', 'L': '100100100100111',
+          'N': '110101101101101', 'O': '010101101101010', 'P': '110101110100100', 'S': '011100010001110', 'T': '111010010010010',
+          'Z': '111001010100111', '6': '011100111101111', '.': '000000000000010', ' ': '0' * 15}
+
+
+def ersatzbus(name='ersatzbus', yel=('#8e6a14', '#d0a228', '#f0cc50', '#ffe890'), grn=('#133a2a', '#24684a', '#3c8c68'), words=None, birds=False):
+    """The Schienenersatz-Bus from its front corner: big screen, amber matrix, folding door, ochre over green.
+    With other colours and words along its side it is a tour coach."""
     c = Canvas(148, 80)
     r = random.Random(4108)
     ground = 74
-    yel = ('#8e6a14', '#d0a228', '#f0cc50', '#ffe890')
-    grn = ('#133a2a', '#24684a', '#3c8c68')
     dx, dy = -19, -7
 
     def far(p):
@@ -490,7 +494,16 @@ def ersatzbus():
         c.poly(q, hexc('#2f4a54'))
         c.poly([qpt(q, .45, 0), qpt(q, .75, 0), qpt(q, .45, 1), qpt(q, .15, 1)], hexc('#5e8590'))
         # A few passengers who have been waiting since Schlanders.
-        if k in (0, 2, 3):
+        if birds:
+            # A coach party: hens, one or two to a window, beaks to the glass.
+            for hx, plume in ((47 + 94 * (.06 + k * .198), ('#8a5a2c', '#c08a48', '#e4b878')), (47 + 94 * (.145 + k * .198), ('#9a948a', '#dcd6ca', '#ffffff')))[k % 3 == 1:]:
+                c.blob(hx, 39.6, 4, 4.4, 0, plume)
+                c.blob(hx - 1.4, 34.4, 2.5, 2.8, 0, plume)
+                for kx in (-2.6, -1.2, .2):
+                    c.disc(hx + kx, 31.4, 1, '#d8322c')
+                c.poly([(hx - 3.4, 34), (hx - 5.8, 35), (hx - 3.4, 36)], hexc('#f0a830'))
+                c.disc(hx - 2.4, 34, .6, '#14100c')
+        elif k in (0, 2, 3):
             hx = 47 + 94 * (.1 + k * .198)
             c.poly([(hx - 3.6, 41), (hx - 2.4, 37), (hx + 2.4, 37), (hx + 3.6, 41)], hexc(('#8c3c3c', '', '#3c5a8c', '#5a7a3c')[k]))
             c.blob(hx, 33.6, 2.2, 2.7, 0, ('#8a5a3e', '#cf9670', '#eab88e'))
@@ -532,8 +545,14 @@ def ersatzbus():
     for wx in (56, 118):
         c.poly([(wx - 12, 66), (wx - 11, 58), (wx - 6, 53.4), (wx + 6, 53.4), (wx + 11, 58), (wx + 12, 66)], hexc('#121416'))
         road_wheel(c, wx, ground - 10, 9.8, '#c4ccd0', .3, 8)
+    if words:
+        for i, ch in enumerate(words):
+            for k, bit in enumerate(GLYPHS[ch]):
+                if bit == '1':
+                    x, y = 51 + i * 4 + k % 3, 44 + k // 3
+                    rect(c, x, y, x + 1, y + 1, '#fff8e0')
     grass_fringe(c, 10, 142, ground + 1, 26, r)
-    return finish(c, 'ersatzbus')
+    return finish(c, name)
 
 
 def vinschger_bahn():
@@ -1526,6 +1545,647 @@ def ortsschild(name='ortsschild', words=None):
     return finish(c, name)
 
 
+def seceda_ridge():
+    """The Seceda ridge as everybody photographs it: green meadow ramps tilting up to the right-hand sun,
+    cut off sheer on the left, one sawtooth behind the other up to the Fermeda towers."""
+    c = Canvas(238, 126)
+    r = random.Random(4107)
+    pale = ('#6e6672', '#a89a98', '#e6d4c2')
+    # The Geisler group far behind, hazy and bare.
+    far = [(7, 100), (14, 62), (20, 66), (27, 44), (32, 50), (39, 30), (45, 40), (50, 36), (58, 58), (66, 54), (76, 78), (88, 106), (9, 110)]
+    crag(c, far, 112, ('#77748a', '#a29cac', '#cfc6cc'), r, slab=5, cx=36)
+    clipped(c, far, lambda l: [l.poly([(x - 4, y), (x + 4, y - 1), (x + 2, y + 1.6)], hexc('#eef2f6'))
+                               for x, y in ((28, 54), (38, 42), (44, 52), (52, 50), (20, 74), (60, 68), (34, 66))])
+
+    # Each tooth: summit, foot of the cliff on the left, end of the meadow ramp on the right.
+    teeth = (((86, 25), (68, 104), (152, 104), .30), ((117, 9), (96, 108), (190, 108), .26),
+             ((149, 30), (126, 112), (214, 112), .20), ((177, 52), (152, 116), (232, 116), .15))
+    for (sx, sy), (lx, ly), (rx, ry), rock in teeth:
+        notch = [(sx + (rx - sx) * t, sy + (ry - sy) * (t ** .82) + (r.uniform(-1.6, 1.6) if t < .5 else 0)) for t in (.06, .14, .22, .32, .45, .6, .8, 1)]
+        cliff = [(lx, ly), (lx + (sx - lx) * .3, ly - (ly - sy) * .34), (lx + (sx - lx) * .42, ly - (ly - sy) * .6), (lx + (sx - lx) * .8, ly - (ly - sy) * .8), (sx - 2.4, sy + 5), (sx, sy)]
+        pts = cliff + notch
+        crag(c, pts, ry, pale, r, slab=5, cx=lx + (sx - lx) * .3)
+
+        def meadow(l, sx=sx, sy=sy, lx=lx, ly=ly, rx=rx, ry=ry, rock=rock):
+            # The ramp: grass from just under the summit down to the right, its left edge frayed by the cliff.
+            h = ry - sy
+            edge = [(sx + 1 + (h * rock) * (1 - t) * .3 + r.uniform(-2.2, 2.2) - (sx - lx) * t * .28, sy + h * (rock + (1 - rock) * t)) for t in (0, .14, .28, .42, .56, .7, .85, 1)]
+            l.poly([(sx + 3 + h * .1, sy + h * rock * .8)] + edge + [(rx + 6, ry + 6), (rx + 6, sy)], hexc('#5f7f44'))
+            for _ in range(int(h * 5.2)):
+                t = r.random() ** .8
+                y = sy + h * (rock + (1 - rock) * t)
+                left = sx + 1 - (sx - lx) * t * .28 + 1
+                x = r.uniform(left, left + (rx - left) * (.25 + .75 * t))
+                w = r.uniform(3, 7)
+                l.line([(x, y), (x + w, y + w * .72)], r.uniform(.8, 1.5), r.choice(('#4b6a38', '#567842', '#6b8c4c', '#7a9a56', '#8daa62', '#a0b872')))
+            for (xa, ya), (xb, yb) in zip(edge, edge[1:]):
+                l.line([(xa, ya), (xb, yb)], 1.1, '#364c2e')
+                l.line([(xa + 1.4, ya), (xb + 1.4, yb)], .9, '#b4c886')
+            for _ in range(5):
+                x, y = sx + r.uniform(4, 34), sy + h * r.uniform(.45, .95)
+                l.poly([(x, y), (x + 1.6, y - 1.8), (x + 3.4, y + .4), (x + 1.6, y + 1)], hexc('#b0a69a'))
+                l.line([(x, y + .6), (x + 3.4, y + 1)], .7, '#4a5c3a')
+        clipped(c, pts, meadow)
+
+        def gloom(l, sx=sx, sy=sy, lx=lx, ly=ly):
+            for t in (.1, .3, .5, .7):
+                x = lx + (sx - lx) * t
+                l.line([(x + 5, ly), (x + 7 + r.uniform(-2, 2), sy + (ly - sy) * (.7 - t * .5))], 1.4, '#4e4858')
+        clipped(c, pts, gloom)
+    # The meadow in front: trodden paths, a few larches, flowers.
+    foot = [(4, 122), (10, 108), (34, 98), (62, 100), (92, 104), (130, 108), (170, 110), (210, 111), (230, 114), (235, 122), (180, 125), (60, 125)]
+
+    def lawn(l):
+        l.poly([(0, 90), (238, 90), (238, 126), (0, 126)], hexc('#587640'))
+        for _ in range(520):
+            x, y = r.uniform(3, 235), r.uniform(97, 125)
+            l.line([(x, y), (x + r.uniform(-1, 1), y - r.uniform(1.4, 3))], .9, r.choice(('#425e34', '#4e6c3a', '#6a884a', '#7e9a56', '#94ac64')))
+        for pts in ([(20, 126), (60, 114), (96, 111), (120, 116), (168, 113), (212, 117)], [(98, 126), (112, 118), (126, 115), (150, 121)]):
+            l.line(pts, 2.4, '#8a6c46')
+            l.line([(x, y - .7) for x, y in pts], 1.2, '#b8986a')
+        for _ in range(46):
+            l.disc(r.uniform(8, 230), r.uniform(103, 124), .75, r.choice(('#f4f0e0', '#ecc84c', '#8a6cc8', '#e07ca8')))
+    clipped(c, foot, lawn)
+    for x, y, h in ((16, 112, 17), (26, 109, 13), (218, 116, 18), (227, 118, 13), (50, 106, 11)):
+        rect(c, x - .8, y - 4, x + .8, y, '#4a3018')
+        for k in range(4):
+            w, yy = (4 - k) * h / 15, y - 3 - k * h / 5
+            c.poly([(x - w * 1.5, yy), (x + w * 1.5, yy), (x, yy - h / 3)], hexc('#8a6420' if k % 2 else '#a87c2a'))
+            c.poly([(x - w * 1.5, yy), (x, yy), (x, yy - h / 3)], hexc('#d8a83c'))
+    return finish(c, 'seceda-ridge')
+
+# --- Stoanerne Mandln: the stone men on the Hohe Reisch ---
+
+MANDL_STONE = (('#3e3c40', '#6c6a6c', '#a3a09c'), ('#443f3e', '#79706a', '#b0a496'), ('#37383e', '#5f6268', '#949898'), ('#4a3f3c', '#7e6a62', '#b4998a'))
+
+
+def slab(c, x, y, w, h, r, tone=0, tilt=0.):
+    """One flat stone of a dry pile, seen from slightly above: broken front, lit top, a dark joint below."""
+    dark, base, light = MANDL_STONE[tone % len(MANDL_STONE)]
+    hw = w / 2
+    lean = lambda dx: y + dx * tilt
+    front = [(x - hw + r.uniform(0, 1.2), lean(-hw) - h * .5), (x - hw * .5, lean(-hw * .5) - h * .66), (x + hw * .45, lean(hw * .45) - h * .62), (x + hw - r.uniform(0, 1.4), lean(hw) - h * .46),
+             (x + hw + r.uniform(-1.2, .6), lean(hw) + h * .2), (x + hw * .7, lean(hw * .7) + h * .5), (x - hw * .55, lean(-hw * .55) + h * .54), (x - hw - r.uniform(-1, .6), lean(-hw) + h * .24)]
+    c.poly([(px, py + .9) for px, py in front], hexc(mix(dark, '#120e12', .55)))
+    c.poly(front, hexc(base))
+
+    def face(l):
+        l.poly([(x + hw * .35, y - h), (x + hw + 2, y - h), (x + hw + 2, y + h), (x + hw * .1, y + h)], hexc(mix(base, dark, .42)))
+        l.poly([(x - hw - 2, lean(-hw) + h * .3), (x + hw + 2, lean(hw) + h * .24), (x + hw + 2, y + h * 2), (x - hw - 2, y + h * 2)], hexc(mix(base, dark, .55)))
+        l.poly([(x - hw - 2, lean(-hw) - h), (x + hw + 2, lean(hw) - h), (x + hw * .7, lean(hw * .7) - h * .22), (x - hw * .7, lean(-hw * .7) - h * .16)], hexc(light))
+        for _ in range(int(w * .5)):
+            px, py = x + r.uniform(-hw, hw), y + r.uniform(-h * .5, h * .5)
+            l.line([(px, py), (px + r.uniform(1, 3), py + r.uniform(-.3, .3))], .5, mix(base, r.choice((dark, light)), .5))
+        if w > 13:
+            cx = x + r.uniform(-hw * .6, hw * .6)
+            l.line([(cx, y - h * .2), (cx + r.uniform(-1.4, 1.4), y + h * .6)], .55, dark)
+    clipped(c, front, face)
+
+
+def lichen(c, r, spots):
+    """Map lichen and a little moss in the joints."""
+    for x, y, rad, col in spots:
+        for _ in range(int(5 + rad * 4)):
+            a, d = r.random() * math.tau, r.random() ** .6 * rad
+            c.disc(x + math.cos(a) * d * 1.5, y + math.sin(a) * d * .7, r.uniform(.35, .8), mix(col, r.choice(('#2c3420', '#f0e8b0')), r.uniform(0, .3)))
+
+
+def tufts(c, r, cx, y, half, n=16):
+    for _ in range(n):
+        x = cx + r.uniform(-half, half)
+        c.line([(x, y + r.uniform(-.6, 1)), (x + r.uniform(-1.6, 1.6), y - r.uniform(3, 7))], .8, r.choice(('#6f6a34', '#8d8440', '#b09c52', '#55602f', '#c8b066')))
+
+
+def pile(c, r, cx, foot, courses, lean=0.):
+    """Courses of (width, height) from the bottom up, broken into uneven stones; returns where the next one goes."""
+    x, y, side = cx, foot, r.choice((-1, 1))
+    for w, h in courses:
+        w += r.uniform(-1.8, 1.8)
+        h *= r.uniform(.84, 1.14)
+        off = r.uniform(-1.1, 1.1)
+        y -= h * .5
+        # No joint above the last one: the cut wanders from side to side, and now and then one long stone binds it all.
+        cuts = [0, .5 + side * r.uniform(.12, .27), 1] if w > 19 and r.random() < .8 else [0, 1]
+        if w > 34:
+            cuts = [0, r.uniform(.24, .36), r.uniform(.58, .74), 1]
+        side = -side
+        for t0, t1 in zip(cuts, cuts[1:]):
+            sw = (t1 - t0) * w
+            slab(c, x + off + (t0 + t1 - 1) / 2 * w, y + r.uniform(-.7, .5), sw + .9, h * r.uniform(.9, 1.12), r, r.randrange(4), r.uniform(-.06, .06))
+        if r.random() < .4:
+            # A chip wedged in to stop it wobbling.
+            slab(c, x + off + r.choice((-.5, .5)) * w * .9, y + h * .5, r.uniform(4, 6), 2.6, r, r.randrange(4))
+        y -= h * .4
+        x += lean * h
+    return x, y
+
+
+def mandl_breit():
+    """The broad one: a cone up to square shoulders, a round head sunk between them."""
+    c = Canvas(50, 88)
+    r = random.Random(2003)
+    c.blob(25, 82, 23, 4, 0, GROUND_SHADOW, shift=.02)
+    x, y = pile(c, r, 25, 82, ((39, 10), (36, 6), (35, 8), (32, 5), (31, 8), (28, 5.4), (27, 7), (25, 5), (24, 6)))
+    slab(c, x, y - 2.4, 36, 5.4, r, 0, -.03)
+    slab(c, x + .4, y - 8, 12, 5, r, 2)
+    slab(c, x - .4, y - 14.6, 17, 9.4, r, 1, .05)
+    slab(c, x + .6, y - 20.6, 11, 4, r, 3, -.08)
+    # Where the head stones meet stay two chinks. They only look like something from the right distance.
+    c.line([(x - 4.6, y - 12.2), (x - 2, y - 11.8)], 1.3, '#17121a')
+    c.line([(x + 1.6, y - 11.6), (x + 4.2, y - 11.8)], 1.3, '#17121a')
+    lichen(c, r, ((14, 60, 3, '#a8a83e'), (34, 48, 2.6, '#c08a34'), (30, 74, 3, '#8d9c4a'), (15, 32, 2, '#b8b458')))
+    tufts(c, r, 25, 83, 21)
+    return finish(c, 'mandl-breit')
+
+
+def mandl_lang():
+    """The long one, a thin pillar with a stone for a hat, a little out of plumb for five hundred years."""
+    c = Canvas(38, 104)
+    r = random.Random(1540)
+    c.blob(18, 98, 16, 3.4, 0, GROUND_SHADOW, shift=.02)
+    x, y = pile(c, r, 17, 98, ((28, 10), (25, 6), (23, 8), (21, 5), (20, 9), (18.6, 5), (18, 7), (16, 5), (16.4, 8), (14.6, 5), (14, 7), (12.6, 4.6)), lean=.045)
+    slab(c, x, y - 1.8, 9, 5, r, 2)
+    slab(c, x + .8, y - 7.6, 12.4, 8, r, 1, .06)
+    slab(c, x + .4, y - 13, 20, 4.2, r, 0, -.09)
+    lichen(c, r, ((13, 76, 2.6, '#a8a83e'), (22, 54, 2.2, '#c08a34'), (17, 90, 3, '#8d9c4a')))
+    tufts(c, r, 18, 99, 15, 12)
+    return finish(c, 'mandl-lang')
+
+
+def mandl_arme():
+    """The one with arms: a single long slab laid across, as if it were keeping somebody back."""
+    c = Canvas(66, 94)
+    r = random.Random(77)
+    c.blob(33, 88, 20, 3.8, 0, GROUND_SHADOW, shift=.02)
+    x, y = pile(c, r, 33, 88, ((34, 10), (31, 6), (28, 8), (25, 5), (22, 8), (19, 5), (19, 7), (17, 5)))
+    slab(c, x - 1, y - 2.2, 58, 5.2, r, 2, .035)
+    slab(c, x - 25, y - 6, 8, 4, r, 1)
+    slab(c, x + 23, y - 4, 7, 3.6, r, 3)
+    slab(c, x, y - 8, 15, 6, r, 0)
+    slab(c, x + .4, y - 13.6, 9, 4, r, 2)
+    slab(c, x - .4, y - 19.6, 14, 8.4, r, 3, -.07)
+    slab(c, x, y - 25, 8, 3.4, r, 1, .1)
+    lichen(c, r, ((24, 66, 3, '#a8a83e'), (40, 80, 3, '#8d9c4a'), (12, 38, 2, '#c08a34'), (50, 40, 2, '#b8b458')))
+    tufts(c, r, 33, 89, 19)
+    return finish(c, 'mandl-arme')
+
+
+def mandl_paar():
+    """Two that lean on each other, one foot for both."""
+    c = Canvas(60, 82)
+    r = random.Random(911)
+    c.blob(30, 76, 26, 4, 0, GROUND_SHADOW, shift=.02)
+    pile(c, r, 30, 76, ((47, 10), (44, 6), (39, 7)))
+    x, y = pile(c, r, 20, 54, ((18, 8), (16, 5), (15.4, 7), (14, 5), (12.6, 6)), lean=.1)
+    slab(c, x, y - 4, 13.6, 8, r, 1, .12)
+    slab(c, x + .6, y - 9.6, 9, 3.6, r, 0, .1)
+    x, y = pile(c, r, 40, 54, ((17, 5), (15.4, 8), (13.6, 5)), lean=-.16)
+    slab(c, x, y - 3.6, 12, 7, r, 3, -.12)
+    slab(c, x - .8, y - 8.4, 14, 3.4, r, 2, -.12)
+    lichen(c, r, ((18, 66, 3, '#a8a83e'), (42, 62, 3, '#8d9c4a'), (20, 42, 2, '#c08a34')))
+    tufts(c, r, 30, 77, 25, 20)
+    return finish(c, 'mandl-paar')
+
+
+def mandl_klein():
+    """The short stout one with its hat askew."""
+    c = Canvas(42, 62)
+    r = random.Random(5)
+    c.blob(21, 56, 18, 3.6, 0, GROUND_SHADOW, shift=.02)
+    x, y = pile(c, r, 21, 56, ((31, 10), (27, 5.6), (26, 8), (22, 6)))
+    slab(c, x, y - 4.4, 15, 9, r, 1, -.05)
+    slab(c, x + 1.4, y - 10.6, 23, 4.4, r, 0, .16)
+    slab(c, x + .4, y - 14.4, 8, 3.4, r, 3, .12)
+    lichen(c, r, ((14, 44, 3, '#a8a83e'), (29, 36, 2, '#c08a34')))
+    tufts(c, r, 21, 57, 17, 14)
+    return finish(c, 'mandl-klein')
+
+
+def moss_patch(c, r, x, y, rx, ry, n=30):
+    for _ in range(n):
+        a, d = r.random() * math.tau, r.random() ** .5
+        px, py = x + math.cos(a) * d * rx, y + math.sin(a) * d * ry
+        c.disc(px, py + .5, 1.1, '#2c3a20')
+        c.disc(px, py, r.uniform(.7, 1.2), r.choice(('#465c2c', '#5c7434', '#748c42', '#90a452')))
+
+
+def mandl_igel():
+    """The small one nobody counts: a low mossy heap, slivers of slate set upright all over its back, one long stone in front."""
+    c = Canvas(56, 38)
+    r = random.Random(13)
+    c.blob(29, 33, 25, 3.4, 0, GROUND_SHADOW, shift=.02)
+    # Slivers behind, then the heap, then the slivers in front.
+    def sliver(a, reach, tone):
+        bx, by = 32 + math.cos(a) * 13, 27 - math.sin(a) * 13
+        tx, ty = 32 + math.cos(a) * (13 + reach), 27 - math.sin(a) * (11.5 + reach)
+        nx, ny = -math.sin(a) * 1.9, -math.cos(a) * 1.9
+        dark, base, light = MANDL_STONE[tone]
+        c.poly([(bx + nx, by + ny), (tx, ty), (bx - nx, by - ny)], hexc(dark))
+        c.poly([(bx + nx * .7, by + ny * .7), (tx, ty), (bx, by)], hexc(mix(base, light, .5)))
+    for i in range(13):
+        sliver(math.radians(4 + i * 13.6) + r.uniform(-.05, .05), r.uniform(7, 10.4), r.randrange(4))
+    for w, h, y in ((38, 7, 29.6), (34, 7, 24.4), (26, 6, 19.6), (17, 5, 15.6)):
+        cut = w * r.uniform(.4, .6)
+        slab(c, 32 - w / 2 + cut / 2, y, cut + .8, h, r, r.randrange(4))
+        slab(c, 32 + w / 2 - (w - cut) / 2, y, w - cut + .8, h, r, r.randrange(4))
+    for ring_r, n, off in ((8, 6, .3), (3.4, 4, .8)):
+        for i in range(n):
+            a = off + i / n * math.pi
+            x, y = 33 + math.cos(a) * ring_r * 1.4, 24 - math.sin(a) * ring_r
+            c.poly([(x - 1.7, y + 1.4), (x + math.cos(a) * 3, y - 7), (x + 1.7, y + 1.4)], hexc('#37383e'))
+            c.poly([(x - 1.3, y + 1.2), (x + math.cos(a) * 3, y - 6.4), (x + .2, y + 1.2)], hexc('#989690'))
+    # The snout: one pointed stone, and a round one at its tip that somebody chose with care.
+    c.poly([(2.6, 29.6), (9, 24.4), (17, 22), (19, 32), (8, 32.4)], hexc('#443f3e'))
+    c.poly([(3, 29.2), (9.4, 24.6), (16.6, 22.6), (17, 28), (8, 30)], hexc('#8c8278'))
+    c.poly([(5, 27.8), (9.8, 24.8), (16, 23), (15, 25)], hexc('#b8aca0'))
+    c.disc(3.4, 28.6, 1.9, '#1c181c')
+    c.disc(3, 28, .6, '#7c787c')
+    c.disc(11.6, 26.4, .9, '#1c181c')
+    moss_patch(c, r, 36, 16, 11, 3.4, 34)
+    moss_patch(c, r, 45, 27, 6, 3.4, 26)
+    moss_patch(c, r, 22, 25, 3.4, 2.6, 12)
+    tufts(c, r, 30, 34, 23, 18)
+    return finish(c, 'mandl-igel')
+
+
+def mandl_marder():
+    """Its neighbour: long and low, two pointed stones for ears, and a tail of pebbles that runs on and on."""
+    c = Canvas(84, 40)
+    r = random.Random(31)
+    c.blob(38, 35, 34, 3.2, 0, GROUND_SHADOW, shift=.02)
+    # The tail first: pebbles laid in a sweep to the right, each a little smaller.
+    for i in range(12):
+        t = i / 11
+        x, y = 53 + t * 27, 29 + math.sin(t * math.pi) * 3.4 - t * t * 13
+        rad = 4.4 * (1 - t) ** .6 + 1.5
+        dark, base, light = MANDL_STONE[i % 4]
+        c.disc(x, y + .7, rad, mix(dark, '#120e12', .4))
+        c.disc(x, y, rad * .9, base)
+        c.disc(x - rad * .25, y - rad * .3, rad * .5, light)
+    for x0, w, h, y in ((36, 40, 8, 31), (36, 38, 7, 25.4), (34, 32, 6, 20.6)):
+        for k in range(3):
+            slab(c, x0 - w / 2 + w * (k + .5) / 3, y + r.uniform(-.6, .6), w / 3 + 1, h, r, r.randrange(4), r.uniform(-.04, .04))
+    # Neck and head look back at the small one on its left.
+    slab(c, 17, 20.4, 13, 7, r, 2, .1)
+    slab(c, 15, 14.6, 12, 6, r, 0, .08)
+    for ex in (11.6, 19):
+        c.poly([(ex - 2.6, 8.4), (ex - .2, 2.2), (ex + 2.4, 8)], hexc('#37383e'))
+        c.poly([(ex - 1.8, 8), (ex - .2, 3.4), (ex + .4, 8)], hexc('#a3a09c'))
+    slab(c, 14.6, 9.6, 14.4, 7, r, 1, .05)
+    c.poly([(4, 11.6), (9, 7.6), (12, 13), (8, 14)], hexc('#5f5a58'))
+    c.poly([(4.4, 11.2), (9, 8), (10, 11)], hexc('#a59a90'))
+    c.disc(4.6, 11.2, 1.3, '#1c181c')
+    c.disc(12, 9.4, .9, '#1c181c')
+    # White quartz on the chest: the bib.
+    for x, y, q in ((12.4, 18.6, 2.6), (14.6, 21.4, 2.2), (11.8, 22.4, 1.7)):
+        c.disc(x, y + .5, q, '#7c7888')
+        c.disc(x, y, q * .88, '#e4e0e4')
+    tufts(c, r, 36, 36, 30, 18)
+    return finish(c, 'mandl-marder')
+
+
+def mandl_stein():
+    """The stone that somebody lays on top: small, flat, still clean."""
+    c = Canvas(13, 8)
+    r = random.Random(8)
+    c.poly([(1, 5), (3, 2), (8, 1), (12, 3.4), (11, 6.4), (4, 7)], hexc('#5c5a62'))
+    c.poly([(1.6, 4.6), (3.4, 2.2), (8, 1.4), (11.4, 3.4), (9.6, 5), (4, 5.6)], hexc('#b8b4b6'))
+    c.poly([(3, 3.6), (4.2, 2.4), (8, 1.8), (9.4, 3)], hexc('#e4e0dc'))
+    c.line([(6, 2.6), (7.4, 4.6)], .5, mix('#b8b4b6', '#5c5a62', r.uniform(.4, .5)))
+    return finish(c, 'mandl-stein')
+
+
+def hohe_reisch():
+    """The Hohe Reisch in late October: a bald round summit full of small stone men, the moon behind it, larches below."""
+    c = Canvas(244, 128)
+    r = random.Random(2003)
+    # The moon, half behind the hill, its seas only a shade darker.
+    moon = [(160 + math.cos(i / 40 * math.tau) * 25, 36 + math.sin(i / 40 * math.tau) * 25) for i in range(40)]
+
+    def seas(l):
+        l.disc(160, 36, 26, '#cfc6ac')
+        l.disc(157.6, 33.6, 24, '#e2dabf')
+        l.disc(154, 30, 17, '#e8e0c8')
+        for x, y, w, h in ((150, 27, 7, 5), (157, 24, 5, 3), (166, 30, 6, 7), (170, 38, 4, 4), (152, 40, 5, 3), (161, 20, 3, 2)):
+            for _ in range(9):
+                l.disc(x + r.uniform(-w, w) * .7, y + r.uniform(-h, h) * .7, r.uniform(1.2, 2.8), r.choice(('#d3cab0', '#cdc4aa', '#d8d0b6')))
+    clipped(c, moon, seas)
+    ridge = lambda x: 47 + ((x - 112) / 100) ** 2 * 44 + math.sin(x * .09) * 1.6 + math.sin(x * .23) * .7
+    top = [(x, ridge(x)) for x in range(6, 240, 4)]
+    hill = [(4, 122)] + top + [(240, 122), (180, 125), (60, 125)]
+
+    def grass(l):
+        l.poly([(0, 0), (244, 0), (244, 128), (0, 128)], hexc('#7c7238'))
+        for _ in range(2300):
+            x = r.uniform(2, 242)
+            y = ridge(x) + r.random() ** .9 * 80
+            t = min(1, (y - ridge(x)) / 70)
+            far = r.choice(('#a89a52', '#c0ae62', '#948a48', '#d2c076', '#7e7a3c'))
+            near = r.choice(('#5e6a34', '#76803e', '#4c5a2e', '#8f8c48', '#a49a50'))
+            slope = (ridge(x + 2) - ridge(x - 2)) / 4
+            l.line([(x, y), (x + r.uniform(3, 8), y + slope * 6 + r.uniform(-.6, .6))], r.uniform(.8, 1.4), mix(far, near, t))
+        # Moonlight along the brow, dwarf shrubs in rust and wine lower down.
+        for (xa, ya), (xb, yb) in zip(top, top[1:]):
+            l.line([(xa, ya + 1.2), (xb, yb + 1.2)], 1.6, '#e2d6a0' if 90 < xa < 226 else '#b8aa6a')
+        for _ in range(90):
+            x = r.uniform(8, 236)
+            y = ridge(x) + r.uniform(16, 62)
+            q = r.uniform(1.2, 3)
+            l.blob(x, y, q * 1.9, q * .8, 0, r.choice((('#4a2420', '#7c3e2c', '#a85c3a'), ('#3a4426', '#56622e', '#78823e'), ('#5a3420', '#8c5630', '#b87c40'))), shift=.2)
+        path = [(98, 126), (108, 112), (96, 100), (112, 88), (104, 76), (112, 66), (110, 56)]
+        l.line(path, 2.6, '#6e5c38')
+        l.line([(x - .5, y - .5) for x, y in path], 1.3, '#c4ac74')
+    clipped(c, hill, grass)
+
+    def mandl(x, y, h):
+        """A stone man far away: a tapering stack, joints, a head, its right side in the moonlight."""
+        w = h * r.uniform(.3, .42)
+        lean = r.uniform(-.09, .09) * h
+        at = lambda t, side: (x + lean * t + side * w * (.62 - .3 * t), y + .8 - h * .72 * t)
+        c.poly([at(0, -1), at(1, -1), at(1, 1), at(0, 1)], hexc('#403c42'))
+        c.poly([at(0, .1), at(1, 0), at(1, 1), at(0, 1)], hexc('#8c867e'))
+        for t in ((.3, .62) if h > 9 else (.5,)):
+            c.line([at(t, -1), at(t, 1)], .8, '#2a272c')
+        hx, hy, q = x + lean * 1.1, y - h * .84, h * .15
+        c.disc(hx, hy, q + .5, '#47434a')
+        c.disc(hx + q * .4, hy, q * .7, '#a29c92')
+    # On the brow they stand against the sky, further down they are only grey.
+    crowd = [(x, ridge(x) + r.uniform(.6, 1.6), r.uniform(9, 16)) for x in (58, 69, 77, 88, 96, 103, 113, 121, 130, 138, 149, 160, 172, 186)]
+    crowd += [(x := r.uniform(46, 188), ridge(x) + r.uniform(5, 23), 0) for _ in range(24)]
+    for x, y, h in sorted(crowd, key=lambda m: m[1]):
+        mandl(x, y, h or 7 + (y - ridge(x)) * .22)
+    # Larches in gold, thinning out uphill, a few dark stone pines between them.
+    trees = [(r.uniform(8, 236), r.uniform(0, 1)) for _ in range(46)]
+    trees = sorted(((x, max(ridge(x) + 26 + abs(x - 112) * -.08, 92) + t * 26) for x, t in trees), key=lambda m: m[1])
+    for x, y in trees:
+        y = min(y, 121)
+        if 92 < x < 122 and y > 96:
+            continue
+        h = 13 + (y - 90) * .28 + r.uniform(-2, 2)
+        pine = r.random() < .16
+        cols = ('#16302a', '#22443a', '#3c6450') if pine else r.choice((('#7a5418', '#ae7e24', '#deb044'), ('#86541a', '#b87428', '#e6a642'), ('#6a5a20', '#9c8a2e', '#ccb84a')))
+        rect(c, x - .7, y - 3, x + .7, y + .6, '#3c2614')
+        for k in range(5):
+            w, yy = (5 - k) * h / 21 + .5, y - 2 - k * h / 6.2
+            c.poly([(x - w * 1.35, yy + r.uniform(-.4, .4)), (x + w * 1.35, yy + r.uniform(-.4, .4)), (x, yy - h / 3.2)], hexc(cols[0]))
+            c.poly([(x - w * .9, yy - .5), (x + w * 1.1, yy - .4), (x + .3, yy - h / 3.4)], hexc(cols[1]))
+            c.poly([(x + w * .2, yy - .8), (x + w * 1.05, yy - .6), (x + .3, yy - h / 3.6)], hexc(cols[2]))
+    return finish(c, 'hohe-reisch')
+
+# --- Villnöss: the little church at Ranui under the Geisler ---
+
+def geisler(name='geisler', glow=False):
+    """The Geisler group above Villnöss: bare towers shoulder to shoulder, scree, a belt of spruces, hay meadows.
+    glow: the same rock for the few minutes in which it burns."""
+    c = Canvas(240, 126)
+    r = random.Random(3025)
+    back = ('#75506a', '#b8707a', '#eca08c') if glow else ('#6c6a7a', '#908e9c', '#b8b6bc')
+    rock = ('#8c4450', '#dc7c64', '#ffcf98') if glow else ('#66626c', '#a39e9e', '#e2dacc')
+    hazy = [(4, 96), (12, 60), (18, 64), (26, 50), (34, 62), (40, 54), (52, 72), (190, 74), (198, 50), (204, 56), (212, 44), (222, 62), (230, 58), (237, 96)]
+    crag(c, hazy, 104, back, r, slab=5)
+    # Left to right: the Fermeda towers, Sass Rigais, Furchetta with her two horns, the Odla needles.
+    towers = (([(26, 100), (34, 62), (39, 58), (43, 36), (47, 30), (51, 42), (55, 40), (60, 60), (70, 100)], 45),
+              ([(58, 100), (66, 58), (72, 50), (78, 26), (84, 18), (90, 12), (96, 17), (101, 30), (108, 34), (114, 56), (122, 100)], 90),
+              ([(106, 100), (114, 54), (119, 46), (124, 20), (128, 7), (132, 16), (135, 9), (140, 6), (145, 22), (150, 44), (158, 58), (166, 100)], 134),
+              ([(152, 100), (158, 58), (162, 40), (166, 34), (169, 48), (174, 28), (179, 24), (183, 46), (188, 38), (193, 52), (198, 68), (208, 100)], 176))
+    for pts, split in sorted(towers, key=lambda t: min(p[1] for p in t[0]), reverse=True):
+        crag(c, pts, 104, rock, r, slab=4.4, cx=split)
+
+        def snow(l, pts=pts):
+            for _ in range(9):
+                x, y = r.uniform(pts[0][0] + 6, pts[-1][0] - 6), r.uniform(34, 92)
+                l.poly([(x - 3, y), (x + 2.4, y - 1.2), (x + 3.6, y + .6), (x, y + 1.4)], hexc('#ffe6d0' if glow else '#f0f2f4'))
+        clipped(c, pts, snow)
+    # Scree fans run out between the towers.
+    for x, w in ((56, 14), (112, 18), (156, 16), (202, 12)):
+        c.poly([(x - 2, 72), (x + 2, 72), (x + w, 101), (x - w, 101)], hexc(rock[1]))
+        for _ in range(26):
+            t = r.random()
+            c.disc(x + r.uniform(-w, w) * t, 74 + t * 26, r.uniform(.5, 1.1), r.choice(rock[1:]))
+    foot = [(2, 122), (6, 106), (40, 100), (90, 102), (150, 100), (204, 102), (234, 106), (238, 122), (180, 125), (60, 125)]
+
+    def pasture(l):
+        l.poly([(0, 90), (240, 90), (240, 126), (0, 126)], hexc('#4f7638'))
+        for _ in range(520):
+            x, y = r.uniform(3, 237), r.uniform(100, 125)
+            l.line([(x, y), (x + r.uniform(-1, 1), y - r.uniform(1.2, 2.8))], .9, r.choice(('#3c5e2e', '#4a6e36', '#648a44', '#7aa052', '#90b262')))
+        for x, y in ((62, 117), (150, 114), (196, 119)):
+            # Hay barns, weathered grey.
+            l.poly([(x - 5, y - 4), (x + 5, y - 4), (x + 5, y + 1), (x - 5, y + 1)], hexc('#4e4034'))
+            l.poly([(x - 6.4, y - 3.6), (x - 3.4, y - 8), (x + 4, y - 8), (x + 6.6, y - 3.6)], hexc('#8c8072'))
+            l.line([(x - 6.4, y - 3.6), (x + 6.6, y - 3.6)], .8, '#2e2620')
+    clipped(c, foot, pasture)
+    trees = sorted(((r.uniform(6, 234), 103 + abs(r.gauss(0, 3.4))) for _ in range(92)), key=lambda t: t[1])
+    for x, y in trees:
+        h = r.uniform(9, 14)
+        gold = r.random() < .16
+        dark, base, lit = ('#7a5418', '#ae7e24', '#deb044') if gold else ('#14281e', '#20402c', '#3a6440')
+        for k in range(4):
+            w, yy = (4 - k) * h / 15 + .5, y - 1 - k * h / 5
+            c.poly([(x - w * 1.3, yy), (x + w * 1.3, yy), (x, yy - h / 2.9)], hexc(dark))
+            c.poly([(x - w * 1.1, yy - .4), (x + w * .2, yy - .4), (x - .2, yy - h / 3.2)], hexc(lit if k % 2 else base))
+    return finish(c, name)
+
+
+def ranui_kirchlein():
+    """St. Johann in Ranui: a white chapel alone on its meadow, a painted front, a copper onion on a thin tower."""
+    c = Canvas(112, 172)
+    r = random.Random(1744)
+    c.poly([(4, 164), (12, 159), (54, 160), (98, 143), (108, 146), (104, 154), (70, 167), (20, 169)], hexc('#2a2c1c'))
+    c.poly([(6, 164), (14, 160), (54, 162), (98, 146), (105, 148), (68, 165), (22, 167)], hexc('#3c4a26'))
+    x0, x1, ground, eave, apex = 12, 52, 163, 119, 91
+    dx, dy = 46, -17
+    xm, slope = (x0 + x1) / 2, dy / dx
+    white, shade = ('#b2ae9e', '#d6d1c0', '#ece7d6', '#faf6e8'), ('#7e7a70', '#9a968a', '#b2ae9f', '#c6c1b0')
+    copper = ('#26433c', '#4c7c6c', '#93bfa4')
+
+    def wash(q, tones, n):
+        """Fresh whitewash: nobody lets this wall crumble, it is in too many pictures."""
+        c.poly(q, hexc(tones[2]))
+        xs, ys = [p[0] for p in q], [p[1] for p in q]
+        clipped(c, q, lambda l: [l.poly(q, hexc(tones[2]))] + [
+            l.blob(r.uniform(min(xs), max(xs)), r.uniform(min(ys), max(ys)), r.uniform(1.4, 3), r.uniform(.8, 1.6), 0, (tones[2], tones[2], r.choice((tones[1], tones[3]))), shift=0) for _ in range(n)])
+
+    # The tower stands behind the roof on the far side.
+    tx, tw, td = 70, 7, 5
+    wash([(tx - tw, 52), (tx + tw, 52), (tx + tw, 130), (tx - tw, 130)], white, 40)
+    c.poly([(tx + tw, 52), (tx + tw + td, 50), (tx + tw + td, 126), (tx + tw, 130)], hexc(shade[1]))
+    for y in (70, 88):
+        rect(c, tx - tw, y, tx + tw, y + 1.2, '#c89a4c')
+        c.poly([(tx + tw, y), (tx + tw + td, y - 2), (tx + tw + td, y - .8), (tx + tw, y + 1.2)], hexc('#8a6c3a'))
+    c.poly(gothic(tx, 67, 7, 13), hexc('#8c8470'))
+    c.poly(gothic(tx, 66.4, 5, 11), hexc('#181a20'))
+    c.blob(tx, 62.6, 1.9, 2, 0, ('#6a4a12', '#c8962a', '#f0d070'), shift=.2)
+    c.poly([(tx + tw + 1.4, 66.6), (tx + tw + 1.4, 58), (tx + tw + td / 2, 55), (tx + tw + td - 1.2, 57), (tx + tw + td - 1.2, 65.4)], hexc('#181a20'))
+    # Clock without hands in a hurry: nobody up here ever needed it.
+    c.disc(tx, 79, 3.4, '#7a6a48')
+    c.disc(tx, 79, 2.6, '#f4ecd4')
+    c.line([(tx, 77.2), (tx, 79), (tx + 1.4, 79.6)], .5, '#1c1814')
+    rect(c, tx - tw - 1.4, 50, tx + tw + 1.4, 52.6, '#a89c84')
+    c.poly([(tx + tw + 1.4, 50), (tx + tw + td + 1.4, 48), (tx + tw + td + 1.4, 50.4), (tx + tw + 1.4, 52.6)], hexc('#6e6656'))
+    # Onion: a skirt, a waist, the bulb, a second small bulb, ball and cross.
+    cx = tx + td / 2
+
+    def turned(rows):
+        """A turned copper body: rows of (y, half width), lit from the left, with seams."""
+        left, right = [(cx - w, y) for y, w in rows], [(cx + w, y) for y, w in rows]
+        pts = left + right[::-1]
+        c.poly(pts, hexc(copper[0]))
+
+        def seams(l):
+            for a, b, col in ((-.92, .3, copper[1]), (-.72, -.2, copper[2])):
+                l.poly([(cx + w * a, y) for y, w in rows] + [(cx + w * b, y) for y, w in rows[::-1]], hexc(col))
+            for k in (-.5, 0, .45, .8):
+                l.line([(cx + w * k, y) for y, w in rows], .5, mix(copper[0], copper[1], .4))
+        clipped(c, pts, seams)
+    turned(((50, 9.6), (47.4, 8.2), (45, 5.4), (43, 4.6)))
+    turned(((43, 4.4), (41, 6.6), (38, 9), (34, 9.8), (30, 8.8), (26.6, 6), (24, 3.2), (22, 2)))
+    turned(((22, 1.8), (20.6, 3), (18.6, 3.2), (16.8, 1.8), (14, .8), (11, .5)))
+    c.disc(cx, 10, 1.7, '#d8a83a')
+    c.disc(cx - .5, 9.5, .7, '#fff0a0')
+    c.line([(cx, 9), (cx, 1)], 1.1, '#d8a83a')
+    c.line([(cx - 2.6, 4), (cx + 2.6, 4)], 1.3, '#d8a83a')
+
+    # Nave: side wall with two arched windows, painted frames, a grey plinth.
+    wash([(x1, eave), (x1 + dx, eave + dy), (x1 + dx, ground + dy), (x1, ground)], shade, 70)
+    c.poly([(x1, ground - 5), (x1 + dx, ground - 5 + dy), (x1 + dx, ground + dy), (x1, ground)], hexc('#5e5a52'))
+    for u in (.26, .7):
+        wx = x1 + dx * u
+        c.poly(shear(gothic(wx, 148, 10, 24), x1, slope), hexc('#a88848'))
+        c.poly(shear(gothic(wx, 147, 7.4, 21), x1, slope), hexc('#5a5648'))
+        c.poly(shear(gothic(wx, 146.4, 5.8, 19), x1, slope), hexc('#232a36'))
+        c.poly(shear([(wx - 2.6, 132), (wx - .4, 130), (wx - .4, 145), (wx - 2.6, 145)], x1, slope), hexc('#4c6276'))
+        c.line(shear([(wx, 128), (wx, 146)], x1, slope), .5, '#8a8678')
+        c.line(shear([(wx - 2.8, 138), (wx + 2.8, 138)], x1, slope), .5, '#8a8678')
+    # Front with its painted architecture: ochre pilasters, a swung gable, Nepomuk above the door.
+    wash([(x0, eave), (x1, eave), (x1, ground), (x0, ground)], white, 60)
+    c.poly([(x0, eave + .6), (xm, apex), (x1, eave + .6)], hexc(white[2]))
+    for _ in range(34):
+        x, y = xm + r.uniform(-16, 16), r.uniform(apex + 5, eave)
+        if abs(x - xm) < (y - apex) * .7 - 2:
+            c.blob(x, y, 1.6, 1, 0, white[1:4], shift=.2)
+    rect(c, x0, ground - 5, x1, ground, '#78746a')
+    rect(c, x0, ground - 5, x1, ground - 4.2, '#a8a494')
+    for px in (x0 + 1, x1 - 6):
+        rect(c, px, eave + 2, px + 5, ground - 5, '#c08e42')
+        rect(c, px + .8, eave + 4, px + 2.4, ground - 6, '#e4c07c')
+        rect(c, px - .6, eave, px + 5.6, eave + 2.4, '#8c6630')
+    c.line([(x0 + 2, eave - .6), (x0 + 9, eave - 8), (xm - 6, eave - 12), (xm, eave - 19), (xm + 6, eave - 12), (x1 - 9, eave - 8), (x1 - 2, eave - .6)], 1.7, '#b8863c')
+    c.line([(x0 + 2, eave - 1.4), (x0 + 9, eave - 8.8), (xm - 6, eave - 12.8), (xm, eave - 19.8)], .6, '#ecca84')
+    c.poly(gothic(xm, ground, 15, 27), hexc('#9a7236'))
+    c.poly(gothic(xm, ground, 12.6, 25), hexc('#d8d2c0'))
+    c.poly(gothic(xm, ground, 10.4, 23), hexc('#2a160a'))
+    planks(c, [(xm - 4.6, ground - 14), (xm + 4.6, ground - 14), (xm + 4.6, ground), (xm - 4.6, ground)], 4, ('#4a2a12', '#7a4a22', '#a06a36'), r)
+    c.disc(xm + 2.6, ground - 8, .7, '#c8a040')
+    rect(c, xm - 8, ground - 1.4, xm + 8, ground + .6, '#8a8676')
+    # The saint in his white surplice, five stars about his head.
+    c.poly([(xm - 7, eave + 13), (xm + 7, eave + 13), (xm + 7, eave), (xm, eave - 6), (xm - 7, eave)], hexc('#8c6630'))
+    c.poly([(xm - 6, eave + 12), (xm + 6, eave + 12), (xm + 6, eave + .4), (xm, eave - 4.8), (xm - 6, eave + .4)], hexc('#7c9cb4'))
+    c.poly([(xm - 2.6, eave + 3), (xm + 2.6, eave + 3), (xm + 3.8, eave + 12), (xm - 3.8, eave + 12)], hexc('#26222a'))
+    c.poly([(xm - 2.4, eave + 3.4), (xm + 2.4, eave + 3.4), (xm + 3, eave + 8.4), (xm - 3, eave + 8.4)], hexc('#f0ece0'))
+    c.disc(xm, eave + 1, 1.7, '#e0b48c')
+    c.line([(xm - 1.7, eave), (xm + 1.7, eave)], 1.1, '#26222a')
+    for k in range(5):
+        a = math.pi * (1.12 + .76 * k / 4)
+        c.disc(xm + math.cos(a) * 4, eave + 1.4 + math.sin(a) * 4.2, .6, '#ffe27a')
+    # Roof of grey shingles.
+    ov = 4
+    ridge0, ridge1 = (xm, apex - 4), (xm + dx, apex - 4 + dy)
+    eave0 = (x1 + ov, eave + ov * .8)
+    shingles(c, [ridge0, ridge1, (eave0[0] + dx, eave0[1] + dy), eave0], 10, 11, ('#33302e', '#5f5a55', '#8e887e'), r, moss=.08)
+    c.poly([(x0 - ov, eave + ov * .8), ridge0, (ridge0[0], ridge0[1] + 3.6), (x0 - ov + 3, eave + ov * .8 + .8)], hexc('#3a2a1c'))
+    for a, b in (((x0 - ov, eave + ov * .8), ridge0), (ridge0, eave0)):
+        c.line([a, b], 2.4, '#3e2814')
+        c.line([(a[0], a[1] - .8), (b[0], b[1] - .8)], .9, '#9a7a56')
+    c.line([ridge0, ridge1], 1.3, '#3a3430')
+    for _ in range(70):
+        x = r.uniform(7, 104)
+        y = (163 if x < 54 else 163 - (x - 54) * .36) + r.uniform(0, 4)
+        c.line([(x, y), (x + r.uniform(-1.4, 1.4), y - r.uniform(3, 6))], .9, r.choice(('#4a6e30', '#64903c', '#86ac4e', '#3c5a2a')))
+    for x, y, col in ((9, 163, '#f0d050'), (30, 165, '#f4f0e0'), (76, 157, '#e88ca0'), (95, 150, '#f0d050')):
+        c.disc(x, y, .9, col)
+    return finish(c, 'ranui-kirchlein')
+
+
+def selfie_stick():
+    """A phone on a telescopic stick, screen toward its owner: the mountains, very small."""
+    c = Canvas(12, 32)
+    c.line([(6, 31), (6, 11)], 1.3, '#23262a')
+    c.line([(5.7, 30), (5.7, 12)], .5, '#a8b0b6')
+    rect(c, 4.8, 24, 7.2, 31, '#c23a78')
+    rect(c, 1.4, 1, 10.6, 13, '#15181c')
+    rect(c, 2.2, 2, 9.8, 12, '#8ec4e0')
+    c.poly([(2.2, 10), (4, 5.4), (5.4, 7.6), (7, 4), (8.6, 7), (9.8, 6), (9.8, 12), (2.2, 12)], hexc('#d8d2c8'))
+    rect(c, 2.2, 10, 9.8, 12, '#5c8c44')
+    c.disc(6, 12.4, .5, '#e84a4a')
+    return finish(c, 'selfie-stick')
+
+
+def tour_flag():
+    """The guide's pennant on its telescopic rod, with a mouse in gold."""
+    c = Canvas(24, 44)
+    r = random.Random(9)
+    pole(c, 5, 3, 5, 42, 1.5, STEEL, r)
+    c.disc(5, 2.4, 1.6, '#e4c060')
+    c.poly([(5.6, 4), (22, 8), (17, 11.6), (22, 15.4), (5.6, 18)], hexc('#8c1f58'))
+    c.poly([(5.6, 4), (22, 8), (17, 11.4), (5.6, 10.6)], hexc('#d63a86'))
+    c.disc(10.6, 11.6, 2.5, '#f0cc50')
+    for ex in (8.6, 12.6):
+        c.disc(ex, 9, 1.3, '#f0cc50')
+    return finish(c, 'tour-flag')
+
+
+def ring_light():
+    """An influencer's golden ring light on a thin tripod, phone clamped in the middle."""
+    c = Canvas(26, 52)
+    r = random.Random(4108)
+    c.blob(13, 48.4, 10, 2.2, 0, GROUND_SHADOW, shift=.02)
+    for x in (4, 13, 22):
+        c.line([(13, 34), (x, 48 if x == 13 else 47)], 1.5, '#23272b')
+        c.line([(12.6, 34), (x - .4, 48 if x == 13 else 47)], .6, '#6c767c')
+    c.line([(13, 23), (13, 40)], 1.9, '#30363a')
+    c.line([(12.5, 23), (12.5, 40)], .7, '#9aa6ac')
+    ring(c, 13, 12.6, 9.2, 4.4, '#a8741c', 32)
+    ring(c, 13, 12.4, 9.2, 3, '#ffe6b0', 32)
+    ring(c, 13, 12.2, 9.4, 1.2, '#ffffff', 32)
+    rect(c, 10, 7.4, 16, 18, '#14181c')
+    rect(c, 10.8, 8.6, 15.2, 16.4, '#e88cb8')
+    c.poly([(10.8, 16.4), (12.6, 12.6), (13.8, 14.4), (15.2, 11.6), (15.2, 16.4)], hexc('#5c8a4c'))
+    c.disc(11.8, 9.8, .7, '#f03c3c')
+    grass_fringe(c, 4, 22, 49, 7, r)
+    return finish(c, 'ring-light')
+
+
+def pfau_bag():
+    """Chiara's handbag, fallen open: a contract with the golden mouse sticks out of it."""
+    c = Canvas(30, 26)
+    r = random.Random(4109)
+    c.blob(15, 22.6, 13, 2.2, 0, GROUND_SHADOW, shift=.02)
+    # The contract, headed by the golden mouse.
+    paper = [(13, 2), (26, 4.4), (23.6, 16), (10.6, 13)]
+    c.poly(paper, hexc('#b8ae94'))
+    c.poly(qsub(paper, 0, 0, .95, .95), hexc('#fbf6e6'))
+    c.disc(18.4, 6.4, 2, '#d89c1c')
+    c.disc(16.8, 4.6, 1.2, '#d89c1c')
+    c.disc(20.4, 5.2, 1.2, '#d89c1c')
+    c.disc(18, 6, .9, '#ffe08a')
+    for k in range(3):
+        c.line([(14.6 - k * .3, 9 + k * 1.7), (22.6 - k * .3, 10.5 + k * 1.7)], .7, '#7a7466')
+    # Leather body, flap, gold clasp and chain.
+    c.line(curve((5, 13), (8, 2), (14, 11)), 1.2, '#a87418')
+    c.line(curve((5, 12.6), (8, 1.8), (14, 10.6)), .6, '#ffe08a')
+    body = [(3, 12), (25, 12), (27, 22.6), (2, 22.6)]
+    c.poly(body, hexc('#5c1440'))
+    c.poly(qsub(body, .03, .04, .97, .82), hexc('#a82c6c'))
+    c.poly(qsub(body, .05, .06, .5, .4), hexc('#cc5490'))
+    c.poly([(3, 12), (25, 12), (21, 17.6), (14, 19), (7, 17.6)], hexc('#8a1e56'))
+    c.line([(3.4, 12.4), (24.6, 12.4)], .9, '#ec8cba')
+    c.disc(14, 18.2, 1.9, '#a87418')
+    c.disc(13.7, 17.9, 1.1, '#ffe08a')
+    grass_fringe(c, 3, 27, 23.6, 8, r)
+    return finish(c, 'pfau-bag')
+
+
 def photo_spot():
     """A postcard camera on a wooden tripod: leather body, brass lens, flash cube, strap hanging down."""
     c = Canvas(34, 40)
@@ -1952,8 +2612,26 @@ ALL = {
     'glurns-tor': glurns_tor,
     'biathlon-stand': biathlon_stand,
     'seceda-turnstile': seceda_turnstile,
+    'seceda-ridge': seceda_ridge,
+    'ring-light': ring_light,
+    'mandl-breit': mandl_breit,
+    'mandl-lang': mandl_lang,
+    'mandl-arme': mandl_arme,
+    'mandl-paar': mandl_paar,
+    'mandl-klein': mandl_klein,
+    'mandl-igel': mandl_igel,
+    'mandl-marder': mandl_marder,
+    'mandl-stein': mandl_stein,
+    'hohe-reisch': hohe_reisch,
+    'pfau-bag': pfau_bag,
     'vinschger-bahn': vinschger_bahn,
     'ersatzbus': ersatzbus,
+    'blitz-bus': lambda: ersatzbus('blitz-bus', ('#5e1440', '#c23a78', '#e0609a', '#f8a0c4'), ('#2c1636', '#54285e', '#7c4488'), 'ALPEN IN 6 STD.', birds=True),
+    'geisler': geisler,
+    'geisler-glow': lambda: geisler('geisler-glow', glow=True),
+    'ranui-kirchlein': ranui_kirchlein,
+    'selfie-stick': selfie_stick,
+    'tour-flag': tour_flag,
     'piaggio-ape': piaggio_ape,
     'piaggio-ape-road': lambda: piaggio_ape('piaggio-ape-road', road=True),
     'piaggio-ape-road-2': lambda: piaggio_ape('piaggio-ape-road-2', road=True, spin=math.tau / 8),

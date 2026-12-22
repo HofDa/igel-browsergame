@@ -95,12 +95,12 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     quote: 'Sepp der Schlaudachs: „Wenn a Marder die Nase rümpft, riecht man’s übern ganzen Hof – des is koa feines Deuten!“'
   },
   {
-    heistId: 'sq_seceda_drehkreuz',
+    heistId: 'sq_seceda_foto',
     issueNo: 11,
-    regionLabel: 'DOLOMITEN · OVERTOURISM-SPEZIAL',
-    headline: '5-EURO-FOTO-DREHKREUZ GEKNACKT: IGEL SCHLÜPFT OHNE TIMESLOT DURCH!',
-    lead: 'Nachdem 2026 verbindliche 30-Minuten-Timeslots für Dolomiten-Fotospots eingeführt wurden, schlüpfte ein 350-g-Igel einfach unter dem Drehkreuz durch, während ein Marder den QR-Scanner lahmlegte. Auch Elon Maus’ Bettenstopp-Ausnahme § 56 sorgt für Kopfschütteln.',
-    quote: 'Betreiber: „Mit SüdtirolPass hätten sie eh 60 % Rabatt bekommen!“'
+    regionLabel: 'GRÖDEN · SECEDA',
+    headline: '„GANZ ALLEIN MIT DER NATUR“: 4,2 MILLIONEN SEHEN DIE WARTESCHLANGE!',
+    lead: 'Ein Livestream der Influencerin Chiara Pfauragni zeigte überraschend, was sonst abgeschnitten wird: 39 Wartende, ein Drehkreuz auf einer Wiese ohne Zaun und einen Vertrag mit goldener Maus. Minuten später war die Wiese leer. Die Künstlerin verließ den Berg nach längerem Rütteln außen herum.',
+    quote: 'Grundbesitzerin Murmel Monroe: „Raus kostet auch fünf.“'
   },
   {
     heistId: 'sq_biathlon_antholz',
@@ -133,6 +133,22 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'GEMÜSE-ABO GEPLÜNDERT: KASSE WEG, SCHNECKENKORN WEG, EIN KOHLKOPF FEHLT!',
     lead: 'Unbekannte räumten nachts den eingezäunten Bauerngarten der ImmoMaus AG in Dietenheim aus. Der Jätroboter stand mit durchgebissenem Ladekabel zwischen den Rotkohlköpfen. Das Gemüse selbst blieb fast vollständig unberührt, was die Ermittler besonders verstört.',
     quote: 'Augenzeuge Dalai Lahm: „Es ging … alles … sehr schnell.“'
+  },
+  {
+    heistId: 'sq_stoanerne_mandln',
+    issueNo: 16,
+    regionLabel: 'HOHE REISCH · OBERHALB VON MERAN',
+    headline: 'WANDERER ZÄHLT STEINMÄNNER: DREI VERSUCHE, DREI ERGEBNISSE!',
+    lead: 'Der Tourismusverein bestätigt, dass bei den Stoanernen Mandln alles in Ordnung sei. Es seien so viele wie immer. Auf die Frage, wie viele das sind, wurde das Gespräch beendet. Eine Anwohnerin meldet zwölf. Zwei kleinere Steinhaufen seien „privat“.',
+    quote: 'Anwohnerin Krötney Spears: „Ups.“'
+  },
+  {
+    heistId: 'sq_villnoess_bus',
+    issueNo: 17,
+    regionLabel: 'VILLNÖSS · ST. JOHANN IN RANUI',
+    headline: 'REISEBUS BLEIBT ZU LANGE STEHEN: GRUPPE SIEHT BERG!',
+    lead: 'Wegen eines ausgesteckten Zündkabels, eines fehlenden Fähnchens und eines Schafs stand eine Gruppe der ImmoMaus Blitz-Reisen („Alpen in 6 Std.“) deutlich länger vor dem Kirchlein als gebucht. Mehrere Fahrgäste gaben an, dabei den Berg gesehen zu haben. Eine von ihnen wird seither vermisst. Sie lässt ausrichten, es gehe ihr gut.',
+    quote: 'Reiseleiter Käpt’n Jack Spatz: „Das war im Preis nicht drin!“'
   }
 ];
 
@@ -294,9 +310,25 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     id: 'tr_no_timeslot',
     icon: '🎟️',
     title: 'Ohne Timeslot durch!',
-    description: 'Überliste das 5-€-Dolomiten-Foto-Drehkreuz ohne Online-Buchung.',
+    description: 'Zeig auf der Seceda live, was neben dem Foto steht. Ohne Eintritt und ohne Online-Buchung.',
     rewardGlitzer: 22,
-    check: (s) => s.completedSideQuests.includes('sq_seceda_drehkreuz')
+    check: (s) => s.completedSideQuests.includes('sq_seceda_foto')
+  },
+  {
+    id: 'tr_fuenf_minuten',
+    icon: '🐑',
+    title: 'Fünf Minuten',
+    description: 'Halte vor dem Kirchlein in Villnöss einen Reisebus auf, bis jemand hinaufschaut.',
+    rewardGlitzer: 22,
+    check: (s) => s.completedSideQuests.includes('sq_villnoess_bus')
+  },
+  {
+    id: 'tr_dreizehn',
+    icon: '🪨',
+    title: 'Das Dreizehnte',
+    description: 'Zähl bei den Lärchen oberhalb von Meran die Mandln und geh danach dem Licht nach.',
+    rewardGlitzer: 22,
+    check: (s) => s.completedSideQuests.includes('sq_stoanerne_mandln')
   },
   {
     id: 'tr_antholz_gold',
@@ -383,8 +415,26 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
   {
     who: 'Chiara Pfauragni',
     role: '#HiddenGem-Influencerin (ImmoMaus-Sponsoring)',
-    region: 'Kalterer See',
+    region: 'Seceda & Kalterer See',
     bio: 'Flutet ruhige Täler auf Elon Maus’ Rechnung mit #DolomitesVibes und 89-€-Holzbrett-Codes, um die Preise hochzutreiben – bis Stoney ihr Ringlicht kappt.'
+  },
+  {
+    who: 'Murmel Monroe',
+    role: 'Grundbesitzerin mit Drehkreuz',
+    region: 'Seceda, Gröden',
+    bio: 'Cousine von Bill Murmel. Er kassiert an den Drei Zinnen, weil er will. Sie kassiert auf der Seceda, weil ihr tausend Schuhe am Tag übers Schlafzimmer laufen. Taschen hat sie keine.'
+  },
+  {
+    who: 'Käpt’n Jack Spatz',
+    role: 'Reiseleiter der ImmoMaus Blitz-Reisen',
+    region: 'Villnöss, jeweils vier Minuten',
+    bio: 'Zeigt Europa in sechs Tagen und die Alpen in sechs Stunden. Gezählt wird nur beim Einsteigen, beim Aussteigen ist noch nie jemand verloren gegangen. Das Meer kennt er vom Prospekt, aber seit er einen Bus hat, nennt er sich Käpt’n.'
+  },
+  {
+    who: 'Krötney Spears',
+    role: 'Zählt',
+    region: 'Stoanerne Mandln, oberhalb von Meran',
+    bio: 'Zählt jeden Abend dieselben zwölf Steinmänner, weil ihre Großmutter das auch getan hat. Kommt eine andere Zahl heraus, sagt sie „Ups“ und fängt von vorne an. Alle paar Wochen häutet sie sich und isst die alte Haut auf. Sie nennt es Abschminken.'
   },
   {
     who: 'Sau’l Goodman',

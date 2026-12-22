@@ -59,6 +59,9 @@ import {
   ST_VIEW_W,
   worldXToSouthTyrolPoint
 } from '../src/game/beutezug/SouthTyrolMap';
+import {
+  BUS, BUS_FRONT, BUS_REAR, departure, DOOR, ELTON, FLAG, GACKIE, GUIDE, guideWatches, MAEHDONNA, outsideChurch, PHOTO_LINE, RANUI, STOP_SECONDS, TASKS, VILLNOESS_QUEST
+} from '../src/game/beutezug/VillnoessStory';
 import { MEADOW_TALKS } from '../src/game/beutezug/MeadowTalks';
 import { HEARING_RANGE, HofAlarmSystem, isHeard } from '../src/game/beutezug/HofAlarmSystem';
 import {
@@ -75,6 +78,12 @@ import {
   SIDE_QUESTS,
   STORY_ACTS
 } from '../src/game/beutezug/QuestSystem';
+import {
+  chiaraLeaves, CHIARA_SPOT, PHOTO_SPOTS, PHOTO_WIDTH, PHOTO_WORLD, photoSubject, PhotoSession, SECEDA_QUEST, viewerText
+} from '../src/game/beutezug/SecedaStory';
+import {
+  aroundStones, COUNT_REACH, drawnIn, HEART, inLarchMeadow, KEEPER, LIGHT_PATH, MANDLN, MANDLN_QUEST, STONE_CHOICES, WHISPERS
+} from '../src/game/beutezug/MandlnStory';
 import { easeVelocity, stepAroundWalls } from '../src/game/systems/MovementSystem';
 import { StoneyController } from '../src/game/beutezug/StoneyLogic';
 import { BeutezugAudio, RADIO_STATIONS } from '../src/game/beutezug/BeutezugAudio';
@@ -173,6 +182,107 @@ test('the vegetable garden is an extra heist: offered after the Pustertal job, w
       assert.ok(near(h.targetX, 660), `${gap.id} leads out to the road`);
     }
   }
+});
+
+test('the Stoanerne Mandln: twelve to count, one light to follow, and the way is never blocked', () => {
+  const q = SIDE_QUESTS.find(s => s.id === MANDLN_QUEST)!;
+  assert.equal(q.regionId, 'meran');
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === MANDLN_QUEST));
+  assert.equal(MANDLN.length, 12);
+  assert.ok(MANDLN.every(m => inLarchMeadow(m.x, m.y)) && inLarchMeadow(KEEPER.x, KEEPER.y));
+  assert.ok(MANDLN.every(m => Math.hypot(m.x - HEART.x, m.y - HEART.y) > COUNT_REACH + 20), 'the middle is empty');
+  const world = buildBeutezugWorld();
+  for (const p of [...MANDLN, ...LIGHT_PATH]) {
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h), 'nothing stands in a wall');
+  }
+  // The light passes between the stones, wherever they have moved to by then.
+  for (let i = 1; i < LIGHT_PATH.length; i++) {
+    const stones = MANDLN.map((_, k) => drawnIn(k, i - 1)), a = LIGHT_PATH[i - 1]!, b = LIGHT_PATH[i]!;
+    for (let t = 0; t <= 1; t += 0.05) {
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      assert.deepEqual(aroundStones(p.x, p.y, stones), p, `free at ${i}/${t.toFixed(2)}`);
+    }
+  }
+  const ring = MANDLN.map((_, k) => drawnIn(k, LIGHT_PATH.length - 1));
+  assert.ok(ring.every(p => Math.hypot(p.x - HEART.x, p.y - HEART.y) < 140), 'at the end they stand all around');
+  assert.ok(ring.every((p, k) => ring.every((o, j) => j === k || Math.hypot(p.x - o.x, p.y - o.y) > 30)), 'and nobody inside another');
+  const pushed = aroundStones(MANDLN[0]!.x, MANDLN[0]!.y, MANDLN);
+  assert.ok(Math.hypot(pushed.x - MANDLN[0]!.x, pushed.y - MANDLN[0]!.y) > 8, 'a stone is solid');
+  assert.equal(WHISPERS.length, LIGHT_PATH.length);
+  assert.equal(WHISPERS.at(-1), 'dreizehn');
+  assert.equal(STONE_CHOICES.length, 3);
+});
+
+test('four minutes in Villnöss: everything can be reached before the coach leaves', () => {
+  const q = SIDE_QUESTS.find(s => s.id === VILLNOESS_QUEST)!;
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === VILLNOESS_QUEST));
+  const world = buildBeutezugWorld();
+  for (const p of [DOOR, BUS_REAR, BUS_FRONT, GUIDE, FLAG, ELTON, MAEHDONNA, GACKIE, ...PHOTO_LINE]) {
+    assert.equal(regionAtX(p.x).id, q.regionId);
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h), 'nothing stands in a wall');
+    assert.deepEqual(outsideChurch(p.x, p.y), { x: p.x, y: p.y }, 'or in the church');
+  }
+  assert.ok(BUS.from > BUS.stop && BUS.stop > BUS.to);
+  assert.equal(TASKS.length, 3);
+
+  assert.equal(departure(STOP_SECONDS), '4:00');
+  assert.equal(departure(STOP_SECONDS / 2), '2:00');
+  assert.equal(departure(0), '0:00');
+  assert.equal(departure(-1), '0:00');
+
+  // A hedgehog makes about 95 px a second: sheep, cable, flag and back again fit in with time to spare.
+  const leg = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  assert.ok((leg(ELTON, MAEHDONNA) + leg(MAEHDONNA, BUS_REAR) + leg(BUS_REAR, FLAG)) / 95 < STOP_SECONDS * 0.6);
+  // And the flag is unguarded often enough.
+  const free = Array.from({ length: 100 }, (_, i) => i / 10).filter(t => !guideWatches(t)).length;
+  assert.ok(free > 60 && free < 80);
+
+  for (const [x, y] of [[RANUI.x, RANUI.y - 6], [RANUI.x - 40, RANUI.y - 20], [RANUI.x + 44, RANUI.y - 30], [RANUI.x + 2, RANUI.y - 42]] as const) {
+    const p = outsideChurch(x, y);
+    assert.ok(leg(p, { x, y }) > 0, 'nobody walks through the church');
+    assert.deepEqual(outsideChurch(p.x, p.y), p, 'and outside is outside');
+  }
+});
+
+test('the Seceda sketch: three true pictures empty the stream, the wanted one never satisfies', () => {
+  const q = SIDE_QUESTS.find(s => s.id === SECEDA_QUEST)!;
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.equal(regionAtX(CHIARA_SPOT.x).id, q.regionId);
+  assert.ok(Math.hypot(CHIARA_SPOT.x - q.x, CHIARA_SPOT.y - q.y) > 100, 'the two talks do not overlap');
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === SECEDA_QUEST));
+
+  // Every subject can be brought to the middle of the picture, and between them there is only mountain.
+  for (const [subject, x] of Object.entries(PHOTO_SPOTS)) {
+    const middle = Math.max(PHOTO_WIDTH / 2, Math.min(PHOTO_WORLD - PHOTO_WIDTH / 2, x));
+    assert.equal(photoSubject(middle), subject);
+  }
+  assert.equal(photoSubject((PHOTO_SPOTS.turnstile + PHOTO_SPOTS.chiara) / 2), 'mountain');
+
+  const session = new PhotoSession();
+  const wanted = Array.from({ length: 6 }, () => session.shoot(PHOTO_SPOTS.chiara));
+  assert.ok(wanted.every(shot => !shot.isNew) && session.viewers > 4_200_000 && !session.done);
+  assert.equal(session.shoot(PHOTO_SPOTS.queue + 20).isNew, true);
+  assert.equal(session.shoot(PHOTO_SPOTS.queue + 20).isNew, false, 'the same picture counts once');
+  session.shoot(PHOTO_SPOTS.stoney);
+  session.shoot(PHOTO_SPOTS.contract);
+  assert.equal(session.done, false);
+  session.shoot(PHOTO_SPOTS.turnstile);
+  assert.ok(session.done);
+  assert.equal(session.viewers, 11);
+  assert.equal(viewerText(4_300_000), '4,3 Mio.');
+  assert.match(chiaraLeaves(false).at(-1)!.text, /Kalterer See/);
+  assert.doesNotMatch(chiaraLeaves(true).at(-1)!.text, /Kalterer See/);
+
+  // Whoever did the old two-line job gets to see the new one.
+  const mem = new Map<string, string>();
+  const store = new BeutezugSaveStore({
+    getItem: k => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: k => void mem.delete(k)
+  });
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  save.completedSideQuests.push('sq_bill_murmel', 'sq_seceda_drehkreuz');
+  store.save(save);
+  assert.deepEqual(store.load()!.completedSideQuests, ['sq_bill_murmel']);
 });
 
 test('Kabel-Menü applies 4 vehicle perks, tasting notes, and Feinschmecker double duration', () => {
@@ -389,18 +499,18 @@ test('heist S/A/B grading, best-grade persistence, and dynamic street encounters
   assert.ok(oldtimer.strain);
 });
 
-test('Dolomiten-Klatsche newspaper, 22 trophies, 7 postcards, 3 vaults, wanted ranks, influencer parody, Rosi Haselhoff, and 2026 South Tyrol lore work cleanly', () => {
+test('Dolomiten-Klatsche newspaper, 24 trophies, 7 postcards, 3 vaults, wanted ranks, influencer parody, Rosi Haselhoff, and 2026 South Tyrol lore work cleanly', () => {
   const world = buildBeutezugWorld();
   assert.ok(world.regions.every((r) => r.bilingualSign.includes('·')), 'every region has a bilingual Ortsschild');
   assert.ok(world.proviant.some((p) => p.regionId === 'vinschgau' && p.kind === 'palabirne'), 'Glurns orchard has golden Palabirnen');
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 15);
-  assert.equal(BEUTEZUG_TROPHIES.length, 22);
+  assert.equal(NEWSPAPER_ARTICLES.length, 17);
+  assert.equal(BEUTEZUG_TROPHIES.length, 24);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 9);
+  assert.equal(CAST_DOSSIER.length, 12);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);
@@ -426,7 +536,7 @@ test('Dolomiten-Klatsche newspaper, 22 trophies, 7 postcards, 3 vaults, wanted r
     'sq_pfauragni_kaltern',
     'sq_watten_eisacktal',
     'sq_waalschelle_vinschgau',
-    'sq_seceda_drehkreuz',
+    'sq_seceda_foto',
     'sq_biathlon_antholz',
     'sq_wolf_meran',
     'sq_rosi_meran'

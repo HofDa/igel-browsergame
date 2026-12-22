@@ -1,0 +1,29 @@
+/* „Nur ich und die Berge“: the viewfinder and what comes back from the live chat. */
+.seceda-photo { display: grid; gap: 9px; }
+.sp-view { position: relative; justify-self: center; width: min(100%, 66vh); }
+.sp-view canvas { display: block; width: 100%; image-rendering: pixelated; border: 3px solid #14181c; border-radius: 10px; cursor: grab; touch-action: none; }
+.sp-view canvas:active { cursor: grabbing; }
+.sp-view canvas:focus-visible { outline: 2px solid #ffdf97; outline-offset: 2px; }
+.sp-view span { position: absolute; left: 14px; pointer-events: none; }
+.sp-view .bz-live-pill { top: 12px; }
+.sp-view .sp-label { top: 42px; padding: 3px 9px; border-radius: 7px; background: #0d1a16d9; color: #fff8e4; font: 700 13px/1.25 system-ui, sans-serif; }
+.sp-side { display: grid; gap: 8px; align-content: start; }
+.sp-controls { display: grid; grid-template-columns: 58px 1fr 58px; gap: 8px; }
+.sp-controls button { min-height: 46px; touch-action: none; }
+.sp-controls[hidden], .sp-done[hidden] { display: none; }
+.sp-done { min-height: 46px; }
+.seceda-photo .bz-activity-hero { padding: 7px 10px; }
+.seceda-photo .bz-activity-hero p { margin: 0; min-height: 2.6em; display: grid; align-content: center; }
+.seceda-photo .bz-live-chat { min-height: 2.7em; }
+.sp-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sp-strip figure { margin: 0; text-align: center; font: 600 12px/1.25 system-ui, sans-serif; color: #9fbcae; }
+.sp-strip figure > :first-child { display: grid; place-items: center; box-sizing: border-box; width: 100%; aspect-ratio: 208 / 120; object-fit: cover; object-position: bottom; image-rendering: pixelated; border: 2px dashed #4f7261; border-radius: 6px; font-size: 20px; }
+.sp-strip .is-true { color: #ffe8a3; }
+.sp-strip .is-true > :first-child { border: 3px solid #fbf6e6; }
+@media (min-width: 700px), (max-height: 520px) and (orientation: landscape) {
+  .seceda-photo { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .sp-view { width: min(100%, 84vh); }
+}
+@media (max-width: 480px) {
+  .sp-strip figure > :first-child { aspect-ratio: 208 / 90; }
+}

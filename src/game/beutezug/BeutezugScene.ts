@@ -6,6 +6,7 @@ import {
   BADGER_SHEET,
   BOAR_SHEET,
   BRILLENSCHAF_SHEET,
+  COMMON_TOAD_SHEET,
   DOG_SHEET,
   DORMOUSE_SHEET,
   EARTHWORM_SHEET,
@@ -22,12 +23,15 @@ import {
   PEACOCK_SHEET,
   RAVEN_SHEET,
   ROBOT_MOWER_SHEET,
+  SPARROW_SHEET,
   WOLF_SHEET,
   WOOD_MOUSE_SHEET,
   type SpriteSheetSpec
 } from '../art/artManifest';
 import { framePicture } from '../art/framePicture';
+import { isPainted } from '../art/lateSheets';
 import { drawSceneryRun, SCENERY_SPRITES } from '../art/scenerySprites';
+import { atlasResolution } from '../art/assetValidation';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteFrameHelper';
 import { renderResolution } from '../config/renderResolution';
 import {
@@ -136,6 +140,13 @@ import {
   SIDE_QUESTS,
   sideQuestById
 } from './QuestSystem';
+import { MandlnMeadow } from './MandlnMeadow';
+import { ALL_COUNTED, AT_THE_HEART, COUNT_REMARKS, HEART, MANDLN_QUEST, STONE_CHOICES } from './MandlnStory';
+import { SecedaMeadow } from './SecedaMeadow';
+import { VillnoessMeadow } from './VillnoessMeadow';
+import { BUS_GONE, BUS_REAR, BUS_STUCK, CABLE_ORDER, CABLE_OUT, EVERYBODY_LOOKED, FLAG, FLAG_SEEN, FLAG_TAKEN, outsideChurch, RANUI, SHEEP_SENT, VILLNOESS_CABLE, VILLNOESS_QUEST } from './VillnoessStory';
+import type { PhotoArt } from './SecedaPhotoGame';
+import { CHIARA_ASKS, CHIARA_SPOT, chiaraLeaves, SECEDA_QUEST, TURNSTILE } from './SecedaStory';
 import { StoneyController, type StoneyTarget } from './StoneyLogic';
 
 interface GuardRuntime {
@@ -328,6 +339,12 @@ export class BeutezugScene extends Phaser.Scene {
   private waterGlints: WaterGlint[] = [];
   private terrainController?: BeutezugTerrainController;
   private wildlife!: BeutezugWildlife;
+  private seceda!: SecedaMeadow;
+  private mandln!: MandlnMeadow;
+  private villnoess!: VillnoessMeadow;
+  private slippedUnder = false;
+  /** How far „Nur ich und die Berge“ has come since the game was loaded. */
+  private secedaStage: 'open' | 'camera' | 'leaving' | 'done' = 'open';
   private beaconRing!: Phaser.GameObjects.Arc;
   private beaconClock = 0;
 
@@ -522,6 +539,47 @@ export class BeutezugScene extends Phaser.Scene {
     if (!this.initData.editor) {
       this.applyCustomEditorWorld(customItems, customLand.walls, customLand.lakes ?? []);
     }
+    this.secedaStage = this.save.completedSideQuests.includes(SECEDA_QUEST) ? 'done' : 'open';
+    this.slippedUnder = false;
+    this.seceda = new SecedaMeadow(this, this.secedaStage === 'open');
+    this.villnoess = new VillnoessMeadow(this, this.save.completedSideQuests.includes(VILLNOESS_QUEST), {
+      reducedMotion: this.reducedMotion,
+      text: (x, y, words, style) => this.addWorldText(x, y, words, style),
+      honk: (x, y) => {
+        this.audio.playHonk();
+        this.spawnFloatingText(x, y, 'Mööp!', '#ffe896');
+      },
+      shutter: () => this.audio.playShutter(),
+      bell: () => this.audio.playChapelBell(),
+      missed: () => this.stoney.say(BUS_GONE, 3.6),
+      stuck: () => this.hud.startDialogue(BUS_STUCK, () => {
+        this.villnoess.everybodyLooks();
+        // Up there is what they came for: the picture moves to it, nobody else does.
+        this.cameras.main.stopFollow();
+        this.cameras.main.pan(RANUI.x, 215, this.reducedMotion ? 1 : 2200, 'Sine.easeInOut');
+      }),
+      looked: () => this.hud.startDialogue(EVERYBODY_LOOKED, () => this.hud.startDialogue(sideQuestById(VILLNOESS_QUEST)!.completeBeats, () => {
+        this.villnoess.release();
+        this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
+        this.finalizeSideQuest(sideQuestById(VILLNOESS_QUEST)!);
+      }))
+    });
+    this.mandln = new MandlnMeadow(this, this.save.completedSideQuests.includes(MANDLN_QUEST), {
+      reducedMotion: this.reducedMotion,
+      counted: (n) => COUNT_REMARKS[n] && this.stoney.say(COUNT_REMARKS[n]!, 3.6),
+      allCounted: () => this.hud.startDialogue(ALL_COUNTED, () => {
+        this.mandln.startFog(this.hedgehog.getFootPosition());
+        this.hud.showBanner('NEBEL', 'Geh dem Licht nach. Nicht stehen bleiben.', 'region', 2800);
+      }),
+      arrived: () => this.hud.startDialogue(AT_THE_HEART, () => this.pickStone()),
+      gather: (x, y) => {
+        this.hedgehog.setFootPosition(x, y);
+        this.stoney.teleportNear(x + 26, y + 20); // he lands a little to the right of that
+        this.velocity = { x: 0, y: 0 };
+      },
+      tone: (kind, step) => this.audio.playMandl(kind, step),
+      text: (x, y, words, style) => this.addWorldText(x, y, words, style)
+    });
     this.wildlife = new BeutezugWildlife(
       this,
       this.world.regions,
@@ -1317,13 +1375,16 @@ export class BeutezugScene extends Phaser.Scene {
     // Side Quest givers (?) with real pixel-art characters + interactive root piles / glaring streetlamp
     for (const q of SIDE_QUESTS) {
       if (this.save.completedSideQuests.includes(q.id)) continue;
-      this.placeCharacterVisual(q.x, q.y, q.giver);
+      // Some already stand on their own meadow.
+      if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
       const badgeOffsetY =
         q.id === 'sq_pfauragni_kaltern' || q.id === 'sq_wolf_meran' || q.id === 'sq_saul_kaltern' || q.id === 'sq_watten_eisacktal'
           ? -62
           : q.id === 'sq_kim_alm'
             ? -76 // clear of the cow's horns
-            : -34;
+            : q.id === SECEDA_QUEST || q.id === VILLNOESS_QUEST
+              ? -58 // above the price board, and above the wool
+              : -34;
       const badge = this.addWorldText(q.x, q.y + badgeOffsetY, `? ${q.giver}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9.5px',
@@ -1343,13 +1404,9 @@ export class BeutezugScene extends Phaser.Scene {
         const box = this.add.image(q.x - 42, q.y + 14, SCENERY_SPRITES.cableBox).setScale(1).setDepth(q.y + 14);
         this.cableVisuals.set('cb_side_falter', box);
       } else if (q.id === 'sq_pfauragni_kaltern') {
-        lampGlow = this.add.circle(q.x + 44, q.y - 12, 22, 0xff9ad2, 0.22).setStrokeStyle(2.2, 0xfff0f8, 0.85).setDepth(q.y + 6);
-        const box = this.add
-          .image(q.x + 44, q.y + 12, SCENERY_SPRITES.cableBox)
-          .setScale(1)
-          .setTint(0xffc2e2)
-          .setDepth(q.y + 14);
-        this.cableVisuals.set('cb_side_pfauragni', box);
+        lampGlow = this.add.circle(q.x + 44, q.y - 24, 24, 0xffe6b0, 0.2).setDepth(q.y + 6);
+        this.cableVisuals.set('cb_side_pfauragni',
+          this.add.image(q.x + 44, q.y + 14, SCENERY_SPRITES.ringLight).setOrigin(0.5, 0.94).setDepth(q.y + 14));
       }
       this.sideQuestMarkers.set(q.id, { badge, rootPile, lampGlow });
     }
@@ -1680,13 +1737,22 @@ export class BeutezugScene extends Phaser.Scene {
     for (const [x, y, key] of [
       [9820, 285, SCENERY_SPRITES.chestnutAncient],
       [10180, 275, SCENERY_SPRITES.chestnutGold],
-      [11240, 290, SCENERY_SPRITES.chestnutAmber],
-      [11680, 305, SCENERY_SPRITES.chestnutGold],
+      [10796, 292, SCENERY_SPRITES.chestnutAmber],
+      [11846, 300, SCENERY_SPRITES.chestnutGold],
       [9920, 955, SCENERY_SPRITES.chestnutRusset]
     ] as const) {
       stamp(key, x, y, 0.8);
     }
     stamp(SCENERY_SPRITES.grapeTub, 10530, 445, 0.9);
+
+    // The larch meadow of the Stoanerne Mandln, above Meran
+    for (const [key, x, y, scale] of [
+      [SCENERY_SPRITES.larchTree, 6742, 432, 0.8], [SCENERY_SPRITES.larchTree, 6846, 358, 0.7],
+      [SCENERY_SPRITES.stonePine, 6904, 352, 0.8], [SCENERY_SPRITES.larchTree, 6996, 360, 0.86],
+      [SCENERY_SPRITES.larchTree, 7078, 432, 0.76],
+      [SCENERY_SPRITES.juniper, 6752, 596, 0.8], [SCENERY_SPRITES.juniper, 7066, 600, 0.7]
+    ] as const) stamp(key, x, y, scale);
+    for (const [x, y] of [[6872, 508], [6980, 478], [6926, 606], [6790, 566]] as const) stamp(SCENERY_SPRITES.autumnCrocus, x, y, 0.8, 18);
     stamp(SCENERY_SPRITES.grapeTubWhite, 10578, 449, 0.9);
     stamp(SCENERY_SPRITES.chestnutRoaster, 10570, 560, 0.95);
     stamp(SCENERY_SPRITES.barrelStack, 10860, 555, 0.9);
@@ -1702,8 +1768,8 @@ export class BeutezugScene extends Phaser.Scene {
       [SCENERY_SPRITES.pergolaRow, 8900, 9076, 300, 68],
       // The slopes above Klausen grow white: Kerner on wires, one row of red below it.
       [SCENERY_SPRITES.vineRowKerner, 10290, 10510, 245, 50],
-      [SCENERY_SPRITES.vineRowKerner, 10880, 11130, 245, 50],
-      [SCENERY_SPRITES.vineRowLagrein, 10870, 11110, 303, 50]
+      [SCENERY_SPRITES.vineRowKerner, 10850, 11010, 245, 50],
+      [SCENERY_SPRITES.vineRowLagrein, 10840, 11000, 303, 50]
     ] as const) {
       drawSceneryRun(this, key, left, right, y, height);
     }
@@ -1798,10 +1864,6 @@ export class BeutezugScene extends Phaser.Scene {
         f.setDepth(y + 1);
         this.animatedNpcs.push({ obj: f, baseY: y + 4, phase: 1.9, sheet: FOX_SHEET, tag: 'fox_idle_w' });
       }
-      return;
-    }
-    if (name === 'Foto-Drehkreuz (5 €)') {
-      this.add.image(x, y - 6, SCENERY_SPRITES.secedaTurnstile).setScale(1).setDepth(y);
       return;
     }
     if (name === 'Antholz Biathlon 2026') {
@@ -1912,6 +1974,15 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Sau’l Goodman') return croppedPic(BOAR_SHEET.key, 'idle_e', 0);
     if (who === 'Gitti die Fuchs-Wirtin') return croppedPic(FOX_SHEET.key, 'fox_idle_w', 0);
     if (who === 'Stefan Rabe') return croppedPic(RAVEN_SHEET.key, 'idle_e', 0);
+    if (who === 'Murmel Monroe') return croppedPic(MARMOT_SHEET.key, 'idle_s', 0);
+    if (who === 'Platz 37') return croppedPic(DORMOUSE_SHEET.key, 'idle_e', 0);
+    if (who === 'Platz 38') return croppedPic(HEN_SHEET.key, 'idle_s', 0);
+    if (who === 'Platz 39') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
+    if (who === 'Käpt’n Jack Spatz') return croppedPic(SPARROW_SHEET.key, 'idle_e', 0);
+    if (who === 'Fahrgast 23' || who === 'Gackie Kennedy') return croppedPic(HEN_SHEET.key, 'idle_w', 0);
+    if (who === 'Fahrgast 14') return croppedPic(HEN_SHEET.key, 'idle_se', 0);
+    if (who === 'Der Bus') return croppedPic(SCENERY_SPRITES.blitzBus);
+    if (who === 'Krötney Spears') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
     if (who === 'Bill Murmel') return croppedPic(MARMOT_SHEET.key, 'whistle_e', 3);
     if (who === 'Chiara Pfauragni') return croppedPic(PEACOCK_SHEET.key, 'idle_sw', 0);
     if (who === 'Wolf mit Klemmbrett') return croppedPic(WOLF_SHEET.key, 'sit_e', 0);
@@ -1968,7 +2039,7 @@ export class BeutezugScene extends Phaser.Scene {
     const input = this.inputController.sample();
 
     // Adaptive Südtirol FM & automatic Hof-Alarm tension bass pulse
-    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen);
+    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen || ((this.mandln.hush || this.villnoess.hush) && !this.alarm.stars));
 
     if (this.hud.isDialogueOpen) {
       // The second half of a nervous double press must not skip the first line.
@@ -2039,6 +2110,11 @@ export class BeutezugScene extends Phaser.Scene {
     if (this.unrollSec > 0.26) this.hedgehog.openUp();
     const rolling = this.rollRamSec > 0;
     if (!rolling && this.hedgehog.isDefending) moveX = moveY = 0;
+    if (this.villnoess.watching) {
+      // Standing still and looking, unless somebody is after them.
+      if (this.alarm.stars) this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
+      else moveX = moveY = 0;
+    }
 
     if (this.rollRamSec > 0) {
       this.rollRamSec = Math.max(0, this.rollRamSec - dt);
@@ -2077,7 +2153,9 @@ export class BeutezugScene extends Phaser.Scene {
 
     const nextX = Phaser.Math.Clamp(foot.x + movement.vx * dt, 24, BZ_WORLD_WIDTH - 24);
     const nextY = Phaser.Math.Clamp(foot.y + movement.vy * dt, 165, BZ_WORLD_HEIGHT - 24);
-    const resolved = this.resolveWallCollision(foot.x, foot.y, nextX, nextY);
+    const stones = this.mandln.keepOut(nextX, nextY);
+    const free = outsideChurch(stones.x, stones.y);
+    const resolved = this.resolveWallCollision(foot.x, foot.y, free.x, free.y);
     if (this.phoneViewport && !this.reducedMotion && dt > 0) {
       // Look ahead only when the feet actually move, including against a wall.
       const k = 1 - Math.exp(-7 * dt);
@@ -2259,7 +2337,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient road-trip banter from Stoney during peaceful exploration
     this.banterTimer -= dt;
-    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen) {
+    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush) {
       this.banterTimer = 26;
       const lines = REGIONAL_BANTER[currentRegion.id];
       const idx = this.spokenBanterIndex.get(currentRegion.id) ?? 0;
@@ -2282,6 +2360,16 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Update living Südtirol ambient wildlife
     this.wildlife.update(dt, newFoot.x, newFoot.y, moveSpeed);
+    this.seceda.update(dt, newFoot.x);
+    this.mandln.update(dt, newFoot, this.alarm.stars === 0);
+    this.villnoess.update(dt, newFoot);
+    this.sideQuestMarkers.get(VILLNOESS_QUEST)?.badge.setVisible(!this.villnoess.watching);
+    this.hud.objectiveNote = this.mandln.objective ?? this.villnoess.objective;
+    if (this.secedaStage === 'camera' && !this.slippedUnder && Math.abs(newFoot.x - TURNSTILE.x) < 9 && Math.abs(newFoot.y - TURNSTILE.y) < 24) {
+      this.slippedUnder = true;
+      this.spawnFloatingText(TURNSTILE.x, TURNSTILE.y - 44, 'Unten durch: 5 € gespart', '#ffe278');
+      this.audio.playLoot();
+    }
 
     // Draw FX (noise ripples, scent waves, sparks/splinters, weather motes, objective beacon)
     this.drawFx(dt, newFoot.x, newFoot.y);
@@ -2399,6 +2487,12 @@ export class BeutezugScene extends Phaser.Scene {
     if (liveSub && this.save.trackedQuestId === liveSub.def.questId) {
       return { x: liveSub.def.x, y: liveSub.def.y, label: liveSub.def.label, urgent: false };
     }
+    // 1b. Counting stone men, or lost in the fog among them
+    if (!this.alarm.stars && this.activeHeist?.phase !== 'getaway') {
+      const foot = this.hedgehog.getFootPosition();
+      const next = this.mandln.target(foot.x, foot.y) ?? this.villnoess.target();
+      if (next) return { ...next, urgent: false };
+    }
     // 2. Active heist target / getaway safehouse
     if (this.activeHeist) {
       const def = heistById(this.activeHeist.questId);
@@ -2415,6 +2509,9 @@ export class BeutezugScene extends Phaser.Scene {
       }
     }
     // 3. Tracked side quest
+    if (this.secedaStage === 'camera' && this.save.trackedQuestId === SECEDA_QUEST && !this.activeHeist) {
+      return { ...CHIARA_SPOT, label: 'Chiara Pfauragni', urgent: false };
+    }
     const trackedSide = sideQuestById(this.save.trackedQuestId);
     if (trackedSide && !this.save.completedSideQuests.includes(trackedSide.id)) {
       return { x: trackedSide.x, y: trackedSide.y, label: trackedSide.title, urgent: false };
@@ -2715,6 +2812,7 @@ export class BeutezugScene extends Phaser.Scene {
       if (g.def.minAlarmStars && this.alarm.stars < g.def.minAlarmStars) continue;
       list.push({ id: g.def.id, kind: 'distract', x: g.x, y: g.y, label: `${g.def.name} ablenken` });
     }
+    if (this.villnoess.open('kabel')) list.push(this.busCable());
     // 5. Parked vehicles + hot random-encounter Oldtimer for Stoney's Kabel-Menü
     if (this.activeEncounter?.kind === 'hot_oldtimer' && this.activeEncounter.strain) {
       list.push({
@@ -2815,6 +2913,16 @@ export class BeutezugScene extends Phaser.Scene {
       this.audio.playLoot();
       if (this.activeHeist?.phase === 'scout') this.activeHeist.phase = 'infiltrate';
       this.checkpoint();
+      return;
+    }
+
+    if (target.id === VILLNOESS_CABLE) {
+      // The coach may have left while he was on his way.
+      if (!this.villnoess.open('kabel')) return;
+      this.villnoess.unplug();
+      this.audio.playSpark();
+      this.spawnFloatingText(target.x, target.y - 16, '🔌 AUSGESTECKT!', '#7be8ff');
+      this.stoney.say(CABLE_OUT, 3);
       return;
     }
 
@@ -3280,6 +3388,7 @@ export class BeutezugScene extends Phaser.Scene {
   }
 
   private resolveContextInteraction(x: number, y: number): ContextInteraction | null {
+    if (this.villnoess.watching) return null; // nothing to do but look
     if (Math.hypot(x-KEGEL_LANE.x,y-KEGEL_LANE.y) < 64) {
       return { label: 'Waldkegeln', shortLabel: 'Kegeln', actionKind: 'inspect',
         run: () => this.hud.openLaneGame(this.save,'kegel') };
@@ -3469,6 +3578,54 @@ export class BeutezugScene extends Phaser.Scene {
           }
         };
       }
+    }
+
+    // 2.9 Chiara with her camera, and everybody waiting on the Seceda meadow
+    if (this.secedaStage === 'camera' && Math.hypot(CHIARA_SPOT.x - x, CHIARA_SPOT.y - y) < 62) {
+      return { label: 'Chiara Pfauragni · „Raus aus dem Bild!“', shortLabel: 'Kamera', actionKind: 'talk', run: () => this.talkToChiara() };
+    }
+    const waiting = this.seceda.chatPartner(x, y);
+    if (waiting) {
+      return { label: `${waiting.name} · Ratschen`, shortLabel: 'Ratschen', actionKind: 'talk', run: () => this.hud.startDialogue(waiting.lines()) };
+    }
+
+    // 2.92 Keeping the coach in Villnöss: a sheep, a cable, a flag
+    if (this.villnoess.stage === 'hold') {
+      const sheep = this.villnoess.sheep();
+      if (this.villnoess.open('schaf') && Math.hypot(sheep.x - x, sheep.y - y) < 60) {
+        return { label: 'Mähdonna vor den Bus schicken', shortLabel: 'Schicken', actionKind: 'talk', run: () => {
+          this.villnoess.sendSheep();
+          this.stoney.say(SHEEP_SENT, 3);
+        } };
+      }
+      if (this.villnoess.open('kabel') && Math.hypot(BUS_REAR.x - x, BUS_REAR.y - y) < 58) {
+        return { label: 'Stoney ans Zündkabel schicken', shortLabel: 'Kabel', actionKind: 'inspect', run: () => {
+          this.audio.playWhistle();
+          this.stoney.command(this.busCable(), this.save);
+          this.stoney.say(CABLE_ORDER, 2.6);
+        } };
+      }
+      if (this.villnoess.open('faehnchen') && Math.hypot(FLAG.x - x, FLAG.y - y) < 46) {
+        return { label: 'Fähnchen mitnehmen', shortLabel: 'Fähnchen', actionKind: 'eat', run: () => {
+          if (this.villnoess.flagWatched) return void this.stoney.say(FLAG_SEEN, 1.8);
+          this.villnoess.takeFlag();
+          this.audio.playLoot();
+          this.stoney.say(FLAG_TAKEN, 2.6);
+        } };
+      }
+    }
+    const atRanui = this.villnoess.chatPartner(x, y);
+    if (atRanui) {
+      return { label: `${atRanui.name} · Ratschen`, shortLabel: 'Ratschen', actionKind: 'talk', run: () => this.hud.startDialogue(atRanui.lines()) };
+    }
+
+    // 2.95 The small cairn among the Mandln, and the toad who counts them
+    if (this.mandln.stage === 'heart' && Math.hypot(HEART.x - x, HEART.y - y) < 110) {
+      return { label: 'Einen Stein dazulegen', shortLabel: 'Stein', actionKind: 'inspect', run: () => this.pickStone() };
+    }
+    const toadTalk = this.mandln.chatPartner(x, y);
+    if (toadTalk) {
+      return { label: 'Krötney Spears · Ratschen', shortLabel: 'Ratschen', actionKind: 'talk', run: () => this.hud.startDialogue(toadTalk, () => this.mandln.chatted()) };
     }
 
     // 3. Side Quest givers (?) & Buddel Spencer breakable tunnel root-piles
@@ -3737,6 +3894,62 @@ export class BeutezugScene extends Phaser.Scene {
     this.hud.showBanner(`BUDDEL-EXPRESS · ${r.name}`, r.subtitle, 'region', 2200);
   }
 
+  /** Chiara gives the camera away, and three pictures later she would rather be somewhere else. */
+  private talkToChiara(): void {
+    const q = sideQuestById(SECEDA_QUEST)!;
+    this.hud.startDialogue(CHIARA_ASKS, () => this.hud.openSecedaPhoto(this.photoArt(), () => {
+      this.secedaStage = 'leaving';
+      this.hud.startDialogue(chiaraLeaves(this.save.completedSideQuests.includes('sq_pfauragni_kaltern')), () =>
+        this.seceda.chiaraToTurnstile(() => {
+          this.audio.playBarrelKnock();
+          this.hud.startDialogue(q.completeBeats, () => {
+            this.secedaStage = 'done';
+            this.seceda.everybodyLeaves();
+            this.finalizeSideQuest(q);
+          });
+        }));
+    }));
+  }
+
+  /** What Stoney can reach at the back of the coach. */
+  private busCable(): StoneyTarget {
+    return { id: VILLNOESS_CABLE, kind: 'chew_cable', ...BUS_REAR, label: 'Zündkabel ausstecken' };
+  }
+
+  /** At the small cairn: one stone, one line, and then the fog lifts. */
+  private pickStone(): void {
+    const q = sideQuestById(MANDLN_QUEST)!;
+    this.hud.openStonePick(STONE_CHOICES, (choice) => this.hud.startDialogue(choice.says, () => {
+      this.audio.playBarrelKnock();
+      this.mandln.layStone(() => this.hud.startDialogue(q.completeBeats, () => this.finalizeSideQuest(q)));
+    }));
+  }
+
+  /** Lets the viewfinder draw the same animals and props that stand on the meadow. */
+  private photoArt(): PhotoArt {
+    const draw = (ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame | null, x: number, y: number, scale: number, ax: number, ay: number) => {
+      if (!frame || !isPainted(frame)) return;
+      const left = Math.round(x - frame.realWidth * ax * scale), top = Math.round(y - frame.realHeight * ay * scale);
+      ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight,
+        left + frame.x * scale, top + frame.y * scale, frame.cutWidth * scale, frame.cutHeight * scale);
+    };
+    return {
+      animal: (ctx, sheet, tag, n, x, y, size) => {
+        const json = this.cache.json.get(sheet.key) as Parameters<typeof atlasResolution>[0] & { meta?: { frameTags?: { name: string; from: number; to: number }[] } };
+        const clip = json?.meta?.frameTags?.find((t) => t.name === tag);
+        if (!clip) return;
+        draw(ctx, this.textures.getFrame(sheet.key, String(clip.from + (n % (clip.to - clip.from + 1)))), x, y, size / atlasResolution(json),
+          sheet.anchor.x / sheet.frame.width, sheet.anchor.y / sheet.frame.height);
+      },
+      prop: (ctx, key, x, y, size) => {
+        draw(ctx, this.textures.getFrame(key), x, y, size, 0.5, 1);
+      },
+      portrait: this.resolveSpeakerPortrait('Chiara Pfauragni'),
+      shutter: () => this.audio.playShutter(),
+      reducedMotion: this.reducedMotion
+    };
+  }
+
   private triggerSideQuest(q: (typeof SIDE_QUESTS)[number]): void {
     // Interactive modal mini-games for Rosi, Kim Kuhdashian & Igel Pop!
     if (q.id === 'sq_rosi_meran') {
@@ -3767,10 +3980,42 @@ export class BeutezugScene extends Phaser.Scene {
       this.hud.openBiathlonGame(() => this.finalizeSideQuest(q));
       return;
     }
-    if (q.id === 'sq_seceda_drehkreuz') {
-      this.audio.playSpark();
-      this.spawnBurst(q.x, q.y - 10, 14, 0x79ffe0);
-      this.completeSideQuest(q);
+    if (q.id === SECEDA_QUEST) {
+      if (this.secedaStage === 'camera') {
+        this.stoney.say('„Drüben beim Ringlicht, Bruder. Die mit dem anderen Rad.“', 3.5);
+      } else if (this.secedaStage === 'open') {
+        this.hud.startDialogue(q.introBeats, () => {
+          this.secedaStage = 'camera';
+          this.save.trackedQuestId = q.id;
+          this.hud.showBanner('NUR ICH UND DIE BERGE', 'Unten durchs Drehkreuz und rüber zu Chiara Pfauragni.', 'region', 2600);
+        });
+      }
+      return;
+    }
+    if (q.id === VILLNOESS_QUEST) {
+      if (this.villnoess.stage === 'open') {
+        this.hud.startDialogue(q.introBeats, () => {
+          this.villnoess.begin();
+          this.save.trackedQuestId = q.id;
+          this.hud.showBanner('VIER MINUTEN', 'Beim nächsten Bus: Schaf, Kabel, Fähnchen.', 'region', 2600);
+        });
+      } else {
+        this.stoney.say('„Schaf vor den Bus, ich ans Kabel, du ans Fähnchen. Das Schaf zuerst, Bruder.“', 3.5);
+      }
+      return;
+    }
+    if (q.id === MANDLN_QUEST) {
+      if (this.mandln.stage === 'count') {
+        this.stoney.say('„Zu jedem hin, hat sie gesagt. Den ganz oben am Weg auch, Bruder.“', 3.5);
+      } else if (this.mandln.stage === 'open') {
+        this.hud.startDialogue(q.introBeats, () => {
+          this.mandln.begin();
+          this.save.trackedQuestId = q.id;
+          this.hud.showBanner('STOANERNE MANDLN', 'Geh zu jedem hin. Lass keinen aus.', 'region', 2600);
+        });
+      } else {
+        this.stoney.say('„Frag nicht die Kröte, Bruder. Geh dem Licht nach.“', 3);
+      }
       return;
     }
     if (q.id === 'sq_wolf_meran') {
@@ -4428,7 +4673,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Pulsing golden/red in-world objective beacon ring
     const activeTarget = this.resolveActiveObjectiveCoords();
-    if (activeTarget) {
+    if (activeTarget && !this.mandln.foggy) {
       this.beaconRing
         .setVisible(true)
         .setPosition(activeTarget.x, activeTarget.y)

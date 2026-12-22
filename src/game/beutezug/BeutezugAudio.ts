@@ -319,6 +319,31 @@ export class BeutezugAudio {
     this.tone(233.08, 0.01, 0.9, 'sine', 0.05); // Minor third shimmer (bell partial)
   }
 
+  /** Stone tones for the Mandln: each counted one a little higher, a hum in the fog, one low chord in the middle. */
+  public playMandl(kind: 'count' | 'hum' | 'light' | 'heart', step: number): void {
+    const minor = [0, 2, 3, 5, 7, 8, 10];
+    const note = (base: number, n: number) => base * 2 ** ((minor[n % 7]! + 12 * Math.floor(n / 7)) / 12);
+    if (kind === 'count') {
+      this.tone(note(146.83, step - 1), 0, 1.5, 'sine', 0.085);
+      this.tone(note(146.83, step - 1) * 2.76, 0.01, 0.5, 'sine', 0.018); // struck slate rings a little off key
+    } else if (kind === 'hum') {
+      this.tone(73.42, 0, 3.6, 'sine', 0.075, 71.5);
+      this.tone(110.6, 0.4, 3, 'sine', 0.03, 109);
+    } else if (kind === 'light') {
+      this.tone(note(587.33, 6 - step), 0, 1.3, 'sine', 0.035);
+      this.tone(note(293.66, 6 - step), 0.12, 1.6, 'sine', 0.04);
+    } else {
+      [73.42, 110, 146.83, 174.61].forEach((f, i) => this.tone(f, i * 0.09, 4.2, 'sine', 0.07 - i * 0.01));
+    }
+  }
+
+  /** The small bell of St. Johann in Ranui, far away and in no hurry. */
+  public playChapelBell(): void {
+    this.tone(523.25, 0, 2.4, 'sine', 0.05);
+    this.tone(1318.5, 0.005, 1.1, 'sine', 0.018);
+    this.tone(622.25, 0.01, 1.7, 'sine', 0.02);
+  }
+
   /** Authentic rhythmic wooden Vinschgau Waalschelle water-hammer „klack!“. */
   public playWaalKlack(): void {
     this.tone(620, 0, 0.04, 'triangle', 0.09, 260);

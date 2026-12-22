@@ -232,10 +232,8 @@ export class BeutezugWildlife {
       this.spawn(BAT_SHEET, 'fly', 'fly', mid + 360, 270, 90, true);
       this.spawn(LADYBIRD_SHEET, 'idle', 'walk', mid - 420, 760, 26);
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid + 480, 360, 85);
-      // A small flock of Villnösser sheep on the meadow at the mouth of the valley.
-      this.spawnGrazer('Schafkira', BRILLENSCHAF, 'sw', [{ x: mid - 1010, y: 830 }, { x: mid - 950, y: 862 }, { x: mid - 1050, y: 870 }]);
-      this.spawnGrazer('Mähdonna', BRILLENSCHAF, 'e', [{ x: mid - 920, y: 812 }, { x: mid - 985, y: 795 }]);
-      this.spawnGrazer('Elton Schur', BRILLENSCHAF, 'w', [{ x: mid - 965, y: 905 }, { x: mid - 1060, y: 918 }, { x: mid - 1000, y: 890 }]);
+      // Schafkira grazes below the little church at Ranui; the other two have parts to play there (VillnoessMeadow).
+      this.spawnGrazer('Schafkira', BRILLENSCHAF, 'sw', [{ x: 11262, y: 470 }, { x: 11170, y: 506 }, { x: 11110, y: 492 }]);
     } else if (r.id === 'kaltern') {
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid - 360, 1020, 26);
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid + 420, 1035, 25);

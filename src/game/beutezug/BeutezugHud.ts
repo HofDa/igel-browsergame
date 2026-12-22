@@ -1,5 +1,7 @@
 import { caseForQuest, KUNO, DUEL_CASES } from './DuelStory';
 import { mountKegeln } from './KegelGame';
+import type { StoneChoice } from './MandlnStory';
+import { mountPhotoGame, type PhotoArt } from './SecedaPhotoGame';
 import { mountMossGame } from './MossGame';
 import type { Knock } from './MossSnooker';
 import {
@@ -215,6 +217,8 @@ export class BeutezugHud {
   private dialogueQueue: DialogueBeat[] = [];
   private dialogueSince = 0;
   private dialogueOnDone?: () => void;
+  /** A side quest under way may say in its own words what is next. */
+  public objectiveNote: string | null = null;
 
   constructor(
     private readonly callbacks: BeutezugHudCallbacks,
@@ -661,7 +665,7 @@ export class BeutezugHud {
 
     const obj = activeHeist?.phase === 'getaway' && !alarm.stars
       ? 'Leise ins Versteck. Sichere dort die Beute, ohne Alarm auszulösen.'
-      : activeObjectiveText(save, activeHeist);
+      : this.objectiveNote ?? activeObjectiveText(save, activeHeist);
     if (obj !== this.prevObjective) {
       this.prevObjective = obj;
       this.objectiveEl.textContent = obj;
@@ -1939,6 +1943,47 @@ export class BeutezugHud {
         choices.append(btn);
       }
       body.append(choices, resultBox);
+    });
+  }
+
+  /** At the small cairn on the Hohe Reisch: which stone to leave. Nobody gives points for it. */
+  public openStonePick(choices: readonly StoneChoice[], onPick: (choice: StoneChoice) => void): void {
+    this.openModalFrame('Was legst du dazu?', (body, _head, closeBtn) => {
+      closeBtn.textContent = 'Noch nicht';
+      const stack = document.createElement('div');
+      stack.className = 'bz-choice-stack';
+      for (const c of choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bz-btn bz-choice-btn';
+        const name = document.createElement('span'), small = document.createElement('small');
+        name.textContent = c.label;
+        small.textContent = c.sublabel;
+        btn.append(name, small);
+        btn.onclick = () => {
+          this.closeModal();
+          onPick(c);
+        };
+        stack.append(btn);
+      }
+      body.append(stack);
+    });
+  }
+
+  /** Chiara's camera on the Seceda: whoever holds it decides what goes live. */
+  public openSecedaPhoto(art: PhotoArt, onComplete: () => void): void {
+    this.openModalFrame('📷 Nur ich und die Berge', (body, _head, closeBtn) => {
+      this.stopLaneGame = mountPhotoGame(body, art, () => {
+        this.closeModal();
+        onComplete();
+      });
+      closeBtn.textContent = 'Zurück';
+      // With the last picture out, every way back hands over the camera.
+      closeBtn.onclick = () => {
+        const done = body.querySelector<HTMLButtonElement>('.sp-done')!;
+        if (done.hidden) this.closeModal();
+        else done.click();
+      };
     });
   }
 

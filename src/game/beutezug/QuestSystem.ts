@@ -1,4 +1,7 @@
 import type { AlarmStars } from './HofAlarmSystem';
+import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
+import { SECEDA_QUEST } from './SecedaStory';
+import { ELTON, VILLNOESS_COMPLETE, VILLNOESS_INTRO, VILLNOESS_QUEST } from './VillnoessStory';
 import type { BeutezugSaveData, HeistPhase, RegionId } from './BeutezugState';
 
 export interface DialogueBeat {
@@ -673,37 +676,6 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     ]
   },
   {
-    id: 'sq_seceda_drehkreuz',
-    regionId: 'sexten',
-    giver: 'Foto-Drehkreuz (5 €)',
-    title: '5 € Foto-Drehkreuz & Timeslot-Wahn',
-    description: 'Ein nagelneues 5-€-Instagram-Drehkreuz verlangt 30-Minuten-Timeslots für die Dolomiten-Wiese – schlüpf drunter durch & leg den QR-Scanner lahm!',
-    kind: 'sabotage',
-    x: 15120,
-    y: 760,
-    rewardGlitzer: 26,
-    rewardProviant: 20,
-    introBeats: [
-      {
-        who: 'Ich',
-        text: 'Ein 5-Euro-Foto-Drehkreuz mitten auf der Alm?! „30-Minuten-Timeslot nur online – mit SüdtirolPass 60 % Rabatt!“',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Kein Problem, Bruder: Du passt locker durchs 13-cm-Loch unten durch, und ich knabbere kurz das QR-Scanner-Kabel durch – ab sofort ist die Aussicht wieder gratis!',
-        mood: 'chill'
-      }
-    ],
-    completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'ZACK! Drehkreuz auf Dauer-Frei! Wenn Chiara Pfauragni erfährt, dass ihr 21:30-Timeslot umsonst war, platzt ihr Filter!',
-        mood: 'chill'
-      }
-    ]
-  },
-  {
     id: 'sq_buddel_pustertal',
     regionId: 'pustertal',
     giver: 'Buddel Spencer',
@@ -808,6 +780,60 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         mood: 'chill'
       }
     ]
+  },
+  {
+    id: SECEDA_QUEST,
+    regionId: 'eisacktal',
+    giver: 'Murmel Monroe',
+    title: 'Nur ich und die Berge',
+    description:
+      'Unter der Seceda steht ein 5-€-Drehkreuz auf einer Wiese ohne Zaun. Davor eine Schlange, dahinter Chiara Pfauragni: „Ganz allein mit der Natur“. Schau dir das Foto aus der Nähe an.',
+    kind: 'sabotage',
+    x: 11492,
+    y: 272,
+    rewardGlitzer: 30,
+    rewardProviant: 20,
+    introBeats: [
+      { who: 'Stoney', text: 'Bruder, da steht eine Tür auf der Wiese. Ohne Haus.', mood: 'chill' },
+      { who: 'Ich', text: 'Ein Drehkreuz. Links davon ist Wiese, rechts davon ist Wiese. Und davor eine Schlange bis ins Tal.', mood: 'dry' },
+      { who: 'Murmel Monroe', text: 'Murmel Monroe, meine Wiese. Fünf Euro fürs Foto. Kinder und Einheimische zahlen nichts.', mood: 'smug' },
+      { who: 'Ich', text: 'Ich bin hier geboren. Unter einem Laubhaufen. Zählt das?', mood: 'dry' },
+      { who: 'Murmel Monroe', text: 'Das sagt jeder Zweite. Der letzte kam aus Düsseldorf.', mood: 'smug' },
+      { who: 'Murmel Monroe', text: 'Ehrlich? Ich will das Geld gar nicht. Ich hab nicht einmal Taschen. Aber seit die Blaue da hinten uns als Geheimtipp gepostet hat, laufen mir jeden Tag tausend Schuhe übers Schlafzimmer.', mood: 'dry' },
+      { who: 'Ich', text: 'Und das Drehkreuz hilft?', mood: 'dry' },
+      { who: 'Murmel Monroe', text: 'Nein. Jetzt fotografieren sie das Drehkreuz.', mood: 'dry' },
+      { who: 'Stoney', text: 'Welche Blaue?', mood: 'chill' },
+      { who: 'Murmel Monroe', text: 'Chiara Pfauragni. Die mit dem Rad.', mood: 'smug' },
+      { who: 'Ich', text: 'Hier oben ist Radfahren verboten.', mood: 'dry' },
+      { who: 'Murmel Monroe', text: 'Das andere Rad.', mood: 'smug' }
+    ],
+    completeBeats: [
+      { who: 'Chiara Pfauragni', text: '*Klack.* … Warum geht das nicht auf?', mood: 'alert' },
+      { who: 'Murmel Monroe', text: 'Raus kostet auch fünf.', mood: 'smug' },
+      { who: 'Chiara Pfauragni', text: 'Ich hab nur Reichweite!', mood: 'alert' },
+      { who: 'Stoney', text: 'Bruder … links und rechts ist Wiese. Soll ich’s ihr sagen?', mood: 'chill' },
+      { who: 'Ich', text: 'Nein.', mood: 'dry' },
+      { who: 'Murmel Monroe', text: 'Dilan, Stachelkugel. Nimm die Kasse mit. Ich hab ja keine Taschen.', mood: 'chill' },
+      {
+        who: 'Ich',
+        text: 'Echt: 2025 haben Grundbesitzer auf der Seceda wirklich so ein Drehkreuz aufgestellt. Fünf Euro, Kinder und Einheimische gratis, aus Protest gegen das Gedränge auf ihren Wiesen. Einen Gratisweg zur Aussicht gab es auch. Erfunden: das Murmeltier an der Kasse.',
+        mood: 'dry'
+      }
+    ]
+  },
+  {
+    id: VILLNOESS_QUEST,
+    regionId: 'eisacktal',
+    giver: 'Elton Schur',
+    title: 'Vier Minuten',
+    description:
+      'Vor dem Kirchlein in Villnöss hält ein Reisebus nach dem anderen: aussteigen, knipsen, einsteigen. Das Brillenschaf Elton Schur hätte gern, dass einmal einer länger bleibt.',
+    kind: 'sabotage',
+    ...ELTON,
+    rewardGlitzer: 30,
+    rewardProviant: 25,
+    introBeats: VILLNOESS_INTRO,
+    completeBeats: VILLNOESS_COMPLETE
   },
   {
     id: 'sq_falter_white',
@@ -1007,6 +1033,20 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         mood: 'chill'
       }
     ]
+  },
+  {
+    id: MANDLN_QUEST,
+    regionId: 'meran',
+    giver: 'Krötney Spears',
+    title: 'Das Dreizehnte',
+    description:
+      'Oberhalb von Meran, bei den Lärchen, zählt eine Kröte jeden Abend dieselben zwölf Steinmänner. Seit Kurzem kommt sie auf dreizehn. Zähl nach.',
+    kind: 'talk_fetch',
+    ...KEEPER,
+    rewardGlitzer: 32,
+    rewardProviant: 15,
+    introBeats: MANDLN_INTRO,
+    completeBeats: MANDLN_COMPLETE
   },
   {
     id: 'sq_buddel_meran',

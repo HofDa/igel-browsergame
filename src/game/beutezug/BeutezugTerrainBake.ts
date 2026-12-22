@@ -1,4 +1,5 @@
 import { PixelPen, type RectPen } from '../world/PixelPen';
+import { inLarchMeadow, LARCH_MEADOW } from './MandlnStory';
 import {
   BZ_WORLD_HEIGHT,
   BZ_WORLD_WIDTH,
@@ -242,6 +243,8 @@ const BIOME_TONES_ARR: readonly Uint32Array[] = [
 ];
 
 const HAY_TONES = Uint32Array.from([0x36472a, 0x4b5c2c, 0x626e31, 0x78803e, 0x9a934c].map(rgbToAbgr));
+const LARCH_TONES = Uint32Array.from([0x3d4427, 0x51542b, 0x686432, 0x7f753a, 0x99884a].map(rgbToAbgr));
+const NEEDLE_TONES = Uint32Array.from([0x6b4a22, 0x8a5f28].map(rgbToAbgr));
 const SEEPAGE_TONES = Uint32Array.from([0x23472d, 0x2f5a34, 0x3d6d3a, 0x4e7f40, 0x649147].map(rgbToAbgr));
 const SOIL_TONES = Uint32Array.from([0x2a1d16, 0x3a2a1e, 0x4b3626, 0x5f4630].map(rgbToAbgr));
 
@@ -515,6 +518,7 @@ const PAD_MOSS = 4;
 const PAD_SOIL = 5;
 const PAD_ALPINE_YARD = 6;
 const PAD_FEST_MEADOW = 7;
+const PAD_LARCH_MEADOW = 8;
 
 interface GroundPad {
   x0: number;
@@ -540,7 +544,10 @@ const GROUND_PADS: readonly GroundPad[] = [
   // Eisacktal Buschenschank warm courtyard + rich autumn chestnut leaf clearings!
   { x0: 10415, y0: 415, x1: 10945, y1: 705, kind: PAD_ALPINE_YARD, margin: 30 },
   { x0: 10020, y0: 710, x1: 11720, y1: 1120, kind: PAD_LEAF_BED, margin: 30 },
-  { x0: 11050, y0: 210, x1: 11820, y1: 540, kind: PAD_LEAF_BED, margin: 30 },
+  // Villnöss: hay meadows around the little church at Ranui
+  { x0: 11030, y0: 205, x1: 11300, y1: 545, kind: PAD_MOSS, margin: 30 },
+  // The Seceda meadow above the lane stays green, the chestnut leaves lie below it.
+  { x0: 11340, y0: 350, x1: 11820, y1: 540, kind: PAD_LEAF_BED, margin: 30 },
   // Kalterer See: tilled dark vineyard soil furrows + warm boathouse courtyard
   { x0: 7220, y0: 210, x1: 7920, y1: 440, kind: PAD_SOIL, margin: 30 },
   { x0: 8660, y0: 210, x1: 9400, y1: 440, kind: PAD_SOIL, margin: 30 },
@@ -548,6 +555,8 @@ const GROUND_PADS: readonly GroundPad[] = [
   // Meran: flagged Tappeinerweg promenade + Elon Maus's stark sterile pale crushed-gravel Villa yard!
   { x0: 4740, y0: 292, x1: 6960, y1: 340, kind: PAD_PATIO, margin: 4, sharp: true },
   { x0: 5525, y0: 348, x1: 6155, y1: 692, kind: PAD_GRAVEL, margin: 4, sharp: true },
+  // The Stoanerne Mandln: dry high-alpine grass under larches, needles in the hollows
+  { ...LARCH_MEADOW, kind: PAD_LARCH_MEADOW, margin: 26 },
   // Vinschgau: Glurns Tor cobblestones + Villa Sonnenschein mossy sanctuary & warm stone terrace!
   { x0: 2545, y0: 278, x1: 2745, y1: 392, kind: PAD_PATIO, margin: 4, sharp: true },
   { x0: 2855, y0: 315, x1: 3505, y1: 645, kind: PAD_MOSS, margin: 30 },
@@ -1255,6 +1264,10 @@ function paintMacroGround(
                 ? PAL.festShade
                 : PAL.festDark;
         tag = SURF_GRASS;
+      } else if (padKind === PAD_LARCH_MEADOW && padWeight > 0.4 + dither * 0.22) {
+        if (nDetail > 0.66 && relief < 0.52) abgr = NEEDLE_TONES[dither > 0.55 ? 1 : 0]!;
+        else abgr = LARCH_TONES[Math.max(0, Math.min(4, (relief * 6 - 0.5) | 0))]!;
+        tag = SURF_GRASS;
       } else if (padKind === PAD_MOSS && padWeight > 0.48) {
         const moss = relief - (padWeight < 0.8 ? (0.8 - padWeight) * 0.42 : 0);
         abgr = moss > 0.62 ? PAL.mossHi : moss > 0.36 ? PAL.mossMid : PAL.mossDark;
@@ -1398,7 +1411,8 @@ function paintMicroFlora(
         continue;
       }
 
-      const dry = biome === BIOME_VINSCHGAU && by < 610;
+      const alpine = inLarchMeadow(bx + T / 2, by + T / 2);
+      const dry = alpine || (biome === BIOME_VINSCHGAU && by < 610);
       const tuftCount = Math.floor(2 + density * (biome === BIOME_PUSTERTAL ? 6 : 5));
       for (let i = 0; i < tuftCount; i++) {
         const gx = bx + 2 + Math.floor(hashInt(tx, ty, 10 + i * 3) * (T - 4));
@@ -1462,7 +1476,7 @@ function paintMicroFlora(
           pen.fillRect(fx - 2, fy - 1, 5, 2);
           pen.fillStyle = '#e85258';
           pen.fillRect(fx - 1, fy - 2, 3, 2);
-        } else if (biome === BIOME_SEXTEN || (biome === BIOME_PUSTERTAL && patch > 0.62)) {
+        } else if (alpine || biome === BIOME_SEXTEN || (biome === BIOME_PUSTERTAL && patch > 0.62)) {
           pen.fillStyle = '#8e62b5';
           pen.fillRect(fx - 1, fy - 1, 3, 2);
           pen.fillStyle = '#dfc2f4';
