@@ -1200,6 +1200,7 @@
   width: min(560px, 94vw);
   z-index: 65;
   pointer-events: auto;
+  cursor: pointer;
   background: linear-gradient(180deg, #fffaf0, #f3e4c5);
   color: #1f1810;
   border: 2.5px solid #1f1810;

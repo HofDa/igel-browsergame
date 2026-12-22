@@ -69,6 +69,16 @@ export interface HofAlarmSnapshot {
   stage: AlarmStageInfo;
 }
 
+/** Steps up to this loud alarm nobody. */
+const NOISE_LIMIT = 0.62;
+/** How far a guard hears running, in every direction; its cone of sight reaches 118 to 162. */
+export const HEARING_RANGE = 220;
+
+/** Whether a guard this far away takes notice of a noise. */
+export function isHeard(noiseLevel: number, distance: number): boolean {
+  return noiseLevel > NOISE_LIMIT && distance < HEARING_RANGE;
+}
+
 export class HofAlarmSystem {
   private eligible = false;
   private heat = 0;
@@ -149,7 +159,7 @@ export class HofAlarmSystem {
         this.addHeat(22);
         this.spottedMeter = 0.45;
       }
-    } else if (options.noiseLevel > 0.62) {
+    } else if (options.noiseLevel > NOISE_LIMIT) {
       this.spottedMeter = Math.min(1, this.spottedMeter + dt * (options.noiseLevel - 0.5) * 0.65);
       this.hideSeconds = Math.max(0, this.hideSeconds - dt * 0.5);
       if (this.spottedMeter >= 1) {

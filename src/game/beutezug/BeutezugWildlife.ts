@@ -15,6 +15,8 @@ import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteF
 import type { Direction8 } from '../config/gameConfig';
 import { resolveFacing8 } from '../systems/MovementSystem';
 import type { RegionSpan } from './BeutezugWorld';
+import { MEADOW_TALKS, type MeadowName } from './MeadowTalks';
+import type { DialogueBeat } from './QuestSystem';
 
 /** How a grazing animal moves: walking speed and frame rate match, so its hooves do not slide. */
 interface GrazerKind {
@@ -23,12 +25,18 @@ interface GrazerKind {
   walkFps: number;
   grazeFps: number;
   shadow: readonly [width: number, height: number];
+  /** How close the hedgehog must come for a chat, and how far above the hooves the name hangs. */
+  talk: number;
+  sign: number;
 }
-const HAFLINGER: GrazerKind = { sheet: HAFLINGER_SHEET, speed: 32, walkFps: 8, grazeFps: 5, shadow: [92, 17] };
-const BRILLENSCHAF: GrazerKind = { sheet: BRILLENSCHAF_SHEET, speed: 22, walkFps: 10, grazeFps: 6, shadow: [54, 13] };
+const HAFLINGER: GrazerKind = { sheet: HAFLINGER_SHEET, speed: 32, walkFps: 8, grazeFps: 5, shadow: [92, 17], talk: 84, sign: 98 };
+const BRILLENSCHAF: GrazerKind = { sheet: BRILLENSCHAF_SHEET, speed: 22, walkFps: 10, grazeFps: 6, shadow: [54, 13], talk: 58, sign: 60 };
 
 /** An animal on its meadow: it grazes, looks up, and strolls to the next patch of grass. */
-interface GrazerRuntime {
+export interface GrazerRuntime {
+  name: MeadowName;
+  /** Chats held so far. */
+  chats: number;
   kind: GrazerKind;
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
@@ -71,7 +79,13 @@ export class BeutezugWildlife {
   private readonly critters: CritterRuntime[] = [];
   private readonly grazers: GrazerRuntime[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, regions: readonly RegionSpan[]) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    regions: readonly RegionSpan[],
+    /** One name sign for all grazers: it hangs over the one the hedgehog stands next to. */
+    private readonly nameSign: Phaser.GameObjects.Text
+  ) {
+    nameSign.setVisible(false);
     for (const r of regions) {
       this.populateRegion(r);
     }
@@ -113,7 +127,7 @@ export class BeutezugWildlife {
     });
   }
 
-  private spawnGrazer(kind: GrazerKind, dir: Direction8, patches: GrazerRuntime['patches']): void {
+  private spawnGrazer(name: MeadowName, kind: GrazerKind, dir: Direction8, patches: GrazerRuntime['patches']): void {
     const { sheet } = kind, { x, y } = patches[0]!;
     if (!this.scene.textures.exists(sheet.key)) return;
     const shadow = this.scene.add.ellipse(x, y, ...kind.shadow, 0x0b1214, 0.36);
@@ -122,7 +136,45 @@ export class BeutezugWildlife {
     setSpriteWorldScale(sprite);
     sprite.anims.createFromAseprite(sheet.key);
     // Each starts somewhere else in its meal, or a flock would chew in step.
-    this.grazers.push({ kind, sprite, shadow, patches, next: 1, x, y, dir, clip: 'graze', left: 5 + Math.random() * 9, clock: Math.random() * 2 });
+    this.grazers.push({ name, chats: 0, kind, sprite, shadow, patches, next: 1, x, y, dir, clip: 'graze', left: 5 + Math.random() * 9, clock: Math.random() * 2 });
+  }
+
+  /** The named grazer within `reach` times its talking distance, the nearest first. */
+  private grazerNear(x: number, y: number, reach = 1): GrazerRuntime | null {
+    let best: GrazerRuntime | null = null, bestD = Infinity;
+    for (const h of this.grazers) {
+      const d = Math.hypot(h.x - x, h.y - y);
+      if (d < h.kind.talk * reach && d < bestD) {
+        best = h;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /** Who the hedgehog could chat with here. `start` stops the animal, turns it round and returns its lines. */
+  public chatPartner(x: number, y: number): { name: MeadowName; start: () => readonly DialogueBeat[] } | null {
+    const h = this.grazerNear(x, y);
+    if (!h) return null;
+    return {
+      name: h.name,
+      start: () => {
+        h.clip = 'idle';
+        h.left = 4;
+        h.clock = 0;
+        h.dir = resolveFacing8(x - h.x, y - h.y, h.dir);
+        const talks = MEADOW_TALKS[h.name];
+        return talks[h.chats++ % talks.length]!;
+      }
+    };
+  }
+
+  private updateNameSign(x: number, y: number): void {
+    const h = this.grazerNear(x, y, 1.6);
+    this.nameSign.setVisible(!!h);
+    if (!h) return;
+    if (this.nameSign.text !== h.name) this.nameSign.setText(h.name);
+    this.nameSign.setPosition(h.x, h.y - h.kind.sign).setDepth(h.y + 10);
   }
 
   private updateGrazer(h: GrazerRuntime, dt: number, playerX: number, playerY: number, playerSpeed: number): void {
@@ -179,9 +231,9 @@ export class BeutezugWildlife {
       this.spawn(LADYBIRD_SHEET, 'idle', 'walk', mid - 420, 760, 26);
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid + 480, 360, 85);
       // A small flock of Villnösser sheep on the meadow at the mouth of the valley.
-      this.spawnGrazer(BRILLENSCHAF, 'sw', [{ x: mid - 1010, y: 830 }, { x: mid - 950, y: 862 }, { x: mid - 1050, y: 870 }]);
-      this.spawnGrazer(BRILLENSCHAF, 'e', [{ x: mid - 920, y: 812 }, { x: mid - 985, y: 795 }]);
-      this.spawnGrazer(BRILLENSCHAF, 'w', [{ x: mid - 965, y: 905 }, { x: mid - 1060, y: 918 }, { x: mid - 1000, y: 890 }]);
+      this.spawnGrazer('Schafkira', BRILLENSCHAF, 'sw', [{ x: mid - 1010, y: 830 }, { x: mid - 950, y: 862 }, { x: mid - 1050, y: 870 }]);
+      this.spawnGrazer('Mähdonna', BRILLENSCHAF, 'e', [{ x: mid - 920, y: 812 }, { x: mid - 985, y: 795 }]);
+      this.spawnGrazer('Elton Schur', BRILLENSCHAF, 'w', [{ x: mid - 965, y: 905 }, { x: mid - 1060, y: 918 }, { x: mid - 1000, y: 890 }]);
     } else if (r.id === 'kaltern') {
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid - 360, 1020, 26);
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid + 420, 1035, 25);
@@ -192,7 +244,7 @@ export class BeutezugWildlife {
       this.spawn(LADYBIRD_SHEET, 'idle', 'walk', mid + 380, 790, 24);
       this.spawn(GARDEN_SNAIL_SHEET, 'idle', 'crawl', mid - 200, 870, 12);
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid + 520, 340, 95);
-      this.spawnGrazer(HAFLINGER, 'sw', [{ x: mid - 490, y: 850 }, { x: mid - 390, y: 875 }, { x: mid - 440, y: 815 }]);
+      this.spawnGrazer('Gwen Stutefani', HAFLINGER, 'sw', [{ x: mid - 490, y: 850 }, { x: mid - 390, y: 875 }, { x: mid - 440, y: 815 }]);
     } else if (r.id === 'vinschgau') {
       // Sun-baked Vinschgau dry-stone walls teem with wall lizards and insects!
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid - 620, 330, 105);
@@ -210,6 +262,7 @@ export class BeutezugWildlife {
 
   public update(dt: number, playerX: number, playerY: number, playerSpeed: number): void {
     for (const h of this.grazers) this.updateGrazer(h, dt, playerX, playerY, playerSpeed);
+    this.updateNameSign(playerX, playerY);
     for (const c of this.critters) {
       // Only render and tick critters near the active viewport to keep mobile FPS silky smooth.
       const near = Math.abs(c.x - playerX) <= 950;

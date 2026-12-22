@@ -208,6 +208,7 @@ export class BeutezugHud {
   public activeWattenMatch: WattenMatch | null = null;
   private modalOpen = false;
   private dialogueQueue: DialogueBeat[] = [];
+  private dialogueSince = 0;
   private dialogueOnDone?: () => void;
 
   constructor(
@@ -355,6 +356,11 @@ export class BeutezugHud {
     };
     dActions.append(this.dialogueOffer,this.dialogueNextBtn);
     this.dialogueBox.append(dRow, dActions);
+    // The whole box turns the page, not just its button. An offer still wants its own answer.
+    this.dialogueBox.onclick = (e) => {
+      if (e.target instanceof Element && e.target.closest('button, input')) return;
+      if (this.dialogueOffer.hidden && performance.now() - this.dialogueSince > 200) this.advanceDialogue();
+    };
 
     // --- MODAL ---
     this.modalBackdrop.className = 'bz-modal-backdrop';
@@ -396,6 +402,7 @@ export class BeutezugHud {
     }
     this.touchOverlay?.setModalOpen(true);
     this.dialogueQueue = [...beats];
+    this.dialogueSince = performance.now();
     this.dialogueOnDone = onDone;
     this.renderCurrentBeat();
   }
@@ -2884,7 +2891,7 @@ export class BeutezugHud {
       const controls = document.createElement('div');
       controls.className = 'bz-item-card';
       controls.innerHTML =
-        '<h4>Steuerung</h4><p><b>WASD / Stick:</b> Laufen & Schleichen · <b>[F] / Aktion:</b> Beute, Kisten, Versteck, Sprechen · <b>[C] / Einrollen:</b> Schutz & <b>Kugel-Schub</b> (Kisten & Schilder aufbrechen!) · <b>[Q] / Stoney-Taste:</b> Stoney pfeifen · <b>[T] / •••</b> Auftrag wählen · <b>[E] / Schnüffeln:</b> Duft-GPS & geheime Verstecke · <b>[R] / 📻:</b> Südtirol FM · <b>[M] / Minimap:</b> Südtirol-Karte.</p>';
+        '<h4>Steuerung</h4><p><b>WASD / Stick:</b> Laufen & Schleichen (Rennen hören Wachen in der Nähe: Staub an den Pfoten) · <b>[F] / Aktion:</b> Beute, Kisten, Versteck, Sprechen · <b>[C] / Einrollen:</b> Schutz & <b>Kugel-Schub</b> (Kisten & Schilder aufbrechen!) · <b>[Q] / Stoney-Taste:</b> Stoney pfeifen · <b>[T] / •••</b> Auftrag wählen · <b>[E] / Schnüffeln:</b> Duft-GPS & geheime Verstecke · <b>[R] / 📻:</b> Südtirol FM · <b>[M] / Minimap:</b> Südtirol-Karte.</p>';
       body.append(controls);
 
       const radioBox = document.createElement('div');

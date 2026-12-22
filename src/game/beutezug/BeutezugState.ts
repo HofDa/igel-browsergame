@@ -296,6 +296,8 @@ export interface BeutezugSaveData {
   trackedQuestId: string;
   reschenseeUnlocked: boolean;
   coldOpenDone: boolean;
+  /** Stoney has explained once that running is loud. */
+  noiseHint?: boolean;
   totalHeistsCleared: number;
   totalBusted: number;
   bestHeistGrades: Record<string, HeistGrade>;
@@ -558,6 +560,7 @@ export class BeutezugSaveStore {
         tastedCables: stringList(parsed.tastedCables),
         tastedStrains: stringList(parsed.tastedStrains).filter((s): s is CableStrainId => s in CABLE_MENU),
         sommelierMastered: Boolean(parsed.sommelierMastered),
+        noiseHint: parsed.noiseHint === true || undefined,
         inspectedAds: stringList(parsed.inspectedAds),
         perks: stringList(parsed.perks).filter((p): p is DuoPerkId =>
           ['samtpfoten', 'backentaschen', 'trueffelnase', 'feinschmecker'].includes(p)

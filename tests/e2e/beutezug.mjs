@@ -470,6 +470,35 @@ try {
       'Bozen Ötzi-Museum side quest completed'
     );
 
+    // The named animals on the meadows chat: Gwen Stutefani in Meran, the Villnösser flock in the Eisacktal.
+    for (const name of ['Gwen Stutefani', 'Mähdonna']) {
+      await page.evaluate((who) => {
+        const s = window.__igelGame.scene.getScene('BeutezugScene');
+        const h = s.wildlife.grazers.find((g) => g.name === who);
+        s.hedgehog.setFootPosition(h.x + 16, h.y - 8);
+      }, name);
+      await page.waitForTimeout(120);
+      await page.locator('.igel-btn-interact').tap();
+      await page.locator('.bz-dialogue-box').waitFor();
+      const heard = [];
+      while (await nextBtn.isVisible()) {
+        heard.push(await page.locator('.bz-dialogue-box').textContent());
+        await nextBtn.tap();
+        await page.waitForTimeout(60);
+      }
+      assert.ok(heard.some((t) => t.includes(name)), `${name} chats on the meadow`);
+    }
+
+    // Standing still, the curl button rolls the hedgehog up and keeps it rolled up until it is pressed again.
+    const curled = () => page.waitForFunction(() =>
+      window.__igelGame.scene.getScene('BeutezugScene').hedgehog.isCurled, null, { timeout: 5000 });
+    await page.locator('.igel-btn-curl').tap();
+    await curled();
+    await page.waitForTimeout(900);
+    await curled();
+    await page.locator('.igel-btn-curl').tap();
+    await page.waitForFunction(() => !window.__igelGame.scene.getScene('BeutezugScene').hedgehog.isDefending, null, { timeout: 5000 });
+
     // Inspect Bozen Walther-Maus-Park & grab warm Eisacktal Törggelen Keschtn!
     await page.evaluate(() => {
       const s = window.__igelGame.scene.getScene('BeutezugScene');

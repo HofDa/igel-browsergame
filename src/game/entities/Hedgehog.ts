@@ -170,7 +170,6 @@ export class Hedgehog {
    */
   public walkFootTo(footX: number, footY: number): void {
     this.activeLiftPx = 0;
-    this.clearManualCurl();
     this.sprite.setPosition(footX, this.artSheet ? footY : footY - FOOT_OFFSET_Y);
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     body.reset(footX, this.artSheet ? footY : footY - FOOT_OFFSET_Y);
@@ -287,6 +286,13 @@ export class Hedgehog {
       this.manualCurlActive = false;
       this.setDangerActive(false, 'manual_curl');
     }
+  }
+
+  /** Cuts the rest of the unrolling short, for a hedgehog that is already in a hurry. */
+  public openUp(): void {
+    this.manualCurlActive = false;
+    this.behavior.setDangerActive(false, 'manual_curl');
+    this.behavior.reset(this.facing8);
   }
 
   public setDangerActive(active: boolean, source = 'danger'): void {

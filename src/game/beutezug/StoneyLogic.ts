@@ -1,5 +1,5 @@
 import type { Direction8 } from '../config/gameConfig';
-import { resolveFacing8 } from '../systems/MovementSystem';
+import { resolveFacing8, resolveSteadyFacing8 } from '../systems/MovementSystem';
 import { activeCableSpec, type BeutezugSaveData, type CableStrainId } from './BeutezugState';
 
 export type StoneyActionKind = 'distract' | 'drop_loot' | 'crack_gate' | 'chew_cable' | 'taste_vehicle';
@@ -41,6 +41,14 @@ export interface StoneySnapshot {
 
 const BASE_COOLDOWN_SEC = 5.5;
 const BASE_DISTRACT_SEC = 7.5;
+/** Where he keeps when following: this far beside the hedgehog, a little further up. */
+const FOLLOW_X = 38;
+const FOLLOW_Y = -16;
+/** He sets off once his place is this far away and stops this close to it, so he never dithers in between. */
+const FOLLOW_START = 34;
+const FOLLOW_STOP = 20;
+/** The hedgehog must keep one heading this long before he changes over to walk behind it. */
+const CHANGE_SIDE_SEC = 0.3;
 
 const STONEY_LINES: Record<StoneyActionKind, readonly string[]> = {
   distract: [
@@ -84,6 +92,9 @@ export class StoneyController {
   private sayTimer = 0;
   private lineCounter = 0;
   private idleSec = 0;
+  private side = 1;
+  private headingSec = 0;
+  private lastPlayer: { x: number; y: number } | null = null;
 
   constructor(startX: number, startY: number) {
     this.x = startX;
@@ -98,6 +109,9 @@ export class StoneyController {
     this.activeTarget = null;
     this.distractRemainingSec = 0;
     this.performRemainingSec = 0;
+    this.speed = 0;
+    this.side = 1;
+    this.lastPlayer = null;
   }
 
   public say(line: string, durationSec = 4.2): void {
@@ -110,7 +124,9 @@ export class StoneyController {
     playerX: number,
     playerY: number,
     candidates: readonly StoneyTarget[],
-    maxRange = 270
+    maxRange = 270,
+    /** The target on offer now: it keeps a small lead, so the button does not flicker between two near ones. */
+    currentId?: string
   ): StoneyTarget | null {
     const priority: Record<StoneyActionKind, number> = {
       chew_cable: 5,
@@ -126,7 +142,7 @@ export class StoneyController {
       if (dist > maxRange) continue;
       // Proximity dominates so walking right up to a drop/vehicle always picks it,
       // while action priority breaks close ties cleanly.
-      const score = priority[c.kind] * 35 - dist;
+      const score = priority[c.kind] * 35 - dist + (c.id === currentId ? 18 : 0);
       if (score > bestScore) {
         bestScore = score;
         best = c;
@@ -187,6 +203,13 @@ export class StoneyController {
     const cable = activeCableSpec(save);
     const speedBoost = cable?.escapeSpeedBoost ?? 1;
     let completed: StoneyTarget | null = null;
+
+    // How fast the hedgehog is going, from where it was a moment ago. A jump (tunnel, shelter) is no walk.
+    const last = this.lastPlayer ?? { x: playerX, y: playerY };
+    this.lastPlayer = { x: playerX, y: playerY };
+    const jumped = Math.hypot(playerX - last.x, playerY - last.y) > 40;
+    const playerVx = jumped || dt <= 0 ? 0 : (playerX - last.x) / dt;
+    const playerVy = jumped || dt <= 0 ? 0 : (playerY - last.y) / dt;
 
     if (this.aiState === 'sprint_to_target' && this.activeTarget) {
       const dx = this.activeTarget.x - this.x;
@@ -256,38 +279,52 @@ export class StoneyController {
         this.aiState = 'follow';
       }
     } else {
-      // Dynamic companion follow: stay slightly behind/above the hedgehog along walls & paths.
-      const followX = playerX + 38;
-      const followY = playerY - 16;
-      const dx = followX - this.x;
-      const dy = followY - this.y;
-      const dist = Math.hypot(dx, dy);
-      this.liftPx = 0;
-      if (dist > 460) {
-        // Catch up cleanly across tunnels or long sprints.
-        this.x = followX;
-        this.y = followY;
-        this.speed = 0;
-      } else if (dist > 28) {
-        this.idleSec = 0;
-        this.aiState = 'follow';
-        const followSpeed = (dist > 110 ? 185 : 112) * speedBoost;
-        const step = Math.min(dist - 22, followSpeed * dt);
-        this.x += (dx / dist) * step;
-        this.y += (dy / dist) * step;
-        this.speed = followSpeed;
-        this.facing8 = resolveFacing8(dx, dy, this.facing8);
-      } else {
-        this.speed = 0;
-        this.idleSec += dt;
-        this.aiState = this.idleSec > 4 ? 'chilling' : 'follow';
-      }
+      this.follow(dt, playerX, playerY, playerVx, playerVy, speedBoost);
     }
 
     const distractionPos =
       this.aiState === 'distracting' ? { x: this.x, y: this.y } : null;
 
     return { completed, distractionPos };
+  }
+
+  /**
+   * Keeps him company: he trails the hedgehog at its own pace, faster the further he has fallen back,
+   * and lets it walk past him when it turns round instead of running through it.
+   */
+  private follow(dt: number, playerX: number, playerY: number, playerVx: number, playerVy: number, boost: number): void {
+    this.liftPx = 0;
+    const heading = Math.abs(playerVx) > 40 ? Math.sign(playerVx) : 0;
+    this.headingSec = heading && heading !== -this.side ? this.headingSec + dt : 0;
+    if (this.headingSec > CHANGE_SIDE_SEC) this.side = -heading;
+
+    const dx = playerX + this.side * FOLLOW_X - this.x;
+    const dy = playerY + FOLLOW_Y - this.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 460) {
+      // Catch up cleanly across tunnels or long sprints.
+      this.x += dx;
+      this.y += dy;
+      this.speed = 0;
+      return;
+    }
+    const pace = Math.hypot(playerVx, playerVy);
+    const oncoming = pace > 40 && dist < 130 && dx * playerVx + dy * playerVy < 0;
+    const going = this.speed > 1 ? dist > FOLLOW_STOP : dist > FOLLOW_START;
+    const wanted = going && !oncoming ? Math.min(230, Math.max(48, pace + (dist - FOLLOW_START) * 2.6)) * boost : 0;
+    this.speed += (wanted - this.speed) * (1 - Math.exp(-9 * dt));
+    if (this.speed < 8) this.speed = 0;
+    if (this.speed > 0) {
+      this.idleSec = 0;
+      this.aiState = 'follow';
+      const step = Math.min(dist, this.speed * dt);
+      this.x += (dx / dist) * step;
+      this.y += (dy / dist) * step;
+      if (dist > 6) this.facing8 = resolveSteadyFacing8(dx, dy, this.facing8);
+    } else {
+      this.idleSec += dt;
+      this.aiState = this.idleSec > 4 ? 'chilling' : 'follow';
+    }
   }
 
   public getSnapshot(save: BeutezugSaveData): StoneySnapshot {

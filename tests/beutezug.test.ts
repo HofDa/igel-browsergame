@@ -59,7 +59,8 @@ import {
   ST_VIEW_W,
   worldXToSouthTyrolPoint
 } from '../src/game/beutezug/SouthTyrolMap';
-import { HofAlarmSystem } from '../src/game/beutezug/HofAlarmSystem';
+import { MEADOW_TALKS } from '../src/game/beutezug/MeadowTalks';
+import { HEARING_RANGE, HofAlarmSystem, isHeard } from '../src/game/beutezug/HofAlarmSystem';
 import {
   activeObjectiveText,
   CYBER_BOSS_DEFEAT_BEATS,
@@ -69,6 +70,7 @@ import {
   SIDE_QUESTS,
   STORY_ACTS
 } from '../src/game/beutezug/QuestSystem';
+import { easeVelocity, stepAroundWalls } from '../src/game/systems/MovementSystem';
 import { StoneyController } from '../src/game/beutezug/StoneyLogic';
 import { BeutezugAudio, RADIO_STATIONS } from '../src/game/beutezug/BeutezugAudio';
 import {
@@ -207,6 +209,49 @@ test('Stoney AI prioritizes sabotage/gates, executes vehicle Kabel-Kick, and run
   assert.equal(stoney.getSnapshot(save).stinkIntensity, 1, 'Stoney emits full musk stink cloud during distraction');
 });
 
+test('Running is only heard by a guard near by, and velvet paws or rain silence it', () => {
+  assert.equal(isHeard(0.78, HEARING_RANGE - 1), true);
+  assert.equal(isHeard(0.78, HEARING_RANGE + 1), false, 'far from any guard running is free');
+  assert.equal(isHeard(0.78 * 0.6, 10), false, 'velvet paws');
+  assert.equal(isHeard(0.78 * 0.7, 10), false, 'rain');
+});
+
+test('Movement eases in and out alike at 30 and 120 Hz and slips round corners, not through walls', () => {
+  const after = (hz: number) => {
+    let v = { x: 0, y: 0 };
+    for (let i = 0; i < hz / 10; i++) v = easeVelocity(v, 122, 0, 1 / hz);
+    return v.x;
+  };
+  assert.ok(Math.abs(after(30) - after(120)) < 1, 'the ramp does not depend on the frame rate');
+  assert.deepEqual(easeVelocity({ x: 3, y: 0 }, 0, 0, 1 / 60), { x: 0, y: 0 }, 'it comes to a full stop');
+
+  const wall = (x: number, y: number) => x > 100 && x < 122 && y > 50 && y < 200;
+  let p = { x: 90, y: 55 };
+  for (let i = 0; i < 60; i++) p = stepAroundWalls(p, { x: p.x + 2, y: p.y }, wall);
+  assert.ok(p.x > 122, 'a corner caught by a few pixels lets the body past');
+  let q = { x: 90, y: 120 };
+  for (let i = 0; i < 60; i++) q = stepAroundWalls(q, { x: q.x + 2, y: q.y }, wall);
+  assert.ok(q.x <= 100 && q.y === 120, 'the middle of a wall stays shut and does not push sideways');
+});
+
+test('Stoney trails the hedgehog at its own pace without surging or dithering', () => {
+  const save = createInitialBeutezugState(5000, 500), stoney = new StoneyController(5038, 484), dt = 1 / 60;
+  let x = 5000, last = 0, surge = 0;
+  for (let i = 0; i < 360; i++) {
+    x += 122 * dt;
+    stoney.update(dt, x, 500, save);
+    surge = Math.max(surge, Math.abs(stoney.speed - last));
+    last = stoney.speed;
+  }
+  assert.ok(surge < 25, `no jumps in his pace (${surge})`);
+  assert.ok(Math.abs(stoney.speed - 122) < 6, 'he settles at the hedgehog’s speed');
+  assert.ok(x - stoney.x > 30 && x - stoney.x < 90, 'he walks close behind');
+  for (let i = 0; i < 120; i++) stoney.update(dt, x, 500, save);
+  const rest = stoney.x;
+  for (let i = 0; i < 60; i++) stoney.update(dt, x, 500, save);
+  assert.equal(stoney.x, rest, 'he stands still when the hedgehog does');
+});
+
 test('Glitzerkram economy, Hehler upgrades, Reschensee unlock, and save store round-trip cleanly', () => {
   const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
   assert.equal(pocketCapacity(save), 60);
@@ -312,6 +357,10 @@ test('Dolomiten-Klatsche newspaper, 22 trophies, 7 postcards, 3 vaults, wanted r
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
   assert.equal(CAST_DOSSIER.length, 9);
+  for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
+    assert.ok(talks.length >= 2, `${name} has more than one chat`);
+    for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);
+  }
   assert.ok(CAST_DOSSIER.some((d) => d.who === 'Igel Pop'), 'Igel Pop from Year 1 is featured in Cast Dossier');
   assert.ok(
     CAST_DOSSIER.some((d) => d.who === 'Rosi Haselhoff' && /Sängerin/i.test(d.role) && /Rettungsschwimmer/i.test(d.role)),

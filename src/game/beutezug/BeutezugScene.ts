@@ -5,11 +5,13 @@ import * as Phaser from 'phaser';
 import {
   BADGER_SHEET,
   BOAR_SHEET,
+  BRILLENSCHAF_SHEET,
   DOG_SHEET,
   DORMOUSE_SHEET,
   EARTHWORM_SHEET,
   FOX_SHEET,
   GROUND_BEETLE_SOFT_SHEET,
+  HAFLINGER_SHEET,
   HEDGEHOG_OPT_SHEET,
   HEN_SHEET,
   MARMOT_SHEET,
@@ -46,7 +48,13 @@ import { Hedgehog } from '../entities/Hedgehog';
 import { InputController } from '../input/InputController';
 import { MobileTouchOverlay } from '../input/MobileTouchOverlay';
 import { isTouchGameplayEnvironment } from '../input/touchDevice';
-import { computePlayerMovement, resolveFacing8, type MovementResult } from '../systems/MovementSystem';
+import {
+  computePlayerMovement,
+  easeVelocity,
+  resolveFacing8,
+  stepAroundWalls,
+  type MovementResult
+} from '../systems/MovementSystem';
 import { GAME_EVENTS, SCENE_KEYS, type TouchAction } from '../scenes/SceneEvents';
 import { mossTable, shell } from './MossTable';
 import { MossFrame } from './MossSnooker';
@@ -112,7 +120,7 @@ import {
   type GuardDef,
   type WorldWall
 } from './BeutezugWorld';
-import { HofAlarmSystem, type AlarmStars } from './HofAlarmSystem';
+import { HofAlarmSystem, isHeard, type AlarmStars } from './HofAlarmSystem';
 import {
   CYBER_BOSS_DEFEAT_BEATS,
   CYBER_BOSS_PHASE_LINES,
@@ -158,12 +166,13 @@ interface LootDropRuntime {
   sprite: Phaser.GameObjects.Image;
 }
 
-interface NoiseRipple {
+/** A little dust kicked up from the ground. */
+interface DustPuff {
   x: number;
   y: number;
-  radius: number;
-  maxRadius: number;
-  alpha: number;
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 interface BurstParticle {
@@ -238,6 +247,10 @@ const KEGEL_LANE = {x: 16164, y: 534};
  * a planted paw sweeps twice its reach while it bears weight.
  */
 const STONEY_STRIDE_PX = { walk: 30, trot: 50, run: 76.5 } as const;
+/** How fast a guard turns round, in radians per second. */
+const GUARD_TURN = 5.5;
+/** How long a puff of dust hangs in the air. */
+const DUST_SEC = 0.42;
 const MOSS_TABLE = { x: 16018, y: 596 };
 
 interface ContextInteraction {
@@ -279,7 +292,7 @@ export class BeutezugScene extends Phaser.Scene {
   private activeWorldSideQuests = new Set<string>();
   private sideSubTargets: SubTargetRuntime[] = [];
   private lootDrops: LootDropRuntime[] = [];
-  private proviantVisuals = new Map<string, { x: number; y: number; kind: string; grams: number; energy: number; sprite: Phaser.GameObjects.GameObject & { destroy(): void; setY?(y: number): unknown }; baseY: number; phase: number; collected: boolean }>();
+  private proviantVisuals = new Map<string, { x: number; y: number; kind: string; grams: number; energy: number; sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc; baseY: number; phase: number; collected: boolean }>();
   private sideQuestMarkers = new Map<string, { badge: Phaser.GameObjects.Text; rootPile?: Phaser.GameObjects.Image; lampGlow?: Phaser.GameObjects.Arc }>();
   private villaPropVisuals = new Map<VillaUpgradeId, Phaser.GameObjects.Image>();
   private animatedNpcs: { obj: Phaser.GameObjects.GameObject & { x: number; setY(y: number): unknown }; baseY: number; phase: number; sheet?: SpriteSheetSpec; tag?: string }[] = [];
@@ -327,7 +340,7 @@ export class BeutezugScene extends Phaser.Scene {
   }[][] = [];
   private lastCullChunk = -999;
   private lastReticleLabel = '';
-  private noiseRipples: NoiseRipple[] = [];
+  private dust: DustPuff[] = [];
   private burstParticles: BurstParticle[] = [];
   private stinkWisps: { x: number; y: number; vy: number; vx: number; r: number; alpha: number }[] = [];
   private stinkEmitTimer = 0;
@@ -338,8 +351,20 @@ export class BeutezugScene extends Phaser.Scene {
   private reducedMotion = false;
   private scentPulseSec = 0;
   private rollRamSec = 0;
+  /** A curl press during a Kugel-Schub is kept this long and starts the next one. */
+  private rollQueuedSec = 0;
+  /** The hedgehog's velocity, eased towards what stick or keys ask for. */
+  private velocity = { x: 0, y: 0 };
+  private lastFoot = { x: Number.NaN, y: Number.NaN };
+  /** An [F] pressed a moment too early still counts once something comes into reach. */
+  private interactWantedSec = 0;
+  private dialogueOpenSec = 0;
+  private unrollSec = 0;
+  private lastTalk = { label: '', agoSec: Infinity };
   private rollRamDir = { x: -1, y: 0 };
   private stepNoiseTimer = 0;
+  /** The guard who hears the hedgehog running right now. */
+  private listener: GuardRuntime | null = null;
   private lastRegionId: RegionId = 'sexten';
   private heistIntroShown = new Set<string>();
   private heistMidpointShown = new Set<string>();
@@ -445,7 +470,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.lastReticleLabel = '';
     this.terrainController?.destroy();
     this.terrainController = undefined;
-    this.noiseRipples = [];
+    this.dust = [];
     this.burstParticles = [];
     this.stinkWisps = [];
     this.stinkEmitTimer = 0;
@@ -493,7 +518,18 @@ export class BeutezugScene extends Phaser.Scene {
     if (!this.initData.editor) {
       this.applyCustomEditorWorld(customItems, customLand.walls, customLand.lakes ?? []);
     }
-    this.wildlife = new BeutezugWildlife(this, this.world.regions);
+    this.wildlife = new BeutezugWildlife(
+      this,
+      this.world.regions,
+      this.addWorldText(0, 0, '', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '9.5px',
+        fontStyle: 'bold',
+        color: '#a3ffe0',
+        backgroundColor: '#102924e0',
+        padding: { x: 5, y: 2 }
+      }).setOrigin(0.5)
+    );
     this.beaconRing = this.add
       .circle(0, 0, 26, 0xffd470, 0.12)
       .setStrokeStyle(2, 0xffdf84, 0.85)
@@ -502,8 +538,8 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Live in-world Stoney target reticle (shows players at a glance what [Q] / Stoney pill will hit!)
     this.stoneyReticleRing = this.add
-      .circle(0, 0, 22, 0x79ffe0, 0.08)
-      .setStrokeStyle(2, 0x79ffe0, 0.92)
+      .circle(0, 0, 22, 0x79ffe0, 0.04)
+      .setStrokeStyle(1.6, 0x79ffe0, 0.6)
       .setDepth(2138)
       .setVisible(false);
     this.stoneyReticleTag = this.add
@@ -1367,7 +1403,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient Proviant with real insect/grape/pear pixel sprites
     for (const [idx, p] of this.world.proviant.entries()) {
-      let sprite: Phaser.GameObjects.GameObject & { destroy(): void; setY?(y: number): unknown };
+      let sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc;
       if (p.kind === 'beetle' && this.textures.exists(GROUND_BEETLE_SOFT_SHEET.key)) {
         const s = this.add.sprite(p.x, p.y, GROUND_BEETLE_SOFT_SHEET.key);
         setSpriteWorldScale(s);
@@ -1846,6 +1882,8 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Bill Murmel') return croppedPic(MARMOT_SHEET.key, 'whistle_e', 3);
     if (who === 'Chiara Pfauragni') return croppedPic(PEACOCK_SHEET.key, 'idle_sw', 0);
     if (who === 'Wolf mit Klemmbrett') return croppedPic(WOLF_SHEET.key, 'sit_e', 0);
+    if (who === 'Gwen Stutefani') return croppedPic(HAFLINGER_SHEET.key, 'idle_sw', 0);
+    if (who === 'Schafkira' || who === 'Mähdonna' || who === 'Elton Schur') return croppedPic(BRILLENSCHAF_SHEET.key, 'idle_sw', 0);
     if (who === 'Kim Kuhdashian') return croppedPic(SCENERY_SPRITES.standingCow);
     return null;
   }
@@ -1900,9 +1938,15 @@ export class BeutezugScene extends Phaser.Scene {
     this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen);
 
     if (this.hud.isDialogueOpen) {
-      if (input.interactPressed || input.sniffPressed) this.hud.advanceDialogue();
+      // The second half of a nervous double press must not skip the first line.
+      if ((input.interactPressed || input.sniffPressed) && this.dialogueOpenSec > 0.15) this.hud.advanceDialogue();
+      this.dialogueOpenSec += dt;
+      this.lastTalk.agoSec = 0;
+      this.haltPlayer();
       return;
     }
+    this.dialogueOpenSec = 0;
+    this.lastTalk.agoSec += dt;
     if (input.pausePressed) {
       if (this.hud.isModalOpen) this.hud.closeModal();
       else this.hud.openPause(this.save);
@@ -1917,7 +1961,10 @@ export class BeutezugScene extends Phaser.Scene {
       const station = this.audio.cycleStation();
       this.hud.showRadioToast(station);
     }
-    if (this.modalPaused) return;
+    if (this.modalPaused) {
+      this.haltPlayer();
+      return;
+    }
 
     this.showFirstTrail();
     this.scoutSeconds = Math.max(0, this.scoutSeconds - dt);
@@ -1925,14 +1972,18 @@ export class BeutezugScene extends Phaser.Scene {
     const inCover = this.isInCover(foot.x, foot.y);
 
     // Handle Curl & Hedgehog Kugel-Schub (roll-ram bump!)
-    if (input.curlPressed) {
-      const moving = Math.hypot(input.moveX, input.moveY) > 0.25;
-      if (moving && this.rollRamSec <= 0) {
+    const moving = Math.hypot(input.moveX, input.moveY) > 0.25;
+    this.rollQueuedSec = Math.max(0, this.rollQueuedSec - dt);
+    const curlPressed = input.curlPressed || (this.rollQueuedSec > 0 && this.rollRamSec <= 0 && moving);
+    if (curlPressed && this.rollRamSec > 0) {
+      this.rollQueuedSec = 0.18;
+    } else if (curlPressed) {
+      this.rollQueuedSec = 0;
+      if (moving) {
         const len = Math.hypot(input.moveX, input.moveY);
         this.rollRamDir = { x: input.moveX / len, y: input.moveY / len };
         this.rollRamSec = 0.26;
         this.audio.playRollRam();
-        this.spawnNoiseRipple(foot.x, foot.y, 82 * noiseMultiplier(this.save));
       } else {
         this.hedgehog.toggleManualCurl();
       }
@@ -1949,6 +2000,12 @@ export class BeutezugScene extends Phaser.Scene {
     let moveX = input.moveX;
     let moveY = input.moveY;
     let baseSpeed = 122 * turbo;
+    // Setting off unrolls the ball again; it opens up before the paws can run.
+    if (moving) this.hedgehog.clearManualCurl();
+    this.unrollSec = moving && this.hedgehog.isDefending ? this.unrollSec + dt : 0;
+    if (this.unrollSec > 0.26) this.hedgehog.openUp();
+    const rolling = this.rollRamSec > 0;
+    if (!rolling && this.hedgehog.isDefending) moveX = moveY = 0;
 
     if (this.rollRamSec > 0) {
       this.rollRamSec = Math.max(0, this.rollRamSec - dt);
@@ -1957,14 +2014,7 @@ export class BeutezugScene extends Phaser.Scene {
       baseSpeed = 235;
       // Visually tilt/pop the hedgehog and trail dust puffs during Kugel-Schub!
       this.hedgehog.sprite.setRotation(Math.sin(this.rollRamSec * 40) * 0.24);
-      this.stinkWisps.push({
-        x: foot.x + (Math.random() - 0.5) * 10,
-        y: foot.y + 2,
-        vx: -this.rollRamDir.x * 28,
-        vy: -12,
-        r: 4,
-        alpha: 0.42
-      });
+      this.kickDust(foot.x, foot.y, this.rollRamDir.x, this.rollRamDir.y);
       this.tryCrackNearbyCrates(foot.x, foot.y, 44);
       this.trySmashSpeculatorSigns(foot.x, foot.y, 48);
       this.tryTipNearbyMowers(foot.x, foot.y, 48);
@@ -1974,13 +2024,23 @@ export class BeutezugScene extends Phaser.Scene {
       if (input.senseHeld) baseSpeed *= 0.45;
     }
 
-    const movement: MovementResult = computePlayerMovement(moveX, moveY, {
+    const wanted: MovementResult = computePlayerMovement(moveX, moveY, {
       baseSpeed,
       isExhausted: this.save.energy <= 4,
       isInCover: inCover,
       currentFacing: this.hedgehog.getFacing(),
       currentFacing8: this.hedgehog.getFacing8()
     });
+
+    // Set down somewhere else since the last frame (tunnel, shelter, caught): no momentum comes along.
+    if (Math.hypot(foot.x - this.lastFoot.x, foot.y - this.lastFoot.y) > 1) this.velocity = { x: 0, y: 0 };
+    this.velocity = easeVelocity(this.velocity, wanted.vx, wanted.vy, dt, rolling ? 45 : 24);
+    const movement: MovementResult = {
+      ...wanted,
+      vx: this.velocity.x,
+      vy: this.velocity.y,
+      isMoving: wanted.isMoving || Math.hypot(this.velocity.x, this.velocity.y) > 12
+    };
 
     const nextX = Phaser.Math.Clamp(foot.x + movement.vx * dt, 24, BZ_WORLD_WIDTH - 24);
     const nextY = Phaser.Math.Clamp(foot.y + movement.vy * dt, 165, BZ_WORLD_HEIGHT - 24);
@@ -1994,6 +2054,10 @@ export class BeutezugScene extends Phaser.Scene {
         cam.followOffset.y + k * (leadY - cam.followOffset.y));
     }
     this.hedgehog.walkFootTo(resolved.x, resolved.y);
+    // A wall takes the speed that runs into it.
+    if (resolved.x === foot.x) this.velocity.x = 0;
+    if (resolved.y === foot.y) this.velocity.y = 0;
+    this.lastFoot = resolved;
     this.hedgehog.applyMovement(movement, dt);
     this.hedgehog.sprite.setVelocity(0, 0);
 
@@ -2012,13 +2076,22 @@ export class BeutezugScene extends Phaser.Scene {
     // Step noise ripples (Musikkapelle Zeltfest masks -50% noise; Sommerregen masks -30%!)
     const nearZeltfest = Math.hypot(newFoot.x - 12120, newFoot.y - 845) < 420;
     let noiseLevel = 0;
+    this.listener = null;
     const ambientNoiseMult = nearZeltfest ? 0.5 : this.weatherMode === 'rain' ? 0.7 : 1;
     if (moveSpeed > 92 && !inCover) {
-      noiseLevel = 0.78 * noiseMultiplier(this.save) * ambientNoiseMult;
+      const level = 0.78 * noiseMultiplier(this.save) * ambientNoiseMult;
+      if (this.alarm.getSnapshot().eligible) this.listener = this.guardInEarshot(newFoot.x, newFoot.y, level);
+      if (this.listener) noiseLevel = level;
       this.stepNoiseTimer -= dt;
-      if (this.stepNoiseTimer <= 0 && this.alarm.getSnapshot().eligible) {
-        this.stepNoiseTimer = 0.45;
-        this.spawnNoiseRipple(newFoot.x, newFoot.y, 64 * noiseMultiplier(this.save) * ambientNoiseMult);
+      if (this.listener && this.stepNoiseTimer <= 0) {
+        // Dust at the paws means: somebody hears this.
+        this.stepNoiseTimer = 0.2;
+        this.kickDust(newFoot.x, newFoot.y, movement.vx / moveSpeed, movement.vy / moveSpeed);
+      }
+      if (this.listener && !this.save.noiseHint && !this.stoney.getSnapshot(this.save).sayLine) {
+        this.save.noiseHint = true;
+        this.stoney.say('„Bruder, du trampelst, die hören dich! Langsam gehen – oder ab in die Büsche.“', 5);
+        this.checkpoint();
       }
     }
 
@@ -2103,7 +2176,9 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Update Stoney AI + handle Stoney command button (`Q` / mobile pill)
     const stoneyCandidates = this.collectStoneyCandidates();
-    this.currentStoneyTarget = this.stoney.findBestTarget(newFoot.x, newFoot.y, stoneyCandidates);
+    this.currentStoneyTarget = this.stoney.findBestTarget(
+      newFoot.x, newFoot.y, stoneyCandidates, undefined, this.currentStoneyTarget?.id
+    );
     if (input.stoneyPressed) {
       if (this.stoney.command(this.currentStoneyTarget, this.save)) {
         this.audio.playWhistle();
@@ -2123,8 +2198,16 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Context interaction ([F] / gold touch action button)
     this.currentContext = this.resolveContextInteraction(newFoot.x, newFoot.y);
-    if (input.interactPressed && this.currentContext) {
-      this.currentContext.run();
+    this.interactWantedSec = input.interactPressed ? 0.2 : Math.max(0, this.interactWantedSec - dt);
+    if (this.interactWantedSec > 0 && this.currentContext) {
+      const { label, actionKind, run } = this.currentContext;
+      this.interactWantedSec = 0;
+      // Tapping through someone's last line must not start the same chat over again.
+      const again = actionKind === 'talk' && label === this.lastTalk.label && this.lastTalk.agoSec < 0.4;
+      if (!again) {
+        this.lastTalk.label = label;
+        run();
+      }
     }
 
     // Ambient road-trip banter from Stoney during peaceful exploration
@@ -2325,10 +2408,36 @@ export class BeutezugScene extends Phaser.Scene {
       }
       return false;
     };
-    if (!blocked(newX, newY)) return { x: newX, y: newY };
-    if (!blocked(newX, oldY)) return { x: newX, y: oldY };
-    if (!blocked(oldX, newY)) return { x: oldX, y: newY };
-    return { x: oldX, y: oldY };
+    return stepAroundWalls({ x: oldX, y: oldY }, { x: newX, y: newY }, blocked);
+  }
+
+  private haltPlayer(): void {
+    this.velocity = { x: 0, y: 0 };
+    this.interactWantedSec = 0;
+    this.rollQueuedSec = 0;
+  }
+
+  /** What was picked up hops into the hedgehog's arms instead of vanishing. It already counts. */
+  private flyToHedgehog(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc): void {
+    if (this.reducedMotion) {
+      sprite.destroy();
+      return;
+    }
+    const { x, y, scaleX, scaleY } = sprite;
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 170,
+      ease: 'Quad.easeIn',
+      onUpdate: (tween) => {
+        const t = tween.getValue() ?? 1, foot = this.hedgehog.getFootPosition();
+        sprite
+          .setPosition(x + (foot.x - x) * t, y + (foot.y - 10 - y) * t - Math.sin(t * Math.PI) * 14)
+          .setScale(scaleX * (1 - t * 0.55), scaleY * (1 - t * 0.55))
+          .setDepth(foot.y + 6);
+      },
+      onComplete: () => sprite.destroy()
+    });
   }
 
   private isInCover(x: number, y: number): boolean {
@@ -2624,7 +2733,6 @@ export class BeutezugScene extends Phaser.Scene {
       }
       this.audio.playCableKick();
       this.spawnFloatingText(target.x, target.y - 24, '⚡ *KNABBER!*', '#79ffe0');
-      this.spawnNoiseRipple(target.x, target.y - 10, 56);
       if (masteredNow) {
         this.audio.playHeistVictory();
         this.hud.showBanner(
@@ -2654,8 +2762,6 @@ export class BeutezugScene extends Phaser.Scene {
           this.wallVisuals.delete(wallId);
         }
       }
-      const cable = activeCableSpec(this.save);
-      if (!cable?.silentSabotage) this.spawnNoiseRipple(target.x, target.y, 70);
       this.spawnBurst(target.x, target.y, 12, 0xd8a35c);
       this.triggerCameraPunch(75, 0.0022);
       this.spawnFloatingText(target.x, target.y - 16, '🔓 RIEGEL OFFEN!', '#99f7d4');
@@ -2747,7 +2853,6 @@ export class BeutezugScene extends Phaser.Scene {
       this.spawnBurst(c.x, c.y - 6, 10, 0xd8a35c);
       this.triggerCameraPunch(95, 0.0032);
       this.spawnFloatingText(c.x, c.y - 18, '💥 KNACK!', '#ffdf84');
-      this.spawnNoiseRipple(c.x, c.y, 92 * noiseMultiplier(this.save));
       this.audio.playRollRam();
       this.checkpoint();
     }
@@ -2849,7 +2954,7 @@ export class BeutezugScene extends Phaser.Scene {
       if (drop.collected) continue;
       if (Math.hypot(drop.x - x, drop.y - y) > 34) continue;
       drop.collected = true;
-      drop.sprite.destroy();
+      this.flyToHedgehog(drop.sprite);
       // Chain heist loot pickups for rising ×2 / ×3 / ×4 combo bonuses!
       this.comboCount = this.comboTimerSec > 0 ? Math.min(4, this.comboCount + 1) : 1;
       this.comboTimerSec = 6.5;
@@ -2870,7 +2975,7 @@ export class BeutezugScene extends Phaser.Scene {
       if (p.collected) continue;
       if (Math.hypot(p.x - x, p.y - y) > 26) continue;
       p.collected = true;
-      p.sprite.destroy();
+      this.flyToHedgehog(p.sprite);
       this.save.proviantGrams = Math.min(999, this.save.proviantGrams + p.grams);
       this.save.energy = Math.min(100, this.save.energy + p.energy);
       this.spawnFloatingText(
@@ -2903,6 +3008,20 @@ export class BeutezugScene extends Phaser.Scene {
     } else {
       g.alertMark.setText(text).setVisible(true);
     }
+  }
+
+  /** The nearest guard who is awake, on duty and close enough to hear a noise this loud. */
+  private guardInEarshot(x: number, y: number, level: number): GuardRuntime | null {
+    let best: GuardRuntime | null = null, bestD = Infinity;
+    for (const g of this.guards) {
+      if (g.disabled || g.stunSec > 0 || (g.def.minAlarmStars && this.alarm.stars < g.def.minAlarmStars)) continue;
+      const d = Math.hypot(g.x - x, g.y - y);
+      if (d < bestD && isHeard(level, d)) {
+        best = g;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   private updateGuardsAndAlarm(
@@ -2980,9 +3099,12 @@ export class BeutezugScene extends Phaser.Scene {
       if (dist < 10) {
         if (!distractionPos) g.forward = !g.forward;
       } else {
-        g.x += (dx / dist) * Math.min(dist, spd * dt);
-        g.y += (dy / dist) * Math.min(dist, spd * dt);
-        g.heading = Math.atan2(dy, dx);
+        // Turn first, then walk: neither the guard nor its cone of sight flips round in a single frame.
+        const turn = Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - g.heading);
+        g.heading = Phaser.Math.Angle.Wrap(g.heading + Phaser.Math.Clamp(turn, -GUARD_TURN * dt, GUARD_TURN * dt));
+        const step = Math.min(dist, spd * dt * Math.max(0, Math.cos(turn)));
+        g.x += (dx / dist) * step;
+        g.y += (dy / dist) * step;
       }
 
       g.sprite.setPosition(g.x, g.y).setDepth(g.y);
@@ -3024,6 +3146,8 @@ export class BeutezugScene extends Phaser.Scene {
         this.setGuardAlert(g, '☁️ Boah, Stoney!');
       } else if (sees) {
         this.setGuardAlert(g, alarmSnap.spottedMeter > 0.65 ? '!' : `? ${Math.round(alarmSnap.spottedMeter * 100)}%`);
+      } else if (g === this.listener) {
+        this.setGuardAlert(g, `👂 ${Math.round(alarmSnap.spottedMeter * 100)}%`);
       } else {
         this.setGuardAlert(g, '');
       }
@@ -3404,6 +3528,17 @@ export class BeutezugScene extends Phaser.Scene {
       }
     }
 
+    // 7.5 The named animals on their meadows (Gwen Stutefani and the Villnösser flock)
+    const partner = this.wildlife.chatPartner(x, y);
+    if (partner) {
+      return {
+        label: `${partner.name} · Ratschen`,
+        shortLabel: 'Ratschen',
+        actionKind: 'talk',
+        run: () => this.hud.startDialogue(partner.start())
+      };
+    }
+
     // 8. Custom World-Editor placed collectibles, notes & encounters in Year 2 South Tyrol!
     for (const cp of this.customPlacements) {
       if (cp.collected) continue;
@@ -3630,7 +3765,6 @@ export class BeutezugScene extends Phaser.Scene {
       this.audio.playRollRam();
       this.spawnBurst(q.x + 34, q.y + 12, 10, 0x9c7246);
       this.triggerCameraPunch(90, 0.003);
-      this.spawnNoiseRipple(q.x + 34, q.y + 12, 68);
     }
     this.completeSideQuest(q);
   }
@@ -3821,8 +3955,17 @@ export class BeutezugScene extends Phaser.Scene {
     }
   }
 
-  private spawnNoiseRipple(x: number, y: number, maxRadius: number): void {
-    this.noiseRipples.push({ x, y, radius: 10, maxRadius, alpha: 0.78 });
+  /** Kicks up dust at the paws, drifting back against the way the hedgehog runs. */
+  private kickDust(x: number, y: number, dirX: number, dirY: number): void {
+    for (const side of [-1, 1]) {
+      this.dust.push({
+        x: x - dirX * 9 + side * dirY * 5,
+        y: y + 3 - dirY * 4 + side * dirX * 2,
+        vx: -dirX * 16 + (Math.random() - 0.5) * 8,
+        vy: -7 - Math.random() * 5,
+        life: DUST_SEC
+      });
+    }
   }
 
   private restockLoot(questId: string): void {
@@ -4217,7 +4360,7 @@ export class BeutezugScene extends Phaser.Scene {
       this.waterFxGraphics.fillStyle(g.color, a).fillRect(g.x - g.width * 0.5, g.y, g.width, 1);
     }
     for (const p of this.proviantVisuals.values()) {
-      if (p.collected || !p.sprite.setY || Math.abs(p.x - px) > 850) continue;
+      if (p.collected || Math.abs(p.x - px) > 850) continue;
       p.phase += dt * 3.4;
       p.sprite.setY(p.baseY - Math.abs(Math.sin(p.phase)) * 3);
     }
@@ -4225,7 +4368,7 @@ export class BeutezugScene extends Phaser.Scene {
     // Live In-World Stoney Target Reticle (`🐾` locked onto Stoney's exact next target!)
     if (this.currentStoneyTarget) {
       const t = this.currentStoneyTarget;
-      const pulse = 0.88 + Math.sin(this.beaconClock * 7) * 0.14;
+      const pulse = 0.8 + Math.sin(this.beaconClock * 1.8) * 0.03;
       this.stoneyReticleRing.setVisible(true).setPosition(t.x, t.y).setScale(pulse);
       const nextLabel = `🐾 ${t.label}`;
       this.stoneyReticleTag.setVisible(true).setPosition(t.x, t.y - 28);
@@ -4244,9 +4387,9 @@ export class BeutezugScene extends Phaser.Scene {
       this.beaconRing
         .setVisible(true)
         .setPosition(activeTarget.x, activeTarget.y)
-        .setScale(0.82 + Math.sin(this.beaconClock * 4) * 0.18)
-        .setStrokeStyle(2.2, activeTarget.urgent ? 0xff7c66 : 0xffdf78, 0.9)
-        .setFillStyle(activeTarget.urgent ? 0xff6b57 : 0xffd470, 0.14);
+        .setScale(activeTarget.urgent ? 0.82 + Math.sin(this.beaconClock * 4) * 0.18 : 0.86 + Math.sin(this.beaconClock * 1.8) * 0.04)
+        .setStrokeStyle(activeTarget.urgent ? 2.2 : 1.6, activeTarget.urgent ? 0xff7c66 : 0xffdf78, activeTarget.urgent ? 0.9 : 0.6)
+        .setFillStyle(activeTarget.urgent ? 0xff6b57 : 0xffd470, activeTarget.urgent ? 0.14 : 0.06);
     } else {
       this.beaconRing.setVisible(false);
     }
@@ -4289,14 +4432,14 @@ export class BeutezugScene extends Phaser.Scene {
     // Noise ripples, spark/splinter bursts & Stoney's drifting olive-green musk stink wisps
     this.stinkEmitTimer -= dt;
     if (this.stinkEmitTimer <= 0) {
-      this.stinkEmitTimer = Math.max(0.11, 0.42 - stoneySnap.stinkIntensity * 0.28);
+      this.stinkEmitTimer = Math.max(0.11, 0.7 - stoneySnap.stinkIntensity * 0.58);
       this.stinkWisps.push({
         x: stoneySnap.x + (Math.random() - 0.5) * 14,
         y: stoneySnap.y - 10 - stoneySnap.liftPx,
         vx: (Math.random() - 0.5) * 14,
         vy: -16 - Math.random() * 14,
         r: 3.5 + stoneySnap.stinkIntensity * 4.5,
-        alpha: 0.28 + stoneySnap.stinkIntensity * 0.34
+        alpha: 0.08 + stoneySnap.stinkIntensity * 0.54
       });
     }
 
@@ -4343,18 +4486,19 @@ export class BeutezugScene extends Phaser.Scene {
         continue;
       }
       this.fxGraphics.fillStyle(0x9cb84c, w.alpha * 0.55).fillCircle(w.x, w.y, w.r);
-      this.fxGraphics.lineStyle(1, 0xc9e06c, w.alpha * 0.85).strokeCircle(w.x, w.y, w.r);
     }
 
-    for (let i = this.noiseRipples.length - 1; i >= 0; i--) {
-      const r = this.noiseRipples[i]!;
-      r.radius += dt * 130;
-      r.alpha -= dt * 1.1;
-      if (r.alpha <= 0 || r.radius >= r.maxRadius) {
-        this.noiseRipples.splice(i, 1);
+    for (let i = this.dust.length - 1; i >= 0; i--) {
+      const d = this.dust[i]!;
+      d.life -= dt;
+      if (d.life <= 0) {
+        this.dust.splice(i, 1);
         continue;
       }
-      this.fxGraphics.lineStyle(1.6, 0xffd584, r.alpha).strokeCircle(r.x, r.y, r.radius);
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      const age = 1 - d.life / DUST_SEC, size = 3 + age * 3;
+      this.fxGraphics.fillStyle(0xe6d7b4, 0.62 * (1 - age)).fillRect(d.x - size / 2, d.y - size / 2, size, size);
     }
 
     // Dynamic Südtirol Weather FX (diagonal silver alpine rain + ground splash rings / firefly shimmer)
@@ -4444,7 +4588,7 @@ export class BeutezugScene extends Phaser.Scene {
       // Highlight nearby interactive heist loot, vehicles, cable boxes, 13-cm escape holes & buried stashes!
       const ping = (tx: number, ty: number, color: number, r = 13) => {
         if (Math.hypot(tx - px, ty - py) > radius) return;
-        this.scentGraphics.lineStyle(2, color, alpha).strokeCircle(tx, ty, r + Math.sin(this.beaconClock * 9) * 2.5);
+        this.scentGraphics.lineStyle(2, color, alpha).strokeCircle(tx, ty, r + Math.sin(this.beaconClock * 3) * 1);
       };
       for (const c of this.world.crates) {
         if (!this.save.brokenCrates.includes(c.id)) ping(c.x, c.y, 0xffd470, 14);
