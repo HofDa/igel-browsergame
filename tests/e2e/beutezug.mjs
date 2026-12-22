@@ -410,7 +410,8 @@ try {
       }
       const skipTrick = page.locator('.bz-wt-trick-skip');
       if (await skipTrick.isVisible()) {
-        await skipTrick.tap();
+        // The pause also ends by itself: then the button is gone before the finger lands.
+        await skipTrick.tap({ timeout: 1500 }).catch(() => {});
         await page.waitForTimeout(80);
         continue;
       }

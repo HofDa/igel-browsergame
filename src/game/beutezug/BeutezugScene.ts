@@ -144,6 +144,8 @@ import {
 } from './QuestSystem';
 import { KarerLake } from './KarerLake';
 import { atKarersee, KARER_QUEST, karerShore, RAILING } from './KarerStory';
+import { SonnenuhrMeadow } from './SonnenuhrMeadow';
+import { aroundTents, SOLO_FED, SOLO_WAITS, UHR_QUEST } from './SonnenuhrStory';
 import { MandlnMeadow } from './MandlnMeadow';
 import { ALL_COUNTED, AT_THE_HEART, COUNT_REMARKS, HEART, MANDLN_QUEST, STONE_CHOICES } from './MandlnStory';
 import { PragserLake } from './PragserLake';
@@ -361,6 +363,7 @@ export class BeutezugScene extends Phaser.Scene {
   private villnoess!: VillnoessMeadow;
   private prags!: PragserLake;
   private karer!: KarerLake;
+  private sonnenuhr!: SonnenuhrMeadow;
   private west!: WestPass;
   /** Those that can be under way side by side, in the order in which they step in for one another. */
   private sideJobs: ReadonlyMap<string, SideJob> = new Map();
@@ -624,6 +627,20 @@ export class BeutezugScene extends Phaser.Scene {
         this.finalizeSideQuest(sideQuestById(KARER_QUEST)!);
       }
     });
+    this.sonnenuhr = new SonnenuhrMeadow(this, this.save.completedSideQuests.includes(UHR_QUEST), {
+      reducedMotion: this.reducedMotion,
+      text: (x, y, words, style) => this.addWorldText(x, y, words, style),
+      float: (x, y, words, color) => this.spawnFloatingText(x, y, words, color),
+      say: (line, sec) => this.stoney.say(line, sec),
+      dialogue: (beats, then) => this.hud.startDialogue(beats, then),
+      sound: kind => this.audio.playSonnenuhr(kind),
+      look: to => {
+        if (!to) return void this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
+        this.cameras.main.stopFollow();
+        this.cameras.main.pan(to.x, to.y, this.reducedMotion ? 1 : 600, 'Sine.easeInOut', true);
+      },
+      complete: () => this.finalizeSideQuest(sideQuestById(UHR_QUEST)!)
+    });
     this.west = new WestPass(this, this.save.stamps ?? [], {
       reducedMotion: this.reducedMotion,
       text: (x, y, words, style) => this.addWorldText(x, y, words, style),
@@ -684,7 +701,7 @@ export class BeutezugScene extends Phaser.Scene {
       tone: (kind, step) => this.audio.playMandl(kind, step),
       text: (x, y, words, style) => this.addWorldText(x, y, words, style)
     });
-    this.sideJobs = new Map<string, SideJob>([[MANDLN_QUEST, this.mandln], [VILLNOESS_QUEST, this.villnoess], [PRAGS_QUEST, this.prags], [KARER_QUEST, this.karer]]);
+    this.sideJobs = new Map<string, SideJob>([[MANDLN_QUEST, this.mandln], [VILLNOESS_QUEST, this.villnoess], [PRAGS_QUEST, this.prags], [KARER_QUEST, this.karer], [UHR_QUEST, this.sonnenuhr]]);
     this.resumeJobs();
     this.wildlife = new BeutezugWildlife(
       this,
@@ -1482,7 +1499,7 @@ export class BeutezugScene extends Phaser.Scene {
     for (const q of SIDE_QUESTS) {
       if (this.save.completedSideQuests.includes(q.id) || q.id === WEST_QUEST) continue;
       // Some already stand on their own meadow.
-      if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST && q.id !== PRAGS_QUEST && q.id !== KARER_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
+      if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST && q.id !== PRAGS_QUEST && q.id !== KARER_QUEST && q.id !== UHR_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
       const badgeOffsetY =
         q.id === 'sq_pfauragni_kaltern' || q.id === 'sq_wolf_meran' || q.id === 'sq_saul_kaltern' || q.id === 'sq_watten_eisacktal'
           ? -62
@@ -1490,8 +1507,8 @@ export class BeutezugScene extends Phaser.Scene {
             ? -76 // clear of the cow's horns
             : q.id === SECEDA_QUEST || q.id === VILLNOESS_QUEST
               ? -58 // above the price board, and above the wool
-              : q.id === KARER_QUEST
-              ? -80 // above the stump and the hat
+              : q.id === KARER_QUEST || q.id === UHR_QUEST
+              ? -80 // above the stump and the hat, and above the comb
               : -34;
       const badge = this.addWorldText(q.x, q.y + badgeOffsetY, `? ${q.giver}`, {
           fontFamily: 'system-ui, sans-serif',
@@ -1801,7 +1818,7 @@ export class BeutezugScene extends Phaser.Scene {
     };
 
     // 1. Sexten · Drei Zinnen: larches, spruces, stone pines, marmot burrow, AVS trail marker, Almhütte
-    for (const [x, y] of [[14620, 270], [14890, 290], [16090, 285], [16480, 310], [16560, 860], [14580, 960]] as const) {
+    for (const [x, y] of [[14620, 270], [14890, 290], [16090, 285], [16240, 285], [16560, 860], [14580, 960]] as const) {
       stamp(x % 40 === 0 ? SCENERY_SPRITES.larchTree : SCENERY_SPRITES.spruceTree, x, y, 0.82);
     }
     stamp(SCENERY_SPRITES.stonePine, 16320, 260, 0.85);
@@ -2095,6 +2112,11 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Platz 38') return croppedPic(HEN_SHEET.key, 'idle_s', 0);
     if (who === 'Platz 39') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
     if (WEST_PORTRAITS[who]) return croppedPic(WEST_PORTRAITS[who]!);
+    if (who === 'Hahn Solo') return croppedPic(SCENERY_SPRITES.hahn);
+    if (who === 'Hausordnung') return croppedPic(SCENERY_SPRITES.hausordnung);
+    if (who === 'Zelt eins') return croppedPic(DORMOUSE_SHEET.key, 'idle_e', 0);
+    if (who === 'Zelt zwei') return croppedPic(SPARROW_SHEET.key, 'idle_e', 0);
+    if (who === 'Zelt drei') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
     if (who === 'Harry Rindini') return croppedPic(SCENERY_SPRITES.kupferstecher);
     if (who === 'Sting') return croppedPic(SCENERY_SPRITES.rangerHornisse);
     if (who === 'Drohne Johnson' || who === 'Zweite Drohne') return croppedPic(SCENERY_SPRITES.drohne);
@@ -2239,7 +2261,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (this.unrollSec > 0.26) this.hedgehog.openUp();
     const rolling = this.rollRamSec > 0;
     if (rowing || (!rolling && this.hedgehog.isDefending)) moveX = moveY = 0;
-    if (this.villnoess.watching || this.karer.watching) {
+    if (this.villnoess.watching || this.karer.watching || this.sonnenuhr.watching) {
       // Standing still and looking, unless somebody is after them.
       if (this.alarm.stars) this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
       else moveX = moveY = 0;
@@ -2475,7 +2497,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient road-trip banter from Stoney during peaceful exploration
     this.banterTimer -= dt;
-    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.karer.watching && !this.west.silent && !rowing) {
+    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.karer.watching && !this.sonnenuhr.watching && !this.west.silent && !rowing) {
       this.banterTimer = 26;
       const lines = REGIONAL_BANTER[currentRegion.id];
       const idx = this.spokenBanterIndex.get(currentRegion.id) ?? 0;
@@ -2503,10 +2525,12 @@ export class BeutezugScene extends Phaser.Scene {
     this.villnoess.update(dt, newFoot);
     this.prags.update(dt, newFoot);
     this.karer.update(dt, newFoot);
+    this.sonnenuhr.update(dt, newFoot);
     this.west.update(dt, { ...newFoot, curled: this.hedgehog.isCurled, rolling, alarm: this.alarm.stars > 0 });
     this.sideQuestMarkers.get(VILLNOESS_QUEST)?.badge.setVisible(!this.villnoess.watching);
     this.sideQuestMarkers.get(PRAGS_QUEST)?.badge.setVisible(this.prags.waiting);
     this.sideQuestMarkers.get(KARER_QUEST)?.badge.setVisible(!this.karer.watching);
+    this.sideQuestMarkers.get(UHR_QUEST)?.badge.setVisible(!this.sonnenuhr.watching && !this.sonnenuhr.tellsTime);
     this.hud.objectiveNote = this.leadingJob()?.objective ?? this.passNote(newFoot);
     this.jobSaveSec += dt;
     if (this.jobSaveSec > 0.5) {
@@ -2636,7 +2660,7 @@ export class BeutezugScene extends Phaser.Scene {
       return { x: liveSub.def.x, y: liveSub.def.y, label: liveSub.def.label, urgent: false };
     }
     // 1b. Counting stone men, or lost in the fog among them
-    if (!this.alarm.stars && this.karer.watching) return null; // there is only one place to look
+    if (!this.alarm.stars && (this.karer.watching || this.sonnenuhr.watching)) return null; // there is only one place to look
     if (!this.alarm.stars) {
       const foot = this.hedgehog.getFootPosition();
       const next = this.leadingJob()?.target(foot.x, foot.y);
@@ -3560,15 +3584,15 @@ export class BeutezugScene extends Phaser.Scene {
     this.checkpoint();
   }
 
-  /** Two lakes nobody swims in. */
+  /** Two lakes nobody swims in, and three tents nobody walks through. */
   private onShore(x: number, y: number): { x: number; y: number } {
-    const p = dryFeet(x, y);
-    return karerShore(p.x, p.y);
+    const p = dryFeet(x, y), q = karerShore(p.x, p.y);
+    return aroundTents(q.x, q.y);
   }
 
   private resolveContextInteraction(x: number, y: number): ContextInteraction | null {
-    if (this.villnoess.watching || this.karer.watching) return null; // nothing to do but look
-    const lake = this.prags.context(x, y, this.alarm.stars === 0) ?? this.karer.context(x, y);
+    if (this.villnoess.watching || this.karer.watching || this.sonnenuhr.watching) return null; // nothing to do but look
+    const lake = this.prags.context(x, y, this.alarm.stars === 0) ?? this.karer.context(x, y) ?? (this.alarm.stars ? null : this.sonnenuhr.context(x, y));
     if (lake) return { label: lake.label, shortLabel: lake.shortLabel, actionKind: lake.kind, run: lake.run };
     if (this.prags.rowing) return null;
     const pass = this.alarm.stars ? null : this.west.context(x, y);
@@ -4193,6 +4217,18 @@ export class BeutezugScene extends Phaser.Scene {
         this.stoney.say({
           ranger: '„Vorne am Geländer schwebt der Ranger, Bruder.“', drones: '„Lass dich filmen. Und dann schön langsam zum Ranger.“'
         }[this.karer.stage as string] ?? '„Scherbe für Scherbe, bis der Mond in der Mitte landet.“', 3.4);
+      }
+      return;
+    }
+    if (q.id === UHR_QUEST) {
+      if (this.sonnenuhr.stage === 'open') {
+        this.hud.startDialogue(q.introBeats, () => {
+          this.sonnenuhr.begin();
+          this.save.trackedQuestId = q.id;
+          this.hud.showBanner('ZEHN UHR IST CHECK-OUT', 'Lies die Tafel. Dann stell dich unter die richtige Stunde.', 'region', 2800);
+        });
+      } else {
+        this.stoney.say(this.sonnenuhr.hasEaten ? SOLO_FED : SOLO_WAITS, 4);
       }
       return;
     }

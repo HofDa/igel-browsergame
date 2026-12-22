@@ -1,4 +1,5 @@
 import type { AlarmStars } from './HofAlarmSystem';
+import { SOLO, UHR_COMPLETE, UHR_INTRO, UHR_QUEST } from './SonnenuhrStory';
 import { HARRY, KARER_COMPLETE, KARER_INTRO, KARER_QUEST } from './KarerStory';
 import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
 import { PRAGS_COMPLETE, PRAGS_INTRO, PRAGS_QUEST, TERENCE } from './PragserStory';
@@ -652,6 +653,20 @@ export const CYBER_BOSS_DEFEAT_BEATS: readonly DialogueBeat[] = [
 ];
 
 export const SIDE_QUESTS: readonly SideQuestDef[] = [
+  {
+    id: UHR_QUEST,
+    regionId: 'sexten',
+    giver: 'Hahn Solo',
+    title: 'Zehn Uhr ist Check-out',
+    description:
+      'Auf der Wiese von Hahn Solo stehen Glampingzelte, und krähen darf er nur noch zur vollen Stunde. Die Gäste halten sich an die Hausordnung. Fünf Berge wissen, wie spät es ist. Es kommt darauf an, wo man steht.',
+    kind: 'sabotage',
+    ...SOLO,
+    rewardGlitzer: 22,
+    rewardProviant: 26,
+    introBeats: UHR_INTRO,
+    completeBeats: UHR_COMPLETE
+  },
   {
     id: 'sq_bill_murmel',
     regionId: 'sexten',

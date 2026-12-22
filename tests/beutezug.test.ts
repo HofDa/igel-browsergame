@@ -70,6 +70,9 @@ import {
   KARER_LAKE, KARER_QUEST, karerShore, RANGER, RANGER_REACH, SHARDS
 } from '../src/game/beutezug/KarerStory';
 import {
+  aroundTents, BOARD, BUFFET, crow, HOUR_NAMES, hourAt, HOURS, moonOver, SOLO, SUMMITS, TENTS, timeAt, UHR_QUEST
+} from '../src/game/beutezug/SonnenuhrStory';
+import {
   AGE_GUESSES, aroundSights, BEND_REACH, BENDS, BLOCK, BLOCK_REACH, CHIPS, GUEST_BOOK, HARE_SPEED, INTROS, LATER, LETTER, OUTROS, STATION_IDS, station, STATIONS, STROLL,
   STROLL_LOST, STROLL_SPEED, TEETH, TOOTH_GAP, WALL_GAPS, WEST_QUEST
 } from '../src/game/beutezug/WestStory';
@@ -269,6 +272,55 @@ test('the stamp pass: seven places in the west that can be reached, played and t
   const quest = SIDE_QUESTS.find(q => q.id === WEST_QUEST)!;
   assert.equal(quest.regionId, 'meran');
   assert.deepEqual([quest.x, quest.y], [STATIONS[0]!.at.x, STATIONS[0]!.at.y]);
+});
+
+test('the Sexten sundial: further right is later, and only breakfast before ten gets the guests out', () => {
+  const q = SIDE_QUESTS.find(s => s.id === UHR_QUEST)!, world = buildBeutezugWorld();
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === UHR_QUEST));
+  assert.deepEqual(SUMMITS.map(s => s.hour), [9, 10, 11, 12, 1]);
+  assert.equal(new Set(SUMMITS.map(s => s.name)).size, 5);
+
+  // Walking east, the hours come in their order, with room between them.
+  const seen: string[] = [];
+  for (let x = 16426; x <= 16776; x += 2) {
+    const words = timeAt(x, 200)!;
+    assert.equal(words, hourAt(x, 200) ? HOUR_NAMES[hourAt(x, 200)!] : words);
+    if (seen.at(-1) !== words) seen.push(words);
+  }
+  assert.deepEqual(seen, ['noch zu früh', 'Neun Uhr', 'halb zehn', 'Zehn Uhr', 'halb elf', 'Elf Uhr', 'halb zwölf', 'Zwölf Uhr', 'halb eins', 'Ein Uhr', 'fast April']);
+  assert.deepEqual([timeAt(16600, 300), hourAt(16600, 300), timeAt(16200, 200)], [null, null, null], 'nobody tells the time from the tents or from the road');
+  // The moon goes along, and it is highest over the Zwölfer.
+  for (let x = 16452; x < 16740; x += 10) assert.ok(moonOver(x + 10).x > moonOver(x).x);
+  for (const s of SUMMITS) {
+    assert.equal(moonOver(s.x).x, s.x);
+    assert.ok(moonOver(s.x).y >= moonOver(16664).y);
+  }
+
+  // Every order of up to three hours: they leave at ten, if the last thing before it was breakfast and no glass came between.
+  for (const a of HOURS) for (const b of HOURS) for (const c of HOURS) {
+    let fed = false, left = false;
+    for (const hour of [a, b, c]) {
+      const res = crow(hour, fed);
+      fed = res.fed;
+      left ||= res.outcome === 'leave';
+    }
+    const day = [a, b, c].join(' ');
+    assert.equal(left, /9 (12 |1 |9 )?10/.test(day), day);
+  }
+
+  // Everything stands free, and the tents let everybody round them.
+  for (const p of [SOLO, BOARD, BUFFET, ...TENTS]) {
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h));
+    assert.deepEqual(TENTS.includes(p) ? { ...p } : aroundTents(p.x, p.y), { x: p.x, y: p.y });
+  }
+  for (const p of [...world.proviant, ...world.crates, ...world.vehicles, ...world.covers, ...world.cableBoxes, ...HIDDEN_SNIFF_STASHES, ...RENTAL_ADS, ...POSTCARD_SPOTS]) {
+    assert.deepEqual(aroundTents(p.x, p.y), { x: p.x, y: p.y }, `${JSON.stringify(p).slice(0, 60)} is under a tent`);
+  }
+  for (let x = 16420; x <= 16776; x += 6) for (let y = 380; y <= 470; y += 6) {
+    const p = aroundTents(x, y);
+    assert.deepEqual(aroundTents(p.x, p.y), p, `free at ${x}/${y}`);
+  }
 });
 
 test('the Karersee: drones can be led to the ranger, and the light finds a way through all five pieces', () => {
@@ -688,11 +740,11 @@ test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted r
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 20);
-  assert.equal(BEUTEZUG_TROPHIES.length, 27);
+  assert.equal(NEWSPAPER_ARTICLES.length, 21);
+  assert.equal(BEUTEZUG_TROPHIES.length, 28);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 24);
+  assert.equal(CAST_DOSSIER.length, 25);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);

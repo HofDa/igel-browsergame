@@ -58,6 +58,7 @@ const BEUTEZUG_ONLY = new Set(`
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   latemar karer-mond karer-regenbogen karer-stumpf karer-tafel karer-gelaender kaeferfichte kristall kupferstecher ranger-hornisse ranger-hornisse-2 drohne drohne-2 nixe gast-einhorn gast-prinzessin
+  sonnenuhr hahn hahn-2 glampingzelt glampingzelt-2 hausordnung fruehstueck rollkoffer
   trauttmansdorff urlaerche wasserfall marmorkran stilfserjoch marienberg bunker hoecker marmorblock-0 marmorblock-1 marmorblock-2 marmorblock-3 schreibmaschine stempelkasten kehrstein
   kaisermantel kaisermantel-2 kauz specht specht-2 gaemse schneehase schneehase-2 grasmuecke grasmuecke-2 siebenschlaefer siebenschlaefer-2
   glitzer-gem hiker-pack villa-moos villa-lounge villa-bar villa-leuchter villa-reschen
@@ -78,6 +79,7 @@ const BEUTEZUG_SCENERY = new Set(`
   blitz-bus geisler geisler-glow ranui-kirchlein selfie-stick tour-flag
   seekofel fanes-tor holzboot-6 holzboot-6-innen holzboot-2 holzboot-3 holzboot-4 holzboot-5 holzboot-4-innen ruder schwan verleih-tafel
   latemar karer-mond karer-regenbogen karer-stumpf karer-tafel karer-gelaender kaeferfichte kristall kupferstecher ranger-hornisse ranger-hornisse-2 drohne drohne-2 nixe gast-einhorn gast-prinzessin
+  sonnenuhr hahn hahn-2 glampingzelt glampingzelt-2 hausordnung fruehstueck rollkoffer
   trauttmansdorff urlaerche wasserfall marmorkran stilfserjoch marienberg bunker hoecker marmorblock-0 marmorblock-1 marmorblock-2 marmorblock-3 schreibmaschine stempelkasten kehrstein
   kaisermantel kaisermantel-2 kauz specht specht-2 gaemse schneehase schneehase-2 grasmuecke grasmuecke-2 siebenschlaefer siebenschlaefer-2
   lavender leaf-pile lily-pads loot-bundle marende-board marmot-burrow modern-house modern-winery molehill munich-suv

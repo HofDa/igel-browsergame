@@ -393,6 +393,35 @@ export class BeutezugAudio {
     }
   }
 
+  /** Hahn Solo and his guests: the next hour, a rooster, cutlery, glasses, sleep, forty-five euros, and four small wheels in the grass. */
+  public playSonnenuhr(kind: 'tick' | 'crow' | 'eat' | 'clink' | 'snore' | 'cash' | 'cases'): void {
+    if (kind === 'tick') {
+      this.tone(1760, 0, 0.04, 'triangle', 0.035, 1500);
+      this.tone(880, 0.05, 0.05, 'triangle', 0.03, 780);
+    } else if (kind === 'crow') {
+      // Ki-ke-ri-kiii: three short ones, and the one that needs a neck.
+      ([[620, 0, 0.11, 700], [740, 0.15, 0.1, 690], [820, 0.29, 0.13, 900], [930, 0.46, 0.34, 1010], [1000, 0.78, 0.42, 560]] as const).forEach(([f, at, len, to]) => {
+        this.tone(f, at, len, 'sawtooth', 0.045, to);
+        this.tone(f * 2.01, at, len, 'triangle', 0.02, to * 2.01);
+      });
+    } else if (kind === 'eat') {
+      [2350, 1980, 2640, 2100, 2480].forEach((f, i) => this.tone(f, i * 0.16 + (i % 2) * 0.05, 0.07, 'triangle', 0.028, f * 0.93));
+    } else if (kind === 'clink') {
+      [2093, 2489, 2217].forEach((f, i) => this.tone(f, i * 0.13, 0.7, 'sine', 0.034));
+    } else if (kind === 'snore') {
+      [0, 0.9].forEach(at => {
+        this.tone(74, at, 0.5, 'sawtooth', 0.04, 92);
+        this.tone(420, at + 0.52, 0.3, 'sine', 0.018, 300);
+      });
+    } else if (kind === 'cash') {
+      this.tone(1318.5, 0, 0.08, 'square', 0.03);
+      this.tone(1760, 0.09, 0.5, 'sine', 0.05);
+      this.tone(2637, 0.09, 0.4, 'sine', 0.025);
+    } else {
+      for (let i = 0; i < 22; i++) this.tone(120 + (i * 37) % 60, i * 0.13, 0.05, 'square', 0.022, 90);
+    }
+  }
+
   /** The stamp pass: a stamp, a wooden key, a bell for silence, chisel on marble, a blackcap, concrete, and off you go. */
   public playWest(kind: 'stamp' | 'key' | 'bell' | 'chip' | 'sing' | 'clank' | 'go'): void {
     if (kind === 'stamp') {

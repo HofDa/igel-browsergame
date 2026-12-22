@@ -173,6 +173,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'GATTIN VERMISST GATTEN NICHT!',
     lead: 'Seit dem Herbst sucht ein Urlauber namens Günther zwischen Meran und dem Reschen seine Frau. Gefunden wurden bisher eine Jacke und sein Stempelpass, dieser allerdings vollständig ausgefüllt, von wem, ist unklar. Ein Spezialist für Marmor, ein schlafender Grenzposten und eine Eule machten übereinstimmend keine Angaben. In Partschins ging unterdessen ein Brief an den Kaiser zur Post.',
     quote: 'Renate, 58, per Ansichtskarte: „Welche Jacke?“'
+  },
+  {
+    heistId: 'sq_sonnenuhr_sexten',
+    issueNo: 21,
+    regionLabel: 'SEXTEN · SONNENUHR',
+    headline: 'GÄSTE REISEN UM ZEHN AB: ES WAR HALB DREI!',
+    lead: 'Fünf Urlauber haben in Sexten nachts ordnungsgemäß ausgecheckt, nachdem ein Hahn zehn Uhr ausgerufen hatte. Alle hatten gefrühstückt. Die ImmoMaus AG prüft, ob der Zwölfer falsch steht, und behält sich vor, ihn richten zu lassen. In den Bewertungen erhält die Anlage vier Sterne; bemängelt wird, dass kein Tag dabei war.',
+    quote: 'Hahn Solo, Zeitansage: „Ich habe nur wiederholt, was der Igel gesagt hat.“'
   }
 ];
 
@@ -355,6 +363,14 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     check: (s) => s.completedSideQuests.includes('sq_stempelpass_west')
   },
   {
+    id: 'tr_checkout',
+    icon: '🐓',
+    title: 'Bitte nicht bewerten',
+    description: 'Lass in Sexten einen Hahn so lange die Uhrzeit ausrufen, bis die Gäste pünktlich abreisen.',
+    rewardGlitzer: 22,
+    check: (s) => s.completedSideQuests.includes('sq_sonnenuhr_sexten')
+  },
+  {
     id: 'tr_ganzer_satz',
     icon: '🌈',
     title: 'Nein ist ein ganzer Satz',
@@ -525,6 +541,12 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
     role: 'Siebenschläfer, Grenzposten',
     region: 'Plamort, oberhalb von Reschen',
     bio: 'Wurde 1939 aufgestellt und nie abgeholt. Bewacht eine Panzersperre mit einer Lücke. Verschläft davon sieben Monate im Jahr und hat trotzdem nichts verpasst. Sein Mantel gilt inzwischen als Mode.'
+  },
+  {
+    who: 'Hahn Solo',
+    role: 'Hahn, Zeitansage, selbstständig',
+    region: 'Sexten, auf einem Pfosten unter dem Elfer',
+    bio: 'Zahlt Miete für den Pfosten, auf dem er steht. Sieht im Dunkeln nach eigener Aussage nichts und verlässt sich deshalb auf fremde Leute und fünf Berge. Seit einer Bewertung mit zwei Sternen kräht er nur noch auf Zuruf; privat, wann er will.'
   },
   {
     who: 'Harry Rindini',
