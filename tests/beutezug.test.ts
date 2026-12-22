@@ -70,6 +70,9 @@ import {
   KARER_LAKE, KARER_QUEST, karerShore, RANGER, RANGER_REACH, SHARDS
 } from '../src/game/beutezug/KarerStory';
 import {
+  aroundVillage, DRUM, FANS, inTune, LINES, SEATS, SHEET, SPATZEN_QUEST, SQUARE, START, TOWER, TUNE, under, whistle, wireY
+} from '../src/game/beutezug/SpatzenStory';
+import {
   aroundTents, BOARD, BUFFET, crow, HOUR_NAMES, hourAt, HOURS, moonOver, SOLO, SUMMITS, TENTS, timeAt, UHR_QUEST
 } from '../src/game/beutezug/SonnenuhrStory';
 import {
@@ -320,6 +323,46 @@ test('the Sexten sundial: further right is later, and only breakfast before ten 
   for (let x = 16420; x <= 16776; x += 6) for (let y = 380; y <= 470; y += 6) {
     const p = aroundTents(x, y);
     assert.deepEqual(aroundTents(p.x, p.y), p, `free at ${x}/${y}`);
+  }
+});
+
+test('the sparrows of Kastelruth: from left to right every muddle can be put in tune', () => {
+  const q = SIDE_QUESTS.find(s => s.id === SPATZEN_QUEST)!, world = buildBeutezugWorld();
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === SPATZEN_QUEST));
+  assert.deepEqual(LINES.join(' '), 'E G H D F');
+  assert.deepEqual([TUNE.length, START.length], [SEATS.length, SEATS.length]);
+  assert.equal(inTune(START), 0, 'at the beginning nobody sits right');
+
+  // One pass from the left is always enough, whatever the seats: 3125 of them.
+  const solve = (seats: number[]): number => {
+    let n = 0;
+    SEATS.forEach((_, i) => {
+      while (seats[i] !== TUNE[i]) {
+        seats = whistle(seats, i);
+        n++;
+      }
+    });
+    assert.equal(inTune(seats), TUNE.length);
+    return n;
+  };
+  for (let code = 0; code < 5 ** 5; code++) assert.ok(solve([0, 1, 2, 3, 4].map(k => Math.floor(code / 5 ** k) % 5)) <= 20);
+  assert.equal(solve([...START]), 8);
+  assert.deepEqual(whistle([4, 0, 0, 0, 4], 0), [0, 1, 0, 0, 4], 'from the top one drops to the bottom');
+  assert.deepEqual(whistle([4, 0, 0, 0, 4], 4), [4, 0, 0, 0, 0], 'nobody sits to the right of the last');
+
+  // Higher line, higher wire; the paws find each of them, and only one at a time.
+  for (const x of SEATS) for (let line = 1; line < LINES.length; line++) assert.ok(wireY(line, x) < wireY(line - 1, x));
+  SEATS.forEach((x, i) => assert.equal(under(x, 1104), i));
+  assert.equal(under(SEATS[0], 1200), -1);
+
+  for (const p of [DRUM, SHEET, { x: TOWER.x, y: TOWER.y + 8 }, ...FANS.map(f => ({ x: f.x, y: f.y + 8 })), ...SEATS.map(x => ({ x, y: 1104 }))]) {
+    assert.deepEqual(aroundVillage(p.x, p.y), { x: p.x, y: p.y }, 'whoever has to be reached can be reached');
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h));
+  }
+  for (const p of [...world.proviant, ...world.crates, ...world.vehicles, ...world.covers, ...world.cableBoxes, ...world.guards, ...HIDDEN_SNIFF_STASHES, ...RENTAL_ADS, ...POSTCARD_SPOTS]) {
+    assert.deepEqual(aroundVillage(p.x, p.y), { x: p.x, y: p.y });
+    assert.ok(Math.abs(p.x - SQUARE.x) > 200 || Math.abs(p.y - SQUARE.y) > 98, `${JSON.stringify(p).slice(0, 60)} lies on the square`);
   }
 });
 
@@ -740,11 +783,11 @@ test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted r
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 21);
-  assert.equal(BEUTEZUG_TROPHIES.length, 28);
+  assert.equal(NEWSPAPER_ARTICLES.length, 22);
+  assert.equal(BEUTEZUG_TROPHIES.length, 29);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 25);
+  assert.equal(CAST_DOSSIER.length, 26);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);

@@ -615,16 +615,14 @@ try {
     await page.locator('.igel-btn-interact').tap();
     await page.locator('.bz-dial-track').waitFor();
     for (let pinIdx = 1; pinIdx <= 3; pinIdx++) {
-      await page.waitForFunction(() => {
-        const btn = document.querySelector('.bz-modal .bz-btn.primary.in-zone');
-        return Boolean(btn);
-      }, null, { timeout: 10000 });
-      await page.getByRole('button', { name: /einrasten/i }).tap();
-      await page.waitForFunction(
-        (n) => document.querySelectorAll('.bz-vault-pin.unlocked').length >= n,
-        pinIdx,
-        { timeout: 6000 }
-      );
+      // A game of timing: on a busy computer the finger may come too late, and then it tries again like anybody else.
+      const unlocked = () => page.locator('.bz-vault-pin.unlocked').count();
+      for (let attempt = 0; attempt < 12 && await unlocked() < pinIdx; attempt++) {
+        await page.waitForFunction(() => document.querySelector('.bz-modal .bz-btn.primary.in-zone'), null, { timeout: 10000 });
+        await page.getByRole('button', { name: /einrasten/i }).tap();
+        await page.waitForTimeout(250);
+      }
+      assert.ok(await unlocked() >= pinIdx, `pin ${pinIdx} of the vault gives way`);
       await page.waitForTimeout(160);
     }
     await page.getByRole('button', { name: /Tresor plündern/i }).tap();

@@ -393,6 +393,25 @@ export class BeutezugAudio {
     }
   }
 
+  /** The choir of Kastelruth: E, G, H, D, F from the lowest wire to the highest, as sparrows or as bells; a whistle, a pretzel on cobbles, five beaks. */
+  public playSpatzen(kind: 'chirp' | 'bell' | 'whistle' | 'fall' | 'peck', line = 0): void {
+    const f = [659.25, 783.99, 987.77, 1174.66, 1396.91][line] ?? 659.25;
+    if (kind === 'chirp') {
+      this.tone(f * 2, 0, 0.07, 'triangle', 0.05, f * 2.5);
+      this.tone(f * 2.4, 0.07, 0.16, 'triangle', 0.055, f * 2);
+      this.tone(f, 0.05, 0.22, 'sine', 0.035);
+    } else if (kind === 'bell') {
+      [0.5, 1, 1.19, 1.5, 2].forEach((k, i) => this.tone(f * 0.5 * k, 0, 2 - i * 0.28, 'sine', 0.05 / (1 + i * 0.6)));
+    } else if (kind === 'whistle') {
+      this.tone(1180, 0, 0.09, 'sine', 0.05, 1720);
+      this.tone(1720, 0.09, 0.08, 'sine', 0.045, 1900);
+    } else if (kind === 'fall') {
+      this.tone(210, 0, 0.06, 'triangle', 0.06, 120);
+    } else {
+      for (let i = 0; i < 9; i++) this.tone(1500 + (i * 311) % 700, i * 0.07, 0.025, 'square', 0.02, 900);
+    }
+  }
+
   /** Hahn Solo and his guests: the next hour, a rooster, cutlery, glasses, sleep, forty-five euros, and four small wheels in the grass. */
   public playSonnenuhr(kind: 'tick' | 'crow' | 'eat' | 'clink' | 'snore' | 'cash' | 'cases'): void {
     if (kind === 'tick') {

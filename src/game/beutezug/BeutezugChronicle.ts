@@ -181,6 +181,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'GÄSTE REISEN UM ZEHN AB: ES WAR HALB DREI!',
     lead: 'Fünf Urlauber haben in Sexten nachts ordnungsgemäß ausgecheckt, nachdem ein Hahn zehn Uhr ausgerufen hatte. Alle hatten gefrühstückt. Die ImmoMaus AG prüft, ob der Zwölfer falsch steht, und behält sich vor, ihn richten zu lassen. In den Bewertungen erhält die Anlage vier Sterne; bemängelt wird, dass kein Tag dabei war.',
     quote: 'Hahn Solo, Zeitansage: „Ich habe nur wiederholt, was der Igel gesagt hat.“'
+  },
+  {
+    heistId: 'sq_spatzen_kastelruth',
+    issueNo: 22,
+    regionLabel: 'KASTELRUTH · DORFPLATZ',
+    headline: 'BREZENSCHWUND BEIM SCHUNKELN: SPATZEN WAREN ES, NICHT DIE SPATZEN!',
+    lead: 'Der ersten Reihe sind in Kastelruth während eines Liedes acht Brezen abhandengekommen. Augenzeugen sprachen von Spatzen, was zu Rückfragen führte. Die Redaktion stellt klar: gemeint sind die mit Federn. Die Musikgruppe gleichen Namens hat mit der Sache nichts zu tun und auch keine Federn.',
+    quote: 'Tschilp Collins, Bandleader: „Tschilp.“'
   }
 ];
 
@@ -363,6 +371,14 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     check: (s) => s.completedSideQuests.includes('sq_stempelpass_west')
   },
   {
+    id: 'tr_mit_salz',
+    icon: '🥨',
+    title: 'Mit Salz',
+    description: 'Setz in Kastelruth fünf Spatzen so auf die Drähte, dass unten geschunkelt wird.',
+    rewardGlitzer: 22,
+    check: (s) => s.completedSideQuests.includes('sq_spatzen_kastelruth')
+  },
+  {
     id: 'tr_checkout',
     icon: '🐓',
     title: 'Bitte nicht bewerten',
@@ -541,6 +557,12 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
     role: 'Siebenschläfer, Grenzposten',
     region: 'Plamort, oberhalb von Reschen',
     bio: 'Wurde 1939 aufgestellt und nie abgeholt. Bewacht eine Panzersperre mit einer Lücke. Verschläft davon sieben Monate im Jahr und hat trotzdem nichts verpasst. Sein Mantel gilt inzwischen als Mode.'
+  },
+  {
+    who: 'Tschilp Collins',
+    role: 'Spatz, Bandleader, Schlagzeug',
+    region: 'Kastelruth, auf der Trommel vor dem Kirchturm',
+    bio: 'Leitet die Kastelruther Spatzen, die aus Spatzen bestehen. Das Repertoire umfasst ein Lied, je nach Tempo auch zwei. Am Bass: Spatz Domino, der nach jedem Auftritt etwas schwerer auf dem Draht sitzt. Gage grundsätzlich in Brezen, mit Salz.'
   },
   {
     who: 'Hahn Solo',

@@ -126,9 +126,12 @@ try {
       await page.keyboard.down('KeyD');
       await page.waitForTimeout(180);
       await scene(s => s.inputController.queueVirtualCurl());
-      await until(`s => s.west.step === ${k}`, 6000);
+      // Where it stands at the very moment of the bump; with the key still down it slides round the block afterwards.
+      const x = await (await page.waitForFunction(k => {
+        const s = window.__igelGame.scene.getScene('BeutezugScene');
+        return s.west.step === k && s.hedgehog.getFootPosition().x;
+      }, k, {timeout:6000})).jsonValue();
       await letGo();
-      const [x] = await foot();
       assert.ok(x < 4384 - 15, 'the block stands: ' + x);
       await page.waitForTimeout(250);
       await shot('marmor-' + k);

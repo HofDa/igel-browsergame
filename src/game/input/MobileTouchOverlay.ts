@@ -287,6 +287,13 @@ export class MobileTouchOverlay {
     if (open) this.releaseAll();
   }
 
+  /** Something is happening that one only looks at: the buttons get out of the picture. */
+  public setWatching(on: boolean): void {
+    if (this.root.classList.contains('is-watching') === on) return;
+    this.root.classList.toggle('is-watching', on);
+    if (on) this.releaseAll();
+  }
+
   public syncHud(snapshot: TouchHudSnapshot): void {
     if (!this.enabled || this.destroyed) return;
     const { interaction, isCurled, isSniffing } = snapshot;

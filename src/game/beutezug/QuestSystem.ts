@@ -1,4 +1,5 @@
 import type { AlarmStars } from './HofAlarmSystem';
+import { DRUM, SPATZEN_COMPLETE, SPATZEN_INTRO, SPATZEN_QUEST } from './SpatzenStory';
 import { SOLO, UHR_COMPLETE, UHR_INTRO, UHR_QUEST } from './SonnenuhrStory';
 import { HARRY, KARER_COMPLETE, KARER_INTRO, KARER_QUEST } from './KarerStory';
 import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
@@ -866,6 +867,20 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     rewardProviant: 25,
     introBeats: VILLNOESS_INTRO,
     completeBeats: VILLNOESS_COMPLETE
+  },
+  {
+    id: SPATZEN_QUEST,
+    regionId: 'eisacktal',
+    giver: 'Tschilp Collins',
+    title: 'Es geht hurtig durch Fleiß',
+    description:
+      'Die Kastelruther Spatzen sind fünf Spatzen, sitzen auf fünf Drähten und haben Hunger. Unten warten Fans mit Brezen. Sitzt jeder auf dem richtigen Ton, wird geschunkelt, und beim Schunkeln hält keiner etwas fest.',
+    kind: 'sabotage',
+    ...DRUM,
+    rewardGlitzer: 24,
+    rewardProviant: 40,
+    introBeats: SPATZEN_INTRO,
+    completeBeats: SPATZEN_COMPLETE
   },
   {
     id: KARER_QUEST,

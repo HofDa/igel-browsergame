@@ -171,7 +171,7 @@ body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
   background: linear-gradient(0deg, #04161180, transparent min(39%, 190px));
 }
 .igel-touch-layer.is-active { display: block; }
-.igel-touch-layer.is-hidden-modal { visibility: hidden; }
+.igel-touch-layer.is-hidden-modal, .igel-touch-layer.is-watching { visibility: hidden; }
 .igel-touch-layer.is-large { --extra: 10px; }
 .igel-touch-layer[data-stick="right"] {
   direction: rtl;
