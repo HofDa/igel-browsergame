@@ -116,7 +116,7 @@ try {
     ]};
   await writeFile(path, JSON.stringify([{kind:'landscape', chunks:{}, walls:[
     {type:'gate', x:700, y:700, dx:0, dy:200, opens:'teich-geschafft'}], lakes:[fixture]}]));
-  await page.goto(url);
+  await page.goto(url + '?mode=classic');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', {name:'Neues Spiel'}).click();

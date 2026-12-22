@@ -20,7 +20,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   const tap = name => page.getByRole('button', { name }).first().tap();
 
-  await page.goto(server.resolvedUrls.local[0] + '?touch=qa');
+  await page.goto(server.resolvedUrls.local[0] + '?mode=classic&touch=qa');
   await tap('Neues Spiel');
   await page.locator('.journey-bar').waitFor();
   const results = await page.evaluate(() => {

@@ -34,7 +34,8 @@ export interface CableStrainSpec {
   durationSec: number;
   distractMultiplier: number;
   cooldownMultiplier: number;
-  silentSabotage: boolean;
+  /** How much further away bolts and cables may be. */
+  sabotageReach: number;
   bonusDropLoot: number;
   escapeSpeedBoost: number;
   tastingNote: string;
@@ -50,7 +51,7 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     durationSec: 85,
     distractMultiplier: 1.6,
     cooldownMultiplier: 0.9,
-    silentSabotage: false,
+    sabotageReach: 1,
     bonusDropLoot: 0,
     escapeSpeedBoost: 1,
     tastingNote:
@@ -61,11 +62,11 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     id: 'ebike',
     vehicleLabel: 'Touristen-E-MTB',
     perkTitle: 'Flüster-Sabotage',
-    perkSummary: 'Lautlose Riegel/Kabel & halbierte Abklingzeit.',
+    perkSummary: 'Riegel & Kabel schon von Weitem, halbierte Abklingzeit.',
     durationSec: 80,
     distractMultiplier: 1.15,
     cooldownMultiplier: 0.52,
-    silentSabotage: true,
+    sabotageReach: 1.5,
     bonusDropLoot: 0,
     escapeSpeedBoost: 1.05,
     tastingNote:
@@ -80,7 +81,7 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     durationSec: 90,
     distractMultiplier: 1.1,
     cooldownMultiplier: 0.85,
-    silentSabotage: false,
+    sabotageReach: 1,
     bonusDropLoot: 14,
     escapeSpeedBoost: 1,
     tastingNote:
@@ -95,7 +96,7 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     durationSec: 75,
     distractMultiplier: 1.2,
     cooldownMultiplier: 0.72,
-    silentSabotage: false,
+    sabotageReach: 1,
     bonusDropLoot: 4,
     escapeSpeedBoost: 1.22,
     tastingNote:
@@ -264,6 +265,12 @@ function readCheckpoint(value: HeistCheckpoint | undefined): HeistCheckpoint | u
   };
 }
 
+/** How far somebody got with a side quest: its stage, and which of its parts are seen to. */
+export interface JobState {
+  stage: string;
+  marks: number[];
+}
+
 export interface BeutezugSaveData {
   attempt?: HeistCheckpoint;
   looseLoot?: LooseLoot[];
@@ -300,6 +307,8 @@ export interface BeutezugSaveData {
   noiseHint?: boolean;
   /** Where the pass has been stamped. */
   stamps?: string[];
+  /** Side quests under way, so that a reload does not begin them again. */
+  jobs?: Record<string, JobState>;
   totalHeistsCleared: number;
   totalBusted: number;
   bestHeistGrades: Record<string, HeistGrade>;
@@ -501,6 +510,14 @@ export function canUnlockReschensee(state: BeutezugSaveData): boolean {
   );
 }
 
+function readJobs(v: unknown): Record<string, JobState> {
+  if (!v || typeof v !== 'object') return {};
+  return Object.fromEntries(Object.entries(v as Record<string, Partial<JobState> | null>).slice(0, 40).flatMap(([id, job]) =>
+    job && typeof job.stage === 'string'
+      ? [[id, { stage: job.stage, marks: Array.isArray(job.marks) ? job.marks.filter(n => Number.isInteger(n) && n >= 0 && n < 100).slice(0, 40) : [] }]]
+      : []));
+}
+
 function getStorage(): StorageLike | null {
   try {
     return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
@@ -565,6 +582,7 @@ export class BeutezugSaveStore {
         sommelierMastered: Boolean(parsed.sommelierMastered),
         noiseHint: parsed.noiseHint === true || undefined,
         stamps: stringList(parsed.stamps),
+        jobs: readJobs(parsed.jobs),
         inspectedAds: stringList(parsed.inspectedAds),
         perks: stringList(parsed.perks).filter((p): p is DuoPerkId =>
           ['samtpfoten', 'backentaschen', 'trueffelnase', 'feinschmecker'].includes(p)

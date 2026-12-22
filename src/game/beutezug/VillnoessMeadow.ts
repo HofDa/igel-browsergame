@@ -1,4 +1,5 @@
 import type * as Phaser from 'phaser';
+import type { JobState } from './BeutezugState';
 import { BRILLENSCHAF_SHEET, HEN_SHEET, SPARROW_SHEET } from '../art/artManifest';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import { MEADOW_TALKS } from './MeadowTalks';
@@ -89,6 +90,15 @@ export class VillnoessMeadow {
     else if (this.phase === 'arriving') return;
     else this.left = Math.min(this.left, 0.5);
     this.tooLate = this.phase !== 'away';
+  }
+
+  /** A coach does not wait for a reload; the next one comes. */
+  public get progress(): JobState | null {
+    return this.stage === 'hold' || this.stage === 'looking' ? { stage: 'hold', marks: [] } : null;
+  }
+
+  public resume({ stage }: JobState): void {
+    if (stage === 'hold') this.begin();
   }
 
   /** No heist begins from here while a coach is being kept; the Eisacktal one reaches as far as the sheep. */

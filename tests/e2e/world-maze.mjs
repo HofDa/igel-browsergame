@@ -108,7 +108,7 @@ try {
     {type:'step', x:600, y:700, dx:0, dy:80, heightCm:13, grip:.25},
     {type:'step', x:600, y:820, dx:0, dy:80, heightCm:13, grip:.88}
   ]}]));
-  await page.goto(url);
+  await page.goto(url + '?mode=classic');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', {name:'Neues Spiel'}).click();

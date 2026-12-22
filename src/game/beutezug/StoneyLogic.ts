@@ -126,7 +126,9 @@ export class StoneyController {
     candidates: readonly StoneyTarget[],
     maxRange = 270,
     /** The target on offer now: it keeps a small lead, so the button does not flicker between two near ones. */
-    currentId?: string
+    currentId?: string,
+    /** How much further than usual he goes for bolts and cables. */
+    sabotageReach = 1
   ): StoneyTarget | null {
     const priority: Record<StoneyActionKind, number> = {
       chew_cable: 5,
@@ -138,7 +140,7 @@ export class StoneyController {
     let best: StoneyTarget | null = null;
     let bestScore = -Infinity;
     for (const c of candidates) {
-      const dist = Math.hypot(c.x - playerX, c.y - playerY);
+      const dist = Math.hypot(c.x - playerX, c.y - playerY) / (c.kind === 'crack_gate' || c.kind === 'chew_cable' ? sabotageReach : 1);
       if (dist > maxRange) continue;
       // Proximity dominates so walking right up to a drop/vehicle always picks it,
       // while action priority breaks close ties cleanly.

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { JobState } from './BeutezugState';
 import { HEN_SHEET, MARMOT_SHEET, SPARROW_SHEET, type SpriteSheetSpec } from '../art/artManifest';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteFrameHelper';
@@ -139,7 +140,7 @@ export class PragserLake {
     if (this.stage === 'steal') return 'Boot sechs hängt am Steg. Nur am Strick.';
     if (this.stage === 'crossing') return `Rudere zur Tür unterm Seekofel. Auf Fotos: ${this.pictures} von ${PICTURES_ALLOWED}`;
     if (this.stage === 'gate') return 'Warten.';
-    return this.stage === 'home' ? 'Rudere zurück an den Steg.' : null;
+    return this.stage === 'home' ? this.rowing ? 'Rudere zurück an den Steg.' : 'Melde Boot sechs am Steg zurück.' : null;
   }
 
   public target(): { x: number; y: number; label: string } | null {
@@ -158,6 +159,22 @@ export class PragserLake {
     this.stage = 'swan';
   }
 
+  /** A crossing begins again at the jetty; once Terence is home, he stays there. */
+  public get progress(): JobState | null {
+    if (this.stage === 'open' || this.stage === 'done') return null;
+    return { stage: this.stage === 'crossing' || this.stage === 'gate' ? 'steal' : this.stage, marks: [] };
+  }
+
+  public resume({ stage }: JobState): void {
+    if (stage !== 'swan' && stage !== 'steal' && stage !== 'home') return;
+    this.stage = stage;
+    if (stage !== 'home') return;
+    this.terence?.destroy();
+    this.terence = null;
+    this.trumpeted = true;
+    this.crowd = 0;
+  }
+
   /** Where hedgehog and Stoney sit. */
   public get seat(): { x: number; y: number } {
     return { x: this.boat.x + 2, y: this.boat.y - SEAT_UP };
@@ -173,6 +190,10 @@ export class PragserLake {
     const near = (p: { x: number; y: number }, reach: number) => Math.hypot(p.x - x, p.y - y) < reach;
     if (calm && (this.stage === 'steal' || this.stage === 'done') && near({ x: JETTY.x, y: JETTY.end + 8 }, 30)) {
       return { label: this.stage === 'steal' ? 'Boot sechs nehmen' : 'Eine Runde rudern', shortLabel: 'Ablegen', kind: 'inspect', run: () => this.castOff() };
+    }
+    // Only after a reload: on the water the way home ends with the report.
+    if (this.stage === 'home' && near({ x: JETTY.x, y: JETTY.end + 14 }, 44)) {
+      return { label: 'Boot sechs zurückmelden', shortLabel: 'Melden', kind: 'talk', run: () => this.report() };
     }
     if (near(SWAN, 58) && this.swanAt === 0) {
       if (this.stage === 'swan') return { label: 'Schwan-Claude Van Damme ablenken', shortLabel: 'Ablenken', kind: 'talk', run: () => this.hooks.dialogue(SWAN_TALK, () => this.sendSwan()) };
@@ -271,7 +292,10 @@ export class PragserLake {
     this.rowing = false;
     this.moor();
     this.hooks.ashore(JETTY.x, JETTY.end + 14);
-    if (this.stage !== 'home') return;
+    if (this.stage === 'home') this.report();
+  }
+
+  private report(): void {
     this.swanAt = 0;
     this.hooks.dialogue(PRAGS_COMPLETE, () => {
       this.stage = 'done';

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { JobState } from './BeutezugState';
 import { COMMON_TOAD_SHEET } from '../art/artManifest';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteFrameHelper';
@@ -172,6 +173,22 @@ export class MandlnMeadow {
     this.stage = 'count';
   }
 
+  public get progress(): JobState | null {
+    if (this.stage === 'open' || this.stage === 'done') return null;
+    return { stage: this.stage === 'lifting' ? 'heart' : this.stage, marks: this.stones.flatMap((s, i) => s.counted ? [i] : []) };
+  }
+
+  public resume({ stage, marks }: JobState): void {
+    if (stage !== 'count' && stage !== 'fog' && stage !== 'heart') return;
+    this.stones.forEach((s, i) => {
+      s.counted = stage !== 'count' || marks.includes(i);
+      s.lit = s.counted ? 1 : 0;
+    });
+    if (stage === 'heart') this.standAround();
+    // Whoever has counted twelve has already heard what comes next. The light waits on the meadow.
+    else this.stage = this.count === this.stones.length ? 'fog' : 'count';
+  }
+
   /** Keeps paws off the stones, except while they stand around somebody. */
   public keepOut(x: number, y: number): { x: number; y: number } {
     if (this.stage === 'heart' || this.stage === 'lifting' || x < LARCH_MEADOW.x0 - 40 || x > LARCH_MEADOW.x1 + 40) return { x, y };
@@ -224,6 +241,7 @@ export class MandlnMeadow {
     this.fallNeedles(dt);
 
     if (this.stage === 'count') this.countNear(foot);
+    if (this.stage === 'fog' && !this.wisp && !this.blink && near < 430) this.startFog(foot);
     if (this.stage === 'fog') this.followLight(dt, foot, calm && near < 430);
 
     // Fog comes slowly and goes faster when a guard is about: nobody is caught by something they could not see.
@@ -303,20 +321,26 @@ export class MandlnMeadow {
     this.blink = {
       t: 0, hold: 0.55,
       swap: () => {
-        this.stage = 'heart';
-        this.stones.forEach((s, i) => {
-          const to = drawnIn(i, last);
-          this.place(s, to.x, to.y);
-          s.lit = 1;
-        });
+        this.standAround();
         this.hooks.gather(HEART.x + 4, HEART.y + 50);
-        this.small[0]?.setVisible(true);
         this.dropWisp();
         this.hole = 1.75;
         this.whisper(HEART.x, HEART.y - 58, words!, true);
       },
       then: () => this.hooks.arrived()
     };
+  }
+
+  /** All twelve in a ring, and the small one in the middle. */
+  private standAround(): void {
+    this.stage = 'heart';
+    this.stones.forEach((s, i) => {
+      const to = drawnIn(i, LIGHT_PATH.length - 1);
+      this.place(s, to.x, to.y);
+      s.lit = 1;
+    });
+    this.showPrivateOnes(false);
+    this.small[0]?.setVisible(true);
   }
 
   private dropWisp(): void {

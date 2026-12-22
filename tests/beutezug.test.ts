@@ -480,7 +480,7 @@ test('Kabel-Menü applies 4 vehicle perks, tasting notes, and Feinschmecker doub
   assert.equal(vespa.masteredNow, false);
   assert.equal(save.activeCableRemainingSec, CABLE_MENU.vespa.durationSec * 2);
   assert.ok(CABLE_MENU.vespa.escapeSpeedBoost > 1.15);
-  assert.equal(CABLE_MENU.ebike.silentSabotage, true);
+  assert.ok(CABLE_MENU.ebike.sabotageReach > 1);
   assert.ok(CABLE_MENU.tractor.bonusDropLoot > 0);
 
   applyCableKick(save, 'veh_sexten_ebike', 'ebike');
@@ -956,6 +956,28 @@ function bowl(game: Kegeln, aim: number) {
   for (let i=0; i<600 && game.moving; i++) game.step();
   assert.ok(!game.moving);
 }
+
+test('Side quests under way are kept in the save, and nonsense in it is dropped', () => {
+  const kept = new Map<string, string>();
+  const store = new BeutezugSaveStore({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: k => void kept.delete(k) });
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  store.save(save);
+  assert.deepEqual(store.load()!.jobs, {}, 'a save from before has none');
+  save.jobs = { [MANDLN_QUEST]: { stage: 'count', marks: [0, 3, 11] }, [PRAGS_QUEST]: { stage: 'steal', marks: [] } };
+  store.save(save);
+  assert.deepEqual(store.load()!.jobs, save.jobs);
+  save.jobs = { a: null, b: { stage: 7, marks: [] }, c: { stage: 'count', marks: [1, -2, 1.5, 'x', 900] }, d: { stage: 'count' } } as never;
+  store.save(save);
+  assert.deepEqual(store.load()!.jobs, { c: { stage: 'count', marks: [1] }, d: { stage: 'count', marks: [] } });
+});
+
+test('The whispering e-bike lets Stoney reach bolts and cables from further away, and nothing else', () => {
+  const stoney = new StoneyController(0, 0), reach = CABLE_MENU.ebike.sabotageReach;
+  const bolt = { id: 'g', kind: 'crack_gate', x: 360, y: 0, label: '' } as const, dog = { id: 'd', kind: 'distract', x: 360, y: 0, label: '' } as const;
+  assert.equal(stoney.findBestTarget(0, 0, [bolt, dog]), null);
+  assert.equal(stoney.findBestTarget(0, 0, [bolt, dog], undefined, undefined, reach), bolt);
+  assert.equal(stoney.findBestTarget(0, 0, [dog], undefined, undefined, reach), null);
+});
 
 test('With two side quests open, the tracked one shows the way', () => {
   const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);

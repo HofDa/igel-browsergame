@@ -72,7 +72,7 @@ try {
   await click('undo');
   // Load a fixture directly over the player's start and verify actual gameplay.
   await writeFile(path, JSON.stringify([{...item,x:240,y:784,radius:150}]));
-  await page.goto(url);
+  await page.goto(url + '?mode=classic');
   await page.getByRole('button',{name:'Neues Spiel'}).click();
   await page.waitForFunction(()=>window.played.filter(url=>url.includes('/created/')).length===2);
   assert.deepEqual(errors,[]);

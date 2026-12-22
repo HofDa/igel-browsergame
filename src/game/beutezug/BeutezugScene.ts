@@ -110,6 +110,7 @@ import {
   sniffRadiusMultiplier,
   type ActiveHeistProgress,
   type BeutezugSaveData,
+  type JobState,
   type DuoPerkId,
   type RegionId,
   type VillaUpgradeId
@@ -278,6 +279,9 @@ const MOSS_TABLE = { x: 16018, y: 596 };
 /** A side quest that plays out in its own place and knows what comes next. */
 interface SideJob {
   readonly objective: string | null;
+  /** What a reload must not take away; null before and after. */
+  readonly progress: JobState | null;
+  resume(state: JobState): void;
   target(x: number, y: number): { x: number; y: number; label: string } | null;
 }
 
@@ -362,6 +366,7 @@ export class BeutezugScene extends Phaser.Scene {
   private sideJobs: ReadonlyMap<string, SideJob> = new Map();
   private slippedUnder = false;
   /** How far „Nur ich und die Berge“ has come since the game was loaded. */
+  private jobSaveSec = 0;
   private secedaStage: 'open' | 'camera' | 'leaving' | 'done' = 'open';
   private beaconRing!: Phaser.GameObjects.Arc;
   private beaconClock = 0;
@@ -439,7 +444,30 @@ export class BeutezugScene extends Phaser.Scene {
     } : undefined;
     this.save.looseLoot = this.lootDrops.filter(d => !d.collected).map(({ id, x, y, glitzer, proviant, questId }) =>
       ({ id, x, y, glitzer, proviant, questId }));
+    this.save.jobs = this.jobStates();
     this.saveStore.save(this.save);
+  }
+
+  /** Every side quest under way. One that has nothing more to say, but is not paid yet, keeps its last word. */
+  private jobStates(): Record<string, JobState> {
+    const jobs: Record<string, JobState> = { ...this.save.jobs };
+    for (const [id, job] of this.sideJobs) if (job.progress) jobs[id] = job.progress;
+    if (this.secedaStage === 'camera' || this.secedaStage === 'leaving') jobs[SECEDA_QUEST] = { stage: 'camera', marks: [] };
+    for (const id of this.activeWorldSideQuests) {
+      const all = WORLD_SIDE_SUBTARGETS.filter(d => d.questId === id);
+      jobs[id] = { stage: 'live', marks: all.flatMap((d, i) => this.sideSubTargets.some(s => s.def === d && !s.done) ? [] : [i]) };
+    }
+    for (const id of this.save.completedSideQuests) delete jobs[id];
+    return jobs;
+  }
+
+  /** Where the last visit ended. */
+  private resumeJobs(): void {
+    const jobs = Object.entries(this.save.jobs ?? {}).filter(([id]) => !this.save.completedSideQuests.includes(id));
+    for (const [id, state] of jobs) {
+      this.sideJobs.get(id)?.resume(state);
+      if (id === 'sq_bill_murmel' || id === 'sq_saul_kaltern' || id === 'sq_waalschelle_vinschgau') this.spawnWorldSideSubTargets(id, state.marks);
+    }
   }
 
   private interrupt = (): void => {
@@ -468,6 +496,9 @@ export class BeutezugScene extends Phaser.Scene {
     this.dropVisuals.clear();
     this.hiddenStashVisuals.clear();
     this.activeWorldSideQuests.clear();
+    this.sideJobs = new Map();
+    this.secedaStage = 'open';
+    this.jobSaveSec = 0;
     this.sideSubTargets = [];
     this.lootDrops = [];
     this.proviantVisuals.clear();
@@ -557,9 +588,9 @@ export class BeutezugScene extends Phaser.Scene {
     if (!this.initData.editor) {
       this.applyCustomEditorWorld(customItems, customLand.walls, customLand.lakes ?? []);
     }
-    this.secedaStage = this.save.completedSideQuests.includes(SECEDA_QUEST) ? 'done' : 'open';
+    this.secedaStage = this.save.completedSideQuests.includes(SECEDA_QUEST) ? 'done' : this.save.jobs?.[SECEDA_QUEST] ? 'camera' : 'open';
     this.slippedUnder = false;
-    this.seceda = new SecedaMeadow(this, this.secedaStage === 'open');
+    this.seceda = new SecedaMeadow(this, this.secedaStage !== 'done');
     this.prags = new PragserLake(this, this.save.completedSideQuests.includes(PRAGS_QUEST), {
       reducedMotion: this.reducedMotion,
       text: (x, y, words, style) => this.addWorldText(x, y, words, style),
@@ -654,6 +685,7 @@ export class BeutezugScene extends Phaser.Scene {
       text: (x, y, words, style) => this.addWorldText(x, y, words, style)
     });
     this.sideJobs = new Map<string, SideJob>([[MANDLN_QUEST, this.mandln], [VILLNOESS_QUEST, this.villnoess], [PRAGS_QUEST, this.prags], [KARER_QUEST, this.karer]]);
+    this.resumeJobs();
     this.wildlife = new BeutezugWildlife(
       this,
       this.world.regions,
@@ -2406,7 +2438,7 @@ export class BeutezugScene extends Phaser.Scene {
     // Update Stoney AI + handle Stoney command button (`Q` / mobile pill)
     const stoneyCandidates = rowing ? [] : this.collectStoneyCandidates();
     this.currentStoneyTarget = this.stoney.findBestTarget(
-      newFoot.x, newFoot.y, stoneyCandidates, undefined, this.currentStoneyTarget?.id
+      newFoot.x, newFoot.y, stoneyCandidates, undefined, this.currentStoneyTarget?.id, activeCableSpec(this.save)?.sabotageReach
     );
     if (input.stoneyPressed) {
       if (this.stoney.command(this.currentStoneyTarget, this.save)) {
@@ -2476,6 +2508,11 @@ export class BeutezugScene extends Phaser.Scene {
     this.sideQuestMarkers.get(PRAGS_QUEST)?.badge.setVisible(this.prags.waiting);
     this.sideQuestMarkers.get(KARER_QUEST)?.badge.setVisible(!this.karer.watching);
     this.hud.objectiveNote = this.leadingJob()?.objective ?? this.passNote(newFoot);
+    this.jobSaveSec += dt;
+    if (this.jobSaveSec > 0.5) {
+      this.jobSaveSec = 0;
+      if (JSON.stringify(this.jobStates()) !== JSON.stringify(this.save.jobs ?? {})) this.checkpoint();
+    }
     if (this.secedaStage === 'camera' && !this.slippedUnder && Math.abs(newFoot.x - TURNSTILE.x) < 9 && Math.abs(newFoot.y - TURNSTILE.y) < 24) {
       this.slippedUnder = true;
       this.spawnFloatingText(TURNSTILE.x, TURNSTILE.y - 44, 'Unten durch: 5 € gespart', '#ffe278');
@@ -2517,7 +2554,7 @@ export class BeutezugScene extends Phaser.Scene {
     const bossStatus =
       this.cyberBoss &&
       !this.cyberBoss.defeated &&
-      Math.hypot(this.cyberBoss.x - newFoot.x, this.cyberBoss.y - newFoot.y) < 520
+      Math.hypot(this.cyberBoss.x - newFoot.x, this.cyberBoss.y - newFoot.y) < (this.west.task ? 200 : 520)
         ? { hp: this.cyberBoss.hp, maxHp: this.cyberBoss.maxHp, shielded: this.cyberBoss.shielded }
         : null;
 
@@ -2641,7 +2678,7 @@ export class BeutezugScene extends Phaser.Scene {
   }
 
   /** The side job that text, signpost, ring and small map follow just now. On the run there is none. */
-  private leadingJob(): SideJob | null {
+  private leadingJob(): Pick<SideJob, 'objective' | 'target'> | null {
     if (this.activeHeist?.phase === 'getaway') return null;
     // A stamp is earned on the spot, and whoever walks off has given it up.
     if (this.west.task) return this.west;
@@ -4287,11 +4324,13 @@ export class BeutezugScene extends Phaser.Scene {
     this.checkpoint();
   }
 
-  private spawnWorldSideSubTargets(questId: 'sq_bill_murmel' | 'sq_saul_kaltern' | 'sq_waalschelle_vinschgau'): void {
+  /** `found`: what was already seen to before a reload. The last one is always there to be done. */
+  private spawnWorldSideSubTargets(questId: 'sq_bill_murmel' | 'sq_saul_kaltern' | 'sq_waalschelle_vinschgau', found?: readonly number[]): void {
     this.activeWorldSideQuests.add(questId);
-    this.save.trackedQuestId = questId;
-    for (const def of WORLD_SIDE_SUBTARGETS) {
-      if (def.questId !== questId) continue;
+    if (!found) this.save.trackedQuestId = questId;
+    const all = WORLD_SIDE_SUBTARGETS.filter(d => d.questId === questId);
+    for (const [i, def] of all.entries()) {
+      if (found?.slice(0, all.length - 1).includes(i)) continue;
       const tex =
         def.kind === 'pickup'
           ? SCENERY_SPRITES.glitzerGem
@@ -4318,6 +4357,7 @@ export class BeutezugScene extends Phaser.Scene {
         .setDepth(def.y + 14);
       this.sideSubTargets.push({ def, done: false, sprite, tag });
     }
+    if (found) return;
     const title =
       questId === 'sq_bill_murmel'
         ? 'SELFIE-STEUER AKTIV!'
@@ -4840,7 +4880,8 @@ export class BeutezugScene extends Phaser.Scene {
       const pulse = 0.8 + Math.sin(this.beaconClock * 1.8) * 0.03;
       this.stoneyReticleRing.setVisible(true).setPosition(t.x, t.y).setScale(pulse);
       const nextLabel = `🐾 ${t.label}`;
-      this.stoneyReticleTag.setVisible(true).setPosition(t.x, t.y - 28);
+      // Under the wheels of a car: above them it would lie on the roof, and on the name of the car.
+      this.stoneyReticleTag.setVisible(true).setPosition(t.x, t.kind === 'taste_vehicle' ? t.y + 20 : t.y - 28);
       if (nextLabel !== this.lastReticleLabel) {
         this.lastReticleLabel = nextLabel;
         this.stoneyReticleTag.setText(nextLabel);

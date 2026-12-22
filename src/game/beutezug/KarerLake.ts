@@ -1,4 +1,5 @@
 import type * as Phaser from 'phaser';
+import type { JobState } from './BeutezugState';
 import { HEN_SHEET, SPARROW_SHEET } from '../art/artManifest';
 import { SCENERY_SPRITES } from '../art/scenerySprites';
 import {
@@ -129,6 +130,34 @@ export class KarerLake {
 
   public begin(): void {
     this.stage = 'ranger';
+  }
+
+  public get progress(): JobState | null {
+    if (this.stage === 'open' || this.stage === 'done') return null;
+    if (this.stage === 'ranger') return { stage: 'ranger', marks: [] };
+    if (this.stage === 'drones') return { stage: 'drones', marks: this.drones.flatMap((d, i) => d.caught ? [i] : []) };
+    // While the rainbow stands, one notch is missing again: whoever comes back may see it from the start.
+    return { stage: 'light', marks: this.turns.map((t, i) => this.stage === 'rainbow' && i === this.turned ? (t + SHARDS[i]!.aims.length - 1) % SHARDS[i]!.aims.length : t) };
+  }
+
+  public resume({ stage, marks }: JobState): void {
+    if (stage === 'ranger') this.stage = 'ranger';
+    if (stage !== 'drones' && stage !== 'light') return;
+    this.stage = 'drones';
+    this.drones.forEach((d, i) => {
+      if (stage === 'drones' && !marks.includes(i)) return;
+      d.caught = true;
+      d.gone = 9;
+      this.caught++;
+    });
+    if (this.caught < DRONES.length) return;
+    this.stage = 'light';
+    this.shards.forEach(s => s.setVisible(true));
+    if (stage !== 'light' || marks.length !== SHARDS.length || marks.some((t, i) => t >= SHARDS[i]!.aims.length)) return;
+    const light = followLight(marks);
+    if (light.whole) return;
+    marks.forEach((t, i) => { this.turns[i] = t; });
+    this.light = light;
   }
 
   /** What the action button does here. */

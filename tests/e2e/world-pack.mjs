@@ -115,7 +115,7 @@ try {
     {...base, id:'r1', asset:'riddle-stone', x:900, y:800, scale:2, solid:true},
     {...base, id:'c1', asset:'cat', x:1100, y:800, radius:60, lines:[{speaker:'cat', text:'Miau!', mood:'warm'}]}
   ]));
-  await page.goto(url);
+  await page.goto(url + '?mode=classic');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', {name:'Neues Spiel'}).click();
