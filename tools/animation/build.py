@@ -6,6 +6,7 @@ Safe to rerun: it only reads the idle and perch frames, which it never changes.
 """
 import bat
 import birds
+import brillenschaf
 import cat
 import coop
 import creatures
@@ -14,6 +15,7 @@ import garden_bugs
 import doze
 import hedgehog_comfort
 import hedgehog_walk
+import haflinger
 import hare
 import hen
 import marmot
@@ -43,7 +45,7 @@ def main():
             clips.update(hedgehog_comfort.build(atlas))
     built += list(creatures.build())
     built.append(owl.build())
-    built += [*birds.build(), bat.build(), mole.build(), marmot.build(), cat.build(), marten.build(), *small.build(), *rodents.build(), *hare.build(), *ungulates.build(), *hen.build(), moth.build(), spider.build(), *garden_bugs.build()]
+    built += [*birds.build(), bat.build(), mole.build(), marmot.build(), cat.build(), marten.build(), *small.build(), *rodents.build(), *hare.build(), *ungulates.build(), haflinger.build(), brillenschaf.build(), *hen.build(), moth.build(), spider.build(), *garden_bugs.build()]
     coop.build()
     for atlas, clips in built:
         atlas.save()

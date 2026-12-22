@@ -96,7 +96,7 @@ const FAR = new Set(`
   chestnut-russet chestnut-tall pumpkin-blossom pumpkin-ripe pumpkin-pair pumpkin-green
 `.trim().split(/\s+/));
 
-/** Exact 29 sheets included in assets/packed/tables-beutezug.json (~170 KB vs 806 KB full tables.json!). */
+/** Exact 31 sheets included in assets/packed/tables-beutezug.json (~170 KB vs 806 KB full tables.json!). */
 const BEUTEZUG_TABLE_KEYS = new Set([
   'props/scenery-beutezug',
   'props/robot_mower',
@@ -126,7 +126,9 @@ const BEUTEZUG_TABLE_KEYS = new Set([
   'creatures/bird_blackbird',
   'creatures/common_toad',
   'creatures/ladybird',
-  'creatures/lizard'
+  'creatures/lizard',
+  'creatures/haflinger',
+  'creatures/brillenschaf'
 ]);
 
 const framesOf = json => Object.entries(json.frames);

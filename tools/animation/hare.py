@@ -22,9 +22,9 @@ class Hare(rodents.Rodent):
     size = .98
     frame = W, H, ANCHOR
     snout, head_shape, fluff = (8.6, 2.5), (7.6, 5.6, 6.2), .2
-    coat, back, belly, paw = (176, 136, 92), (136, 102, 68), (238, 232, 220), (160, 124, 88)
-    ring, ring_size, tail_dark, tuft, nose = (214, 190, 150), 1.9, (34, 28, 24), 99, (120, 80, 70)
-    iris = (204, 138, 44)
+    coat, back, belly, paw = (192, 146, 98), (150, 110, 72), (244, 238, 226), (196, 156, 112)
+    ring, ring_size, tail_dark, tuft, nose = (236, 214, 176), 2.5, (34, 28, 24), 99, (120, 80, 70)
+    iris = (138, 78, 30)
     bush = (2.8, 3.1, 2.9, 2.3, 1.4)
     ticking = (70, 56, 42)
 
@@ -66,8 +66,8 @@ class Hare(rodents.Rodent):
 class Buck(Hare):
     """Bad Bunny: bigger, greyer, darker on the back, and a nick out of one ear."""
     scale = 1.46
-    coat, back, belly, paw = (134, 114, 92), (90, 74, 58), (222, 216, 202), (118, 98, 78)
-    ring = (196, 176, 140)
+    coat, back, belly, paw = (150, 126, 102), (106, 86, 68), (228, 222, 208), (148, 122, 96)
+    ring = (218, 198, 164)
     ticking = (52, 42, 32)
 
     def ear(self, h, side):

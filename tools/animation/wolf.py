@@ -18,11 +18,11 @@ TAU = 2 * np.pi
 INK = (34, 24, 30)
 
 # Authentic Italian / Alpine wolf winter palette
-COAT = np.array((150, 145, 136), float)
-SADDLE = np.array((74, 72, 78), float)
-DARK = np.array((46, 44, 50), float)
-TAWNY = np.array((172, 142, 108), float)
-CREAM = np.array((224, 216, 200), float)
+COAT = np.array((158, 148, 134), float)
+SADDLE = np.array((98, 91, 88), float)
+DARK = np.array((58, 52, 54), float)
+TAWNY = np.array((180, 146, 108), float)
+CREAM = np.array((232, 222, 204), float)
 EAR_IN = np.array((204, 188, 168), float)
 IRIS = (224, 174, 52)
 PUPIL = (22, 18, 24)
@@ -31,7 +31,7 @@ NOSE = (36, 30, 34)
 STAND = dict(
     chest=(12.5, 0, 26),
     rump=(-13, 0, 25.5),
-    girth=(7.2, 6.4),
+    girth=(8, 6.9),
     head=(25, 0, 38),
     yaw=0.,
     nod=-2.,
@@ -43,7 +43,7 @@ STAND = dict(
     rf=(13.5, -4.0, 0),
     lh=(-14.5, 4.3, 0),
     rh=(-14.5, -4.3, 0),
-    tail=((-19, 0, 25), (-25, 0, 21), (-31, 0, 16.5), (-36, 0, 13), (-40, 0, 11.5))
+    tail=((-19, 0, 26), (-24, 0, 22), (-27.5, 0, 17), (-30, 0, 12), (-32.5, 0, 8.5))
 )
 
 SIT = {
@@ -63,7 +63,7 @@ SIT = {
 
 
 class Wolf(cat.Cat):
-    iris, nose, size = IRIS, NOSE, 1.08
+    iris, nose, size = IRIS, NOSE, 1.16
     frame, scale = (W, H, ANCHOR), 1.48
 
     def limbs(self):
@@ -102,26 +102,26 @@ class Wolf(cat.Cat):
 
         h = self.in_head(p)
         # Thick ruffed wolf neck bridging chest to skull
-        neck = cone(p, self.chest + (3.2, 0, 3.2), self.head + (-2.4, 0, -1.6), 6.8, 5.6)
-        ruff = ellipsoid(p - (self.chest * .55 + self.head * .45 + (1.4, 0, -1.2)), (6.6, 6.8, 6.4))
+        neck = cone(p, self.chest + (3.2, 0, 3.2), self.head + (-2.4, 0, -1.6), 7.4, 6)
+        ruff = ellipsoid(p - (self.chest * .55 + self.head * .45 + (1.4, 0, -1.2)), (7, 7.6, 6.8))
         trunk = blend(trunk, blend(neck, ruff, 3.2), 3.5)
 
         skull = ellipsoid(h, (7.2, 6.8, 6.2))
         # Noble elongated wolf muzzle
-        d[MUZZLE] = cone(h, np.array((4.0, 0, -1.2)), np.array((12.4, 0, -2.1)), 3.6, 1.8)
+        d[MUZZLE] = cone(h, np.array((4.0, 0, -1.2)), np.array((11.6, 0, -2.3)), 4, 2.3)
         for side in (-1, 1):
             # Upright triangular wolf ears
             ear = cone(
                 h * (.85, 1.05, 1.0),
-                np.array((-1.2, side * 4.2, 4.4)),
-                np.array((-2.0, side * (5.8 + 1.4 * self.flat), 12.6 - 2.6 * self.flat)),
-                3.1,
+                np.array((-1.4, side * 4.2, 4)),
+                np.array((-2.0, side * (6 + 1.4 * self.flat), 10.4 - 2.2 * self.flat)),
+                2.9,
                 .5
             )
             d[EAR] = np.minimum(d[EAR], ear)
 
         # Full bushy Alpine wolf tail
-        radii = (2.8, 4.0, 4.6, 4.2, 2.2)
+        radii = (2.6, 3.6, 4.0, 3.4, 1.4)
         for a, b, ra, rb in zip(self.tail, self.tail[1:], radii, radii[1:]):
             d[TAIL] = np.minimum(d[TAIL], cone(p, a, b, ra, rb))
 
@@ -156,39 +156,44 @@ class Wolf(cat.Cat):
         along = ((p - self.rump) @ axis) / (axis @ axis)
         above = p[:, 2] - (self.rump[2] + along * axis[2])
 
-        # Dark charcoal dorsal saddle across back & shoulders
-        c[trunk & (above > 2.4) & (np.abs(p[:, 1]) < 5.6)] = SADDLE
-        # Warm tawny-ochre flanks (Canis lupus italicus)
-        c[trunk & (above > -2.5) & (above <= 2.4) & (np.abs(p[:, 1]) > 4.2)] = TAWNY
-        # Pale winter ruff, chest & belly
-        c[trunk & (above < -3.0)] = CREAM
-        c[trunk & (p[:, 0] > self.chest[0] + 1.5) & (p[:, 2] < self.head[2] - 2.0) & (np.abs(p[:, 1]) < 6.2)] = CREAM
+        # The coat runs from a dark saddle over tawny flanks to a pale belly; the guard hairs fray each border.
+        fray = 1.3 * np.sin(p[:, 0] * 1.9 + 1.2 * np.sin(p[:, 0] * .7)) + .5 * np.sin(p[:, 0] * 3.7 + 1)
+        c[trunk & (above + fray < .6)] = COAT * .45 + TAWNY * .55
+        c[trunk & (above + fray > 3.4)] = SADDLE
+        c[trunk & (above + .8 * fray > 6.2)] = DARK
+        c[trunk & (above + fray < -4.2)] = CREAM
+        c[trunk & (p[:, 0] > self.chest[0] + 2.5) & (p[:, 2] + fray < self.head[2] - 5) & (np.abs(p[:, 1]) < 5.4)] = CREAM
 
-        # Head markings: darker crown, pale cheeks & lower jaw, tawny behind ears
-        head = part == HEAD
-        c[head & (h[:, 2] > 2.2)] = SADDLE
-        c[head & (h[:, 0] < -1.0) & (h[:, 2] > -1.0)] = TAWNY
-        c[head & (h[:, 2] < -.8) & (h[:, 0] > -2.5)] = CREAM
-        c[(part == MUZZLE) & (h[:, 2] < -1.2)] = CREAM
-        c[(part == MUZZLE) & (h[:, 0] > 10.6)] = DARK
+        # Face: grey crown, a pale spot over each eye, white cheeks and lips, a dusky bridge down the nose
+        head, muzzle = part == HEAD, part == MUZZLE
+        side_of = np.abs(h[:, 1])
+        c[head] = COAT
+        c[head & (h[:, 2] > 3.4)] = SADDLE
+        c[head & (h[:, 0] < -1.0) & (h[:, 2] > -1.0) & (h[:, 2] <= 3.4)] = TAWNY
+        c[head & (h[:, 2] < .4) & (side_of > 2.4)] = CREAM
+        c[head & (h[:, 2] < -2)] = CREAM
+        c[head & (np.linalg.norm(h - np.stack((0 * side_of + 5.4, np.sign(h[:, 1]) * 2.8, 0 * side_of + 3.9), -1), axis=-1) < 1.5)] = CREAM
+        c[muzzle] = CREAM
+        c[muzzle & (h[:, 2] > -.6 - .16 * (h[:, 0] - 4)) & (side_of < 2.4)] = TAWNY * .5 + SADDLE * .5
+        c[muzzle & (h[:, 0] > 11.6)] = DARK
 
-        # Ears: tawny back, pale inner fur, dark tips
-        c[(part == EAR) & (h[:, 0] > -.8) & (h[:, 2] < 10.2)] = EAR_IN
-        c[(part == EAR) & (h[:, 0] <= -.8)] = TAWNY
-        c[(part == EAR) & (h[:, 2] >= 10.4)] = DARK
+        # Ears: tawny back, pale inner fur, dark rim at the tip
+        c[part == EAR] = TAWNY * .7 + SADDLE * .3
+        c[(part == EAR) & (h[:, 0] > -.9) & (h[:, 2] < 8.8)] = EAR_IN
+        c[(part == EAR) & (h[:, 2] >= 9.4)] = DARK
 
         # Bushy tail: grey base, dark saddle top, charcoal tip
         reach = np.linalg.norm(p - self.tail[0], axis=-1)
-        c[(part == TAIL) & (reach > 6)] = SADDLE
-        c[(part == TAIL) & (reach > 18)] = DARK
+        c[(part == TAIL) & (p[:, 0] < self.tail[2][0])] = SADDLE
+        c[(part == TAIL) & (reach > 17)] = DARK
 
         # Slender cream-tawny legs with subtle dark front shin stripe (classic Italian wolf mark!)
         for leg, (_, _, foot) in self.limbs().items():
             on = part == leg
             c[on & (p[:, 2] < foot[2] + 14)] = TAWNY
-            c[on & (p[:, 2] < foot[2] + 6)] = CREAM
+            c[on & (p[:, 2] < foot[2] + 5)] = CREAM * .55 + TAWNY * .45
             if leg in (LEFT_FORE, RIGHT_FORE):
-                c[on & (p[:, 0] > foot[0] + .6) & (p[:, 2] > foot[2] + 5) & (p[:, 2] < foot[2] + 16)] = DARK
+                c[on & (p[:, 0] > foot[0] + .9) & (np.abs(p[:, 1] - foot[1]) < 1) & (p[:, 2] > foot[2] + 6) & (p[:, 2] < foot[2] + 15)] = SADDLE
         return c
 
     def draw(self, view):
@@ -205,7 +210,7 @@ class Wolf(cat.Cat):
 
         # Piercing amber wolf eyes with crisp dark outline & specular glint
         for side in (-1, 1):
-            q = face((5.8, side * 3.8, 1.6))
+            q = face((5.8, side * 3.9, 1.7))
             if toward(q) < .18:
                 continue
             ex, ey, _ = project(q * self.size + self.head)
@@ -225,7 +230,7 @@ class Wolf(cat.Cat):
                 out[ey - 1, ex - 1] = (252, 248, 236, 255)
 
         # Crisp dark wolf nose at muzzle tip
-        q = face((12.4, 0, -1.9))
+        q = face((12.6, 0, -1.6))
         if toward(q) > .08:
             nx, ny, _ = project(q * self.size + self.head)
             nx, ny = int(round(nx)), int(round(ny))

@@ -10,11 +10,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from PIL import Image, ImageDraw  # noqa: E402
 from make_flowers import OUT, Canvas, hexc, leaf  # noqa: E402
 from make_landmarks import (  # noqa: E402
     GROUND_SHADOW,
     STEEL,
+    clipped,
     dabs,
     e_mtb,
     finish,
@@ -22,12 +22,13 @@ from make_landmarks import (  # noqa: E402
     gothic,
     grass_fringe,
     lug_tyre,
+    masonry,
     mix,
     planks,
     plaster as rough_plaster,
     pole,
-    qlen,
     qpt,
+    quoins,
     qsub,
     rect,
     ring,
@@ -60,17 +61,7 @@ MASONRY_TONES = (
 
 def masonry_quad(c, q, rows, cols, r, shaded=False):
     """Fine-grained powder_tower-style hand-laid Alpine rubble masonry."""
-    c.poly(q, hexc('#2a2620'))
-    for j in range(rows):
-        for i in range(cols + 1):
-            u = (i + (j % 2) * .5 + r.uniform(-.15, .15)) / cols
-            if not 0 < u < 1.02:
-                continue
-            p = qpt(q, min(u, .98), (j + .5) / rows)
-            tone = MASONRY_TONES[(i * 5 + j * 3) % 3]
-            if shaded:
-                tone = tuple(mix(t, '#1a1814', .28) for t in tone)
-            c.blob(p[0], p[1], qlen(q) / cols * .58, qlen(q, False) / rows * .62, r.uniform(-.18, .18), tone, shift=.14)
+    masonry(c, q, rows, cols, r, MASONRY_TONES, shaded)
 
 
 def glass_pane(c, q, glare=True):
@@ -101,16 +92,6 @@ def road_wheel(c, x, y, rad, rim, spin=0., spokes=5, far=False):
     ring(c, x, y, rad * .64, rad * .1, mix(rim, '#ffffff', .25), 24)
     c.disc(x, y, rad * .2, '#50565c')
     c.disc(x - .2, y - .3, rad * .1, '#f0f4f4')
-
-
-def clipped(c, pts, draw):
-    """Let draw(layer) paint freely and keep only what falls inside the outline pts."""
-    layer = Canvas(c.w, c.h)
-    draw(layer)
-    k = layer.img.width // c.w
-    mask = Image.new('L', layer.img.size, 0)
-    ImageDraw.Draw(mask).polygon([(x * k, y * k) for x, y in pts], fill=255)
-    c.img.paste(layer.img, (0, 0), Image.composite(layer.img.getchannel('A'), Image.new('L', mask.size, 0), mask))
 
 
 def plaster(c, q, tones, n, r):
@@ -994,11 +975,7 @@ def glurns_tor():
     plaster(c, side, PLASTER_SIDE, 150, r)
     front = [(x0, top), (x1, top), (x1, ground), (x0, ground)]
     plaster(c, front, PLASTER_CREAM, 240, r)
-    # Dressed stone corner quoins up both front edges
-    for j in range(9):
-        y = top + 6 + j * 9.5
-        for x, w in ((x0 + 3, 6 if j % 2 else 4), (x1 - 3, 4 if j % 2 else 6)):
-            c.blob(x, y, w, 3.2, 0, ('#5a564c', '#8e8878', '#bab4a0'), shift=.15)
+    quoins(c, x0, x1, top + 1, ground, 9)
     # Hipped weathered terracotta shingled roof inside battlements
     roof_f = [(x0 + 4, top), (x1 - 4, top), (x1 - 14 + dx * .4, 10), (x0 + 18 + dx * .4, 10)]
     shingles(c, roof_f, 5, 9, TILE_RED, r, moss=.1)

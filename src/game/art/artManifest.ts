@@ -1115,6 +1115,42 @@ export const PEACOCK_SHEET: SpriteSheetSpec = {
   ]
 };
 
+/** A Haflinger from Hafling above Meran, from tools/animation/haflinger.py. */
+export const HAFLINGER_SHEET: SpriteSheetSpec = {
+  key: 'art_haflinger',
+  files: { png: 'creatures/haflinger.png', json: 'creatures/haflinger.json' },
+  priority: 'optional',
+  frame: { width: 192, height: 176 },
+  anchor: { x: 96, y: 145 },
+  footprint: { x: -30, y: -9, width: 60, height: 18 },
+  mirrorWestFromEast: false,
+  groundTolerance: 16,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 12, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Stehen, umschauen, Schweif schlägt' },
+    { name: 'graze', frames: 10, fps: 5, loop: true, perDirection: true, priority: 'optional', description: 'Grasen, zupfen, kauen, aufschauen' },
+    { name: 'walk', frames: 12, fps: 8, loop: true, perDirection: true, priority: 'optional', description: 'Gemächlicher Schritt' }
+  ]
+};
+
+/** A Villnösser Brillenschaf, black rings round the eyes, from tools/animation/brillenschaf.py. */
+export const BRILLENSCHAF_SHEET: SpriteSheetSpec = {
+  key: 'art_brillenschaf',
+  files: { png: 'creatures/brillenschaf.png', json: 'creatures/brillenschaf.json' },
+  priority: 'optional',
+  frame: { width: 144, height: 120 },
+  anchor: { x: 72, y: 98 },
+  footprint: { x: -18, y: -7, width: 36, height: 14 },
+  mirrorWestFromEast: false,
+  groundTolerance: 12,
+  shadowFrame: 'shadow_small',
+  animations: [
+    { name: 'idle', frames: 12, fps: 4, loop: true, perDirection: true, priority: 'required', description: 'Stehen, wiederkäuen, Ohren spielen' },
+    { name: 'graze', frames: 10, fps: 6, loop: true, perDirection: true, priority: 'optional', description: 'Grasen, zupfen, aufschauen' },
+    { name: 'walk', frames: 12, fps: 10, loop: true, perDirection: true, priority: 'optional', description: 'Gemächlicher Schritt' }
+  ]
+};
+
 export const SPRITE_SHEETS: readonly SpriteSheetSpec[] = [
   HEDGEHOG_SHEET,
   EARTHWORM_SHEET,

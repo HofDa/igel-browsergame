@@ -1267,7 +1267,7 @@ export class BeutezugScene extends Phaser.Scene {
       this.placeCharacterVisual(h.x, h.y, h.seller === 'stefan_rabe' ? 'Stefan Rabe' : 'Sau’l Goodman');
       this.addLazyWorldText(
         h.x,
-        h.y - 34,
+        h.y - (h.seller === 'stefan_rabe' ? 40 : 72), // above the raven's head, above the boar's back
         `♦ ${h.name}`,
         {
           fontFamily: 'system-ui, sans-serif',
@@ -1288,7 +1288,9 @@ export class BeutezugScene extends Phaser.Scene {
       const badgeOffsetY =
         q.id === 'sq_pfauragni_kaltern' || q.id === 'sq_wolf_meran' || q.id === 'sq_saul_kaltern' || q.id === 'sq_watten_eisacktal'
           ? -62
-          : -34;
+          : q.id === 'sq_kim_alm'
+            ? -76 // clear of the cow's horns
+            : -34;
       const badge = this.addWorldText(q.x, q.y + badgeOffsetY, `? ${q.giver}`, {
           fontFamily: 'system-ui, sans-serif',
           fontSize: '9.5px',
@@ -1369,12 +1371,14 @@ export class BeutezugScene extends Phaser.Scene {
       if (p.kind === 'beetle' && this.textures.exists(GROUND_BEETLE_SOFT_SHEET.key)) {
         const s = this.add.sprite(p.x, p.y, GROUND_BEETLE_SOFT_SHEET.key);
         setSpriteWorldScale(s);
+        s.anims.createFromAseprite(GROUND_BEETLE_SOFT_SHEET.key);
         applyDirectionalSpriteFrame(s, GROUND_BEETLE_SOFT_SHEET, 'idle_e', false, idx % 4);
         s.setDepth(p.y);
         sprite = s;
       } else if (p.kind === 'worm' && this.textures.exists(EARTHWORM_SHEET.key)) {
         const s = this.add.sprite(p.x, p.y, EARTHWORM_SHEET.key);
         setSpriteWorldScale(s);
+        s.anims.createFromAseprite(EARTHWORM_SHEET.key);
         applyDirectionalSpriteFrame(s, EARTHWORM_SHEET, 'idle_e', false, idx % 4);
         s.setDepth(p.y);
         sprite = s;
@@ -1425,6 +1429,7 @@ export class BeutezugScene extends Phaser.Scene {
         artSprite = this.add.sprite(0, 0, artSheet.key);
         artSprite.setOrigin(artSheet.anchor.x / artSheet.frame.width, artSheet.anchor.y / artSheet.frame.height);
         setSpriteWorldScale(artSprite);
+        artSprite.anims.createFromAseprite(artSheet.key);
         applyDirectionalSpriteFrame(artSprite, artSheet, `${artClip}_e`, false, 0);
         container.add(artSprite);
       } else if (g.kind === 'lantern') {
@@ -1612,7 +1617,7 @@ export class BeutezugScene extends Phaser.Scene {
     stamp(SCENERY_SPRITES.dogWarningSign, 13350, 620, 0.95);
     stamp(SCENERY_SPRITES.hayBarn, 13840, 310, 0.78);
     stamp(SCENERY_SPRITES.modernHouse, 13740, 880, 0.72);
-    stamp(SCENERY_SPRITES.sleepingCow, 12520, 355, 0.85);
+    stamp(SCENERY_SPRITES.sleepingCow, 12610, 372, 0.85);
 
     // 3. Eisacktal: golden chestnut trees, Torggl hut, chestnut roaster, wine barrels, wayside cross, lanterns
     for (const [x, y, key] of [
@@ -1695,6 +1700,8 @@ export class BeutezugScene extends Phaser.Scene {
       const s = this.add.sprite(x, y, sheet.key);
       s.setOrigin(sheet.anchor.x / sheet.frame.width, sheet.anchor.y / sheet.frame.height);
       setSpriteWorldScale(s);
+      // The clips live on the sprite: without them every NPC stays on its first frame, facing us.
+      s.anims.createFromAseprite(sheet.key);
       applyDirectionalSpriteFrame(s, sheet, tag, false, 0);
       s.setDepth(y);
       this.animatedNpcs.push({ obj: s, baseY: y, phase: (x + y) * 0.013, sheet, tag });
@@ -1706,17 +1713,19 @@ export class BeutezugScene extends Phaser.Scene {
     if (name === 'Watten-Runde') {
       this.add.image(x, y - 4, SCENERY_SPRITES.wattenBarrel).setScale(1).setDepth(y + 2);
       if (this.textures.exists(BADGER_SHEET.key)) {
-        const b = this.add.sprite(x - 54, y + 4, BADGER_SHEET.key);
+        const b = this.add.sprite(x - 82, y + 4, BADGER_SHEET.key);
         b.setOrigin(BADGER_SHEET.anchor.x / BADGER_SHEET.frame.width, BADGER_SHEET.anchor.y / BADGER_SHEET.frame.height);
         setSpriteWorldScale(b);
+        b.anims.createFromAseprite(BADGER_SHEET.key);
         applyDirectionalSpriteFrame(b, BADGER_SHEET, 'badger_idle_e', false, 0);
         b.setDepth(y + 1);
         this.animatedNpcs.push({ obj: b, baseY: y + 4, phase: 0.4, sheet: BADGER_SHEET, tag: 'badger_idle_e' });
       }
       if (this.textures.exists(FOX_SHEET.key)) {
-        const f = this.add.sprite(x + 56, y + 4, FOX_SHEET.key);
+        const f = this.add.sprite(x + 72, y + 4, FOX_SHEET.key);
         f.setOrigin(FOX_SHEET.anchor.x / FOX_SHEET.frame.width, FOX_SHEET.anchor.y / FOX_SHEET.frame.height);
         setSpriteWorldScale(f);
+        f.anims.createFromAseprite(FOX_SHEET.key);
         applyDirectionalSpriteFrame(f, FOX_SHEET, 'fox_idle_w', false, 0);
         f.setDepth(y + 1);
         this.animatedNpcs.push({ obj: f, baseY: y + 4, phase: 1.9, sheet: FOX_SHEET, tag: 'fox_idle_w' });
@@ -4192,7 +4201,8 @@ export class BeutezugScene extends Phaser.Scene {
     this.beaconClock += dt;
     for (const npc of this.animatedNpcs) {
       if (Math.abs(npc.obj.x - px) > 900) continue;
-      const bob = Math.sin(this.beaconClock * 2.4 + npc.phase) * 1.4;
+      // Whoever has its own breathing frames stands still on the ground; the moth hovers.
+      const bob = npc.sheet && npc.sheet.key !== MOTH_SHEET.key ? 0 : Math.sin(this.beaconClock * 2.4 + npc.phase) * 1.4;
       npc.obj.setY(npc.baseY + bob);
       if (npc.sheet && npc.tag && npc.obj instanceof Phaser.GameObjects.Sprite) {
         const fps = npc.sheet.key === MOTH_SHEET.key ? 9 : 3;

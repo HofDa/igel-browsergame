@@ -83,7 +83,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 from make_flowers import K, OUT, Canvas, hexc, leaf  # noqa: E402
 from pixelform import Sprite, curve, wobble  # noqa: E402
@@ -189,13 +189,93 @@ def rect(c, x0, y0, x1, y1, col):
     c.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], hexc(col))
 
 
+FIELDSTONE = (
+    ('#4a4740', '#7b776b', '#a8a493'),
+    ('#45423e', '#6f6c66', '#9d9a8e'),
+    ('#514638', '#857560', '#b2a183'),
+)
+
+
 def stone(c, x, y, rx, ry, r, tone=0):
-    tones = (
-        ('#4a4740', '#7b776b', '#a8a493'),
-        ('#45423e', '#6f6c66', '#9d9a8e'),
-        ('#514638', '#857560', '#b2a183'),
-    )
-    c.blob(x, y, rx, ry, r.random() * .8 - .4, tones[tone % 3], shift=.16)
+    """A split fieldstone: an angular outline, a shaded flank below and right, a lit facet on top."""
+    o = random.Random(r.random())
+    dark, base, light = FIELDSTONE[tone % 3]
+    n = 7 if rx < 4 else 9
+    turn, lean = o.random() * math.tau, o.uniform(-.25, .25)
+    pts = []
+    for i in range(n):
+        t = turn + (i + o.uniform(-.28, .28)) / n * math.tau
+        k = o.uniform(.86, 1.06)
+        # Squarer than an ellipse, and flat where it lies.
+        px = math.copysign(abs(math.cos(t)) ** .8, math.cos(t)) * rx * k
+        py = min(.82, math.copysign(abs(math.sin(t)) ** .8, math.sin(t)) * k) * ry
+        pts.append((px, py + px * lean * ry / rx * .5))
+
+    def facet(scale, dx, dy, col):
+        c.poly([(x + px * scale + dx * rx, y + py * scale + dy * ry) for px, py in pts], hexc(col))
+
+    facet(1, 0, 0, dark)
+    facet(.86, -.08, -.12, base)
+    facet(.6, -.2, -.34, mix(base, light, .75))
+    if rx > 5:
+        ax, ay = pts[o.randrange(n)]
+        c.line([(x + ax * .7, y + ay * .7), (x + ax * .2 + o.uniform(-1, 1), y + ay * .1)], .6, mix(dark, base, .3))
+
+
+def clipped(c, pts, draw):
+    """Let draw(layer) paint freely and keep only what falls inside the outline pts."""
+    layer = Canvas(c.w, c.h)
+    draw(layer)
+    k = layer.img.width // c.w
+    mask = Image.new('L', layer.img.size, 0)
+    ImageDraw.Draw(mask).polygon([(x * k, y * k) for x, y in pts], fill=255)
+    c.img.paste(layer.img, (0, 0), Image.composite(layer.img.getchannel('A'), Image.new('L', mask.size, 0), mask))
+
+
+def masonry(c, q, rows, cols, r, tones, shaded=False, joint='#2c2720'):
+    """A rubble wall on face q: courses of uneven height, stones of uneven length with broken corners,
+    each with a lit upper edge and a shaded foot. rows and cols are averages."""
+    c.poly(q, hexc(joint))
+    width, height = qlen(q), qlen(q, False)
+    cuts = [0.]
+    for _ in range(rows):
+        cuts.append(cuts[-1] + r.uniform(.72, 1.28))
+    cuts = [v / cuts[-1] for v in cuts]
+    gu, gv = .42 / width, .42 / height
+    for v0, v1 in zip(cuts, cuts[1:]):
+        u = -r.random() / cols
+        while u < 1:
+            u1 = u + r.choice((.62, .8, 1, 1.2, 1.55)) / cols
+            a, b = max(0, u) + gu, min(1, u1) - gu
+            if 1 - b < .3 / cols:
+                b = 1 - gu
+            u = u1 if b < 1 - gu else 1
+            if b - a < .22 / cols:
+                continue
+            tone = tones[r.randrange(len(tones))]
+            if shaded:
+                tone = tuple(mix(t, '#1a1814', .3) for t in tone)
+            dark, base, light = tone
+            jit = r.uniform(-.38, .38)
+            col = mix(base, light if jit > 0 else dark, abs(jit))
+            lo, hi = v0 + gv + r.uniform(0, .5) / height, v1 - gv - r.uniform(0, .5) / height
+            # Two or three corners knocked off.
+            cu, cv = min(1.7 / width, (b - a) * .3), min(1.6 / height, (hi - lo) * .34)
+            k = [r.choice((.2, .7, 1.2)) for _ in range(4)]
+
+            def body(foot, side):
+                h, w = hi - foot, b - side
+                return [qpt(q, uu, vv) for uu, vv in (
+                    (a + cu * k[0], lo), (w - cu * k[1], lo), (w, lo + cv * k[1]), (w, h - cv * k[2]),
+                    (w - cu * k[2], h), (a + cu * k[3], h), (a, h - cv * k[3]), (a, lo + cv * k[0]))]
+
+            c.poly(body(0, 0), hexc(mix(col, dark, .72)))
+            c.poly(body(1.1 / height, .8 / width), hexc(col))
+            lit = mix(col, light, .7)
+            c.poly([qpt(q, uu, vv) for uu, vv in ((a + cu * k[0], lo), (b - cu * k[1] - 1 / width, lo), (b - cu * k[1] - 2 / width, lo + 1.1 / height), (a + .3 / width, lo + 1.1 / height))], hexc(lit))
+            if (b - a) * width > 8 and r.random() < .5:
+                m = r.uniform(a + (b - a) * .35, b - (b - a) * .25)
+                c.line([qpt(q, m, lo + (hi - lo) * .3), qpt(q, m + r.uniform(-1, 1) / width, hi - (hi - lo) * .25)], .5, mix(col, dark, .7))
 
 
 # --- 3/4-view building kit, after the doghouse and chicken coop: gable towards the viewer,
@@ -290,6 +370,20 @@ def logs(c, q, n, tones, r, ends=None):
             s0, s1 = sorted((r.uniform(0, 1), r.uniform(0, 1)))
             t = a + (b - a) * r.uniform(.45, .7)
             c.line([qpt(q, s0, t), qpt(q, s1, t)], .4, mix(col, dark, .55))
+
+
+def quoins(c, x0, x1, top, ground, n):
+    """Dressed corner stones up both edges of a front wall, long and short in turn."""
+    h = (ground - top) / n
+    for j in range(n):
+        y = top + j * h
+        for left in (True, False):
+            w = 11 if (j % 2 == 0) == left else 7
+            xa, xb = (x0 - 1, x0 + w) if left else (x1 - w, x1 + 1)
+            rect(c, xa, y, xb, y + h, '#2c2720')
+            rect(c, xa, y + .5, xb - .5, y + h - .3, '#6e695c')
+            rect(c, xa, y + .5, xb - 1.1, y + h - 1.5, ('#a09a88', '#948e7e', '#a89f88')[(j * 2 + left) % 3])
+            rect(c, xa, y + .5, xb - 1.7, y + 1.7, '#c8c2b0')
 
 
 def gable_planks(c, xm, apex, x0, x1, eave, n, tones, r):
@@ -413,19 +507,41 @@ def hay_stack():
     """Heuschober: hay combed down around a pole, sunlit on the left, damp and dark at the foot."""
     c = Canvas(56, 70)
     r = random.Random(9)
-    c.blob(28, 65, 24, 4.5, 0, ('#2a2a1a', '#3a3a26', '#4a4a30'), shift=.04)
-    c.line([(28, 2), (28, 22)], 2.2, '#4a3018')
-    c.line([(27.4, 2), (27.4, 20)], .8, '#8a6438')
-    c.blob(28, 43, 22, 22, 0, ('#4a3a14', '#7e6424', '#a08436'), shift=.1)
-    c.blob(28, 26, 13, 12, 0, ('#5a4418', '#8a7030', '#b0943e'), shift=.12)
-    dabs(c, 28, 44, 21, 20, 520, ('#5a4418', '#7e6424', '#a08436', '#c4a84c', '#dcc46a', '#f0e098'), r, length=3.4, width=.6, angle=math.pi / 2)
-    dabs(c, 28, 26, 12.5, 11, 200, ('#5a4418', '#7e6424', '#a08436', '#c4a84c', '#dcc46a', '#f0e098'), r, length=3, width=.6, angle=math.pi / 2, lift=.08)
-    # Straw hanging loose from the rim and the trodden foot of the stack
-    for _ in range(40):
-        a = r.uniform(.1, math.pi - .1)
-        x, y = 28 - math.cos(a) * 21, 50 + math.sin(a) * 12
-        c.line([(x, y), (x + r.uniform(-1.5, 1.5), y + r.uniform(3, 6))], .5, r.choice(('#a08436', '#c4a84c', '#7e6424')))
-    c.blob(28, 62, 23, 3.5, 0, ('#3a2e12', '#5a4a1e', '#7a6428'), shift=.1)
+    c.blob(28, 65, 26, 4.2, 0, ('#1e2418', '#2a3220', '#344028'), shift=.03)
+    c.line([(28, 1), (28, 22)], 2.6, '#3a2410')
+    c.line([(27.4, 1), (27.4, 20)], 1.1, '#a07c4c')
+    hay = ('#4a3a14', '#6a5420', '#8c7230', '#ae9240', '#ccb256', '#e2ce78', '#f4e8a8')
+
+    def half(t):
+        """Half width at height t: 0 at the peak, 1 at the ground; belly low, drawn in at the foot."""
+        return 24 * math.sin(min(1, t * 1.12 + .06) * math.pi / 2) ** .8 * (1 - max(0, t - .86) * .9)
+
+    top, foot = 10, 65
+    side = [(half(k / 24), top + (foot - top) * k / 24) for k in range(25)]
+    c.poly([(28 - w - .4, y) for w, y in side] + [(28 + w + .4, y) for w, y in reversed(side)], hexc(hay[0]))
+    # Each wisp follows the slope from the peak outward; light falls from the upper left.
+    wisps = []
+    for _ in range(1100):
+        t, u = r.random() ** .8, r.uniform(-1, 1)
+        t1 = min(1, t + r.uniform(.05, .11))
+        # Combed in three layers: the lower edge of each lies in shade.
+        layer = (t * 3.1) % 1
+        b = .62 - u * .34 - t * .2 - (layer > .82) * .3 + (layer < .2) * .14 + r.uniform(-.13, .13)
+        wisps.append((t, 28 + u * half(t), top + (foot - top) * t, 28 + u * half(t1) + r.uniform(-.5, .5), top + (foot - top) * t1, b))
+    for t, xa, ya, xb, yb, b in sorted(wisps):
+        c.line([(xa, ya), (xb, yb)], .85, hay[max(0, min(6, int(b * 7)))])
+    # Loose straw: a tuft at the pole, ends sticking out at the sides and lying round the foot
+    for k in range(9):
+        c.line([(28, 14), (28 + (k - 4) * 1.5, 7 + abs(k - 4) * 1.2)], .8, hay[3 + k % 3])
+    for _ in range(26):
+        t = r.uniform(.3, .95)
+        d = r.choice((-1, 1))
+        x, y = 28 + d * half(t), top + (foot - top) * t
+        c.line([(x - d, y), (x + d * r.uniform(.6, 2.2), y + r.uniform(1, 3))], .8, r.choice(hay[2:5]))
+    for _ in range(30):
+        x = 28 + r.uniform(-25, 25)
+        y = 65 + r.uniform(-1, 2.4)
+        c.line([(x, y), (x + r.uniform(-3, 3), y + r.uniform(-1, 1))], .7, r.choice(hay[2:6]))
     finish(c, 'hay-stack')
 
 
@@ -476,20 +592,9 @@ def hay_barn():
     xm = (x0 + x1) / 2
     stones = (('#3e3a34', '#6e6a60', '#9a968a'), ('#463e34', '#76685a', '#a2927e'))
 
-    def stone_face(q, n_rows, n_cols):
-        c.poly(q, hexc('#2a2620'))
-        for j in range(n_rows):
-            for i in range(n_cols + 1):
-                u = (i + (j % 2) * .5 + r.uniform(-.1, .1)) / n_cols
-                if not 0 < u < 1.02:
-                    continue
-                p = qpt(q, min(u, .98), (j + .55) / n_rows)
-                w = qlen(q) / n_cols * .55
-                c.blob(p[0], p[1], w, qlen(q, False) / n_rows * .52, r.uniform(-.15, .15), stones[(i + j) % 2], shift=.16)
-
-    stone_face([(x1, base), (x1 + dx, base + dy), (x1 + dx, ground + dy), (x1, ground)], 3, 6)
+    masonry(c, [(x1, base), (x1 + dx, base + dy), (x1 + dx, ground + dy), (x1, ground)], 3, 6, r, stones, shaded=True)
     logs(c, [(x1, eave), (x1 + dx, eave + dy), (x1 + dx, base + dy), (x1, base)], 8, ('#4a3220', '#7a5a3a', '#a68660'), r)
-    stone_face([(x0, base), (x1, base), (x1, ground), (x0, ground)], 3, 9)
+    masonry(c, [(x0, base), (x1, base), (x1, ground), (x0, ground)], 3, 9, r, stones)
     logs(c, [(x0, eave), (x1, eave), (x1, base), (x0, base)], 8, ('#4a3220', '#7a5a3a', '#a68660'), r)
     # Log heads where the walls cross at the front corners.
     for i in range(8):
@@ -694,12 +799,32 @@ def moor_pool():
     """A Moorauge: dark still water ringed by sphagnum, the painted cattails standing at both ends."""
     c = Canvas(98, 34)
     r = random.Random(41)
-    c.blob(49, 17, 47, 15, 0, ('#3a4a22', '#5f7a2e', '#9aa84a'), shift=.1)
-    dabs(c, 49, 17, 46, 14.5, 700, ('#2e3c1a', '#4a6024', '#6f8a2e', '#9aa84a', '#c8a85a', '#c87a4a'), r, length=1.4, width=.7, blob=True)
-    c.blob(49, 17, 38, 10.5, 0, ('#0a100e', '#141e1a', '#1e2c26'), shift=.05)
-    c.blob(42, 14, 17, 3.2, 0, ('#22343a', '#34484e', '#4e686e'), shift=.2)
-    c.line([(35, 13.4), (48, 13.4)], .6, '#a8c0c4')
-    c.disc(62, 19, 1.2, '#c8a83a')  # a birch leaf afloat
+
+    def ragged(rx, ry, amp, y=17):
+        return [(49 + math.cos(t) * rx * k, y + math.sin(t) * ry * k)
+                for t, k in ((i / 40 * math.tau, 1 + r.uniform(-amp, amp)) for i in range(40))]
+
+    c.poly(ragged(47, 15, .03), hexc('#2c3a1a'))
+    # Moss in round cushions, larger towards us, green to rust
+    cushions = sorted((17 + math.sin(t) * 12.6 + r.uniform(-1.6, 1.6), 49 + math.cos(t) * 41.5 + r.uniform(-3, 3))
+                      for t in (i / 130 * math.tau for i in range(130)))
+    for y, x in cushions:
+        size = 1.5 + y * .035 + r.uniform(-.3, .4)
+        c.blob(x, min(y, 30), size * 1.7, size, 0, r.choice((
+            ('#33461c', '#58752c', '#8caa48'), ('#33461c', '#4e6a28', '#7a963c'), ('#3e4a1c', '#7a8836', '#b4b85a'),
+            ('#4a3a1c', '#80602c', '#a8864a'))), shift=.2)
+    c.poly(ragged(36, 9.6, .035, 16.6), hexc('#0a0f0e'))
+    c.poly([(x, y + 1.6) for x, y in ragged(33.6, 8, .03, 16.4)], hexc('#15211f'))
+    # The sky lies on the far half: a few flat bands, broken up
+    for y, x0, x1, col in ((11.5, 30, 62, '#2e444a'), (13.5, 26, 54, '#3c565c'), (13.5, 60, 70, '#2e444a'), (15.5, 32, 48, '#5c7c82'), (17.5, 37, 57, '#2e444a')):
+        c.line([(x0, y), (x1, y)], 1, col)
+    c.line([(35, 14.5), (43, 14.5)], 1, '#a8c4c8')
+    # Two birch leaves afloat, cotton grass at the near edge
+    for x, y in ((63, 19.5), (56, 22)):
+        c.blob(x, y, 1.8, 1, .3, ('#8a6a1a', '#c8a83a', '#ecd46a'), shift=.15)
+    for x, y in ((36, 27), (40, 29), (62, 28)):
+        c.line([(x, y), (x + .6, y - 7)], .8, '#8a9a4a')
+        c.blob(x + .8, y - 8, 1.6, 1.4, 0, ('#a8a498', '#e4e0d4', '#ffffff'), shift=.15)
     pool = finish(c, '', save=False)
     reeds = sprite('cattails')
     out = Image.new('RGBA', (pool.width + 14, pool.height + 40))
@@ -751,43 +876,71 @@ def stone_cairn():
 
 
 def rock_outcrop():
-    """Warm porphyry: blocky facets lit on top, cracks, lichen rosettes and a sunning lizard."""
+    """Warm porphyry: a huddle of split boulders, broken flat on top, with lichen and a sunning lizard."""
     c = Canvas(100, 60)
     r = random.Random(59)
     c.blob(50, 54, 47, 5, 0, ('#2c2a20', '#3a3828', '#4a4632'), shift=.03)
-    top, front, side = ('#a87a62', '#c49478', '#dcb092'), ('#6a4a3c', '#86604c', '#9a705a'), ('#3e2a22', '#52382c', '#664638')
-    # Each block: lit top facet, front face, shaded right flank.
-    def rough(pts, amount=1.6):
-        # Break straight block edges into weathered ones: extra points, each nudged.
-        out = []
-        for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
-            out.append((ax + r.uniform(-amount, amount) * .5, ay + r.uniform(-amount, amount) * .5))
-            for t in (.33, .66):
-                out.append((ax + (bx - ax) * t + r.uniform(-amount, amount), ay + (by - ay) * t + r.uniform(-amount, amount)))
-        return out
+    ink, dark, low, mid, light, pale = '#2a1c18', '#4e3830', '#6c4e44', '#8c675a', '#ae8877', '#d4b4a2'
 
-    for x, y, w, h, d in ((6, 34, 30, 18, 8), (30, 20, 40, 32, 10), (64, 32, 30, 20, 7), (16, 44, 18, 10, 5)):
-        c.poly(rough([(x + w - 1, y + 1), (x + w + d * .7, y + d * .3), (x + w + d * .4, y + h - 3), (x + w - 2, y + h)]), hexc(side[1]))
-        c.poly(rough([(x + 3, y + 2), (x + w, y + 1), (x + w - 1, y + h), (x + 1, y + h - 2), (x - 1, y + h * .5)], 2.2), hexc(front[1]))
-        c.poly(rough([(x + 3, y + 2), (x + d * .8, y - d * .45), (x + w * .6, y - d * .55), (x + w + d * .7, y + d * .3 - d * .8), (x + w, y + 1)], 1.8), hexc(top[1]))
-        dabs(c, x + w / 2, y + h * .6, w / 2, h * .38, int(w * h * .5), (front[0],) + front + (top[0],), r, length=1.8, width=.6)
-        dabs(c, x + w / 2 + d * .2, y - d * .1, w / 2, d * .35, int(w * 3), top, r, length=1.6, width=.6)
-        dabs(c, x + w + d * .4, y + h * .5, d * .35, h * .4, int(h * 3), side, r, length=1.6, width=.6)
-    for pts in (((42, 21), (46, 34), (44, 48)), ((70, 33), (73, 44)), ((20, 36), (24, 48)), ((56, 22), (58, 30))):
-        c.line(list(pts), .8, '#24160e')
-    for _ in range(12):
-        x, y = 10 + r.random() * 80, 20 + r.random() * 26
-        col = r.choice((('#a87a1a', '#d8b84a', '#f0d878'), ('#7a8a4a', '#a8b87a', '#d0dca8')))
-        c.blob(x, y, 1.8, 1.2, 0, col, shift=.2)
-    # Green lizard sunning on the top facet
-    c.line([(48, 17), (56, 15), (62, 16), (70, 20)], 1.5, '#4a6a22')
-    c.line([(48, 17), (43, 18)], 2, '#5a7a2a')
-    c.line([(47, 16.4), (56, 14.4)], .6, '#9ab84a')
-    for x, d in ((52, 1), (59, -1), (54, -1), (61, 1)):
-        c.line([(x, 16), (x + 1, 16 + d * 2.4)], .6, '#3a5a1a')
-    c.disc(43.5, 17.6, .45, '#121008')
-    for x in (5, 8, 94, 40):
-        c.line([(x, 56), (x + 1, 47)], .9, '#a89a4a')
+    def rock(outline, top, planes, cracks=()):
+        """Silhouette in shade; planes are (polygon, tone); the top facet last, with its lit front edge."""
+        c.poly(outline, hexc(dark))
+        for pts, col in planes:
+            c.poly(pts, hexc(col))
+        for pts, col in planes:
+            clipped(c, pts, lambda layer, pts=pts, col=col: [
+                layer.line([(x, y), (x + r.uniform(-.8, .8), y + r.uniform(1.5, 4))], .8, mix(col, r.choice((dark, pale)), .22))
+                for x, y in ((r.uniform(min(p[0] for p in pts), max(p[0] for p in pts)), r.uniform(min(p[1] for p in pts), max(p[1] for p in pts)))
+                             for _ in range(26))])
+        c.poly(top, hexc(light))
+        clipped(c, top, lambda layer: [layer.line([(x, y), (x + 3, y - .6)], .8, r.choice((pale, mid, light)))
+                                       for x, y in ((r.uniform(5, 95), r.uniform(8, 48)) for _ in range(420))])
+        for pts in cracks:
+            c.line(pts, 1, ink)
+            c.line([(x + .9, y + .3) for x, y in pts], .5, light)
+
+    # The big one at the back, leaning to the right
+    rock([(28, 54), (29, 38), (32, 25), (38, 15), (54, 10), (68, 13), (75, 21), (76, 36), (78, 54)],
+         [(32, 25), (38, 15), (54, 10), (68, 13), (62, 20), (47, 23), (40, 27)],
+         [([(29, 38), (32, 25), (40, 27), (42, 41), (38, 54), (28, 54)], light),
+          ([(40, 27), (47, 23), (55, 39), (52, 54), (38, 54), (42, 41)], mid),
+          ([(47, 23), (62, 20), (65, 36), (62, 54), (52, 54), (55, 39)], low),
+          ([(62, 20), (68, 13), (75, 21), (76, 36), (78, 54), (62, 54), (65, 36)], dark)],
+         [[(47, 24), (49, 32), (54, 39), (53, 47)], [(35, 34), (38, 37), (37, 43)], [(62, 21), (64, 29)]])
+    # A long low one leaning on it from the left
+    rock([(4, 54), (5, 44), (10, 35), (22, 31), (34, 34), (39, 43), (41, 54)],
+         [(10, 35), (22, 31), (34, 34), (28, 39), (15, 41)],
+         [([(4, 54), (5, 44), (10, 35), (15, 41), (17, 54)], light),
+          ([(15, 41), (28, 39), (30, 47), (28, 54), (17, 54)], mid),
+          ([(28, 39), (34, 34), (39, 43), (41, 54), (28, 54), (30, 47)], low)],
+         [[(21, 41), (23, 46), (20, 51)]])
+    # One on the right, split off and tilted
+    rock([(62, 55), (63, 42), (70, 33), (84, 31), (93, 38), (96, 47), (95, 55)],
+         [(63, 42), (70, 33), (84, 31), (93, 38), (82, 41), (72, 45)],
+         [([(62, 55), (63, 42), (72, 45), (74, 55)], light),
+          ([(72, 45), (82, 41), (85, 49), (84, 55), (74, 55)], mid),
+          ([(82, 41), (93, 38), (96, 47), (95, 55), (84, 55), (85, 49)], low)],
+         [[(78, 43), (79, 48), (77, 53)]])
+    # A flake in front
+    rock([(40, 56), (42, 49), (50, 45), (59, 48), (62, 56)], [(42, 49), (50, 45), (59, 48), (51, 51)],
+         [([(40, 56), (42, 49), (51, 51), (51, 56)], light), ([(51, 51), (59, 48), (62, 56), (51, 56)], low)])
+    for x, y in ((34, 55), (67, 56), (90, 56), (9, 55)):
+        stone(c, x, y, r.uniform(2.6, 3.8), 2, r, 2)
+    for x, y, k in ((12, 38, 0), (25, 34, 1), (34, 30, 0), (46, 34, 1), (66, 15, 0), (70, 38, 0), (87, 36, 1), (58, 27, 0), (79, 50, 1)):
+        col = (('#9a701a', '#c8a444', '#e4cc74'), ('#6a7a42', '#98a86c', '#c4d09c'))[k]
+        c.blob(x, y, 1.9, 1.2, 0, col, shift=.2)
+        c.disc(x + 2.4, y + .8, .6, col[1])
+    # Green lizard sunning on the flat top, tail over the edge
+    c.line([(47, 18), (54, 15), (59, 16), (64, 19), (67, 18)], 1.6, '#3a5a1a')
+    c.line([(47, 17.6), (54, 14.6), (59, 15.6)], 1.7, '#5a7a2a')
+    c.line([(47, 18), (43.4, 19)], 2.2, '#5a7a2a')
+    c.line([(46, 17.4), (54, 14.2), (58, 15)], .7, '#a8c858')
+    for x, y in ((49, 19.6), (57, 18.4)):
+        c.line([(x, y - 3), (x - 1.4, y)], .8, '#3a5a1a')
+    c.disc(43.6, 18.5, .5, '#121008')
+    for _ in range(20):
+        x = 4 + r.random() * 92
+        c.line([(x, 57), (x + r.uniform(-1.5, 1.5), 56 - r.uniform(2, 7))], .9, r.choice(('#a89a4a', '#6a8a3a', '#4e6e2e')))
     finish(c, 'rock-outcrop')
 
 
@@ -929,141 +1082,176 @@ def foxglove():
     finish(c, 'foxglove')
 
 
+COW_COAT = ('#2c130c', '#4a2012', '#692f19', '#864224', '#a25935', '#bd764f')
+COW_WHITE = ('#8c8478', '#b6ada0', '#d8d0c2', '#efe9de', '#fbf8f1')
+COW_HOOF = ('#14100c', '#2a221a', '#463a2e')
+
+
+def cow_head(sp, ox, oy, eyes):
+    """The Pinzgauer's head, poll at the origin, facing right: broad brow, long nose, pale muzzle ring."""
+    horn = ('#7a6a4c', '#bfae84', '#ece2c4')
+
+    def at(pts):
+        return [(ox + x, oy + y) for x, y in pts]
+
+    # Far ear and far horn
+    sp.shade(sp.mask().poly(at([(11, 4), (17, .5), (20.5, 2.5), (18, 6), (13, 7.5)])), COW_COAT, radius=1.5, bias=-.2)
+    sp.shade(sp.mask().taper(at(curve((10, 1.5), (17, -1.5), (15, -9))), 2.6, 1.1), horn, radius=1.2, bias=-.15)
+    head = sp.mask().poly(at([(0, 6), (3, 1.5), (8, 0), (12, 1.5), (14.5, 6), (16, 13), (19, 21), (22, 26), (22.5, 30.5),
+                              (19.5, 33.5), (13.5, 33), (9.5, 28), (5.5, 23.5), (1.5, 19), (-1, 12)]))
+    sp.shade(head, COW_COAT, radius=4, bias=.05, texture=.03)
+    # Cheekbone and the long bridge of the nose catch the light
+    sp.shade(sp.mask().poly(at([(7, 3), (11, 3.5), (13.5, 10), (16, 19), (13.5, 20), (10, 12)])).get() & head.get(), COW_COAT[3:], radius=2, ink=False)
+    sp.shade(sp.mask().ellipse(ox + 4.5, oy + 17, 4, 4.6).get() & head.get(), COW_COAT[2:5], radius=2.5, ink=False)
+    muzzle = sp.mask().ellipse(ox + 17.6, oy + 29, 5.6, 4.6).get() & head.get()
+    sp.shade(muzzle, ('#8a7464', '#bda592', '#e2d0be'), radius=2, ink=False)
+    nose = sp.mask().ellipse(ox + 19, oy + 28.4, 3.8, 3).get() & head.get()
+    sp.shade(nose, ('#4a2c26', '#74483e', '#9a6a5c'), radius=1.6, ink=False)
+    for x, y in ((20, 27), (21, 28), (17, 28)):
+        sp.pixel(ox + x, oy + y, '#1c0e0a')
+    for x in range(14, 20):
+        sp.pixel(ox + x, oy + 31.6 + (x > 17) * .6, '#5a4036')
+    # Near horn curving up, near ear hanging back with its pale lining
+    sp.shade(sp.mask().taper(at(curve((4, 2), (-4, -1.5), (-1, -9.5))), 3, 1.1), horn, radius=1.2)
+    sp.pixel(ox - 1, oy - 10, '#3a2e22')
+    sp.pixel(ox + 15, oy - 9, '#3a2e22')
+    sp.shade(sp.mask().poly(at([(2.5, 5), (-3, 3), (-9, 5), (-11, 8.5), (-7, 10.5), (-1, 9.5)])), COW_COAT, radius=1.6, bias=.02)
+    for x, y in ((-8, 8), (-7, 8), (-6, 8), (-5, 8), (-4, 7)):
+        sp.pixel(ox + x, oy + y, '#c08a76')
+    # A tuft between the horns
+    for x, y in ((6, 1), (7, 2), (8, 1), (9, 3), (7, 4)):
+        sp.pixel(ox + x, oy + y, COW_COAT[5])
+    ex, ey = ox + 9, oy + 12
+    if eyes == 'shut':
+        for x, y in ((-2, 0), (-1, 1), (0, 1), (1, 1), (2, 0), (-1, 2), (1, 2)):
+            sp.pixel(ex + x, ey + y, '#170906')
+        for x in (-1, 0, 1):
+            sp.pixel(ex + x, ey - 1, COW_COAT[5])
+    else:  # half shut, long lashes: bored and beautiful
+        for x in (-2, -1, 0, 1, 2):
+            sp.pixel(ex + x, ey - 1, '#170906')
+        for x, y in ((-3, -2), (3, -2), (3, -1), (-1, 0), (0, 0), (0, 1), (1, 0)):
+            sp.pixel(ex + x, ey + y, '#170906')
+        sp.pixel(ex - 1, ey, '#f2e6d4')
+        sp.pixel(ex + 1, ey + 1, COW_COAT[4])
+
+
+def cow_bell(sp, strap, x, y):
+    sp.shade(sp.mask().line(strap, 2.2), ('#1e1208', '#3a2412', '#6a4424'), radius=1)
+    sp.shade(sp.mask().poly([(x - 2.2, y - 3.6), (x + 2.2, y - 3.6), (x + 3.8, y + 3.4), (x - 3.8, y + 3.4)]), ('#5a3c14', '#a87a2e', '#d8a84a', '#f8e0a0'), radius=1.6)
+    sp.pixel(x, y + 4, '#2a1a0a')
+    sp.pixel(x - 1.6, y - 1, '#fff2c0')
+
+
+def meadow_edge(sp, x0, x1, y, n, seed):
+    r = random.Random(seed)
+    for _ in range(n):
+        x, h, lean = x0 + r.random() * (x1 - x0), 2 + r.random() * 4, r.choice((-.3, .3))
+        for k in range(int(h)):
+            sp.pixel(x + k * lean, y - k, r.choice(('#3e5e24', '#5a7a30', '#7a9a44')))
+
+
 def sleeping_cow():
     """A Pinzgauer cow lying in the grass, head up, eyes shut: chestnut coat, the breed's white
     stripe along the back and tail, white belly, pale horns and a bell on a leather strap."""
     sp = Sprite(116, 70, seed=79)
-    coat = ('#3e1a0c', '#64280f', '#8c3c1a', '#b05428', '#cc7240')
-    white = ('#9a9286', '#c8c0b2', '#e4ded0', '#f6f2e8')
-    horn = ('#8a7a5a', '#c8b88e', '#ece2c4')
-    hoof = ('#14100c', '#2a221a', '#463a2e')
-    sp.shade(sp.mask().ellipse(58, 62, 53, 6.5), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
-    # Tail lying down over the haunch, white like the back stripe
-    tail = sp.mask().taper(curve((17, 30), (3, 42), (9, 58)), 2.6, 1.6)
-    sp.shade(tail, white, radius=1.5)
-    sp.shade(sp.mask().ellipse(10, 60, 2.6, 3.4), ('#3a2a1e', '#5a4636', '#7a6450'), radius=1.5)
-    # Far ear and far horn sit behind the head
-    sp.shade(sp.mask().poly([(89, 16), (80, 12.5), (78.5, 15.5), (86, 20)]), coat, radius=1.5, bias=-.15)
-    sp.shade(sp.mask().taper(curve((91, 13), (86.5, 7), (90.5, 2.5)), 2.6, 1.2), horn, radius=1.2, bias=-.1)
-    # Body: rump, barrel and chest, flat where it rests on the ground
-    body = sp.mask().ellipse(27, 41, 18, 18.5).ellipse(53, 42, 31, 18).ellipse(76, 42, 14, 16.5).ellipse(70, 33, 12, 9)
-    body.poly([(0, 60.5), (116, 60.5), (116, 70), (0, 70)], on=False)
-    sp.shade(body, coat, radius=7)
-    # Folded hind leg: the round thigh, the shank tucked forward, the hoof
-    sp.shade(sp.mask().ellipse(30, 47, 15, 12).poly([(0, 60.5), (60, 60.5), (60, 70), (0, 70)], on=False), coat, radius=5)
-    sp.shade(sp.mask().taper([(39, 56.5), (48, 58.5), (55, 59)], 5, 4), coat, radius=2, bias=-.08)
-    sp.shade(sp.mask().ellipse(57.5, 59, 3, 2.3), hoof, radius=1.2)
-    # White markings: the stripe along the spine widening over the rump, and the belly
-    stripe = sp.mask().poly([(6, 22), (40, 20.5), (66, 21), (82, 17), (88, 21), (80, 26.5), (66, 28.5),
-                             (42, 29.5), (26, 31.5), (16, 36), (11, 46), (6, 46)]).get() & body.get()
-    sp.shade(stripe, white, radius=4, ink=False, bias=.05)
-    belly = sp.mask().poly([(34, 57), (72, 57.5), (72, 61), (34, 61)]).get() & body.get()
-    sp.shade(belly, white, radius=2, ink=False, bias=-.15)
-    # Neck and head held up, the near ear and horn
-    sp.shade(sp.mask().poly([(66, 27), (84, 19), (94, 23), (97, 36), (90, 50), (76, 55), (67, 47)]), coat, radius=5)
-    head = sp.mask().poly([(88, 12), (97, 9.5), (103.5, 16), (110.5, 31), (111, 38), (105, 42.5), (98.5, 40.5), (92.5, 30), (88, 21)])
-    sp.shade(head, coat, radius=4, bias=.04)
-    sp.shade(sp.mask().ellipse(107, 37.5, 4.2, 3.8), ('#5a3a2e', '#8a5e4a', '#b4846a'), radius=2, ink=False)
-    sp.paint(sp.mask().ellipse(109, 36.2, 1.8, 1.4), '#3a2620')
-    sp.shade(sp.mask().poly([(100, 14.5), (108.5, 11), (110.5, 14), (103, 18.5)]), coat, radius=1.5, bias=.05)
-    sp.pixel(107, 13, '#d89a80')
-    sp.pixel(108, 13, '#d89a80')
-    sp.shade(sp.mask().taper(curve((98, 11.5), (102, 5.5), (98.5, 1.5)), 2.6, 1.2), horn, radius=1.2)
-    for x, y in ((90, 3), (98.5, 2)):
-        sp.pixel(x, y, '#3a2e22')
-    # Folded foreleg lying forward along the ground
-    sp.shade(sp.mask().taper([(77, 53.5), (88, 58), (99, 59.5)], 6.4, 4.2), coat, radius=2.5)
-    sp.shade(sp.mask().ellipse(101.5, 59.5, 3.1, 2.3), hoof, radius=1.2)
-    # Leather strap and bell
-    sp.shade(sp.mask().line([(85, 26), (88, 38), (90, 49)], 1.8), ('#1e1208', '#3a2412', '#5a3a1e'), radius=1)
-    sp.shade(sp.mask().ellipse(90.5, 52.5, 3.3, 3.6), ('#6a4a1a', '#a87a2e', '#d8a84a', '#f4d488'), radius=2)
-    sp.pixel(90, 55.5, '#2a1a0a')
-    # Shut eye with lashes, nostril, a little mouth line
-    for x, y in ((96, 22), (97, 23), (98, 23), (99, 23), (100, 22)):
-        sp.pixel(x, y, '#1e0c06')
-    sp.pixel(97, 24, '#1e0c06')
-    sp.pixel(99, 24, '#1e0c06')
-    sp.pixel(110, 36, '#140a08')
-    for x in (104, 105, 106):
-        sp.pixel(x, 41, '#4a3830')
-    # Grass blades along the ground line so she lies in the meadow, not on it
-    r = random.Random(7)
-    for _ in range(34):
-        x = 4 + r.random() * 104
-        h = 2 + r.random() * 4
-        for k in range(int(h)):
-            sp.pixel(x + (k * .25 if r.random() < .5 else -k * .25), 61 - k, r.choice(('#3e5e24', '#5a7a30', '#7a9a44')))
+    coat, white = COW_COAT, COW_WHITE
+    sp.shade(sp.mask().ellipse(56, 62, 53, 6.5), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
+    # Tail round the haunch, white like the back stripe
+    sp.shade(sp.mask().taper(curve((12, 30), (1, 44), (9, 58)), 2.8, 1.8), white, radius=1.5)
+    sp.shade(sp.mask().ellipse(11, 59.5, 4, 2.6), white, radius=1.5, bias=-.1)
+    # Trunk: hip bone, a dip at the loin, withers; it spreads where it rests on the ground
+    outline = [(9, 40), (11, 30), (17, 24.5), (24, 22.5), (31, 25), (44, 26), (58, 25), (70, 21.5), (80, 22), (90, 32),
+               (92, 46), (87, 56), (76, 61), (14, 61), (8, 53)]
+    body = sp.mask().poly(outline).get()
+    sp.shade(body, coat, radius=8, texture=.035)
+    stripe = sp.mask().poly([(7, 44), (9, 29), (17, 22), (31, 22), (58, 22), (72, 19), (84, 21), (78, 26), (66, 29.5), (56, 32),
+                             (44, 31), (36, 33.5), (28, 31), (20, 34), (15, 41), (14, 52), (8, 56)]).get() & body
+    sp.shade(stripe, white, radius=5, ink=False, bias=.05)
+    belly = sp.mask().poly([(42, 55), (52, 52.5), (64, 54), (74, 56), (76, 61.5), (40, 61.5)]).get() & body
+    sp.shade(belly, white, radius=3, ink=False, bias=-.2)
+    # Ribs, faintly
+    for x in (50, 55, 60):
+        for k in range(9):
+            px, py = int(x + math.sin(k / 9 * math.pi) * 2), 36 + k
+            sp.rgb[py, px] = sp.rgb[py, px] * .86
+    # Hind leg: the thigh's big round, the shank folded forward, the cloven hoof
+    sp.shade(sp.mask().poly([(17, 44), (24, 36.5), (34, 36), (42, 42), (46, 51), (43, 58), (34, 61), (20, 61), (15, 54)]), coat, radius=6, texture=.035)
+    sp.shade(sp.mask().poly([(32, 55.5), (44, 54.5), (55, 57), (56, 61), (34, 61.5)]), coat, radius=2, bias=-.03)
+    sp.shade(sp.mask().poly([(55, 57), (60.5, 58), (62, 61.5), (55, 61.5)]), COW_HOOF, radius=1.2)
+    # Shoulder and the folded foreleg
+    sp.shade(sp.mask().poly([(69, 36), (77, 32), (86, 38), (89, 50), (82, 58), (73, 55), (68, 46)]), coat, radius=5, bias=-.02, ink=False, texture=.035)
+    sp.shade(sp.mask().poly([(74, 53), (84, 52), (97, 56.5), (98, 61), (78, 61.5)]), coat, radius=2.4)
+    sp.shade(sp.mask().poly([(97, 57), (102.5, 58), (104, 61.5), (97, 61.5)]), COW_HOOF, radius=1.2)
+    # Neck with its loose dewlap
+    sp.shade(sp.mask().poly([(70, 25), (80, 18), (88, 13), (97, 24), (96, 36), (93, 46), (87, 53), (80, 49), (73, 38)]), coat, radius=5, ink=False, texture=.035)
+    for x0, y0, x1, y1 in ((80, 30, 84, 44), (86, 34, 87, 48)):
+        for k in range(12):
+            px, py = int(x0 + (x1 - x0) * k / 12), int(y0 + (y1 - y0) * k / 12)
+            sp.rgb[py, px] = sp.rgb[py, px] * .78
+    cow_bell(sp, [(80, 23), (85, 35), (93, 42)], 91, 47)
+    cow_head(sp, 88, 11, 'shut')
+    meadow_edge(sp, 4, 110, 62, 40, 7)
     sp.export(OUT / 'sleeping-cow.png')
 
 
 def standing_cow():
     """A Kuhdashian: the same Pinzgauer, standing about and looking good. Chestnut with the white
-    back stripe and belly, horns up, lashes down, chewing, the bell hanging under the throat."""
+    back stripe and belly, horns up, lashes down, the bell hanging under the throat."""
     sp = Sprite(122, 88, seed=83)
-    coat = ('#3e1a0c', '#64280f', '#8c3c1a', '#b05428', '#cc7240')
-    far = ('#2e1208', '#4a1e0c', '#6a2e14', '#8a4020')
-    white = ('#9a9286', '#c8c0b2', '#e4ded0', '#f6f2e8')
-    horn = ('#8a7a5a', '#c8b88e', '#ece2c4')
-    hoof = ('#14100c', '#2a221a', '#463a2e')
+    coat, white = COW_COAT, COW_WHITE
     ground = 82
-    sp.shade(sp.mask().ellipse(60, ground + 1, 50, 4.6), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
-    # Far legs, in the body's shadow
-    sp.shade(sp.mask().taper([(36, 52), (37, 66), (36, ground - 2)], 7, 4.4), far, radius=2)
-    sp.shade(sp.mask().taper([(76, 52), (77, 68), (77, ground - 2)], 6.4, 4.2), far, radius=2)
-    for x in (36, 77):
-        sp.shade(sp.mask().ellipse(x, ground - 1, 3.2, 2), hoof, radius=1)
-    # Far horn and ear behind the head
-    sp.shade(sp.mask().taper(curve((95, 21), (90, 13), (94, 8)), 2.6, 1.2), horn, radius=1.2, bias=-.12)
-    sp.shade(sp.mask().poly([(95, 25), (85, 21.5), (84, 24.5), (92, 29)]), far, radius=1.5)
+    sp.shade(sp.mask().ellipse(56, ground + 1, 50, 4.6), ('#1a2014', '#222a1a', '#2a3420'), radius=2, flat=1, ink=False)
+
+    def hind(x, far=False):
+        b = -.26 if far else 0
+        sp.shade(sp.mask().poly([(x - 7, 44), (x + 9, 46), (x + 6, 56), (x + 1.5, 61), (x + 2, 68), (x + 1.6, ground - 4), (x - 3.4, ground - 4),
+                                 (x - 3.6, 68), (x - 5.6, 61), (x - 8, 54)]), coat, radius=2.6, bias=b)
+        sp.shade(sp.mask().poly([(x - 3.6, ground - 4.4), (x + 2, ground - 4.4), (x + 3.6, ground), (x - 4, ground)]), COW_HOOF, radius=1, bias=b)
+
+    def fore(x, far=False):
+        b = -.26 if far else 0
+        sp.shade(sp.mask().poly([(x - 5, 46), (x + 6, 46), (x + 4, 60), (x + 3.4, 65), (x + 2, 69), (x + 2, ground - 4), (x - 2.8, ground - 4),
+                                 (x - 2.8, 69), (x - 3.6, 64)]), coat, radius=2.4, bias=b)
+        sp.shade(sp.mask().poly([(x - 3, ground - 4.4), (x + 2.4, ground - 4.4), (x + 4, ground), (x - 3.2, ground)]), COW_HOOF, radius=1, bias=b)
+
+    hind(35, True)
+    fore(75, True)
+    # Udder between the hind legs
+    sp.shade(sp.mask().ellipse(42, 57, 7, 4.6), ('#a06258', '#cf9084', '#ecbcae'), radius=2.4)
+    for x in (39, 44):
+        sp.shade(sp.mask().line([(x, 60), (x, 63)], 1.8), ('#a06258', '#cf9084', '#ecbcae'), radius=1)
+    # Trunk: tail head, hip bone, level back, withers, deep belly
+    body = sp.mask().poly([(12, 30), (15, 24.5), (22, 21.5), (29, 23.5), (44, 24.5), (60, 24), (74, 20.5), (84, 22), (93, 32),
+                           (94, 44), (89, 53), (78, 56.5), (62, 59), (48, 57), (38, 53), (26, 55), (15, 50), (11, 40)]).get()
+    sp.shade(body, coat, radius=8, texture=.035)
+    stripe = sp.mask().poly([(9, 46), (10, 28), (16, 20), (30, 20), (60, 20), (76, 17), (88, 21), (82, 25.5), (70, 28.5), (58, 31),
+                             (46, 30), (36, 32), (28, 30), (21, 33), (17, 40), (17, 52), (10, 52)]).get() & body
+    sp.shade(stripe, white, radius=5, ink=False, bias=.05)
+    belly = sp.mask().poly([(38, 52), (50, 52.5), (64, 54), (80, 52), (88, 54), (80, 60), (40, 60)]).get() & body
+    sp.shade(belly, white, radius=3, ink=False, bias=-.2)
+    for x in (50, 55, 60):
+        for k in range(10):
+            px, py = int(x + math.sin(k / 10 * math.pi) * 2), 35 + k
+            sp.rgb[py, px] = sp.rgb[py, px] * .86
+    # Thigh and shoulder over the trunk, then the near legs growing out of them
+    hind(24)
+    thigh = sp.mask().poly([(15, 38), (22, 33), (32, 35), (36, 44), (33, 52), (27, 56), (18, 55), (14.5, 47)])
+    sp.shade(thigh, coat, radius=6, ink=False, texture=.035)
+    fore(84)
+    sp.shade(sp.mask().poly([(74, 38), (82, 33), (91, 38), (92, 48), (88, 56), (79, 56), (74, 48)]), coat, radius=5, ink=False, texture=.035)
     # Tail hanging down with the white switch
-    sp.shade(sp.mask().taper(curve((14, 27), (8, 40), (10, 58)), 2.4, 1.4), white, radius=1.4)
-    sp.shade(sp.mask().ellipse(10, 61, 2.8, 4.2), white, radius=1.5, bias=-.05)
-    # Body: rump, barrel, chest; a little udder between the hind legs
-    body = sp.mask().ellipse(30, 38, 17, 17).ellipse(55, 40, 30, 16.5).ellipse(78, 38, 13, 15.5)
-    sp.shade(sp.mask().ellipse(46, 56.5, 6, 4), ('#9a5a52', '#c8867a', '#e8b0a2'), radius=2)
-    sp.shade(body, coat, radius=7)
-    stripe = sp.mask().poly([(10, 26), (36, 21), (60, 23), (84, 22), (90, 26), (80, 29.5), (60, 30), (38, 30.5),
-                             (24, 34), (16, 42), (11, 42)]).get() & body.get()
-    sp.shade(stripe, white, radius=4, ink=False, bias=.05)
-    belly = sp.mask().poly([(34, 52), (76, 52), (76, 58), (34, 58)]).get() & body.get()
-    sp.shade(belly, white, radius=2, ink=False, bias=-.15)
-    # Near legs: hind leg with its hock, straight foreleg
-    sp.shade(sp.mask().ellipse(28, 46, 12, 10), coat, radius=4)
-    sp.shade(sp.mask().taper([(27, 52), (31, 66), (28, ground - 2)], 7.4, 4.6), coat, radius=2)
-    sp.shade(sp.mask().taper([(84, 48), (85, 66), (85, ground - 2)], 7, 4.6), coat, radius=2)
-    for x in (28, 85):
-        sp.shade(sp.mask().ellipse(x + .5, ground - 1, 3.4, 2.1), hoof, radius=1)
-    # Neck and head, turned a little toward us
-    sp.shade(sp.mask().poly([(74, 26), (90, 19), (99, 27), (100, 43), (93, 53), (80, 51), (72, 42)]), coat, radius=5)
-    head = sp.mask().poly([(94, 21), (103, 18), (108, 25), (115, 41), (114, 49), (107, 52), (101, 48), (96, 35)])
-    sp.shade(head, coat, radius=4, bias=.04)
-    sp.shade(sp.mask().ellipse(110, 47.5, 4.6, 4.2), ('#5a3a2e', '#8a5e4a', '#b4846a'), radius=2, ink=False)
-    sp.paint(sp.mask().ellipse(112.5, 46.5, 1.4, 1.2), '#3a2620')
-    sp.shade(sp.mask().poly([(104, 23), (114, 19.5), (116, 22.5), (107, 27)]), coat, radius=1.5, bias=.05)
-    sp.pixel(112, 21.5, '#d89a80')
-    sp.pixel(113, 21.5, '#d89a80')
-    sp.shade(sp.mask().taper(curve((101, 20), (106, 13), (102, 8)), 2.6, 1.2), horn, radius=1.2)
-    for x, y in ((94, 8), (102, 8)):
-        sp.pixel(x, y, '#3a2e22')
-    # Half-closed eye, long lashes: bored and beautiful. A chewing mouth.
-    for x, y in ((101, 30), (102, 31), (103, 31), (104, 31), (105, 30)):
-        sp.pixel(x, y, '#1e0c06')
-    for x, y in ((102, 32), (104, 32), (106, 31)):
-        sp.pixel(x, y, '#1e0c06')
-    sp.pixel(103, 30, '#f2e6d4')
-    for x in (106, 107, 108):
-        sp.pixel(x, 51, '#4a3830')
-    sp.pixel(109, 50, '#4a3830')
-    # Strap and bell
-    sp.shade(sp.mask().line([(88, 30), (91, 42), (92, 52)], 1.8), ('#1e1208', '#3a2412', '#5a3a1e'), radius=1)
-    sp.shade(sp.mask().ellipse(92.5, 56, 3.4, 3.8), ('#6a4a1a', '#a87a2e', '#d8a84a', '#f4d488'), radius=2)
-    sp.pixel(92, 59, '#2a1a0a')
-    r = random.Random(11)
-    for _ in range(40):
-        x = 4 + r.random() * 112
-        h = 2 + r.random() * 4
-        for k in range(int(h)):
-            sp.pixel(x + (k * .25 if r.random() < .5 else -k * .25), ground - k, r.choice(('#3e5e24', '#5a7a30', '#7a9a44')))
+    sp.shade(sp.mask().taper(curve((14, 25), (6, 34), (9, 56)), 2.6, 1.6), white, radius=1.4)
+    sp.shade(sp.mask().poly([(7, 54), (11, 54), (12.5, 62), (10, 68), (7, 65), (5.8, 60)]), white, radius=1.6, bias=-.05)
+    # Neck and dewlap, head
+    sp.shade(sp.mask().poly([(74, 24), (84, 20), (94, 18), (103, 30), (102, 42), (97, 52), (89, 54), (80, 46), (75, 36)]), coat, radius=5, ink=False, texture=.035)
+    for x0, y0, x1, y1 in ((85, 32, 89, 48), (91, 38, 92, 51)):
+        for k in range(14):
+            px, py = int(x0 + (x1 - x0) * k / 14), int(y0 + (y1 - y0) * k / 14)
+            sp.rgb[py, px] = sp.rgb[py, px] * .78
+    cow_bell(sp, [(85, 26), (90, 40), (98, 48)], 96, 54)
+    cow_head(sp, 94, 17, 'lashes')
+    meadow_edge(sp, 4, 112, ground, 44, 11)
     sp.export(OUT / 'standing-cow.png')
 
 
@@ -1167,6 +1355,12 @@ def pumpkin_patch():
 
 
 
+def checked_shade(layer):
+    """The jacket's far side: a sparse dark hatch that keeps the check readable."""
+    for k in range(-8, 40, 2):
+        layer.line([(30, 33 + k), (44, 41 + k)], .8, '#2e100c')
+
+
 def scarecrow():
     """A Vogelscheuche in an old checked jacket and a frayed straw hat; a crow sits on its arm."""
     c = Canvas(56, 92)
@@ -1176,21 +1370,36 @@ def scarecrow():
     c.line([(27.2, 88), (27.2, 26)], .8, '#8a6438')
     c.line([(6, 38), (50, 38)], 2.2, '#4a3018')
     straw = ('#7e6424', '#a08436', '#c4a84c', '#dcc46a', '#f0e098')
-    jacket = ('#3a1612', '#5a2a22', '#7a3a2e', '#94483a')
 
-    def checked(q, n):
-        c.poly(q, hexc('#5a2a22'))
-        dabs(c, *qpt(q, .5, .5), qlen(q) / 2, qlen(q, False) / 2, int(qlen(q) * qlen(q, False) * .5), jacket, r, length=1.6, width=.6, angle=math.pi / 2)
-        for k in range(1, n):
-            c.line([qpt(q, k / n, 0), qpt(q, k / n, 1)], .7, '#b06a4a')
-            c.line([qpt(q, 0, k / n), qpt(q, 1, k / n)], .7, '#2a0e0a')
+    def checked(q, across, down, base='#7a3428'):
+        c.poly(q, hexc(base))
+        for k in range(across):
+            c.poly(qsub(q, (k + .55) / across, 0, (k + .95) / across, 1), hexc(mix(base, '#1e0a08', .5)))
+        for k in range(down):
+            for m in range(across):
+                on = m / across
+                c.poly(qsub(q, on, (k + .5) / down, on + .55 / across, (k + .9) / down), hexc(mix(base, '#1e0a08', .4)))
+                c.poly(qsub(q, on + .55 / across, (k + .5) / down, on + .95 / across, (k + .9) / down), hexc('#2a0e0a'))
+            c.line([qpt(q, 0, (k + .2) / down), qpt(q, 1, (k + .2) / down)], .6, '#c88a5a')
 
-    checked([(15, 34), (41, 34), (39, 66), (17, 66)], 5)
-    checked([(6, 35), (16, 34), (16, 42), (6, 42)], 2)
-    checked([(40, 34), (50, 35), (50, 42), (40, 42)], 2)
-    c.poly([(15, 34), (20, 34), (21, 66), (17, 66)], hexc('#2a0e0a'))
-    rect(c, 26, 44, 33, 50, '#3a4a6a')  # patch
-    c.line([(26, 44), (33, 50)], .5, '#e0d8c0')
+    # Sleeves hang from the crossbar, the body flares at the ragged hem; the right side is in shade.
+    checked([(5, 35), (17, 33), (17, 43), (6, 45)], 2, 2)
+    checked([(39, 33), (51, 35), (50, 45), (39, 43)], 2, 2, '#642a20')
+    checked([(15, 33), (41, 33), (42, 66), (14, 66)], 4, 6)
+    clipped(c, [(34, 33), (41, 33), (42, 66), (34, 66)], lambda layer: checked_shade(layer))
+    for x in range(15, 42, 4):
+        c.poly([(x, 65.6), (x + 4, 65.6), (x + 2 + r.uniform(-1, 1), 68.5)], hexc('#4a1e16'))
+    # Open front, lapels, two buttons, a patch with its stitches
+    c.line([(28, 40), (27.4, 66)], 1, '#1e0a08')
+    c.poly([(22, 33), (34, 33), (28, 42)], hexc('#d8c890'))
+    c.poly([(20, 33), (23.4, 33), (28, 42), (25, 43)], hexc('#4a1e16'))
+    c.poly([(36, 33), (32.6, 33), (28, 42), (31, 43)], hexc('#3a1610'))
+    for y in (48, 56):
+        c.disc(29.8, y, 1, '#e0c878')
+    rect(c, 17.5, 51, 24, 57.5, '#3c5278')
+    rect(c, 17.5, 51, 24, 52, '#6a86b0')
+    for x, y in ((17, 53), (17, 56), (24.4, 53), (24.4, 56), (19, 50.6), (22, 50.6), (19, 58), (22, 58)):
+        c.disc(x, y, .5, '#efe6cc')
     for x0, d in ((6, -1), (50, 1)):
         for k in range(7):
             c.line([(x0, 38.5), (x0 + d * (3 + r.random() * 3), 35 + k * 1.3)], .6, straw[1 + k % 4])
@@ -1200,10 +1409,13 @@ def scarecrow():
     # Sack-cloth head with stitches for a face
     c.blob(28, 26, 7.5, 8, 0, ('#7a6a42', '#b8a470', '#e0d0a0'), shift=.2)
     dabs(c, 28, 26, 7, 7.5, 80, ('#8a7a52', '#a8966a', '#c8b480', '#e0d0a0'), r, length=1.2, width=.5)
-    c.line([(24, 24), (26.4, 24)], .7, '#2a1e14')
-    c.line([(29.6, 24), (32, 24)], .7, '#2a1e14')
-    for k in range(5):
-        c.line([(23.5 + k * 2, 29), (24.5 + k * 2, 30.4)], .5, '#3a2414')
+    for x in (25, 31.2):  # button eyes
+        c.disc(x, 25, 1.5, '#1e140c')
+        c.disc(x - .3, 24.7, .6, '#8a96a4')
+    c.poly([(27.6, 26), (29, 28.4), (26.8, 28.4)], hexc('#c86a2a'))
+    c.line([(23.6, 29.6), (26, 31), (30, 31), (32.6, 29.6)], .8, '#3a2414')
+    for x in (25, 28, 31):
+        c.line([(x, 29.6), (x, 32)], .6, '#3a2414')
     c.line([(28, 33), (28, 35)], 1.2, '#7a5a3a')
     # Floppy straw hat with a red band
     c.blob(28, 18, 16, 3.6, -.05, ('#6a5420', '#a08436', '#d0b45a'), shift=.2)
@@ -1420,37 +1632,50 @@ def orchard_ladder():
 
 
 def wheelbarrow():
-    """A wooden Scheibtruhe in 3/4 view, the tray heaped with windfall apples."""
+    """A wooden Scheibtruhe standing on its legs, the tray heaped with windfall apples."""
     c = Canvas(66, 46)
     r = random.Random(137)
     c.blob(34, 42, 30, 3.6, 0, ('#1e2418', '#2a3220', '#344028'), shift=.03)
-    wood = ('#5a3a1c', '#8a6236', '#b8905c')
-    # Handles and legs behind the tray
-    for y in (22, 27):
-        c.line([(40, y), (64, y + 6)], 2, '#4a3018')
-        c.line([(40, y - .6), (64, y + 5.4)], .6, '#a07448')
-    for x in (34, 46):
-        c.line([(x, 30), (x - 1, 41)], 1.6, '#3e2410')
-    # Tray: far side, inside, then the near side and front in boards
-    c.poly([(12, 12), (48, 12), (52, 8), (18, 8)], hexc('#3a2410'))
-    planks(c, [(10, 14), (48, 14), (44, 32), (16, 32)], 4, wood, r, vertical=False)
-    planks(c, [(48, 14), (54, 9), (50, 27), (44, 32)], 3, ('#3e2812', '#64482a', '#8a6a44'), r, vertical=False, grain=1)
-    for x in (10, 47):
-        c.line([(x + 1, 13), (x + (5 if x < 20 else -2), 32)], 1.4, '#3e2410')
-    for _ in range(26):
-        x, y = 14 + r.random() * 34, 7 + r.random() * 6
-        skin = r.choice((('#5e0f12', '#b3262a', '#ef6a5a'), ('#6a2a10', '#c8442a', '#f49a5a'), ('#4c5a16', '#8fae2c', '#d0e46a')))
-        c.blob(x, y, 2.6, 2.3, 0, skin, shift=.22)
-        c.disc(x - .8, y - 1, .5, '#ffe8d0')
+    wood, shade_ = ('#5a3a1c', '#8a6236', '#b8905c'), ('#3e2812', '#64482a', '#8a6a44')
+    # Far shaft and far leg
+    pole(c, 14, 28, 63, 20, 2, shade_, r, grain=2)
+    pole(c, 48, 26, 50, 38, 2, shade_, r, grain=1)
+    # Tray: the inside of the far wall, the apples, then the near wall leaning out
+    c.poly([(13, 12), (53, 9), (47, 28), (20, 30)], hexc('#3a2410'))
+    c.line([(13, 11.6), (53, 8.6)], 1.6, '#a07c4c')
+    heap = []
+    for row, (y, x0, x1) in enumerate(((7, 24, 42), (10, 19, 48), (13.4, 16, 51))):
+        n = 4 + row * 2
+        for i in range(n):
+            heap.append((x0 + (x1 - x0) * i / (n - 1) + r.uniform(-.8, .8), y + r.uniform(-.8, .8)))
+    skins = (('#5e0f12', '#b3262a', '#ef6a5a'), ('#6a2a10', '#c8442a', '#f49a5a'), ('#5a5a16', '#a8a82c', '#e4e46a'))
+    for k, (x, y) in enumerate(heap):
+        c.disc(x, y, 3.5, '#2a0e0a')
+        c.blob(x, y, 3, 2.9, 0, skins[(k * 5 + k // 4) % 3], shift=.2)
+        c.disc(x - 1, y - 1.2, .55, '#fff0dc')
+        c.line([(x + .2, y - 2.4), (x + .8, y - 3.6)], .6, '#3a2410')
+    planks(c, [(10, 15), (55, 12), (49, 30), (19, 33)], 3, wood, r, vertical=False)
+    c.line([(10, 14.8), (55, 11.8)], 1.5, '#d0a870')
+    for (xa, ya), (xb, yb) in (((17, 14.6), (24, 32.6)), ((48.4, 12.6), (44, 30.4))):
+        c.line([(xa, ya), (xb, yb)], 2.4, '#3e2410')
+        c.line([(xa - .3, ya), (xb - .3, yb)], 1.3, '#a07c4c')
+        c.disc(xa + (xb - xa) * .3, ya + (yb - ya) * .3, .6, '#2a2a2e')
+        c.disc(xa + (xb - xa) * .75, ya + (yb - ya) * .75, .6, '#2a2a2e')
+    # Near shaft from the axle to the grip, near leg with its brace
+    pole(c, 44, 30, 42, 41, 2.4, wood, r, grain=1)
+    pole(c, 11, 35, 63, 26, 2.6, wood, r, grain=3)
+    c.line([(57, 27), (64, 25.8)], 3, '#3a2a1e')
     # Wheel with spokes and an iron tyre
-    c.disc(12, 34, 7.4, '#2a2a2e')
-    c.disc(12, 34, 6, '#6a4a2a')
-    c.disc(12, 34, 4.6, '#3a2410')
+    c.disc(10.5, 34, 8.2, '#1e1e22')
+    c.disc(10.5, 34, 7.2, '#50525a')
+    c.disc(10.5, 34, 6.6, '#7a5632')
+    c.disc(10.5, 34, 4.6, '#2a1a0e')
     for k in range(6):
-        a = k * math.pi / 3
-        c.line([(12, 34), (12 + math.cos(a) * 5.4, 34 + math.sin(a) * 5.4)], .9, '#8a6236')
-    c.disc(12, 34, 1.4, '#4a4a50')
-    c.line([(6.5, 30), (9, 28)], .7, '#8a8a90')
+        a = k * math.pi / 3 + .3
+        c.line([(10.5, 34), (10.5 + math.cos(a) * 5.4, 34 + math.sin(a) * 5.4)], 1.3, '#a07848')
+    c.disc(10.5, 34, 2, '#3a2a1e')
+    c.disc(10.2, 33.6, 1, '#a0a4aa')
+    c.line([(4.4, 29.6), (7, 27.4), (10, 26.6)], .8, '#b0b4ba')
     finish(c, 'wheelbarrow')
 
 
@@ -2347,39 +2572,33 @@ def waalschelle():
     c.line([(40, 28), (31.4, 45)], .9, '#3a3a3e')
     for x in (9, 15, 43, 49):
         c.line([(x, 47), (x + r.uniform(-1.5, 1.5), 47 - r.uniform(2, 5))], .8, r.choice(('#4e6e2e', '#6a8a3a', '#3a5a22')))
-    # The wheel, only the part above the water: rim, spokes, short paddles.
-    cx, cy, rad = 30, 49, 19
+    # The wheel, only the part above the water: two rims with the paddle boards between them.
+    cx, cy, rad = 30, 49, 17
+    back = (2.6, -1.8)
 
-    def clip(p, q):
-        if p[1] <= wl and q[1] <= wl:
-            return p, q
-        if p[1] > wl and q[1] > wl:
-            return None
-        if p[1] > wl:
-            p, q = q, p
-        u = (wl - p[1]) / (q[1] - p[1])
-        return p, (p[0] + (q[0] - p[0]) * u, wl)
+    def wheel(layer):
+        def on(a, d, o=(0, 0)):
+            return cx + o[0] + math.cos(a) * d, cy + o[1] + math.sin(a) * d
 
-    for k in range(6):
-        a = k / 6 * math.tau + .2
-        seg = clip((cx, cy), (cx + math.cos(a) * rad, cy + math.sin(a) * rad))
-        if seg:
-            c.line(list(seg), 1.1, '#4a3424')
-    rim = [(cx + math.cos(k / 40 * math.tau) * (rad - 1.5), cy + math.sin(k / 40 * math.tau) * (rad - 1.5)) for k in range(41)]
-    for p, q in zip(rim, rim[1:]):
-        seg = clip(p, q)
-        if seg:
-            c.line(list(seg), 2.2, '#5e4630')
-    for k in range(12):
-        a = k / 12 * math.tau + .2
-        x1, y1 = cx + math.cos(a) * (rad + 2), cy + math.sin(a) * (rad + 2)
-        x0, y0 = cx + math.cos(a) * (rad - 2.5), cy + math.sin(a) * (rad - 2.5)
-        seg = clip((x0, y0), (x1, y1))
-        if seg:
-            c.line(list(seg), 2.8, r.choice(('#7a6248', '#8a7052', '#6a5440')))
-            c.line([(seg[0][0] - .5, seg[0][1] - .5), (seg[1][0] - .5, seg[1][1] - .5)], .5, '#a88a64')
-    c.disc(cx, cy, 2.8, '#3a2a1e')
-    c.disc(cx - .6, cy - .6, 1.3, '#8a8e94')
+        ring(layer, cx + back[0], cy + back[1], rad, 1.8, '#3e2c1c', 48)
+        for k in range(12):
+            a = k / 12 * math.tau + .2
+            board = [on(a, rad - 3), on(a, rad + 3), on(a, rad + 3, back), on(a, rad - 3, back)]
+            layer.poly(board, hexc(('#7a6248', '#927658', '#6a5440')[k % 3]))
+            layer.line([board[0], board[1]], .9, '#b89a72')
+            layer.line([board[2], board[3]], .7, '#32241a')
+        for k in range(3):
+            a = k / 3 * math.pi + .2
+            layer.line([on(a, -rad), on(a, rad)], 2.4, '#32241a')
+            layer.line([on(a, -rad), on(a, rad)], 1.5, '#7e6446')
+        ring(layer, cx, cy, rad, 2.6, '#32241a', 48)
+        ring(layer, cx, cy, rad, 1.7, '#8a6e4e', 48)
+        layer.line([on(math.pi + k * .1, rad + .5) for k in range(3, 17)], .7, '#c0a278')
+
+    clipped(c, [(0, 0), (60, 0), (60, wl), (0, wl)], wheel)
+    c.disc(cx, cy, 3.2, '#2a1c12')
+    c.disc(cx, cy, 2.4, '#5e4630')
+    c.disc(cx - .5, cy - .6, 1.2, '#a8acb0')
     # White water where the paddles come up, spray lifted on the rising (left) side.
     for k in range(7):
         x = cx - rad + 1 + k * (2 * rad - 2) / 6
@@ -2446,25 +2665,10 @@ def waaler_hut():
     xm = (x0 + x1) / 2
     stones = (('#3e3a34', '#6e6a60', '#9a968a'), ('#463e34', '#76685a', '#a2927e'), ('#4a4238', '#7e7262', '#aa9a82'))
 
-    def stone_face(q, rows, cols):
-        c.poly(q, hexc('#2a2620'))
-        for j in range(rows):
-            for i in range(cols + 1):
-                u = (i + (j % 2) * .5 + r.uniform(-.12, .12)) / cols
-                if not 0 < u < 1.02:
-                    continue
-                p = qpt(q, min(u, .97), (j + .55) / rows)
-                c.blob(p[0], p[1], qlen(q) / cols * .56, qlen(q, False) / rows * .55, r.uniform(-.2, .2), stones[(i * 7 + j) % 3], shift=.16)
-
-    stone_face([(x1, eave), (x1 + dx, eave + dy), (x1 + dx, ground + dy), (x1, ground)], 6, 4)
-    stone_face([(x0, eave), (x1, eave), (x1, ground), (x0, ground)], 6, 7)
-    c.poly([(x0, eave + .5), (xm, apex), (x1, eave + .5)], hexc('#2a2620'))
-    for j in range(3):
-        y = eave - 4 - j * 7
-        half = (x1 - x0) / 2 * (y - apex) / (eave - apex)
-        for i in range(max(1, int(half / 5))):
-            x = xm - half + 3 + i * (2 * half - 6) / max(1, int(half / 5) - 1 or 1)
-            c.blob(x, y, 4, 3, 0, stones[(i + j) % 3], shift=.16)
+    masonry(c, [(x1, eave), (x1 + dx, eave + dy), (x1 + dx, ground + dy), (x1, ground)], 6, 4, r, stones, shaded=True)
+    masonry(c, [(x0, eave), (x1, eave), (x1, ground), (x0, ground)], 6, 7, r, stones)
+    clipped(c, [(x0, eave + .5), (xm, apex), (x1, eave + .5)],
+            lambda layer: masonry(layer, [(x0, apex), (x1, apex), (x1, eave + 1), (x0, eave + 1)], 3, 7, r, stones))
     planks(c, [(xm - 8, 62), (xm + 8, 62), (xm + 8, ground), (xm - 8, ground)], 4, GREY_LARCH, r)
     rect(c, xm - 10, 59, xm + 10, 62, '#4a3a2a')
     c.disc(xm + 5, 74, .8, '#2a2a2e')
@@ -2609,27 +2813,10 @@ def powder_tower():
     dx, dy = 24, -12
     stones = (('#4a4640', '#7a766a', '#a8a492'), ('#4e463a', '#84765e', '#b2a284'), ('#44403a', '#6e6a62', '#9a968a'))
 
-    def wall(q, rows, cols, tone_shift):
-        c.poly(q, hexc('#2a2620'))
-        for j in range(rows):
-            for i in range(cols + 1):
-                u = (i + (j % 2) * .5 + r.uniform(-.15, .15)) / cols
-                if not 0 < u < 1.02:
-                    continue
-                p = qpt(q, min(u, .98), (j + .5) / rows)
-                tone = stones[(i * 5 + j * 3) % 3]
-                if tone_shift:
-                    tone = tuple(mix(t, '#1a1814', .28) for t in tone)
-                c.blob(p[0], p[1], qlen(q) / cols * .58, qlen(q, False) / rows * .62, r.uniform(-.2, .2), tone, shift=.14)
-
     # Shaded side wall receding to the right, lit front.
-    wall([(x1, top), (x1 + dx, top + dy), (x1 + dx, ground + dy), (x1, ground)], 22, 4, True)
-    wall([(x0, top), (x1, top), (x1, ground), (x0, ground)], 22, 7, False)
-    # Corner quoins: bigger dressed stones up the front edges.
-    for j in range(11):
-        y = top + 4 + j * 10.6
-        for x, w in ((x0 + 3, 6 if j % 2 else 4), (x1 - 3, 4 if j % 2 else 6)):
-            c.blob(x, y, w, 3.6, 0, ('#5a564c', '#948e7e', '#c2bca8'), shift=.15)
+    masonry(c, [(x1, top), (x1 + dx, top + dy), (x1 + dx, ground + dy), (x1, ground)], 19, 3, r, stones, shaded=True)
+    masonry(c, [(x0, top), (x1, top), (x1, ground), (x0, ground)], 19, 6, r, stones)
+    quoins(c, x0, x1, top - 1, ground, 11)
     # Battlements: merlons along the front and the side, the wall walk behind.
     c.poly([(x0, top), (x0 + dx, top + dy), (x1 + dx, top + dy), (x1, top)], hexc('#3a3630'))
     for k in range(4):
@@ -2921,19 +3108,31 @@ def boathouse():
 
 
 def sleeping_swan():
-    """A mute swan asleep on the water, neck laid back along its body, head tucked in the wing."""
-    c = Canvas(38, 24)
-    c.blob(19, 20, 17, 2.6, 0, RIPPLE, shift=.1)
-    c.blob(20, 14, 15, 6.4, -.05, ('#8a929c', '#d4d4cc', '#f4f2ea'), shift=.22)
-    c.blob(25, 11, 9, 5, -.2, ('#a8aeb6', '#e0dfd6', '#fafaf4'), shift=.25)
-    c.line([(9, 12), (11, 7), (16, 6), (22, 8)], 2.6, '#e8e6dc')
-    c.line([(10, 11), (12, 7.4), (16, 6.6)], 1, '#fafaf4')
-    c.blob(23, 8.6, 3, 2.2, 0, ('#b8bcc0', '#e8e6dc', '#fafaf4'), shift=.2)
-    c.line([(25.4, 9.2), (27.6, 9.6)], 1.2, '#d06a1e')
-    c.disc(25.4, 8.8, .7, '#141414')
-    for k in range(4):
-        c.line([(28 + k * 2, 13 - k * .6), (31 + k * 1.6, 11 - k * .8)], .5, '#b0b4ba')
-    finish(c, 'sleeping-swan')
+    """A mute swan asleep on the water: wings folded, neck laid back, the bill tucked in the feathers."""
+    sp = Sprite(38, 24, seed=1610)
+    white = ('#7f8a98', '#a9b2bc', '#d2d6d8', '#eeeeea', '#fdfcf8')
+    for x0, x1, y, col in ((3, 35, 20, '#2e5a68'), (1, 36, 21, '#3f7482'), (5, 33, 22, '#2e5a68')):
+        sp.paint(sp.mask().line([(x0, y + .5), (x1, y + .5)], 1), col)
+    for x0, x1, y in ((2, 7, 20), (28, 35, 22), (10, 16, 22)):
+        for x in range(x0, x1):
+            sp.pixel(x, y, '#a8ccd0')
+    # Body with the tail lifted at the left, breast round at the right
+    sp.shade(sp.mask().poly([(2, 10), (7, 11), (13, 8), (22, 8), (30, 9), (34.5, 13), (34, 18), (30, 21), (12, 21), (6, 17)]), white, radius=4, bias=.05)
+    # Folded wing: three rows of feather tips
+    sp.shade(sp.mask().poly([(4, 9), (10, 8), (17, 5.5), (25, 8), (28, 13), (23, 17), (14, 17), (8, 13)]), white, radius=3, bias=.1)
+    for pts in (((8, 12), (13, 15), (20, 16)), ((9, 10), (15, 12.6), (22, 13)), ((13, 9), (18, 10.4), (23, 10.6))):
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            for k in range(7):
+                if k % 3 != 2:
+                    sp.pixel(ax + (bx - ax) * k / 6, ay + (by - ay) * k / 6, '#a9b2bc')
+    # Neck up from the breast and back over the wing
+    neck = curve((31.5, 15), (35, 3), (26, 3.6)) + curve((26, 3.6), (21, 4), (19, 8))
+    sp.shade(sp.mask().taper(neck, 4.6, 3.6), white, radius=1.8, bias=.08)
+    sp.shade(sp.mask().ellipse(19.4, 8.4, 3.2, 2.5), white, radius=1.8, bias=.1)
+    for x, y, col in ((16, 9, '#1a1614'), (17, 8, '#1a1614'), (16, 10, '#d8701e'), (15, 10, '#e88a34'), (15, 11, '#d8701e'), (14, 11, '#b85a18'),
+                      (19, 8, '#3a3a40'), (20, 8, '#3a3a40')):
+        sp.pixel(x, y, col)
+    sp.export(OUT / 'sleeping-swan.png')
 
 
 def alm_hut():
@@ -2947,20 +3146,10 @@ def alm_hut():
     xm = (x0 + x1) / 2
     stones = (('#3e3a34', '#6e6a60', '#9a968a'), ('#463e34', '#76685a', '#a2927e'))
 
-    def stone_face(q, n_rows, n_cols):
-        c.poly(q, hexc('#2a2620'))
-        for j in range(n_rows):
-            for i in range(n_cols + 1):
-                u = (i + (j % 2) * .5 + r.uniform(-.1, .1)) / n_cols
-                if not 0 < u < 1.02:
-                    continue
-                p = qpt(q, min(u, .98), (j + .55) / n_rows)
-                c.blob(p[0], p[1], qlen(q) / n_cols * .55, qlen(q, False) / n_rows * .52, r.uniform(-.15, .15), stones[(i + j) % 2], shift=.16)
-
     wood = ('#3a2414', '#6a4628', '#9a6e44')
-    stone_face([(x1, base), (x1 + dx, base + dy), (x1 + dx, ground + dy), (x1, ground)], 2, 6)
+    masonry(c, [(x1, base), (x1 + dx, base + dy), (x1 + dx, ground + dy), (x1, ground)], 2, 6, r, stones, shaded=True)
     logs(c, [(x1, eave), (x1 + dx, eave + dy), (x1 + dx, base + dy), (x1, base)], 7, tuple(mix(t, '#14100c', .28) for t in wood), r)
-    stone_face([(x0, base), (x1, base), (x1, ground), (x0, ground)], 2, 9)
+    masonry(c, [(x0, base), (x1, base), (x1, ground), (x0, ground)], 2, 9, r, stones)
     logs(c, [(x0, eave), (x1, eave), (x1, base), (x0, base)], 7, wood, r)
     for i in range(7):
         y = eave + (base - eave) * (i + .5) / 7

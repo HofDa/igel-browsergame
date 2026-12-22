@@ -122,6 +122,8 @@ class Hoofed(cat.Cat):
                 put(ex - 1, ey - 1, (238, 232, 222))
             else:
                 put(ex - 1, ey, (30, 20, 22))
+                put(ex, ey + 1, (30, 20, 22))
+                put(ex - 1, ey - 1, (226, 206, 178))
         if self.nose_at is not None:
             q = face(self.nose_at)
             if toward(q) > .05:
@@ -138,11 +140,11 @@ class Boar(Hoofed):
     size = 1.08
     frame = 176, 128, (88, 104)
     eye = (2.6, 4.2, 2.4)
-    fore_r, hind_r = (4.4, 2.6, 1.9, 1.6), (5.6, 3.6, 2.1, 1.6)
+    fore_r, hind_r = (4.2, 2.7, 2, 1.7), (5.8, 3.6, 2.1, 1.7)
     hoof_r = (1.9, 1.5, 1.4)
     tail_r = (1, .8, .7, .7, 1.4)
-    coat, back, dark, tip = (78, 66, 58), (58, 48, 44), (40, 32, 30), (132, 116, 98)
-    disc, ivory = (112, 82, 80), (236, 228, 206)
+    coat, back, dark, tip = (116, 96, 78), (88, 70, 58), (54, 43, 39), (176, 152, 122)
+    disc, ivory, cheek = (138, 104, 94), (244, 236, 214), (158, 138, 114)
 
     def neck(self, p):
         return cone(p, self.chest + (3, 0, 1), self.head + (-3, 0, 0), self.girth[0] * .92, 6.2)
@@ -150,7 +152,7 @@ class Boar(Hoofed):
     def trunk(self, p):
         t = super().trunk(p)
         # The mane: a ridge of long bristles from the nape to the middle of the back.
-        crest = cone(p, self.chest + (5, 0, self.girth[0] * .78), self.rump + (7, 0, self.girth[1] * .74), 2.6, 1.4)
+        crest = cone(p, self.chest + (5, 0, self.girth[0] * .78), self.rump + (7, 0, self.girth[1] * .74), 2.9, 1.5)
         crest += .7 * np.maximum(0, np.sin(p[:, 0] * 2.3 + p[:, 1] * 1.7))
         return blend(t, crest, 2)
 
@@ -164,7 +166,7 @@ class Boar(Hoofed):
             base = np.array((-3, side * 3.4, 5.2))
             tip = np.array((-3.2 - 2.5 * lay, side * (5.8 + 1.5 * lay), 11.5 - 2 * lay))
             d[EAR] = np.minimum(d[EAR], cone(h * (1, 1, 1), base, tip, 2.6, .5))
-            d[TUSK] = np.minimum(d[TUSK], cone(h, np.array((10.5, side * 2.4, -5.4)), np.array((12, side * 3.4, -2.6)), .75, .3))
+            d[TUSK] = np.minimum(d[TUSK], cone(h, np.array((10.5, side * 2.4, -5.4)), np.array((12.2, side * 4, -1.6)), 1, .4))
 
     def colours(self, p, part):
         h, c = self.h, np.full((len(p), 3), self.coat, float)
@@ -173,22 +175,30 @@ class Boar(Hoofed):
         # Grizzled bristles: pale tips over a near black underfur.
         # Bristles hang down: wavy vertical streaks rather than spots.
         noise = np.sin(p[:, 0] * 2.7 + 1.6 * np.sin(p[:, 2] * .8 + p[:, 1] * 1.3)) * (.6 + .4 * np.sin(p[:, 2] * 1.9 + p[:, 0] * .4))
-        c[trunk & (above > self.girth[1] * .5)] = self.back
-        c[trunk & (above > self.girth[1] * .86)] = self.dark
-        c[trunk & (above < -self.girth[1] * .5)] = self.dark
+        c[trunk & (above > self.girth[1] * .45)] = self.back
+        c[trunk & (above < -self.girth[1] * .62)] = self.back
         c[part == HEAD] = self.coat
         fur = trunk | (part == HEAD)
-        mix = np.clip(noise * .45, 0, .3)[:, None] * fur[:, None]
+        mix = np.clip(noise * .55, 0, .42)[:, None] * fur[:, None]
         c = c * (1 - mix) + np.array(self.tip) * mix
-        c[part == MUZZLE] = self.back
-        c[(part == MUZZLE) & (h[:, 0] > 13.4)] = self.disc
-        c[part == EAR] = self.dark
+        # The mane: near black bristles from the brow to the loins.
+        c[trunk & (above > self.girth[1] * .8) & (np.abs(p[:, 1]) < 3.4 + .8 * noise)] = self.dark
+        c[(part == HEAD) & (h[:, 2] > 4.6) & (h[:, 0] < 1.5) & (np.abs(h[:, 1]) < 1.6 + .5 * noise)] = self.dark
+        # Grey whiskers on the cheek, a dark eye patch, the bare disc at the end of the snout.
+        c[(part == HEAD) & (h[:, 2] < .6) & (h[:, 0] > -3)] = self.cheek
+        for side in (-1, 1):
+            c[(part == HEAD) & (np.linalg.norm(h - (3, side * 4, 2.4), axis=-1) < 1.3)] = self.dark
+        c[part == MUZZLE] = self.coat
+        c[(part == MUZZLE) & (h[:, 2] > -1.2 - .22 * (h[:, 0] - 6))] = self.back
+        c[(part == MUZZLE) & (h[:, 0] > 14)] = self.disc
+        c[part == EAR] = self.back
+        c[(part == EAR) & (h[:, 0] > -2.2) & (h[:, 2] < 10)] = (138, 108, 94)
         c[part == TUSK] = self.ivory
         c[part == TAIL] = self.dark
         for leg, (_, _, foot) in self.limbs().items():
-            c[part == leg] = self.back
-            c[(part == leg) & (p[:, 2] < foot[2] + 5)] = self.dark
-            c[(part == leg) & (p[:, 2] < foot[2] + .6)] = (24, 20, 20)
+            c[(part == leg) & (p[:, 2] < foot[2] + 11)] = self.back
+            c[(part == leg) & (p[:, 2] < foot[2] + 7)] = self.dark
+            c[(part == leg) & (p[:, 2] < foot[2] + .8)] = (24, 20, 20)
         return c
 
 
@@ -196,28 +206,29 @@ class Roe(Hoofed):
     """Rehhanna: a roe doe in her grey winter coat."""
     scale = 1.86
     frame = 160, 168, (80, 150)
-    eye = (1.6, 3.2, 1.4)
+    size = 1.14
+    eye = (1.8, 3.2, 1.2)
     eye_big = True
-    nose_at = (8.6, 0, -2.6)
-    fore_r, hind_r = (3.4, 1.7, 1.1, .95), (4.8, 2.6, 1.2, .95)
-    hoof_r = (1.4, 1, 1.1)
+    nose_at = (7.9, 0, -2.4)
+    fore_r, hind_r = (3.8, 2.1, 1.3, 1.15), (5.4, 3, 1.45, 1.15)
+    hoof_r = (1.7, 1.2, 1.2)
     tail_r = (1, 1, 1, 1, 1)
-    coat, back, belly, leg = (124, 108, 92), (104, 90, 78), (176, 162, 144), (138, 112, 86)
+    coat, back, belly, leg = (162, 130, 98), (130, 102, 78), (214, 194, 164), (178, 138, 98)
     white, black = (240, 236, 226), (24, 20, 20)
 
     def neck(self, p):
-        return cone(p, self.chest + (2.5, 0, 2), self.head + (-2, 0, -1.6), 4.6, 2.9)
+        return cone(p, self.chest + (2.5, 0, 2), self.head + (-2, 0, -1.6), 5.4, 3.3)
 
     def head_parts(self, h, d):
         d[HEAD] = ellipsoid(h, (4.8, 3.4, 3.8))
-        d[MUZZLE] = cone(h, np.array((2.4, 0, -1)), np.array((8.4, 0, -2.6)), 2.7, 1.5)
+        d[MUZZLE] = cone(h, np.array((2.4, 0, -1)), np.array((7.6, 0, -2.4)), 2.8, 1.7)
         lay = float(self.ear)
         for side in (-1, 1):
             # Big spoon ears, turned out a little; `ear` > 0 swings them back to listen behind.
             base = np.array((-1.6, side * 2.2, 2.8))
-            tip = np.array((-2.6 - 3 * lay, side * (4.6 - .6 * lay), 7.4 - .6 * lay))
+            tip = np.array((-2.6 - 3 * lay, side * (5.6 - 1.2 * lay), 8 - .6 * lay))
             # Flattened front to back: a broad spoon, not a spike.
-            d[EAR] = np.minimum(d[EAR], cone(h * (1.5, 1, 1), base * (1.5, 1, 1), tip * (1.5, 1, 1), 1.9, 1.7) / 1.2)
+            d[EAR] = np.minimum(d[EAR], cone(h * (1.5, 1, 1), base * (1.5, 1, 1), tip * (1.5, 1, 1), 2.2, .9) / 1.2)
 
     def colours(self, p, part):
         h, c = self.h, np.full((len(p), 3), self.coat, float)
@@ -235,15 +246,20 @@ class Roe(Hoofed):
         # Winter coat: two white patches on the throat.
         neck_front = trunk & (p[:, 0] > self.chest[0] + 3) & (p[:, 2] > self.chest[2] + 2)
         throat = (np.abs(p[:, 2] - (self.chest[2] + 6)) < 1.2) | (np.abs(p[:, 2] - (self.chest[2] + 11)) < 1)
-        c[neck_front & throat & (np.abs(p[:, 1]) < 2.2) & (p[:, 0] > self.chest[0] + 5)] = self.white
+        c[neck_front & (self.head[2] > self.chest[2] + 4) & throat & (np.abs(p[:, 1]) < 2.2) & (p[:, 0] > self.chest[0] + 5)] = self.white
         c[part == HEAD] = self.coat
         c[(part == HEAD) & (h[:, 2] > 1.6)] = self.back
         c[part == MUZZLE] = self.coat
         c[(part == MUZZLE) & (h[:, 2] < -3)] = self.white
-        c[(part == MUZZLE) & (h[:, 0] > 7.4)] = self.black
-        c[(part == MUZZLE) & (h[:, 0] > 6.2) & (h[:, 0] <= 7.4) & (h[:, 2] > -2.6)] = self.white
+        c[(part == MUZZLE) & (h[:, 0] > 8)] = self.black
+        c[(part == MUZZLE) & (h[:, 0] > 5.6) & (h[:, 0] <= 8) & (h[:, 2] > -2.6)] = self.white
+        # Pale lashes of fur round the eye, a darker bridge of the nose
+        for side in (-1, 1):
+            c[(part == HEAD) & (np.linalg.norm(h - (2, side * 3.2, 1.2), axis=-1) < 2)] = self.belly
+        c[(part == MUZZLE) & (h[:, 2] > -.6 - .3 * (h[:, 0] - 3)) & (np.abs(h[:, 1]) < 1.6) & (h[:, 0] < 5.6)] = self.back
         c[part == EAR] = self.coat
-        c[(part == EAR) & (h[:, 2] > 7.2)] = (66, 56, 50)
+        c[(part == EAR) & (h[:, 0] > -1.7) & (np.abs(h[:, 1]) > 2.4) & (h[:, 2] < 7.2)] = (226, 206, 184)
+        c[(part == EAR) & (h[:, 2] > 7.9)] = (66, 52, 44)
         for leg, (_, _, foot) in self.limbs().items():
             c[part == leg] = self.leg
             c[(part == leg) & (p[:, 2] > foot[2] + 16)] = self.coat
@@ -252,15 +268,15 @@ class Roe(Hoofed):
 
 
 # --- boar poses ---
-B_TAIL = ((-21, 0, 24), (-22.5, 0, 21), (-23.2, 0, 18), (-23.4, 0, 15.5), (-23.5, 0, 13.5))
-B_STAND = {**BASE, 'chest': (10, 0, 22.5), 'rump': (-12, 0, 19.5), 'girth': (11, 8.2), 'head': (25, 0, 18), 'nod': -10.,
+B_TAIL = ((-21, 0, 26), (-22.8, 0, 23), (-23.6, 0, 20), (-23.8, 0, 17.5), (-23.9, 0, 15))
+B_STAND = {**BASE, 'chest': (9.5, 0, 24), 'rump': (-12, 0, 22), 'girth': (10.6, 8.4), 'head': (25, 0, 20), 'nod': -10.,
            'lf': (12, 4, 0), 'rf': (12, -4, 0), 'lh': (-14, 4.2, 0), 'rh': (-14, -4.2, 0), 'tail': B_TAIL}
-B_ROOT = {**B_STAND, 'chest': (10, 0, 21), 'head': (25, 0, 13.5), 'nod': -26., 'ear': .3}
+B_ROOT = {**B_STAND, 'chest': (9.5, 0, 22), 'head': (25, 0, 13.5), 'nod': -26., 'ear': .3}
 # --- roe poses ---
-R_TAIL = ((-17, 0, 35), (-17.6, 0, 34), (-18, 0, 33), (-18.2, 0, 32.4), (-18.3, 0, 32))
-R_STAND = {**BASE, 'chest': (8, 0, 33), 'rump': (-11, 0, 34), 'girth': (6.8, 7), 'head': (20, 0, 50), 'nod': -12.,
+R_TAIL = ((-18, 0, 31), (-18.6, 0, 30), (-19, 0, 29), (-19.2, 0, 28.4), (-19.3, 0, 28))
+R_STAND = {**BASE, 'chest': (8, 0, 28.5), 'rump': (-11, 0, 29.5), 'girth': (7.6, 7.6), 'head': (19.5, 0, 45), 'nod': -12.,
            'lf': (10, 3, 0), 'rf': (10, -3, 0), 'lh': (-12, 3.2, 0), 'rh': (-12, -3.2, 0), 'tail': R_TAIL}
-R_GRAZE = {**R_STAND, 'chest': (8, 0, 31.5), 'head': (21, 0, 9), 'nod': -62., 'lf': (12, 3, 0), 'rf': (11, -3, 0)}
+R_GRAZE = {**R_STAND, 'chest': (8.5, 0, 26.5), 'head': (20.5, 0, 10.5), 'nod': -62., 'lf': (12, 3, 0), 'rf': (11, -3, 0)}
 
 
 def alive(pose, f, yaw=0., nod=0., blink=0., ear=None, swish=0.):

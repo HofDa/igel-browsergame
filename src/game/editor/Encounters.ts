@@ -116,6 +116,8 @@ const critters: Record<string, [art.SpriteSheetSpec, string]> = {
   hen_white: [extraSheet('art_hen_white', 'characters/hen_white', [168, 144], [84, 118]), 'Weiße Henne'],
   chick: [extraSheet('art_chick', 'creatures/chick', [72, 64], [36, 42]), 'Küken'],
   wolf: [art.WOLF_SHEET, 'Wolf mit Klemmbrett'],
+  haflinger: [art.HAFLINGER_SHEET, 'Haflinger'],
+  brillenschaf: [art.BRILLENSCHAF_SHEET, 'Villnösser Brillenschaf'],
   peacock: [art.PEACOCK_SHEET, 'Chiara Pfauragni · Pfau'],
   ...Object.fromEntries(BIRD_NAMES.filter(name => name !== 'blackbird' && name !== 'sparrow' && name !== 'raven').map(name => {
     const bird = birdSheet(name);

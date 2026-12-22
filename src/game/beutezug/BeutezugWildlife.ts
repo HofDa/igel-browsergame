@@ -2,16 +2,47 @@ import type * as Phaser from 'phaser';
 import {
   BAT_SHEET,
   BLACKBIRD_SHEET,
+  BRILLENSCHAF_SHEET,
   COMMON_TOAD_SHEET,
   GARDEN_SNAIL_SHEET,
+  HAFLINGER_SHEET,
   LADYBIRD_SHEET,
   LIZARD_SHEET,
   SPARROW_SHEET,
   type SpriteSheetSpec
 } from '../art/artManifest';
 import { applyDirectionalSpriteFrame, setSpriteWorldScale } from '../art/spriteFrameHelper';
+import type { Direction8 } from '../config/gameConfig';
 import { resolveFacing8 } from '../systems/MovementSystem';
 import type { RegionSpan } from './BeutezugWorld';
+
+/** How a grazing animal moves: walking speed and frame rate match, so its hooves do not slide. */
+interface GrazerKind {
+  sheet: SpriteSheetSpec;
+  speed: number;
+  walkFps: number;
+  grazeFps: number;
+  shadow: readonly [width: number, height: number];
+}
+const HAFLINGER: GrazerKind = { sheet: HAFLINGER_SHEET, speed: 32, walkFps: 8, grazeFps: 5, shadow: [92, 17] };
+const BRILLENSCHAF: GrazerKind = { sheet: BRILLENSCHAF_SHEET, speed: 22, walkFps: 10, grazeFps: 6, shadow: [54, 13] };
+
+/** An animal on its meadow: it grazes, looks up, and strolls to the next patch of grass. */
+interface GrazerRuntime {
+  kind: GrazerKind;
+  sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Ellipse;
+  /** Spots on the meadow it goes to in turn. */
+  patches: readonly { x: number; y: number }[];
+  next: number;
+  x: number;
+  y: number;
+  dir: Direction8;
+  clip: 'graze' | 'idle' | 'walk';
+  /** Seconds left in the current clip; walking ends at the next patch instead. */
+  left: number;
+  clock: number;
+}
 
 interface CritterRuntime {
   sheet: SpriteSheetSpec;
@@ -38,6 +69,7 @@ interface CritterRuntime {
  */
 export class BeutezugWildlife {
   private readonly critters: CritterRuntime[] = [];
+  private readonly grazers: GrazerRuntime[] = [];
 
   constructor(private readonly scene: Phaser.Scene, regions: readonly RegionSpan[]) {
     for (const r of regions) {
@@ -58,6 +90,8 @@ export class BeutezugWildlife {
     const sprite = this.scene.add.sprite(x, y, sheet.key);
     sprite.setOrigin(sheet.anchor.x / sheet.frame.width, sheet.anchor.y / sheet.frame.height);
     setSpriteWorldScale(sprite);
+    // The clips live on the sprite: without them it would stay on its first frame.
+    sprite.anims.createFromAseprite(sheet.key);
     applyDirectionalSpriteFrame(sprite, sheet, `${idleClip}_e`, false, 0);
     sprite.setDepth(airborne ? 2100 : y);
     this.critters.push({
@@ -79,6 +113,54 @@ export class BeutezugWildlife {
     });
   }
 
+  private spawnGrazer(kind: GrazerKind, dir: Direction8, patches: GrazerRuntime['patches']): void {
+    const { sheet } = kind, { x, y } = patches[0]!;
+    if (!this.scene.textures.exists(sheet.key)) return;
+    const shadow = this.scene.add.ellipse(x, y, ...kind.shadow, 0x0b1214, 0.36);
+    const sprite = this.scene.add.sprite(x, y, sheet.key);
+    sprite.setOrigin(sheet.anchor.x / sheet.frame.width, sheet.anchor.y / sheet.frame.height);
+    setSpriteWorldScale(sprite);
+    sprite.anims.createFromAseprite(sheet.key);
+    // Each starts somewhere else in its meal, or a flock would chew in step.
+    this.grazers.push({ kind, sprite, shadow, patches, next: 1, x, y, dir, clip: 'graze', left: 5 + Math.random() * 9, clock: Math.random() * 2 });
+  }
+
+  private updateGrazer(h: GrazerRuntime, dt: number, playerX: number, playerY: number, playerSpeed: number): void {
+    const near = Math.abs(h.x - playerX) <= 950;
+    if (h.sprite.visible !== near) {
+      h.sprite.setVisible(near);
+      h.shadow.setVisible(near);
+    }
+    if (!near) return;
+    h.clock += dt;
+    const start = (clip: GrazerRuntime['clip'], left: number) => {
+      h.clip = clip;
+      h.left = left;
+      h.clock = 0;
+    };
+    if (h.clip === 'walk') {
+      const to = h.patches[h.next]!, dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy);
+      const step = h.kind.speed * dt;
+      if (d <= step) {
+        h.next = (h.next + 1) % h.patches.length;
+        start('graze', 10 + Math.random() * 6);
+      } else {
+        h.x += (dx / d) * step;
+        h.y += (dy / d) * step;
+        h.dir = resolveFacing8(dx, dy, h.dir);
+      }
+    } else {
+      h.left -= dt;
+      // Somebody small comes racing past: the head goes up. It has seen worse.
+      if (h.clip === 'graze' && playerSpeed > 70 && Math.hypot(h.x - playerX, h.y - playerY) < 120) start('idle', 3);
+      else if (h.left <= 0) start(h.clip === 'graze' ? 'idle' : 'walk', 3);
+    }
+    h.sprite.setPosition(h.x, h.y).setDepth(h.y);
+    h.shadow.setPosition(h.x, h.y - 1).setDepth(h.y - 1);
+    const fps = h.clip === 'walk' ? h.kind.walkFps : h.clip === 'graze' ? h.kind.grazeFps : 4;
+    applyDirectionalSpriteFrame(h.sprite, h.kind.sheet, `${h.clip}_${h.dir}`, false, Math.floor(h.clock * fps));
+  }
+
   private populateRegion(r: RegionSpan): void {
     const mid = (r.xMin + r.xMax) / 2;
     if (r.id === 'sexten') {
@@ -96,6 +178,10 @@ export class BeutezugWildlife {
       this.spawn(BAT_SHEET, 'fly', 'fly', mid + 360, 270, 90, true);
       this.spawn(LADYBIRD_SHEET, 'idle', 'walk', mid - 420, 760, 26);
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid + 480, 360, 85);
+      // A small flock of Villnösser sheep on the meadow at the mouth of the valley.
+      this.spawnGrazer(BRILLENSCHAF, 'sw', [{ x: mid - 1010, y: 830 }, { x: mid - 950, y: 862 }, { x: mid - 1050, y: 870 }]);
+      this.spawnGrazer(BRILLENSCHAF, 'e', [{ x: mid - 920, y: 812 }, { x: mid - 985, y: 795 }]);
+      this.spawnGrazer(BRILLENSCHAF, 'w', [{ x: mid - 965, y: 905 }, { x: mid - 1060, y: 918 }, { x: mid - 1000, y: 890 }]);
     } else if (r.id === 'kaltern') {
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid - 360, 1020, 26);
       this.spawn(COMMON_TOAD_SHEET, 'idle', 'walk', mid + 420, 1035, 25);
@@ -106,6 +192,7 @@ export class BeutezugWildlife {
       this.spawn(LADYBIRD_SHEET, 'idle', 'walk', mid + 380, 790, 24);
       this.spawn(GARDEN_SNAIL_SHEET, 'idle', 'crawl', mid - 200, 870, 12);
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid + 520, 340, 95);
+      this.spawnGrazer(HAFLINGER, 'sw', [{ x: mid - 490, y: 850 }, { x: mid - 390, y: 875 }, { x: mid - 440, y: 815 }]);
     } else if (r.id === 'vinschgau') {
       // Sun-baked Vinschgau dry-stone walls teem with wall lizards and insects!
       this.spawn(LIZARD_SHEET, 'idle', 'dart', mid - 620, 330, 105);
@@ -122,6 +209,7 @@ export class BeutezugWildlife {
   }
 
   public update(dt: number, playerX: number, playerY: number, playerSpeed: number): void {
+    for (const h of this.grazers) this.updateGrazer(h, dt, playerX, playerY, playerSpeed);
     for (const c of this.critters) {
       // Only render and tick critters near the active viewport to keep mobile FPS silky smooth.
       const near = Math.abs(c.x - playerX) <= 950;
