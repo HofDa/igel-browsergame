@@ -1,4 +1,5 @@
 import type { AlarmStars } from './HofAlarmSystem';
+import { HARRY, KARER_COMPLETE, KARER_INTRO, KARER_QUEST } from './KarerStory';
 import { KEEPER, MANDLN_COMPLETE, MANDLN_INTRO, MANDLN_QUEST } from './MandlnStory';
 import { PRAGS_COMPLETE, PRAGS_INTRO, PRAGS_QUEST, TERENCE } from './PragserStory';
 import { SECEDA_QUEST } from './SecedaStory';
@@ -851,14 +852,28 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     completeBeats: VILLNOESS_COMPLETE
   },
   {
+    id: KARER_QUEST,
+    regionId: 'eisacktal',
+    giver: 'Harry Rindini',
+    title: 'Abgetaucht',
+    description:
+      'Harry Rindini war einmal Hexenmeister von Masaré. Er hat der Nixe vom Karersee einen Regenbogen nachgeworfen und möchte sich entschuldigen. Dazu müssen erst die Drohnen vom Himmel und dann fünf Scherben ins Mondlicht.',
+    kind: 'sabotage',
+    ...HARRY,
+    rewardGlitzer: 32,
+    rewardProviant: 25,
+    introBeats: KARER_INTRO,
+    completeBeats: KARER_COMPLETE
+  },
+  {
     id: 'sq_falter_white',
     regionId: 'eisacktal',
     giver: 'Falter White',
     title: 'Ein Stück Dunkelheit',
     description: 'Falter White bittet Stoney, eine grelle Werbelaterne am Buschenschank lahmzulegen.',
     kind: 'sabotage',
-    x: 10120,
-    y: 350,
+    x: 10356,
+    y: 604,
     rewardGlitzer: 26,
     rewardProviant: 25,
     introBeats: [

@@ -1,43 +1,16 @@
 /** „Boot neun, bitte zurück“: the queue, the swan, a borrowed boat and the door under the Seekofel. Words, places and rules. */
+import { mountainLake } from './MountainLake';
 import type { DialogueBeat } from './QuestSystem';
 
 export const PRAGS_QUEST = 'sq_pragser_boot';
 
 // --- The lake ---
 
-/** A squarish bowl: straight along the rock in the north, round towards the road. */
-const LAKE = { x: 13855, half: 385, top: 186, flat: 205, depth: 335 } as const;
-export const LAKE_LEFT = LAKE.x - LAKE.half;
-export const LAKE_RIGHT = LAKE.x + LAKE.half;
-export const LAKE_TOP = LAKE.top;
-
-/** 0 in the middle, 1 on the shore. `grow` moves the shore outwards by that many pixels. */
-export function lakeness(x: number, y: number, grow = 0): number {
-  const u = Math.abs(x - LAKE.x) / (LAKE.half + grow), v = Math.max(0, y - LAKE.flat) / (LAKE.depth + grow);
-  return u ** 3.2 + v ** 2.2;
-}
-
-/** How far south the water reaches at x; `level` picks a line inside (< 1) or outside (> 1) the shore. Null beside the lake. */
-export function lakeEdgeY(x: number, level = 1): number | null {
-  const rest = level - (Math.abs(x - LAKE.x) / LAKE.half) ** 3.2;
-  return rest <= 0 ? null : LAKE.flat + LAKE.depth * rest ** (1 / 2.2);
-}
-
-export const inLake = (x: number, y: number, grow = 0): boolean => y < LAKE.flat + LAKE.depth + grow && lakeness(x, y, grow) < 1;
-
-/** The point on the shoreline (moved by `grow`) nearest to one close to it. */
-function toShoreline(x: number, y: number, grow: number): { x: number; y: number } {
-  for (let i = 0; i < 8; i++) {
-    const e = 0.5, f = lakeness(x, y, grow) - 1;
-    if (Math.abs(f) < 0.002) break;
-    const gx = (lakeness(x + e, y, grow) - lakeness(x - e, y, grow)) / (2 * e), gy = (lakeness(x, y + e, grow) - lakeness(x, y - e, grow)) / (2 * e);
-    const g = gx * gx + gy * gy;
-    if (g < 1e-9) break;
-    x -= (f * gx) / g;
-    y -= (f * gy) / g;
-  }
-  return { x, y };
-}
+export const PRAGS_LAKE = mountainLake({ x: 13855, half: 385, top: 186, flat: 205, depth: 335, across: 3.2, down: 2.2 });
+export const LAKE_LEFT = PRAGS_LAKE.left;
+export const LAKE_RIGHT = PRAGS_LAKE.right;
+export const { lakeness, inside: inLake, edgeY: lakeEdgeY } = PRAGS_LAKE;
+const toShoreline = PRAGS_LAKE.toShoreline;
 
 /** The jetty runs out into the lake; it is the only place where paws stay dry above the water. */
 export const JETTY = { x: 13680, half: 13, end: 462, foot: 536 } as const;

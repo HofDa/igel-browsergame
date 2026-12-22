@@ -1,4 +1,5 @@
 import type { CableStrainId, RegionId } from './BeutezugState';
+import { KARER_LAKE, LATEMAR } from './KarerStory';
 import { inLake, SEEKOFEL } from './PragserStory';
 import { GEISLER } from './VillnoessStory';
 
@@ -465,11 +466,13 @@ export function buildBeutezugWorld(): BeutezugWorldData {
   landmarks.push(
     { id: 'lm_geisler', regionId: 'eisacktal', textureKey: 'geisler', ...GEISLER, depth: 5 },
     { id: 'lm_seceda', regionId: 'eisacktal', textureKey: 'seceda-ridge', x: 11612, y: 98, scale: 1.3, depth: 5 },
+    { id: 'lm_latemar', regionId: 'eisacktal', textureKey: 'latemar', ...LATEMAR, depth: 5 },
     { id: 'lm_saeben', regionId: 'eisacktal', textureKey: 'kloster-saeben', x: 10720, y: 112, scale: 1.32, depth: 5 },
     { id: 'lm_buschenschank', regionId: 'eisacktal', textureKey: 'torggl-hut', x: 10680, y: 322, scale: 1.08, depth: 322 },
     { id: 'lm_bozen_museum', regionId: 'eisacktal', textureKey: 'bozen-museum', x: 9640, y: 345, scale: 1.0, depth: 335 },
     { id: 'lm_waltherpark', regionId: 'eisacktal', textureKey: 'walther-park', x: 9835, y: 345, scale: 1.0, depth: 334 }
   );
+  walls.push({ id: 'karer_lake_water', regionId: 'eisacktal', x: 10037, y: 186, w: 250, h: 178, kind: 'water' });
   addCompound({ regionId: 'eisacktal', questId: 'hq_eisacktal', cx: 10680, cy: 560, width: 600, height: 340, gateSide: 'east' });
   vehicles.push(
     { id: 'veh_eisacktal_ebike', regionId: 'eisacktal', strain: 'ebike', x: 10940, y: 960, name: 'Törggelen-E-Bike-Gruppe' },
@@ -614,7 +617,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
       const t = (i + 0.5) / snackCount;
       const sx = Math.round(r.xMin + 180 + t * (r.xMax - r.xMin - 360));
       const lane = r.id === 'reschensee' ? 460 + ((i * 97) % 520) : 290 + ((i * 157) % 720);
-      const sy = inLake(sx, lane, 30) ? 720 : lane; // no worms in the Wildsee
+      const sy = inLake(sx, lane, 30) || KARER_LAKE.inside(sx, lane, 70) ? 720 : lane; // no worms in the Wildsee, and none on the deck
       const kind: ProviantSpotDef['kind'] =
         r.id === 'vinschgau'
           ? (i % 3 === 0 ? 'palabirne' : i % 2 === 0 ? 'grasshopper' : 'beetle')

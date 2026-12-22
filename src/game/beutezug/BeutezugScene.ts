@@ -140,6 +140,8 @@ import {
   SIDE_QUESTS,
   sideQuestById
 } from './QuestSystem';
+import { KarerLake } from './KarerLake';
+import { atKarersee, KARER_QUEST, karerShore, RAILING } from './KarerStory';
 import { MandlnMeadow } from './MandlnMeadow';
 import { ALL_COUNTED, AT_THE_HEART, COUNT_REMARKS, HEART, MANDLN_QUEST, STONE_CHOICES } from './MandlnStory';
 import { PragserLake } from './PragserLake';
@@ -345,6 +347,7 @@ export class BeutezugScene extends Phaser.Scene {
   private mandln!: MandlnMeadow;
   private villnoess!: VillnoessMeadow;
   private prags!: PragserLake;
+  private karer!: KarerLake;
   private slippedUnder = false;
   /** How far „Nur ich und die Berge“ has come since the game was loaded. */
   private secedaStage: 'open' | 'camera' | 'leaving' | 'done' = 'open';
@@ -561,6 +564,22 @@ export class BeutezugScene extends Phaser.Scene {
         this.haltPlayer();
       },
       complete: () => this.finalizeSideQuest(sideQuestById(PRAGS_QUEST)!)
+    });
+    this.karer = new KarerLake(this, this.save.completedSideQuests.includes(KARER_QUEST), {
+      reducedMotion: this.reducedMotion,
+      text: (x, y, words, style) => this.addWorldText(x, y, words, style),
+      float: (x, y, words, color) => this.spawnFloatingText(x, y, words, color),
+      say: (line, sec) => this.stoney.say(line, sec),
+      dialogue: (beats, then) => this.hud.startDialogue(beats, then),
+      sound: kind => this.audio.playKarer(kind),
+      look: (x, y, ms) => {
+        this.cameras.main.stopFollow();
+        this.cameras.main.pan(x, y, this.reducedMotion ? 1 : ms, 'Sine.easeInOut', true);
+      },
+      complete: () => {
+        this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
+        this.finalizeSideQuest(sideQuestById(KARER_QUEST)!);
+      }
     });
     this.villnoess = new VillnoessMeadow(this, this.save.completedSideQuests.includes(VILLNOESS_QUEST), {
       reducedMotion: this.reducedMotion,
@@ -1396,7 +1415,7 @@ export class BeutezugScene extends Phaser.Scene {
     for (const q of SIDE_QUESTS) {
       if (this.save.completedSideQuests.includes(q.id)) continue;
       // Some already stand on their own meadow.
-      if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST && q.id !== PRAGS_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
+      if (q.id !== SECEDA_QUEST && q.id !== MANDLN_QUEST && q.id !== VILLNOESS_QUEST && q.id !== PRAGS_QUEST && q.id !== KARER_QUEST) this.placeCharacterVisual(q.x, q.y, q.giver);
       const badgeOffsetY =
         q.id === 'sq_pfauragni_kaltern' || q.id === 'sq_wolf_meran' || q.id === 'sq_saul_kaltern' || q.id === 'sq_watten_eisacktal'
           ? -62
@@ -1404,6 +1423,8 @@ export class BeutezugScene extends Phaser.Scene {
             ? -76 // clear of the cow's horns
             : q.id === SECEDA_QUEST || q.id === VILLNOESS_QUEST
               ? -58 // above the price board, and above the wool
+              : q.id === KARER_QUEST
+              ? -80 // above the stump and the hat
               : -34;
       const badge = this.addWorldText(q.x, q.y + badgeOffsetY, `? ${q.giver}`, {
           fontFamily: 'system-ui, sans-serif',
@@ -1758,7 +1779,6 @@ export class BeutezugScene extends Phaser.Scene {
     // 3. Eisacktal: golden chestnut trees, Torggl hut, chestnut roaster, wine barrels, wayside cross, lanterns
     for (const [x, y, key] of [
       [9820, 285, SCENERY_SPRITES.chestnutAncient],
-      [10180, 275, SCENERY_SPRITES.chestnutGold],
       [10796, 292, SCENERY_SPRITES.chestnutAmber],
       [11846, 300, SCENERY_SPRITES.chestnutGold],
       [9920, 955, SCENERY_SPRITES.chestnutRusset]
@@ -1779,7 +1799,14 @@ export class BeutezugScene extends Phaser.Scene {
     stamp(SCENERY_SPRITES.chestnutRoaster, 10570, 560, 0.95);
     stamp(SCENERY_SPRITES.barrelStack, 10860, 555, 0.9);
     stamp(SCENERY_SPRITES.waysideCross, 11420, 610, 0.9);
-    stamp(SCENERY_SPRITES.lantern, 10078, 360, 0.95);
+    stamp(SCENERY_SPRITES.lantern, 10314, 614, 0.95);
+    // The Karersee: a railing, and what storm and beetles have left of the wood beside it.
+    drawSceneryRun(this, SCENERY_SPRITES.karerGelaender, RAILING.left, RAILING.right, RAILING.y, 26);
+    for (const [key, x, y, scale] of [
+      [SCENERY_SPRITES.kaeferfichte, 9954, 482, 0.9], [SCENERY_SPRITES.kaeferfichte, 9978, 520, 1], [SCENERY_SPRITES.kaeferfichte, 9984, 606, 0.8],
+      [SCENERY_SPRITES.spruceTree, 9946, 244, 0.8], [SCENERY_SPRITES.spruceTree, 9948, 398, 0.7], [SCENERY_SPRITES.spruceTree, 10388, 252, 0.8],
+      [SCENERY_SPRITES.mossyStump, 9956, 566, 0.9], [SCENERY_SPRITES.spruceTree, 10356, 480, 0.7]
+    ] as const) stamp(key, x, y, scale);
 
     // 4. Kalterer See & Überetsch: red and white vines, rowing boat, sleeping swan, winery, lily pads
     for (const [key, left, right, y, height] of [
@@ -1789,7 +1816,7 @@ export class BeutezugScene extends Phaser.Scene {
       [SCENERY_SPRITES.vineRowLagrein, 8590, 8840, 308, 50],
       [SCENERY_SPRITES.pergolaRow, 8900, 9076, 300, 68],
       // The slopes above Klausen grow white: Kerner on wires, one row of red below it.
-      [SCENERY_SPRITES.vineRowKerner, 10290, 10510, 245, 50],
+      [SCENERY_SPRITES.vineRowKerner, 10420, 10580, 245, 50],
       [SCENERY_SPRITES.vineRowKerner, 10850, 11010, 245, 50],
       [SCENERY_SPRITES.vineRowLagrein, 10840, 11000, 303, 50]
     ] as const) {
@@ -2000,6 +2027,12 @@ export class BeutezugScene extends Phaser.Scene {
     if (who === 'Platz 37') return croppedPic(DORMOUSE_SHEET.key, 'idle_e', 0);
     if (who === 'Platz 38') return croppedPic(HEN_SHEET.key, 'idle_s', 0);
     if (who === 'Platz 39') return croppedPic(COMMON_TOAD_SHEET.key, 'idle_e', 0);
+    if (who === 'Harry Rindini') return croppedPic(SCENERY_SPRITES.kupferstecher);
+    if (who === 'Sting') return croppedPic(SCENERY_SPRITES.rangerHornisse);
+    if (who === 'Drohne Johnson' || who === 'Zweite Drohne') return croppedPic(SCENERY_SPRITES.drohne);
+    if (who === 'Nixole Kidman') return croppedPic(SCENERY_SPRITES.nixe);
+    if (who === 'Einhorn') return croppedPic(SCENERY_SPRITES.gastEinhorn);
+    if (who === 'Eiskönigin') return croppedPic(SCENERY_SPRITES.gastPrinzessin);
     if (who === 'Terence Murmel') return croppedPic(MARMOT_SHEET.key, 'idle_sw', 0);
     if (who === 'Die Alte vom Tor') return croppedPic(MARMOT_SHEET.key, 'idle_s', 0);
     if (who === 'Schwan-Claude Van Damme') return croppedPic(SCENERY_SPRITES.schwan);
@@ -2066,7 +2099,7 @@ export class BeutezugScene extends Phaser.Scene {
     const input = this.inputController.sample();
 
     // Adaptive Südtirol FM & automatic Hof-Alarm tension bass pulse
-    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen || ((this.mandln.hush || this.villnoess.hush || this.prags.hush) && !this.alarm.stars));
+    this.audio.tickMusic(dt, this.alarm.stars, this.modalPaused || this.hud.isDialogueOpen || ((this.mandln.hush || this.villnoess.hush || this.prags.hush || this.karer.watching) && !this.alarm.stars));
 
     if (this.hud.isDialogueOpen) {
       // The second half of a nervous double press must not skip the first line.
@@ -2138,7 +2171,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (this.unrollSec > 0.26) this.hedgehog.openUp();
     const rolling = this.rollRamSec > 0;
     if (rowing || (!rolling && this.hedgehog.isDefending)) moveX = moveY = 0;
-    if (this.villnoess.watching) {
+    if (this.villnoess.watching || this.karer.watching) {
       // Standing still and looking, unless somebody is after them.
       if (this.alarm.stars) this.cameras.main.startFollow(this.hedgehog.sprite, true, 0.14, 0.14);
       else moveX = moveY = 0;
@@ -2183,7 +2216,7 @@ export class BeutezugScene extends Phaser.Scene {
     const nextY = Phaser.Math.Clamp(foot.y + movement.vy * dt, 165, BZ_WORLD_HEIGHT - 24);
     const stones = this.mandln.keepOut(nextX, nextY);
     const chapel = outsideChurch(stones.x, stones.y);
-    const free = dryFeet(chapel.x, chapel.y);
+    const free = this.onShore(chapel.x, chapel.y);
     const resolved = rowing ? this.prags.row(dt, input.moveX, input.moveY) : this.resolveWallCollision(foot.x, foot.y, free.x, free.y);
     if (this.phoneViewport && !this.reducedMotion && dt > 0) {
       // Look ahead only when the feet actually move, including against a wall.
@@ -2310,6 +2343,7 @@ export class BeutezugScene extends Phaser.Scene {
       this.activeHeist?.phase !== 'getaway' &&
       !this.save.completedMainQuests.includes(regHeist.id) &&
       (!this.activeHeist || this.activeHeist.questId !== regHeist.id) &&
+      !atKarersee(newFoot.x) &&
       Math.hypot(newFoot.x - regHeist.targetX, newFoot.y - regHeist.targetY) < 420
     ) {
       this.startMainHeist(regHeist.id);
@@ -2344,7 +2378,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (stoneyTick.completed) {
       this.onStoneyCompleted(stoneyTick.completed);
     }
-    if (!rowing) Object.assign(this.stoney, dryFeet(this.stoney.x, this.stoney.y));
+    if (!rowing) Object.assign(this.stoney, this.onShore(this.stoney.x, this.stoney.y));
     else Object.assign(this.stoney, this.prags.stoneySeat, { liftPx: 0, speed: 0, facing8: 'e', aiState: 'follow' });
     this.syncStoneyVisuals(dt);
 
@@ -2370,7 +2404,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient road-trip banter from Stoney during peaceful exploration
     this.banterTimer -= dt;
-    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !rowing) {
+    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.karer.watching && !rowing) {
       this.banterTimer = 26;
       const lines = REGIONAL_BANTER[currentRegion.id];
       const idx = this.spokenBanterIndex.get(currentRegion.id) ?? 0;
@@ -2397,9 +2431,11 @@ export class BeutezugScene extends Phaser.Scene {
     this.mandln.update(dt, newFoot, this.alarm.stars === 0);
     this.villnoess.update(dt, newFoot);
     this.prags.update(dt, newFoot);
+    this.karer.update(dt, newFoot);
     this.sideQuestMarkers.get(VILLNOESS_QUEST)?.badge.setVisible(!this.villnoess.watching);
     this.sideQuestMarkers.get(PRAGS_QUEST)?.badge.setVisible(this.prags.waiting);
-    this.hud.objectiveNote = this.mandln.objective ?? this.villnoess.objective ?? this.prags.objective;
+    this.sideQuestMarkers.get(KARER_QUEST)?.badge.setVisible(!this.karer.watching);
+    this.hud.objectiveNote = this.mandln.objective ?? this.villnoess.objective ?? this.prags.objective ?? this.karer.objective;
     if (this.secedaStage === 'camera' && !this.slippedUnder && Math.abs(newFoot.x - TURNSTILE.x) < 9 && Math.abs(newFoot.y - TURNSTILE.y) < 24) {
       this.slippedUnder = true;
       this.spawnFloatingText(TURNSTILE.x, TURNSTILE.y - 44, 'Unten durch: 5 € gespart', '#ffe278');
@@ -2523,9 +2559,10 @@ export class BeutezugScene extends Phaser.Scene {
       return { x: liveSub.def.x, y: liveSub.def.y, label: liveSub.def.label, urgent: false };
     }
     // 1b. Counting stone men, or lost in the fog among them
+    if (!this.alarm.stars && this.karer.watching) return null; // there is only one place to look
     if (!this.alarm.stars && this.activeHeist?.phase !== 'getaway') {
       const foot = this.hedgehog.getFootPosition();
-      const next = this.mandln.target(foot.x, foot.y) ?? this.villnoess.target() ?? this.prags.target();
+      const next = this.mandln.target(foot.x, foot.y) ?? this.villnoess.target() ?? this.prags.target() ?? this.karer.target();
       if (next) return { ...next, urgent: false };
     }
     // 2. Active heist target / getaway safehouse
@@ -3422,9 +3459,15 @@ export class BeutezugScene extends Phaser.Scene {
     this.checkpoint();
   }
 
+  /** Two lakes nobody swims in. */
+  private onShore(x: number, y: number): { x: number; y: number } {
+    const p = dryFeet(x, y);
+    return karerShore(p.x, p.y);
+  }
+
   private resolveContextInteraction(x: number, y: number): ContextInteraction | null {
-    if (this.villnoess.watching) return null; // nothing to do but look
-    const lake = this.prags.context(x, y, this.alarm.stars === 0);
+    if (this.villnoess.watching || this.karer.watching) return null; // nothing to do but look
+    const lake = this.prags.context(x, y, this.alarm.stars === 0) ?? this.karer.context(x, y);
     if (lake) return { label: lake.label, shortLabel: lake.shortLabel, actionKind: lake.kind, run: lake.run };
     if (this.prags.rowing) return null;
     if (Math.hypot(x-KEGEL_LANE.x,y-KEGEL_LANE.y) < 64) {
@@ -4027,6 +4070,20 @@ export class BeutezugScene extends Phaser.Scene {
           this.save.trackedQuestId = q.id;
           this.hud.showBanner('NUR ICH UND DIE BERGE', 'Unten durchs Drehkreuz und rüber zu Chiara Pfauragni.', 'region', 2600);
         });
+      }
+      return;
+    }
+    if (q.id === KARER_QUEST) {
+      if (this.karer.stage === 'open') {
+        this.hud.startDialogue(q.introBeats, () => {
+          this.karer.begin();
+          this.save.trackedQuestId = q.id;
+          this.hud.showBanner('ABGETAUCHT', 'Erst der Ranger, dann die Drohnen, dann das Licht.', 'region', 2800);
+        });
+      } else {
+        this.stoney.say({
+          ranger: '„Vorne am Geländer schwebt der Ranger, Bruder.“', drones: '„Lass dich filmen. Und dann schön langsam zum Ranger.“'
+        }[this.karer.stage as string] ?? '„Scherbe für Scherbe, bis der Mond in der Mitte landet.“', 3.4);
       }
       return;
     }

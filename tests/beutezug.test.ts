@@ -65,6 +65,10 @@ import {
 import {
   afloat, BOATHOUSE, dryFeet, GATE, GATE_LANDING, inLake, inPicture, JETTY, lakeEdgeY, MOORING, PICTURE_REACH, PRAGS_QUEST, QUEUE, rowStep, SELFIE_BOATS, SWAN, TERENCE
 } from '../src/game/beutezug/PragserStory';
+import {
+  aimPoint, atKarersee, COLOURS_AFTER, HARRY, DECK, DEEP, DRONE_LOSES, DRONE_NOTICES, DRONE_SPEED, DRONE_TALKS, droneFollows, DRONES, followLight, GUESTS,
+  KARER_LAKE, KARER_QUEST, karerShore, RANGER, RANGER_REACH, SHARDS
+} from '../src/game/beutezug/KarerStory';
 import { MEADOW_TALKS } from '../src/game/beutezug/MeadowTalks';
 import { HEARING_RANGE, HofAlarmSystem, isHeard } from '../src/game/beutezug/HofAlarmSystem';
 import {
@@ -214,6 +218,70 @@ test('the Stoanerne Mandln: twelve to count, one light to follow, and the way is
   assert.equal(WHISPERS.length, LIGHT_PATH.length);
   assert.equal(WHISPERS.at(-1), 'dreizehn');
   assert.equal(STONE_CHOICES.length, 3);
+});
+
+test('the Karersee: drones can be led to the ranger, and the light finds a way through all five pieces', () => {
+  const q = SIDE_QUESTS.find(s => s.id === KARER_QUEST)!, world = buildBeutezugWorld();
+  assert.equal(regionAtX(q.x).id, q.regionId);
+  assert.ok(NEWSPAPER_ARTICLES.some(a => a.heistId === KARER_QUEST));
+  const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  const { inside } = KARER_LAKE;
+  for (const p of [HARRY, RANGER, ...GUESTS, ...SHARDS]) {
+    assert.ok(atKarersee(p.x));
+    assert.deepEqual(karerShore(p.x, p.y), { x: p.x, y: p.y }, 'whoever has to be reached stands on land');
+    assert.ok(!world.walls.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h));
+  }
+  for (const p of GUESTS) assert.ok(p.x > DECK.left && p.x < DECK.right && p.y > DECK.top && p.y < DECK.bottom, 'the guests stay on the deck');
+  for (const p of [...world.proviant, ...world.crates, ...world.vehicles, ...world.covers, ...world.cableBoxes, ...SIDE_QUESTS, ...RENTAL_ADS, ...POSTCARD_SPOTS]) {
+    assert.ok(!inside(p.x, p.y, 6), `${JSON.stringify(p).slice(0, 60)} is under water`);
+  }
+  for (let x = 9960; x <= 10370; x += 10) {
+    for (let y = 170; y <= 480; y += 10) {
+      const p = karerShore(x, y);
+      if (!inside(x, y, 4)) assert.deepEqual(p, { x, y });
+      assert.ok(!inside(p.x, p.y, 2), `dry at ${x}/${y}`);
+      if (inside(x, y, 4) && !inside(x, y, -4)) assert.ok(far(p, { x, y }) < 14, `no leap at ${x}/${y}`);
+    }
+  }
+  const p = karerShore(DEEP.x, 330);
+  assert.ok(!inside(p.x, p.y), 'even from the middle');
+
+  // Drones: seen from the shore, kept a while, slower than a hedgehog that means it.
+  assert.equal(DRONE_TALKS.length, DRONES.length);
+  assert.ok(droneFollows(false, DRONE_NOTICES - 1) && !droneFollows(false, DRONE_NOTICES + 1) && droneFollows(true, DRONE_NOTICES + 1) && !droneFollows(true, DRONE_LOSES + 1));
+  for (const d of DRONES) {
+    let best = Infinity;
+    for (let x = 9960; x <= 10370; x += 4) for (let y = 200; y <= 500; y += 4) if (!inside(x, y, 4)) best = Math.min(best, far(d, { x, y }));
+    assert.ok(best < DRONE_NOTICES - 34, 'a drone notices somebody on the shore, wherever it is on its round: ' + best);
+    assert.ok(far(d, RANGER) > RANGER_REACH + 60, 'and does not fly into the ranger by itself');
+  }
+  assert.ok(DRONE_SPEED < 122 && DRONE_SPEED > 80);
+
+  // The light: dark at first, solvable, never within a few taps by accident, and no piece aims at one it cannot see for another.
+  assert.deepEqual(followLight(SHARDS.map(s => s.start)), { path: [0], end: 'wald', whole: false });
+  assert.equal(COLOURS_AFTER.length, SHARDS.length + 1);
+  assert.equal(COLOURS_AFTER.at(-1), 7);
+  const all = SHARDS.reduce((n, s) => n * s.aims.length, 1), solutions: number[] = [];
+  for (let k = 0; k < all; k++) {
+    let rest = k;
+    const turns = SHARDS.map(s => { const t = rest % s.aims.length; rest = Math.floor(rest / s.aims.length); return t; });
+    const light = followLight(turns);
+    assert.ok(light.path.length <= SHARDS.length && new Set(light.path).size === light.path.length);
+    if (light.whole) solutions.push(SHARDS.reduce((n, s, i) => n + (turns[i]! - s.start + s.aims.length) % s.aims.length, 0));
+  }
+  assert.ok(solutions.length >= 1 && solutions.length <= 4, 'a few ways: ' + solutions);
+  assert.ok(Math.min(...solutions) >= 5 && Math.min(...solutions) <= 10, 'taps: ' + solutions);
+  for (const [i, s] of SHARDS.entries()) {
+    for (const aim of s.aims) {
+      const from = { x: s.x, y: s.y - 20 }, to = aimPoint(aim), d = far(from, to);
+      for (const [j, other] of SHARDS.entries()) {
+        if (j === i || j === aim) continue;
+        const t = ((other.x - from.x) * (to.x - from.x) + (other.y - 20 - from.y) * (to.y - from.y)) / (d * d);
+        if (t <= 0 || t >= 1) continue;
+        assert.ok(far({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, { x: other.x, y: other.y - 20 }) > 16, `the ray from ${i} to ${aim} passes through ${j}`);
+      }
+    }
+  }
 });
 
 test('the Pragser Wildsee: paws stay dry, boats stay wet, and the door can be reached between two pictures', () => {
@@ -569,11 +637,11 @@ test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted r
   assert.ok(world.vehicles.some((v) => v.id === 'veh_vinschgau_ersatzbus'), 'last Vinschger Schienenersatz-Bus parked as Kabel-Menü gag');
   assert.ok(SHOP_ITEMS.some((i) => i.id === 'marende_tafel'), 'Südtiroler Marende-Brett available for Villa Sonnenschein');
   assert.equal(BIATHLON_COMMENTARY.length, 5);
-  assert.equal(NEWSPAPER_ARTICLES.length, 18);
-  assert.equal(BEUTEZUG_TROPHIES.length, 25);
+  assert.equal(NEWSPAPER_ARTICLES.length, 19);
+  assert.equal(BEUTEZUG_TROPHIES.length, 26);
   assert.equal(POSTCARD_SPOTS.length, 7);
   assert.equal(HEIST_VAULTS.length, 3);
-  assert.equal(CAST_DOSSIER.length, 14);
+  assert.equal(CAST_DOSSIER.length, 17);
   for (const [name, talks] of Object.entries(MEADOW_TALKS)) {
     assert.ok(talks.length >= 2, `${name} has more than one chat`);
     for (const talk of talks) assert.ok(talk.some((b) => b.who === name), `${name} speaks in each of their chats`);

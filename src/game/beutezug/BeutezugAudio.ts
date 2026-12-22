@@ -374,6 +374,25 @@ export class BeutezugAudio {
     }
   }
 
+  /** Glass, wings and a whole rainbow at the Karersee. */
+  public playKarer(kind: 'turn' | 'lit' | 'buzz' | 'splash' | 'rainbow'): void {
+    if (kind === 'splash') this.playLake('splash');
+    else if (kind === 'turn') {
+      this.tone(1318.5, 0, 0.1, 'sine', 0.035, 1180);
+      this.tone(2637, 0.01, 0.16, 'sine', 0.012);
+    } else if (kind === 'lit') {
+      [1046.5, 1318.5, 1975.5].forEach((f, i) => this.tone(f, i * 0.07, 0.9, 'sine', 0.03));
+    } else if (kind === 'buzz') {
+      this.tone(196, 0, 0.34, 'sawtooth', 0.022, 232);
+      this.tone(203, 0.03, 0.34, 'sawtooth', 0.018, 226);
+    } else {
+      // Seven notes, one for each colour, and then all of them at once.
+      const steps = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+      steps.forEach((f, i) => this.tone(f, 0.5 + i * 0.36, 2.6, 'sine', 0.036));
+      steps.forEach((f, i) => { if (i % 2 === 0) this.tone(f / 2, 3.3, 3.4, 'triangle', 0.028); });
+    }
+  }
+
   /** Authentic rhythmic wooden Vinschgau Waalschelle water-hammer „klack!“. */
   public playWaalKlack(): void {
     this.tone(620, 0, 0.04, 'triangle', 0.09, 260);

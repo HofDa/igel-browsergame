@@ -248,8 +248,8 @@ try {
     // Interactive Falter White side quest: Stoney chews the glaring streetlamp cable!
     await page.evaluate(() => {
       const s = window.__igelGame.scene.getScene('BeutezugScene');
-      s.hedgehog.setFootPosition(10080, 365);
-      s.stoney.teleportNear(10080, 365);
+      s.hedgehog.setFootPosition(10316, 619);
+      s.stoney.teleportNear(10316, 619);
     });
     await page.waitForTimeout(120);
     await page.locator('.igel-btn-stoney').tap();

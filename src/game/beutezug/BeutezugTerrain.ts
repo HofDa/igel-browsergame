@@ -13,6 +13,7 @@ import {
 } from './BeutezugTerrainCache';
 import { renderBeutezugChunkOnGpu } from './BeutezugTerrainGpu';
 import { inLarchMeadow } from './MandlnStory';
+import { KARER_LAKE } from './KarerStory';
 import { inLake, LAKE_LEFT, LAKE_RIGHT } from './PragserStory';
 import {
   BZ_START_POS,
@@ -197,7 +198,7 @@ export function renderOrganicSuedtirolTerrain(
       if (r.id === 'reschensee' && fy < 430) continue;
       if (r.id === 'kaltern' && fy > 1055) continue;
       if (r.id === 'vinschgau' && Math.abs(fy - 622) < 30) continue;
-      if (inLarchMeadow(fx, fy) || inLake(fx, fy, 26)) continue; // no geraniums up there, and none in the water
+      if (inLarchMeadow(fx, fy) || inLake(fx, fy, 26) || KARER_LAKE.inside(fx, fy, 40)) continue; // no geraniums up there, and none in the water
       const key = floraPalette[f % floraPalette.length]!;
       if (scene.textures.exists(key)) {
         scene.add
@@ -220,6 +221,12 @@ export function renderOrganicSuedtirolTerrain(
       for (let w = 0; w < 14; w++) {
         const gx = LAKE_LEFT + 60 + ((w * 211) % (LAKE_RIGHT - LAKE_LEFT - 120)), gy = 226 + ((w * 97) % 270);
         if (inLake(gx, gy, -30)) waterGlints.push({ x: gx, y: gy, width: 14, color: 0xbff0e2 });
+      }
+    }
+    if (r.id === 'eisacktal') {
+      for (let w = 0; w < 9; w++) {
+        const gx = KARER_LAKE.left + 40 + ((w * 97) % 264), gy = 236 + ((w * 71) % 180);
+        if (KARER_LAKE.inside(gx, gy, -26)) waterGlints.push({ x: gx, y: gy, width: 12, color: 0xd0f8e4 });
       }
     }
     if (r.id === 'kaltern' || r.id === 'reschensee') {
@@ -271,8 +278,9 @@ export function renderOrganicSuedtirolTerrain(
           : r.id === 'sexten'
             ? SCENERY_SPRITES.larchFence
             : SCENERY_SPRITES.woodenFence;
-      // The Pragser Wildsee reaches up to the rock: no fence through the water.
-      const gaps: readonly (readonly [number, number])[] = r.id === 'pustertal' ? [[r.xMin + 40, LAKE_LEFT - 12]] : [[r.xMin + 40, r.xMax - 40]];
+      // The Pragser Wildsee and the Karersee reach up to the rock: no fence through the water.
+      const gaps: readonly (readonly [number, number])[] = r.id === 'pustertal' ? [[r.xMin + 40, LAKE_LEFT - 12]]
+        : r.id === 'eisacktal' ? [[r.xMin + 40, KARER_LAKE.left - 14], [KARER_LAKE.right + 14, r.xMax - 40]] : [[r.xMin + 40, r.xMax - 40]];
       for (const [left, right] of gaps) drawSceneryRun(scene, borderKey, left, right, 178, 22);
     }
   }

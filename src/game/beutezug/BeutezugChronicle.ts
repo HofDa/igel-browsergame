@@ -157,6 +157,14 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     headline: 'BOOT NEUN VERMISST: VERLEIH HAT NUR ACHT!',
     lead: 'Am Pragser Wildsee wird seit gestern nach Boot neun gesucht. Nach Angaben des Verleihs hat es nie existiert, was die Suche erschwert. Boot sechs kehrte mit einem Fahrgast weniger zurück; er sei umgestiegen, heißt es. Auf den Fotos der übrigen Gäste sind nur die übrigen Gäste zu sehen.',
     quote: 'Bootsverleiher Schwan-Claude Van Damme: „Solange es nicht zurück ist, läuft die Zeit.“'
+  },
+  {
+    heistId: 'sq_karersee_regenbogen',
+    issueNo: 19,
+    regionLabel: 'WELSCHNOFEN · KARERSEE',
+    headline: 'REGENBOGEN UM MITTERNACHT: RANGER PRÜFT GENEHMIGUNG!',
+    lead: 'Über dem Karersee steht seit gestern Nacht ein Regenbogen. Er war zuletzt vor einigen hundert Jahren als zerbrochen gemeldet worden. Laut Augenzeugen hat sich ein Borkenkäfer im Umhang bei einem Bergmolch entschuldigt; die Entschuldigung sei angenommen worden, der Borkenkäfer nicht. Zwei Drohnen, die Aufnahmen hätten machen können, waren da schon im Insektenhotel.',
+    quote: 'Ranger Sting: „Heimische Art. Darf bleiben.“'
   }
 ];
 
@@ -331,6 +339,14 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     check: (s) => s.completedSideQuests.includes('sq_pragser_boot')
   },
   {
+    id: 'tr_ganzer_satz',
+    icon: '🌈',
+    title: 'Nein ist ein ganzer Satz',
+    description: 'Stell am Karersee den Regenbogen wieder auf und hör zu, was die Nixe dazu sagt.',
+    rewardGlitzer: 24,
+    check: (s) => s.completedSideQuests.includes('sq_karersee_regenbogen')
+  },
+  {
     id: 'tr_fuenf_minuten',
     icon: '🐑',
     title: 'Fünf Minuten',
@@ -451,6 +467,24 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
     role: 'Bootsverleih, Aufsicht, Nahkampf',
     region: 'Pragser Wildsee, am Steg',
     bio: 'Vermietet acht Boote für die ImmoMaus und vermisst neun. Den Spagat zwischen Dienst und Freizeit hat er nie geübt, er hat keine Freizeit.'
+  },
+  {
+    who: 'Harry Rindini',
+    role: 'Borkenkäfer, Entfesselungskünstler',
+    region: 'Karersee, auf dem Baumstumpf',
+    bio: 'Zwei Millimeter Käfer, drei Millimeter Hut. Befreit Bäume von ihrer Rinde; die Arbeit machen der Sturm und sein Cousin, der Buchdrucker. War früher Hexenmeister von Masaré und hat mit einem Regenbogen um eine Nixe geworben. Vergessen hat er dabei zwei Dinge: die Verkleidung und zu fragen.'
+  },
+  {
+    who: 'Sting',
+    role: 'Ranger, der erste am See',
+    region: 'Karersee, am Geländer',
+    bio: 'Eine Hornisse im öffentlichen Dienst, vorher bei der Polizei. Schaut zu, bei jedem Schritt, den man macht. Drohnen sind bei ihm verboten. Früher waren sie Abendessen, das ist jetzt anders geregelt.'
+  },
+  {
+    who: 'Nixole Kidman',
+    role: 'Nixe, genau genommen ein Bergmolch',
+    region: 'Karersee, zweiundzwanzig Meter tief',
+    bio: 'Ist vor ein paar hundert Jahren abgetaucht und hat es keinen Tag bereut. Sammelt, was von oben kommt: Drohnen, Sonnenbrillen, einen Regenbogen. Sagt wenig, das dafür einmal.'
   },
   {
     who: 'Käpt’n Jack Spatz',
