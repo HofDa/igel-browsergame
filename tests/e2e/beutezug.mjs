@@ -72,8 +72,8 @@ try {
       const s = window.__igelGame.scene.getScene('BeutezugScene');
       return { seconds: s.scoutSeconds, label: s.resolveActiveObjectiveCoords()?.label };
     });
-    assert.ok(firstTrail.seconds > 6, `the trail to the first crate shows by itself (${firstTrail.seconds} s)`);
-    assert.equal(firstTrail.label, 'Kiste knacken', 'and leads to a crate');
+    assert.ok(firstTrail.seconds > 6, `the trail to the first loot shows by itself (${firstTrail.seconds} s)`);
+    assert.equal(firstTrail.label, 'Zum Tor', 'and leads through the gate, not into the fence');
     await page.waitForTimeout(400);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/sexten-first-trail.png' });
     assert.equal(await page.locator('.igel-btn-stoney').isVisible(), true, 'compact Stoney whistle pill visible on touch');
@@ -290,14 +290,14 @@ try {
       'Bill Murmel 3-item live selfie-loot side quest completed'
     );
 
-    // Test Kim Kuhdashian interactive Alm-Drama Jury modal in Pustertal!
+    // Test Kim Kuhdashian interactive Die Glocken-Jury modal in Pustertal!
     await page.evaluate(() => {
       const s = window.__igelGame.scene.getScene('BeutezugScene');
       s.hedgehog.setFootPosition(12440, 340);
     });
     await page.waitForTimeout(120);
     await page.locator('.igel-btn-interact').tap();
-    await page.locator('.bz-modal').getByText(/Alm-Drama Jury/i).waitFor();
+    await page.locator('.bz-modal').getByText(/Die Glocken-Jury/i).waitFor();
     await page.locator('.bz-choice-btn').nth(2).tap();
     await page.getByRole('button', { name: /Jury-Honorar/i }).tap();
     assert.ok(

@@ -241,32 +241,32 @@ export function computeStoneyTell(
   if (tags.includes('MAX')) {
     return {
       icon: '👃',
-      gesture: 'Stoney rümpft auffällig die Nase!',
-      meaning: 'Deuten: Er hält den MAX (♥️ König) bereit!',
+      gesture: 'Stoney rümpft die Nase.',
+      meaning: 'Er hat den MAX (♥️ König).',
       tag: 'MAX'
     };
   }
   if (tags.includes('WELI')) {
     return {
       icon: '😉',
-      gesture: 'Stoney zwinkert dir frech mit dem linken Auge zu!',
-      meaning: 'Deuten: Er hat den WELI (🔔 6) auf der Pfote!',
+      gesture: 'Stoney zwinkert dir zu. Dreimal, sicherheitshalber.',
+      meaning: 'Er hat den WELI (🔔 6).',
       tag: 'WELI'
     };
   }
   if (tags.includes('SPITZ')) {
     return {
       icon: '👅',
-      gesture: 'Stoney schnalzt leise mit der Zunge!',
-      meaning: 'Deuten: Der SPITZ (🌰 7) wartet bei ihm!',
+      gesture: 'Stoney schnalzt mit der Zunge.',
+      meaning: 'Er hat den SPITZ (🌰 7).',
       tag: 'SPITZ'
     };
   }
   if (tags.includes('RECHTER')) {
     return {
       icon: '🤨',
-      gesture: 'Stoney hebt stolz eine Augenbraue!',
-      meaning: 'Deuten: Er hat den RECHTEN (Haube)!',
+      gesture: 'Stoney hebt eine Augenbraue.',
+      meaning: 'Er hat den RECHTEN.',
       tag: 'RECHTER'
     };
   }
@@ -274,15 +274,15 @@ export function computeStoneyTell(
   if (trumpCount >= 2) {
     return {
       icon: '🐾',
-      gesture: 'Stoney trommelt entspannt aufs Weinfass.',
-      meaning: `Solides Blatt – er hat ${trumpCount} Schlag-/Trumpfkarten.`,
+      gesture: 'Stoney trommelt auf das Weinfass.',
+      meaning: `Er hat ${trumpCount} gute Karten.`,
       tag: 'TRUMPF'
     };
   }
   return {
     icon: '💨',
-    gesture: 'Stoney seufzt und lässt eine kleine Moschuswolke ziehen…',
-    meaning: 'Dünnes Blatt bei Stoney – Bruder, heute liegt’s an dir!',
+    gesture: 'Stoney schaut in seine Karten und seufzt.',
+    meaning: 'Er hat nichts. Heute liegt es an dir.',
     tag: 'NIX'
   };
 }
@@ -360,7 +360,7 @@ export class WattenMatch {
 
   public banter: WattenBanter = {
     speaker: 'Gitti die Fuchs-Wirtin',
-    text: 'Griaß enk am Weinfass! A flotte Partie Südtiroler Watten bis 7 Punkte – Karten auf’n Tisch!',
+    text: '„Setzt euch. Watten bis sieben Punkte. Wer verliert, räumt das Fass ab.“',
     tone: 'normal'
   };
 
@@ -416,10 +416,10 @@ export class WattenMatch {
       this.banter = {
         speaker: 'Gitti die Fuchs-Wirtin',
         text: this.gspannt
-          ? '⚡ GSPANNT! Es geht um 3 Punkte! Igel, du bist dran – sag dein Schlag an!'
+          ? '⚡ „Gspannt. Es geht um drei Punkte. Igel, sag den Schlag an.“'
           : isFirst
-            ? 'Griaß enk am Weinfass! I hab austeilt – Igel, sag dein Schlag an! (Tipp: Nimm a Zahl, die du selbst hast!)'
-            : 'Frische Blattln! Igel, welchen Schlag sagst du an?',
+            ? '„Ich hab ausgeteilt. Igel, sag den Schlag an. Nimm am besten eine Zahl, die du selbst hast.“'
+            : '„Neue Karten, alte Gegner. Igel, welcher Schlag?“',
         tone: this.gspannt ? 'bid' : 'normal'
       };
     } else {
@@ -431,7 +431,7 @@ export class WattenMatch {
         this.phase = 'choose_trump';
         this.banter = {
           speaker: ansagerName as WattenBanter['speaker'],
-          text: `„I sag in ${rankFullLabel(chosenSchlag)} als Schlag an! Passt schun – Igel, welche Farbe machst du Trumpf?“`,
+          text: `„Ich sag ${rankFullLabel(chosenSchlag)} als Schlag. Igel, du machst Trumpf. Welche Farbe?“`,
           tone: 'normal'
         };
       } else {
@@ -439,7 +439,7 @@ export class WattenMatch {
         const chosenTrump = this.pickAiTrump(this.dealerSeat, chosenSchlag);
         this.trump = chosenTrump;
         this.beginPlayPhase(
-          `${WATTEN_SEATS[this.ansagerSeat]!.shortName} sagt ${rankFullLabel(chosenSchlag)} an · ${WATTEN_SEATS[this.dealerSeat]!.shortName} macht ${suitIcon(chosenTrump)} ${suitLabel(chosenTrump)} Trumpf!`
+          `${WATTEN_SEATS[this.ansagerSeat]!.shortName} sagt ${rankFullLabel(chosenSchlag)} an · ${WATTEN_SEATS[this.dealerSeat]!.shortName} macht ${suitIcon(chosenTrump)} ${suitLabel(chosenTrump)} Trumpf.`
         );
       }
     }
@@ -453,9 +453,9 @@ export class WattenMatch {
     const dealerTrump = this.pickAiTrump(this.dealerSeat, rank);
     this.trump = dealerTrump;
     const quips = [
-      `„${rankFullLabel(rank)} also? Mutig, Stachelkugel! Dann mach i ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} Trumpf – schau ma mal!“`,
-      `„Ah, ${rankFullLabel(rank)}! Na guat, dann wird ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} Trumpf. Sepp, mach dich bereit!“`,
-      `„${rankFullLabel(rank)}?! Des riecht nach Falle – i kontere mit ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} als Trumpf!“`
+      `„${rankFullLabel(rank)}? Mutig. Dann mach ich ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} Trumpf.“`,
+      `„${rankFullLabel(rank)}. Von mir aus. ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} ist Trumpf. Sepp, wach auf.“`,
+      `„${rankFullLabel(rank)}. Das riecht nach einer Falle. Kann auch der Marder sein. ${suitIcon(dealerTrump)} ${suitLabel(dealerTrump)} ist Trumpf.“`
     ];
     this.beginPlayPhase(pick(quips, this.rng), 'Gitti die Fuchs-Wirtin');
     return true;
@@ -466,8 +466,8 @@ export class WattenMatch {
     if (this.phase !== 'choose_trump') return false;
     this.trump = suit;
     const quips = [
-      `„${suitIcon(suit)} ${suitLabel(suit)} Trumpf! Passt schun, Bruder – schau auf mein Gesicht, i deut dir was i hab!“`,
-      `„Sauber, ${suitIcon(suit)} ${suitLabel(suit)}! Sepp schaut schon ganz sauer drein, haha!“`
+      `„${suitIcon(suit)} ${suitLabel(suit)} ist Trumpf. Gut, Bruder. Und jetzt schau mir ins Gesicht.“`,
+      `„${suitIcon(suit)} ${suitLabel(suit)}. Sepp hat gerade geschluckt. Das ist gut.“`
     ];
     this.beginPlayPhase(pick(quips, this.rng), 'Stoney');
     return true;
@@ -501,19 +501,19 @@ export class WattenMatch {
               : 'den Rechten';
       this.banter = {
         speaker: 'Stoney',
-        text: `😉 „Verstanden, Bruder – du hast ${label}! Gitti, schau nit so skeptisch, i hab bloß a Fliege im Aug!“`,
+        text: `😉 „Hab’s gesehen, du hast ${label}. Gitti, schau weg, das ist privat.“`,
         tone: 'good'
       };
     } else if (tag === 'LINKER' || tag === 'TRUMPF') {
       this.banter = {
         speaker: 'Stoney',
-        text: '🐾 „Alles klar, du hältst paar Trümpfe – i lock dem Dachs seine dicken Karten raus!“',
+        text: '🐾 „Ein paar Trümpfe also. Dann lock ich dem Dachs die dicken Karten heraus.“',
         tone: 'good'
       };
     } else {
       this.banter = {
         speaker: 'Gitti die Fuchs-Wirtin',
-        text: '🦊 „Haha, was rümpfsch denn so nervös, Igel? Hast wohl bloß Spatzen auf der Hand!“',
+        text: '🦊 „Was zuckst du so, Igel? Ist das ein Zeichen oder ein Floh?“',
         tone: 'bad'
       };
     }
@@ -547,8 +547,8 @@ export class WattenMatch {
         speaker: 'Sepp der Schlaudachs',
         text: pick(
           [
-            `✊ *KLOPF!* „Um ${nextStakes}?! Mia gehn mit, Stachelkugel! Vor am Igel und am stinkenden Marder renn i nit davon!“`,
-            `✊ *KLOPF!* „Gitti, halt mein Vernatsch – um ${nextStakes} spiel ma! Jetzt wird ausgschmiert!“`
+            `✊ „Um ${nextStakes}? Wir gehen mit. Vor einem Igel lauf ich nicht davon. Ich lauf generell nicht.“`,
+            `✊ „Gitti, halt meinen Vernatsch. Wir spielen um ${nextStakes}.“`
           ],
           this.rng
         ),
@@ -563,14 +563,14 @@ export class WattenMatch {
       speaker: 'Gitti die Fuchs-Wirtin',
       text: pick(
         [
-          `🏃 „Naa, um ${nextStakes} is ma zu heiß – Sepp, mia gehn! Nehmts eure ${wonPoints} Punkte, ihr Schlitzohren!“`,
-          `🏃 „Des riecht nach Max und Weli… mia gehn! Vergelt’s Gott, aber um ${nextStakes} zahl i nit drauf!“`
+          `🏃 „Um ${nextStakes}? Das ist mir zu teuer. Sepp, wir gehen. Nehmt eure ${wonPoints} Punkte.“`,
+          `🏃 „Der Marder rümpft die Nase, und diesmal riecht er nicht sich selbst. Um ${nextStakes} spiel ich da nicht.“`
         ],
         this.rng
       ),
       tone: 'good'
     };
-    this.concludeRound('us', `Gegner sind gegangen! Ihr kassiert sauber +${wonPoints} Punkte durch freches Bieten.`);
+    this.concludeRound('us', `Sepp und Gitti sind gegangen. Ihr bekommt +${wonPoints} Punkte.`);
     return { accepted: false, folded: true };
   }
 
@@ -586,8 +586,8 @@ export class WattenMatch {
         speaker: 'Stoney',
         text: pick(
           [
-            `🔥 „Um ${this.stakes}? Mia gehn mit! Lei lasn, Bruder – jetzt zeig ma ihnen, wo der Bartl den Most holt!“`,
-            `🔥 „Gebongt, um ${this.stakes}! Gitti blöfft doch bloß – mach ma sie platt!“`
+            `🔥 „Um ${this.stakes}? Wir gehen mit. Ich hab nichts zu verlieren. Ich hab ja nichts.“`,
+            `🔥 „Um ${this.stakes}. Gitti blufft. Fuchs bleibt Fuchs.“`
           ],
           this.rng
         ),
@@ -598,10 +598,10 @@ export class WattenMatch {
       this.pendingEnemyBidBy = null;
       this.banter = {
         speaker: 'Stoney',
-        text: `🏃 „Kluger Rückzug, Bruder! Lieber ${lostPoints} hergeben als um ${this.stakes + 1} baden gehen. Nächste Runde pack ma sie!“`,
+        text: `🏃 „Schon recht. Lieber ${lostPoints} verlieren als ${this.stakes + 1}. So weit kann ich rechnen.“`,
         tone: 'bad'
       };
-      this.concludeRound('them', `Ihr seid gegangen – Sepp & Gitti kassieren +${lostPoints} Punkte.`);
+      this.concludeRound('them', `Ihr seid gegangen. Sepp und Gitti bekommen +${lostPoints} Punkte.`);
     }
   }
 
@@ -623,7 +623,7 @@ export class WattenMatch {
       const winTeam = seatTeam(win.seat);
       if (winTeam === 'us') this.tricksUs += 1;
       else this.tricksThem += 1;
-      this.lastTrickLabel = `${WATTEN_SEATS[win.seat]!.shortName} sticht mit ${cardDisplayName(win.card)}!`;
+      this.lastTrickLabel = `${WATTEN_SEATS[win.seat]!.shortName} sticht mit ${cardDisplayName(win.card)}.`;
       this.phase = 'trick_done';
       this.banter = this.trickWinBanter(win.seat, win.card);
     } else {
@@ -661,8 +661,8 @@ export class WattenMatch {
           speaker: WATTEN_SEATS[seat]!.name as WattenBanter['speaker'],
           text:
             seat === 3
-              ? `✊ *KLOPF!* „Ausschaffen um ${nextVal}, Igel! Traust di mitzugehen oder gehsch lieber Kastanien sammeln?“`
-              : `✊ *KLOPF!* „I biet um ${nextVal}! Entweder ihr gehts mit oder ihr räumts des Weinfass!“`,
+              ? `✊ „Ich biete ${nextVal}, Igel. Gehst du mit, oder musst du zu deinen Kastanien?“`
+              : `✊ „${nextVal}. Mitgehen oder das Fass räumen.“`,
           tone: 'bid'
         };
         return 'bid';
@@ -682,10 +682,10 @@ export class WattenMatch {
     this.trick = [];
 
     if (this.tricksUs >= 3) {
-      return this.concludeRound('us', `Starker Stich! Ihr holt ${this.tricksUs}:${this.tricksThem} Stiche (+${this.stakes} Punkte)!`);
+      return this.concludeRound('us', `Ihr holt ${this.tricksUs}:${this.tricksThem} Stiche, +${this.stakes} Punkte.`);
     }
     if (this.tricksThem >= 3) {
-      return this.concludeRound('them', `Sepp & Gitti holen ${this.tricksThem}:${this.tricksUs} Stiche (+${this.stakes} Punkte).`);
+      return this.concludeRound('them', `Sepp und Gitti holen ${this.tricksThem}:${this.tricksUs} Stiche, +${this.stakes} Punkte.`);
     }
 
     this.turnSeat = winner;
@@ -705,7 +705,7 @@ export class WattenMatch {
       this.phase = 'match_done';
       this.banter = {
         speaker: 'Stoney',
-        text: `🏆 „GWONNEN (${this.scoreUs}:${this.scoreThem})!! A richtige Gaudi, Bruder! Sepp schaut drein wie a begossener Dachs – her mit dem Glitzer-Pott!“`,
+        text: `🏆 „${this.scoreUs}:${this.scoreThem}. Gewonnen, Bruder. Sepp zählt schon die Karten nach.“`,
         tone: 'good'
       };
       return 'match_done';
@@ -714,7 +714,7 @@ export class WattenMatch {
       this.phase = 'match_done';
       this.banter = {
         speaker: 'Sepp der Schlaudachs',
-        text: `🦡 „${this.scoreThem}:${this.scoreUs} – ausgschmiert, ihr zwoa! Aber koa Sorg, a echte Revanche am Weinfass geht immer!“`,
+        text: `🦡 „${this.scoreThem}:${this.scoreUs}. Tut mir leid. Stimmt nicht, tut es mir gar nicht. Aber eine Revanche kriegt ihr immer.“`,
         tone: 'bad'
       };
       return 'match_done';
@@ -823,10 +823,10 @@ export class WattenMatch {
         speaker: WATTEN_SEATS[seat]!.name as WattenBanter['speaker'],
         text:
           seat === 0
-            ? '👑 „DER MAXL! Da hilft koa Beten mehr, Sepp!“'
+            ? '👑 „Der Max. Den habe ich mir aufgehoben. Ich hebe alles auf.“'
             : seat === 2
-              ? '👑 „BÄM! Der Gottsöberste – MAX auf’s Fass, Bruder!“'
-              : '👑 „Hoho! Der Maxl grüßt aus dem Eisacktal – stich den mal!“',
+              ? '👑 „Der Max. Die Nase hat es gesagt.“'
+              : '👑 „Der Max. Nur anschauen, nicht anfassen.“',
         tone: seatTeam(seat) === 'us' ? 'good' : 'bad'
       };
     } else if (tag === 'WELI') {
@@ -834,10 +834,10 @@ export class WattenMatch {
         speaker: WATTEN_SEATS[seat]!.name as WattenBanter['speaker'],
         text:
           seat === 2
-            ? '🔔 „DER WELI! Hab i dir doch zugezwinkert, Bruder!“'
+            ? '🔔 „Der Weli. Deswegen hab ich ja gezwinkert.“'
             : seat === 0
-              ? '🔔 „Schell-Sechser – der Südtiroler Weli liegt!“'
-              : '🔔 „Da Weli! Den hab i mir für die Marende aufgehoben!“',
+              ? '🔔 „Schell-Sechser, der Weli. Klein und unterschätzt.“'
+              : '🔔 „Der Weli. Den hab ich unter dem Speck versteckt.“',
         tone: seatTeam(seat) === 'us' ? 'good' : 'bad'
       };
     } else if (tag === 'SPITZ') {
@@ -845,14 +845,14 @@ export class WattenMatch {
         speaker: WATTEN_SEATS[seat]!.name as WattenBanter['speaker'],
         text:
           seat === 2
-            ? '🌰 „SPITZ! So scharf wie deine Stacheln, Bruder!“'
-            : '🌰 „Eichel-Siebener – der Spitz sticht zu!“',
+            ? '🌰 „Der Spitz. Sticht fast so gut wie du.“'
+            : '🌰 „Eichel-Siebener, der Spitz.“',
         tone: seatTeam(seat) === 'us' ? 'good' : 'bad'
       };
     } else if (tag === 'RECHTER') {
       this.banter = {
         speaker: WATTEN_SEATS[seat]!.name as WattenBanter['speaker'],
-        text: `⚡ „DER RECHTE (${cardDisplayName(card)})! Die Haube sitzt!“`,
+        text: `⚡ „Der Rechte, ${cardDisplayName(card)}.“`,
         tone: seatTeam(seat) === 'us' ? 'good' : 'bad'
       };
     }
@@ -867,15 +867,15 @@ export class WattenMatch {
           winner === 2
             ? pick(
                 [
-                  `„Eingesackt mit ${cardDisplayName(card)}! Passt schun, Bruder – ${this.tricksUs}:${this.tricksThem} Stiche!“`,
-                  `„Meiner! Und Sepp, der Geruch kommt nit von meinen Karten, des is mein Natur-Moschus!“`
+                  `„Meiner, mit ${cardDisplayName(card)}. ${this.tricksUs}:${this.tricksThem}, Bruder.“`,
+                  '„Meiner. Und nein, Sepp, das sind nicht die Karten. Das bin ich.“'
                 ],
                 this.rng
               )
             : pick(
                 [
-                  `„Grmpf… der Igel holt den Stich mit ${cardDisplayName(card)}! Gitti, hast du dem die Karten gezinkt?!“`,
-                  `„Sauber gestochen, Stachelkugel… ${this.tricksUs}:${this.tricksThem}. Aber der Abend is noch jung!“`
+                  `„${cardDisplayName(card)}, und das vom Igel. Gitti, wer hat da gemischt?“`,
+                  `„Sauber gestochen. ${this.tricksUs}:${this.tricksThem}. Aber ich sitz hier noch länger.“`
                 ],
                 this.rng
               ),
@@ -888,15 +888,15 @@ export class WattenMatch {
         winner === 1
           ? pick(
               [
-                `„Hähä! Der Stich wandert in den Dachsbau (${cardDisplayName(card)}) – ${this.tricksThem}:${this.tricksUs}!“`,
-                `„Alte Buschenschank-Schule! Des lernt ma nit in am Münchner SUV!“`
+                `„${cardDisplayName(card)}. Der Stich bleibt im Bau. ${this.tricksThem}:${this.tricksUs}.“`,
+                '„Das lernt man im Buschenschank, nicht unter einem SUV.“'
               ],
               this.rng
             )
           : pick(
               [
-                `„Fuchsschlau mit ${cardDisplayName(card)} abgeräumt! Stoney, dein Zwinkern hab i längst durchschaut!“`,
-                `„Schnapp! Der gehört mir – wer zahlt heut eigentlich die Keschtn?“`
+                `„Meiner, mit ${cardDisplayName(card)}. Stoney, du zwinkerst so laut, das höre ich.“`,
+                '„Der gehört mir. Wer zahlt heute eigentlich die Keschtn?“'
               ],
               this.rng
             ),

@@ -90,14 +90,14 @@ export const KARER_INTRO: readonly DialogueBeat[] = [
   { who: HARRY_NAME, text: 'Meine Damen und Herren! Sie sehen hier: keinen Wald.', mood: 'smug' },
   { who: 'Ich', text: 'Da war einmal einer.', mood: 'dry' },
   { who: HARRY_NAME, text: 'Danke, danke. Umgelegt hat ihn ein Sturm, aufgegessen hat ihn mein Cousin, der Buchdrucker. Ich nehm nur den Applaus. Harry Rindini, Borkenkäfer. Entfesselungskünstler: Ich befreie Bäume von ihrer Rinde.', mood: 'smug' },
-  { who: 'Stoney', text: 'Bist du nicht auch der Hexenmeister von Masaré, Bruder? Der aus der Sage, mit der Nixe?', mood: 'chill' },
+  { who: 'Stoney', text: 'Bist du nicht auch der Hexenmeister von Masaré? Der aus der Sage, mit der Nixe?', mood: 'chill' },
   { who: HARRY_NAME, text: '… Das war davor. Ich hab ihr einen Regenbogen gezaubert. Vom Rosengarten bis zum Latemar. Eine Hexe hat mir geraten, mich dazu als Juwelenhändler zu verkleiden.', mood: 'chill' },
   { who: 'Ich', text: 'Und?', mood: 'dry' },
   { who: HARRY_NAME, text: 'Das mit dem Regenbogen hab ich geschafft.', mood: 'dry' },
   { who: HARRY_NAME, text: 'Sie hat mich gesehen und ist abgetaucht. Da hab ich ihn abgerissen und ihr nachgeworfen. Seither schillert der See, und alle finden es schön. Ich find es peinlich.', mood: 'dry' },
   { who: 'Ich', text: 'Was hat sie denn gesagt?', mood: 'dry' },
   { who: HARRY_NAME, text: 'Nichts. Sie ist zweiundzwanzig Meter tief gesprungen. Das kann man so oder so auslegen.', mood: 'chill' },
-  { who: 'Stoney', text: 'Kann man nicht, Bruder.', mood: 'dry' },
+  { who: 'Stoney', text: 'Kann man nicht.', mood: 'dry' },
   { who: HARRY_NAME, text: 'Ich will mich ja nur entschuldigen! Fünf Scherben hat der See wieder hergegeben. Wenn der Mond durch alle fünf scheint, steht der Regenbogen, und dann schaut sie vielleicht heraus. Aber da vorne passt ein Ranger auf, und solang die Drohnen fliegen, kommt sie sowieso nicht.', mood: 'alert' }
 ];
 
@@ -107,7 +107,7 @@ export const RANGER_TALK: readonly DialogueBeat[] = [
   { who: RANGER_NAME, text: 'Ausgenommen heimische Wildtiere.', mood: 'dry' },
   { who: 'Ich', text: 'Ich bin ein Igel.', mood: 'dry' },
   { who: RANGER_NAME, text: 'Das sagt hier jeder. Hinter dir stehen ein Einhorn und eine Eiskönigin.', mood: 'alert' },
-  { who: 'Stoney', text: 'Zieh an einem Stachel, Bruder.', mood: 'smug' },
+  { who: 'Stoney', text: 'Zieh an einem Stachel.', mood: 'smug' },
   { who: RANGER_NAME, text: '… Passt. Dann helft mir. Da draußen fliegen zwei Drohnen. Drohnen sind verboten.', mood: 'dry' },
   { who: 'Ich', text: 'Das sind Bienenmännchen.', mood: 'dry' },
   { who: RANGER_NAME, text: 'Drohnen.', mood: 'dry' },
@@ -143,7 +143,7 @@ export const DAZZLED: readonly string[] = ['„Blitz aus!“', '„Das ist mein 
 export const IN_THE_WOODS = 'Trifft eine Fichte. Es ist ihr egal.';
 export const IN_CIRCLES = 'Das Licht läuft im Kreis.';
 export const TOO_PALE = 'Zu blass. Es fehlen noch Scherben.';
-export const LIGHT_HINT = '„Durch alle fünf, Bruder. Und erst am Schluss in die Mitte.“';
+export const LIGHT_HINT = '„Durch alle fünf. Und erst am Schluss in die Mitte.“';
 
 export const NYMPH_TALK: readonly DialogueBeat[] = [
   { who: NYMPH, text: 'Wer hat das Licht angemacht?', mood: 'dry' },
@@ -180,7 +180,7 @@ export const RANGER_CHATS: Chats = [
     { who: RANGER_NAME, text: 'Sting. Ranger. Der erste, den der See je gehabt hat.', mood: 'dry' },
     { who: 'Ich', text: 'Und vorher?', mood: 'dry' },
     { who: RANGER_NAME, text: 'Bei der Polizei.', mood: 'dry' },
-    { who: 'Stoney', text: 'Und warum bist du da weg, Bruder?', mood: 'chill' },
+    { who: 'Stoney', text: 'Und warum bist du da weg?', mood: 'chill' },
     { who: RANGER_NAME, text: 'Immer nur dieselben drei Leute.', mood: 'dry' }
   ],
   [

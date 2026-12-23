@@ -1,3 +1,4 @@
+import { ALL_LESSONS, FirstCoupGuide, learn, LESSONS, nextLesson, openLessons, type LessonContext } from '../src/game/beutezug/FirstCoupLessons';
 import { recordDuelClue, duelConfrontation, duelVictory } from '../src/game/beutezug/DuelStory';
 import { Kegeln } from '../src/game/beutezug/Kegeln';
 import { MossFrame } from '../src/game/beutezug/MossSnooker';
@@ -794,8 +795,8 @@ test('Dolomiten-Klatsche newspaper, 25 trophies, 7 postcards, 3 vaults, wanted r
   }
   assert.ok(CAST_DOSSIER.some((d) => d.who === 'Igel Pop'), 'Igel Pop from Year 1 is featured in Cast Dossier');
   assert.ok(
-    CAST_DOSSIER.some((d) => d.who === 'Rosi Haselhoff' && /Sängerin/i.test(d.role) && /Rettungsschwimmer/i.test(d.role)),
-    'Rosi Haselhoff dossier highlights singer & lifeguard-mouse career'
+    CAST_DOSSIER.some((d) => d.who === 'Rosi Haselhoff' && /Haselmaus/.test(d.role) && /1989/.test(d.bio)),
+    'Rosi Haselhoff dossier mentions the hit she does not talk about'
   );
   assert.equal(PFAURAGNI_SABOTAGE_OPTIONS.length, 3);
   assert.equal(isSafeDialInSweetSpot(0.68, 0.68), true);
@@ -1166,6 +1167,89 @@ test('Snooker scratches respot the cue and wrong first contacts cost at most two
   assert.equal(frame.score,0);
   assert.equal(frame.target,1);
   assert.ok(frame.balls.every(b => !b.out));
+});
+
+const FRESH: LessonContext = {
+  touch: true, walked: 0, gateOpen: false, inside: false, offer: null, lightOut: false, crateNear: false, crateBroken: false,
+  sniffed: false, getaway: false, atHideout: false, stars: 0, inCover: false, heard: false, won: false, mapOpened: false
+};
+
+test('The first coup teaches one thing after the other, each ticked off by doing it', () => {
+  const guide = new FirstCoupGuide(0);
+  const seen: string[] = [];
+  const play = (now: Partial<LessonContext>): string => {
+    const ctx = { ...FRESH, ...now };
+    Object.assign(guide, { walked: ctx.walked, sniffed: ctx.sniffed });
+    // Long enough for the old card to show its tick and leave.
+    for (let i = 0; i < 80; i++) guide.update(0.05, ctx);
+    const card = guide.update(0.05, ctx);
+    if (card) seen.push(card.id);
+    return card ? `${card.id} ${card.part ?? '-'}` : 'none';
+  };
+  assert.equal(play({}), 'WALK stick');
+  assert.equal(play({ walked: 200 }), 'GATE -');
+  assert.equal(play({ walked: 400, offer: 'crack_gate' }), 'GATE stoney');
+  assert.equal(play({ gateOpen: true }), 'LIGHT -');
+  assert.equal(play({ gateOpen: true, inside: true, offer: 'chew_cable' }), 'LIGHT stoney');
+  assert.equal(play({ gateOpen: true, inside: true, lightOut: true }), 'CRATE curl');
+  assert.equal(play({ gateOpen: true, inside: true, crateBroken: true }), 'NOSE sense');
+  assert.equal(play({ inside: true, sniffed: true, offer: 'drop_loot' }), 'NOSE stoney');
+  assert.equal(play({ getaway: true }), 'HOME -');
+  assert.equal(play({ getaway: true, atHideout: true }), 'HOME interact');
+  assert.equal(play({ won: true }), 'MAP map');
+  assert.equal(play({ won: true, mapOpened: true }), 'none');
+  assert.equal(guide.mask, ALL_LESSONS);
+  assert.deepEqual([...new Set(seen)], ['WALK', 'GATE', 'LIGHT', 'CRATE', 'NOSE', 'HOME', 'MAP']);
+});
+
+test('A lesson can be read before it leaves, trouble interrupts it, and nobody is taught twice', () => {
+  const guide = new FirstCoupGuide(0);
+  assert.equal(guide.update(0.05, FRESH)?.id, 'WALK');
+  guide.walked = 500;
+  const quick = guide.update(0.05, FRESH);
+  assert.deepEqual([quick?.id, quick?.done], ['WALK', true], 'the first card stays although the first steps are quick');
+  assert.equal(guide.update(0.05, { ...FRESH, stars: 1 })?.title, 'Gesehen', 'an alarm does not wait for a tick');
+  assert.equal(guide.update(0.05, { ...FRESH, stars: 1, inCover: true })?.part, null);
+  guide.heardSec = 1;
+  assert.equal(guide.update(0.05, FRESH)?.title, 'Du trampelst');
+  for (let i = 0; i < 30; i++) guide.update(0.05, FRESH);
+  assert.match(guide.update(0.05, FRESH)?.title ?? '', /2\/7/, 'and then goes on where it was');
+  // Whoever comes in through the hole in the wall needs no gate, and whoever has the loot needs no crate.
+  assert.equal(nextLesson(learn(0, { ...FRESH, inside: true })), 'LIGHT');
+  assert.equal(nextLesson(learn(0, { ...FRESH, getaway: true })), 'HOME');
+  assert.equal(learn(LESSONS.CRATE, FRESH) & LESSONS.CRATE, LESSONS.CRATE, 'caught: what was learned stays learned');
+
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  assert.equal(openLessons(save), 0);
+  save.completedMainQuests.push('hq_sexten');
+  assert.equal(openLessons(save), null, 'an old save beyond Sexten gets no lessons');
+  save.lessons = ALL_LESSONS - LESSONS.MAP;
+  assert.equal(openLessons(save), ALL_LESSONS - LESSONS.MAP, 'the last one comes after the coup');
+  save.lessons = ALL_LESSONS;
+  assert.equal(openLessons(save), null);
+});
+
+test('Stoney never loses himself when he coasts exactly onto his place beside the hedgehog', () => {
+  const save = createInitialBeutezugState(BZ_START_POS.x, BZ_START_POS.y);
+  let seed = 7;
+  const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let run = 0; run < 1500; run++) {
+    const stoney = new StoneyController(BZ_START_POS.x, BZ_START_POS.y);
+    let x: number = BZ_START_POS.x, y: number = BZ_START_POS.y, vx = 0, vy = 0;
+    for (let i = 0; i < 160; i++) {
+      const dt = 0.016 + random() * 0.034;
+      // Somebody who dashes about, turns round and stops dead, as with the stick on a slow phone.
+      if (i % 9 === 0) {
+        const angle = random() * Math.PI * 2, speed = [0, 0, 122, 235][Math.floor(random() * 4)]!;
+        vx = Math.cos(angle) * speed;
+        vy = Math.sin(angle) * speed;
+      }
+      x += vx * dt;
+      y += vy * dt;
+      stoney.update(dt, x, y, save);
+      assert.ok(Number.isFinite(stoney.x) && Number.isFinite(stoney.y), `run ${run}, step ${i}`);
+    }
+  }
 });
 
 console.log(`${passed} Year-2 Beutezug tests passed`);

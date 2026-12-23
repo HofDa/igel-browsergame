@@ -35,7 +35,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'reschensee',
     name: 'Reschensee',
     bilingualSign: 'RESCHENSEE · LAGO DI RESIA',
-    subtitle: 'Alt-Graun / Curon · Geheimer Mondschein-See',
+    subtitle: 'Alt-Graun · der Turm im Wasser',
     xMin: 0,
     xMax: 2000,
     groundColor: 0x1c303a,
@@ -50,7 +50,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'vinschgau',
     name: 'Glurns · Vinschgau',
     bilingualSign: 'GLURNS · GLORENZA · VAL VENOSTA',
-    subtitle: 'Palabirnen-Streuobstwiese, Sonnenberg & Villa Sonnenschein',
+    subtitle: 'Palabirnen-Wiese & Villa Sonnenschein',
     xMin: 2000,
     xMax: 4600,
     groundColor: 0x494629,
@@ -80,7 +80,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'kaltern',
     name: 'Kalterer See',
     bilingualSign: 'KALTERN · CALDARO',
-    subtitle: 'Überetsch / Oltradige · Vernatsch-Pergolen & Schilfufer',
+    subtitle: 'Überetsch · Vernatsch-Pergolen & Schilf',
     xMin: 7100,
     xMax: 9500,
     groundColor: 0x264331,
@@ -95,7 +95,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'eisacktal',
     name: 'Eisacktal · Bozen',
     bilingualSign: 'KLAUSEN · CHIUSA / BOZEN · BOLZANO',
-    subtitle: 'Kloster Säben, Keschtnhain & Ötzi-Lauben',
+    subtitle: 'Kloster Säben, Keschtnhain & Bozner Lauben',
     xMin: 9500,
     xMax: 11900,
     groundColor: 0x353c24,
@@ -110,7 +110,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'pustertal',
     name: 'Pustertal',
     bilingualSign: 'PUSTERTAL · VAL PUSTERIA',
-    subtitle: 'Lindenwiese, Bauernhof & Musikkapelle-Zeltfest',
+    subtitle: 'Lindenwiese, Hof & Musikkapelle',
     xMin: 11900,
     xMax: 14300,
     groundColor: 0x27452a,
@@ -125,7 +125,7 @@ export const REGION_SPANS: readonly RegionSpan[] = [
     id: 'sexten',
     name: 'Sexten · Drei Zinnen',
     bilingualSign: 'SEXTEN · SESTO · BUN DÉ!',
-    subtitle: 'Hochpustertal · Start im Osten',
+    subtitle: 'Hochpustertal, ganz im Osten',
     xMin: 14300,
     xMax: 16800,
     groundColor: 0x263f2e,
@@ -302,7 +302,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
 
   const hehlers: HehlerSpotDef[] = [
     { id: 'hehler_rabe_eisacktal', seller: 'stefan_rabe', name: 'Stefan Rabe · Hehler', regionId: 'eisacktal', x: 11380, y: 740 },
-    { id: 'hehler_saul_meran', seller: 'saul_goodman', name: 'Sau’l Goodman · Grau-Markt', regionId: 'meran', x: 6610, y: 840 },
+    { id: 'hehler_saul_meran', seller: 'saul_goodman', name: 'Sau’l Goodman · Anwalt & Handel', regionId: 'meran', x: 6610, y: 840 },
     { id: 'hehler_rabe_vinschgau', seller: 'stefan_rabe', name: 'Stefan Rabe · Vinschgau', regionId: 'vinschgau', x: 4050, y: 760 }
   ];
 
@@ -399,7 +399,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
   addCompound({ regionId: 'pustertal', questId: 'hq_pustertal', cx: 13080, cy: 560, width: 580, height: 340, gateSide: 'south' });
   vehicles.push(
     { id: 'veh_pustertal_tractor', regionId: 'pustertal', strain: 'tractor', x: 13440, y: 970, name: 'Roter Pustertaler Hof-Traktor' },
-    { id: 'veh_pustertal_olympia', regionId: 'pustertal', strain: 'suv', x: 12760, y: 968, name: 'Olympia-2026 Antholz VIP-Shuttle' }
+    { id: 'veh_pustertal_olympia', regionId: 'pustertal', strain: 'suv', x: 12760, y: 968, name: 'Antholz-Shuttle (Olympia 2026)' }
   );
   crates.push(
     { id: 'cr_pustertal_1', regionId: 'pustertal', questId: 'hq_pustertal', x: 12960, y: 520, glitzer: 14, proviant: 22, requiresRollRam: true },
@@ -475,9 +475,9 @@ export function buildBeutezugWorld(): BeutezugWorldData {
   walls.push({ id: 'karer_lake_water', regionId: 'eisacktal', x: 10037, y: 186, w: 250, h: 178, kind: 'water' });
   addCompound({ regionId: 'eisacktal', questId: 'hq_eisacktal', cx: 10680, cy: 560, width: 600, height: 340, gateSide: 'east' });
   vehicles.push(
-    { id: 'veh_eisacktal_ebike', regionId: 'eisacktal', strain: 'ebike', x: 10940, y: 960, name: 'Törggelen-E-Bike-Gruppe' },
+    { id: 'veh_eisacktal_ebike', regionId: 'eisacktal', strain: 'ebike', x: 10940, y: 960, name: 'E-Bikes vom Törggelen' },
     { id: 'veh_eisacktal_suv', regionId: 'eisacktal', strain: 'suv', x: 10340, y: 970, name: 'Buschenschank-SUV' },
-    { id: 'veh_eisacktal_brenner', regionId: 'eisacktal', strain: 'suv', x: 11560, y: 965, name: 'A22 Brenner-Blockabfertigungs-SUV' }
+    { id: 'veh_eisacktal_brenner', regionId: 'eisacktal', strain: 'suv', x: 11560, y: 965, name: 'SUV im Stau (A22)' }
   );
   crates.push(
     { id: 'cr_eisacktal_1', regionId: 'eisacktal', questId: 'hq_eisacktal', x: 10540, y: 540, glitzer: 16, proviant: 24, requiresRollRam: true },
@@ -505,7 +505,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
   covers.push({ id: 'kaltern_reeds', regionId: 'kaltern', x: 7350, y: 1015, w: 1800, h: 86, kind: 'reeds' });
   addCompound({ regionId: 'kaltern', questId: 'hq_kaltern', cx: 8280, cy: 560, width: 600, height: 340, gateSide: 'south' });
   vehicles.push(
-    { id: 'veh_kaltern_vespa', regionId: 'kaltern', strain: 'vespa', x: 8560, y: 930, name: 'Südtiroler Piaggio Ape 50 (Weinberg-Zweitakter)', textureKey: 'piaggio-ape' }
+    { id: 'veh_kaltern_vespa', regionId: 'kaltern', strain: 'vespa', x: 8560, y: 930, name: 'Piaggio Ape 50 im Weinberg', textureKey: 'piaggio-ape' }
   );
   crates.push(
     { id: 'cr_kaltern_1', regionId: 'kaltern', questId: 'hq_kaltern', x: 8140, y: 530, glitzer: 18, proviant: 25, requiresRollRam: true },
@@ -562,7 +562,7 @@ export function buildBeutezugWorld(): BeutezugWorldData {
     { id: 'veh_vinschgau_tractor', regionId: 'vinschgau', strain: 'tractor', x: 3560, y: 940, name: 'Vinschger Obstbau-Traktor' },
     { id: 'veh_vinschgau_ape', regionId: 'vinschgau', strain: 'vespa', x: 3180, y: 935, name: 'Vinschger Piaggio Ape 50 (Apfel-Ladefläche)', textureKey: 'piaggio-ape' },
     { id: 'veh_vinschgau_ebike', regionId: 'vinschgau', strain: 'ebike', x: 2840, y: 940, name: 'Waalweg-E-MTB' },
-    { id: 'veh_vinschgau_ersatzbus', regionId: 'vinschgau', strain: 'tractor', x: 4440, y: 925, name: 'Letzter Vinschger Schienenersatz-Bus (2026!)', textureKey: 'ersatzbus' }
+    { id: 'veh_vinschgau_ersatzbus', regionId: 'vinschgau', strain: 'tractor', x: 4440, y: 925, name: 'Schienenersatzbus, vergessen', textureKey: 'ersatzbus' }
   );
   crates.push(
     { id: 'cr_vinschgau_1', regionId: 'vinschgau', questId: 'hq_vinschgau', x: 2980, y: 440, glitzer: 22, proviant: 35, requiresRollRam: true },
@@ -589,14 +589,14 @@ export function buildBeutezugWorld(): BeutezugWorldData {
   );
   addCompound({ regionId: 'reschensee', questId: 'hq_reschensee', cx: 860, cy: 640, width: 520, height: 300, gateSide: 'east' });
   vehicles.push(
-    { id: 'veh_reschen_vespa', regionId: 'reschensee', strain: 'vespa', x: 1180, y: 970, name: 'Legendärer Alt-Graun Oldtimer (Kabel-Rarität!)', textureKey: 'vintage-oldtimer' }
+    { id: 'veh_reschen_vespa', regionId: 'reschensee', strain: 'vespa', x: 1180, y: 970, name: 'Oldtimer am Ufer, seit den Siebzigern', textureKey: 'vintage-oldtimer' }
   );
   crates.push(
     { id: 'cr_reschen_trophy', regionId: 'reschensee', questId: 'hq_reschensee', x: 780, y: 635, glitzer: 25, proviant: 35, requiresRollRam: true }
   );
   highDrops.push({
     id: 'hd_reschen_bell', regionId: 'reschensee', questId: 'hq_reschensee',
-    x: 920, y: 550, dropX: 920, dropY: 635, label: 'Kirchturm-Trophäe bergen', glitzer: 22, proviant: 30
+    x: 920, y: 550, dropX: 920, dropY: 635, label: 'Kleine goldene Glocke bergen', glitzer: 22, proviant: 30
   });
   cableBoxes.push({
     id: 'cb_reschen_tripod', regionId: 'reschensee', questId: 'hq_reschensee',

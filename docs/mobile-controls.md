@@ -47,7 +47,7 @@ The stick normally reaches full travel at 56 CSS pixels, even with large control
 
 ## Verification
 
-Run `npm run build` first for Year 2. Run `npm run test:beutezug:e2e` for the campaign and Classic launch, and `node tests/e2e/heist-recovery.mjs` for the alternate stealth route, Stoney orders, reloads, capture, legacy saves and rotation.
+Run `npm run build` first for Year 2. Run `npm run test:beutezug:e2e` for the campaign and Classic launch, and `node tests/e2e/heist-recovery.mjs` for the alternate stealth route, Stoney orders, reloads, capture, legacy saves and rotation. `node tests/e2e/first-coup.mjs` plays the seven lessons of the first coup (`MODE=portrait|small|landscape|desktop`).
 
 
 - `?touch=1` enables the touch layout on a desktop. The mouse can drive it. `?touch=qa` adds zone outlines, current pointers, the stick vector, speed, facing, target and screen size.

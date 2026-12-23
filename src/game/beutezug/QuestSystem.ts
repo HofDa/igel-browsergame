@@ -29,29 +29,29 @@ export const STORY_ACTS: readonly StoryActInfo[] = [
   {
     id: 1,
     code: 'AKT I',
-    title: 'Räumung & Zweck-Allianz',
-    theme: 'Vom Glamping-Deck vertrieben: Ein Einzelgänger verbündet sich widerwillig mit einem Marder, der verdächtig gut über ImmoMaus-Schlösser Bescheid weiß.',
+    title: 'Die Räumung',
+    theme: 'Über dem Winternest steht ein Glamping-Deck. Ein Igel, der niemanden braucht, trifft einen Marder, der sich mit fremden Schlössern auffallend gut auskennt.',
     regions: ['sexten', 'pustertal']
   },
   {
     id: 2,
     code: 'AKT II',
-    title: 'Verrat, Geheimnis & Bruch',
-    theme: 'Stefan Rabes alte Luftkarten, Igel Pops Hilferuf – und in Meran sprengt Elon Maus mit Stoneys Geheimnis ihr Vertrauen.',
+    title: 'Was Stoney nicht sagt',
+    theme: 'Ein Rabe hat Luftkarten verkauft, aus Glurns kommt ein Blatt mit drei Kratzern, und in Meran weiß Elon Maus etwas über Stoney.',
     regions: ['eisacktal', 'kaltern', 'meran']
   },
   {
     id: 3,
     code: 'AKT III',
     title: 'Die letzte Wiese von Glurns',
-    theme: 'Versöhnt stellen sich Igel & Stoney dem Cyber-Mäher – und entlarven, wovor der 20-Gramm-Mogul wirklich Angst hat.',
+    theme: 'Elon Maus kommt mit einem gepanzerten Rasenmäher. Igel Pop hat eine Trockenmauer.',
     regions: ['vinschgau']
   },
   {
     id: 'epilogue',
     code: 'EPILOG',
     title: 'Der Dachstuhl im Wasser',
-    theme: 'Am versunkenen Kirchturm von Alt-Graun teilt Stoney sein letztes Geheimnis – und findet nach 76 Jahren wieder ein Dach.',
+    theme: 'Im Reschensee steht ein Kirchturm. Stoneys Familie hat darin gewohnt, bis 1950 das Wasser kam.',
     regions: ['reschensee']
   }
 ];
@@ -120,13 +120,13 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     id: 'hq_sexten',
     act: 1,
     actLabel: 'AKT I · KAPITEL 1',
-    arcBeat: 'Der Rauswurf & ein Marder, der zu viel weiß',
+    arcBeat: 'Ein Deck, ein Nest und ein Marder, der zu viel weiß',
     regionId: 'sexten',
     nextRegionId: 'pustertal',
     title: 'Hüttenzauber unter den Drei Zinnen',
-    subtitle: 'Akt I · Räumung am Morgen & verdächtig nützliche Hilfe',
+    subtitle: 'Akt I · Die Räumung',
     housingSatire:
-      'Über deinem Vorjahres-Nest – samt Igel Pops letztem Blatt – steht plötzlich ein 450-€-„ImmoMaus Glamping-Deck“.',
+      'Über deinem Winternest steht seit gestern ein Holzdeck. ImmoMaus Glamping, 450 € die Nacht. Igel Pops Blatt liegt noch drunter.',
     maxStars: 2,
     lootGoal: 24,
     rewardGlitzer: 28,
@@ -135,74 +135,48 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 360,
     safehouseX: 16220,
     safehouseY: 660,
-    scoutObjective: 'Hol Stoney am Münchner SUV einen Kabel-Kick oder nähere dich der Almhütte.',
-    infiltrateObjective: 'Lass Stoney Riegel/Vorräte knacken & hol 24 ★ aus der ImmoMaus-Baukasse.',
-    getawayObjective: 'Hof-Alarm! Entkomme durch die 13-cm-Lücke in die Hecke oder ins Sextner Versteck.',
+    scoutObjective: 'Hol Stoney am Münchner SUV einen Kabel-Kick oder geh gleich zur Almhütte.',
+    infiltrateObjective: 'Stoney knackt Riegel und Kisten, du sammelst ein: 24 ★ aus der Baukasse der ImmoMaus.',
+    getawayObjective: 'Hof-Alarm! Durch die 13-cm-Lücke in die Hecke oder ins Sextner Versteck.',
     midpointLine:
-      'Stoney: „Kleiner Trick bei ImmoMaus-Riegeln: erst nach links drücken, dann… äh, hab ich mal gehört! Schnapp dir die Kisten!“',
+      'Stoney: „Bei ImmoMaus-Riegeln erst nach links drücken. Hab ich gehört. Von wem, weiß ich nicht mehr.“',
     introBeats: [
-      {
-        who: 'Ich',
-        text: 'Einen ganzen Winter lang habe ich geschlafen, mit Igel Pops Blatt über dem Eingang. Heute wache ich auf – und über meinem Nest steht ein Holzdeck: „ImmoMaus Glamping · 450 € die Nacht“.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Psst, Stachelkugel – runter vom Bauplatz, gleich kommt der zweite Bagger! Ich hab den Plan an der Almhütte gesehen: „Projekt Alpen-Gold · Ost nach West bis Glurns“. Genau da ziehen sie als Nächstes hin.',
-        mood: 'alert'
-      },
-      {
-        who: 'Ich',
-        text: 'Glurns…? Dort wollte Igel Pop im Frühling hin. Warte mal: Woher weißt du überhaupt, was auf deren Bauplänen steht? Und tritt zwei Schritte nach links – du riechst wie ein ganzer Käsekeller im Hochsommer.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Steinmarder-Moschus, mein natürliches Revier-Parfüm – hält Wachhunde auf Abstand! Und die Details? Egal, sag einfach, ich kenn deren Schlösser. Du passt durch ihre 13-cm-Lücken, ich knack ihr Alm-Tor. Ein Coup für die Baukasse und den Vertrag – danach trennen wir uns wieder. Pfeif mich an! Mit ••• oder T wählst du meinen Auftrag. Soll ich zuerst den Bewegungsmelder lahmlegen?',
-        mood: 'chill'
-      },
-      {
-        who: 'Ich',
-        text: 'Igel sind Einzelgänger. Aber gut: ein einziger Coup. Und du bleibst im Windschatten.',
-        mood: 'dry'
-      }
+      { who: 'Ich', text: 'Den ganzen Winter habe ich geschlafen, unter Igel Pops Blatt. Heute weckt mich ein Akkuschrauber. Über meinem Nest ist jetzt ein Holzdeck: „ImmoMaus Glamping, 450 € die Nacht“.', mood: 'dry' },
+      { who: 'Stoney', text: 'Da kommt noch ein Whirlpool drauf. Stoney, Steinmarder. Der Plan hängt drüben an der Almhütte: „Projekt Alpen-Gold, von Ost nach West bis Glurns“.', mood: 'chill' },
+      { who: 'Ich', text: 'In Glurns ist Igel Pop.', mood: 'alert' },
+      { who: 'Ich', text: 'Und woher weißt du, was auf deren Plänen steht?', mood: 'dry' },
+      { who: 'Stoney', text: 'Ich lese gern.', mood: 'smug' },
+      { who: 'Ich', text: 'Du riechst wie ein Käsekeller.', mood: 'dry' },
+      { who: 'Stoney', text: 'Das ist Moschus. Hunde machen einen Bogen darum. Leute auch. Pass auf: Du kommst durch jede 13-cm-Lücke, ich komme durch jedes Schloss. Und da oben liegt die Baukasse.', mood: 'chill' },
+      { who: 'Ich', text: 'Igel sind Einzelgänger.', mood: 'dry' },
+      { who: 'Stoney', text: 'Marder auch. Dann sind wir halt zu zweit allein, Bruder.', mood: 'chill' },
+      { who: 'Ich', text: 'Ich bin nicht dein Bruder. Ein Mal. Und du gehst im Lee.', mood: 'dry' },
+      { who: 'Stoney', text: 'Pfeif, wenn du was brauchst. Den Rest zeig ich dir unterwegs.', mood: 'smug' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: 'Bewegungsmelder! Der Hüttenwirt fuchtelt mit der Stirnlampe – ab durch deine 13-cm-Lücke ins Versteck, ich nebel ihn mit Moschus ein!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Bewegungsmelder. Der Hüttenwirt hat eine Stirnlampe und Hausschuhe. Du nimmst die Lücke, ich nehm den Wirt.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Ich',
-        text: 'In der Kasse lag ein Stempel: „ImmoMaus AG – Parzelle 2: Pustertal, Ausnahme § 56“. Und du hast diesen Sicherheitshaken schneller geöffnet als ein Schlüsseldienst.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Äh… Naturtalent! Kletterpfoten, weißt schon. Komm schon, mürrischer Einzelgänger – wenn wir die nächste Kasse im Pustertal nicht abfangen, planieren sie bis Herbst das ganze Tal.',
-        mood: 'chill'
-      },
-      {
-        who: 'Ich',
-        text: 'Du verheimlichst mir etwas, Marder. Aber bevor Glurns dran ist, finde ich heraus, was hier läuft. Bis ins Pustertal. Im Lee.',
-        mood: 'dry'
-      }
+      { who: 'Ich', text: 'In der Kasse liegt ein Stempel: „ImmoMaus AG, Parzelle 2, Pustertal, Ausnahme § 56“. Dann war ich wohl Parzelle 1.', mood: 'dry' },
+      { who: 'Stoney', text: 'Im Pustertal fangen sie heute noch an. Bis zum Herbst ist da alles Terrasse.', mood: 'chill' },
+      { who: 'Ich', text: 'Den Riegel da oben hattest du in vier Sekunden auf.', mood: 'dry' },
+      { who: 'Stoney', text: 'Naturtalent.', mood: 'chill' },
+      { who: 'Ich', text: 'Er hatte sechs Ziffern.', mood: 'dry' },
+      { who: 'Stoney', text: 'Großes Naturtalent.', mood: 'smug' },
+      { who: 'Ich', text: 'Gut. Bis ins Pustertal. Im Lee.', mood: 'dry' }
     ]
   },
   {
     id: 'hq_pustertal',
     act: 1,
     actLabel: 'AKT I · KAPITEL 2',
-    arcBeat: 'Das §-56-System & eine echte Bewährungsprobe',
+    arcBeat: 'Ausnahme § 56 und ein Hofhund mit neuem Chef',
     regionId: 'pustertal',
     nextRegionId: 'eisacktal',
     title: 'Operation Gold-Ei',
-    subtitle: 'Akt I · Bettenstopp-Trick § 56 & Kläff Bezos',
+    subtitle: 'Akt I · Ausnahme § 56',
     housingSatire:
-      'Über Nacht wurde die Lindenwiese als „strukturschwache Luxus-Suite § 56“ umgewidmet – mit 24/7-Mährobotern.',
+      'In Südtirol gilt ein Bettenstopp, außer für „strukturschwache“ Flächen. Die Lindenwiese ist seit heute Nacht strukturschwach. Ein Mähroboter sorgt dafür, dass es so bleibt.',
     maxStars: 3,
     lootGoal: 32,
     rewardGlitzer: 36,
@@ -211,59 +185,43 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 560,
     safehouseX: 13950,
     safehouseY: 660,
-    scoutObjective: 'Späh den Pustertaler Hof aus – der Hof-Traktor im Süden duftet nach Kabel-Kick.',
-    infiltrateObjective: 'Lass Stoney das Mäherkabel knabbern oder Kläff Bezos ablenken & hol 32 ★ Beute.',
-    getawayObjective: 'Alarm am Hühnerstall! Tauch in den Hecken ab oder flieh ins Pustertal-Versteck.',
+    scoutObjective: 'Späh den Pustertaler Hof aus. Im Süden steht ein Traktor, der noch warm ist.',
+    infiltrateObjective: 'Schick Stoney ans Mäherkabel oder zu Kläff Bezos und hol 32 ★ Beute.',
+    getawayObjective: 'Alarm am Hühnerstall! Ab in die Hecken oder ins Pustertaler Versteck.',
     midpointLine:
-      'Stoney: „Warte… der gelbe Kabelkanal am Mäher! Genau die Sorte haben sie im Januar… äh, ich mein: ein Biss und Ruh ist!“',
+      'Stoney: „Gelber Kabelkanal. Den haben sie im Jänner verlegt. Also, das sieht man am Gelb.“',
     introBeats: [
-      {
-        who: 'Hennifer Lopez',
-        text: 'Psst! Ihr seid die aus Sexten, oder? Über Nacht hat diese „ImmoMaus AG“ unseren ganzen Hof als §-56-Luxus-Suite abgesteckt – und Kläff Bezos plus einen Nacht-Mähroboter vor den Stall gestellt!',
-        mood: 'alert'
-      },
-      {
-        who: 'Ich',
-        text: 'Kläff Bezos arbeitet jetzt für Makler? Im ersten Jahr hat er wenigstens noch aus reiner Überzeugung gebellt.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Die Ladestation da drüben ist kuschlig warm – und ich wette, der Nachbar-Marder hat wieder markiert! Wenn ich das Kabel wegbeiße, geht der Mäher schlafen – und wir holen Hennifers beschlagnahmte Kisten zurück.',
-        mood: 'chill'
-      }
+      { who: 'Hennifer Lopez', text: 'Ihr seid die aus Sexten. Gut. Über Nacht haben sie unseren Hof abgesteckt. Ich wohne jetzt in einer „Luxus-Suite, Ausnahme § 56“.', mood: 'alert' },
+      { who: 'Ich', text: 'Und was hat sich geändert?', mood: 'dry' },
+      { who: 'Hennifer Lopez', text: 'Ein Ei kostet acht Euro. Ich sehe davon nichts.', mood: 'dry' },
+      { who: 'Hennifer Lopez', text: 'Und vor dem Stall sitzt Kläff Bezos. Für die.', mood: 'alert' },
+      { who: 'Ich', text: 'Letztes Jahr hat er noch aus Überzeugung gebellt.', mood: 'dry' },
+      { who: 'Hennifer Lopez', text: 'Jetzt bellt er mit Vertrag.', mood: 'dry' },
+      { who: 'Stoney', text: 'Der Mäher hängt an einer Ladestation. Die ist warm, und da war schon ein anderer Marder dran. Das muss ich klären. Du holst inzwischen ihre Kisten.', mood: 'chill' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: 'Kläff Bezos bricht durchs Tor! Lauf vor durch deine 13-cm-Zaunlücke – ich zieh ihn mit voller Moschus-Breitseite auf mich!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Kläff Bezos ist wach. Du nimmst die Zaunlücke, ich nehm den Hund. Der läuft gern.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Ich',
-        text: 'Du hast dich eben freiwillig vor einen fünfzig Kilo schweren Hofhund geworfen, damit ich durchs Loch komme. Ein Zweck-Bündnis sieht anders aus.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Na weil du zu kurz bist, um das nächste Tor zu knacken, klar! … Und vielleicht, weil ich ein paar Sachen wiedergutzumachen hab. Komm, ab ins Eisacktal – Stefan Rabe weiß, wer die Karten für diese ganze Aktion gezeichnet hat.',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Fünfzig Kilo Hund, und du läufst ihm vor die Nase.', mood: 'dry' },
+      { who: 'Stoney', text: 'Einer von uns muss ja durch die Lücken passen. Ich bin da zu breit gebaut.', mood: 'chill' },
+      { who: 'Ich', text: 'Das war nicht der Grund.', mood: 'dry' },
+      { who: 'Stoney', text: '… Sagen wir, ich hab was gutzumachen.', mood: 'dry' },
+      { who: 'Ich', text: 'Bei wem?', mood: 'dry' },
+      { who: 'Stoney', text: 'Im Eisacktal sitzt ein Rabe, der hat die Karten für das alles gezeichnet. Fragen wir lieber den.', mood: 'chill' }
     ]
   },
   {
     id: 'hq_eisacktal',
     act: 2,
     actLabel: 'AKT II · WENDUNG 1',
-    arcBeat: 'Stefan Rabes Geständnis & Igel Pops Notruf',
+    arcBeat: 'Ein Rabe gesteht, ein Blatt hat Kratzer',
     regionId: 'eisacktal',
     nextRegionId: 'kaltern',
     title: 'Der große Törggelen-Coup',
-    subtitle: 'Akt II · Luftkarten-Verrat & drei Kratzspuren aus Glurns',
+    subtitle: 'Akt II · Karten aus der Luft',
     housingSatire:
-      'Jeder Kastanienhang wird als „Törggelen-Airbnb“ vermietet – kartiert aus der Luft für eine einzige Maus.',
+      'An jedem Kastanienhang hängt ein Schlüsselkasten. Kartiert hat die Hänge ein Rabe, aus der Luft. Er sagt, er hat nicht gefragt, wofür.',
     maxStars: 3,
     lootGoal: 38,
     rewardGlitzer: 44,
@@ -272,74 +230,47 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 560,
     safehouseX: 11520,
     safehouseY: 660,
-    scoutObjective: 'Kundschafte den Buschenschank unter Kloster Säben aus (E-Bike-Kabel im Süden!).',
-    infiltrateObjective: 'Stoney wirft Beute & Grundbuch-Beweise vom Torggl-Dach; sammle 38 ★ Beute.',
-    getawayObjective: 'Laternen-Alarm im Hof! Verschwindet im Keschtnhain oder im Eisacktal-Versteck.',
+    scoutObjective: 'Schau dir den Buschenschank unter Kloster Säben an. Im Süden hängt ein E-Bike am Kabel.',
+    infiltrateObjective: 'Stoney wirft vom Dach der Torggl, du sammelst ein: 38 ★ und eine gelbe Mappe.',
+    getawayObjective: 'Alle Laternen an! Ab in den Keschtnhain oder ins Eisacktaler Versteck.',
     midpointLine:
-      'Stefan Rabe (aus den Ästen): „Schnappt euch die gelbe Mappe da oben! Da steht drin, wen Elon am Kalterer See bezahlt!“',
+      'Stefan Rabe (von oben): „Nehmt die gelbe Mappe. Da steht drin, wen Elon Maus am Kalterer See bezahlt.“',
     introBeats: [
-      {
-        who: 'Stefan Rabe',
-        text: 'Na schau – der Einzelgänger vom letzten Winter. Und neben ihm… Moment mal, Marder: Dich kenn ich doch aus Elon Maus’ Winter-Garage?!',
-        mood: 'smug'
-      },
-      {
-        who: 'Stoney',
-        text: 'Psst! Klappe, Federvieh! Das war ein Missverständnis! Hast du jetzt Infos oder nicht?!',
-        mood: 'alert'
-      },
-      {
-        who: 'Stefan Rabe',
-        text: 'Ruhig Blut. Ich hab selbst Dreck am Schnabel: Ich habe Elon Maus im Herbst aus der Luft die schönsten Sonnenhänge von Sexten bis Glurns kartiert – bis der Gauner mich geprellt und meinen eigenen Kastanienbaum eingezäunt hat. Und genau deshalb hab ich das hier für dich aufgefangen, Igel.',
-        mood: 'smug'
-      },
-      {
-        who: 'Ich',
-        text: 'Ein zerknittertes Palabirnen-Blatt… mit drei tiefen Kratzspuren. Das ist kein Gruß von Igel Pop. Drei Striche bedeuten Gefahr. Durch deine Karte weiß Elon genau, wo Igel Pops Wiese liegt.',
-        mood: 'alert'
-      },
-      {
-        who: 'Stefan Rabe',
-        text: 'Und jetzt holt euch Elons Eisacktal-Kasse vom Buschenschank, dann mach ich euch gratis meine Schwarzmarkt-Werkstatt auf. Quitt?',
-        mood: 'smug'
-      }
+      { who: 'Stefan Rabe', text: 'Der Igel vom letzten Jahr. Du lebst ja noch. Ich hatte dich fest eingeplant.', mood: 'smug' },
+      { who: 'Stefan Rabe', text: 'Und der daneben … warst du nicht bei Elon Maus in der Garage?', mood: 'smug' },
+      { who: 'Stoney', text: 'Da verwechselst du mich. Marder schauen alle gleich aus.', mood: 'alert' },
+      { who: 'Ich', text: 'Was für eine Garage?', mood: 'dry' },
+      { who: 'Stoney', text: 'Frag ihn lieber, wer die Karten gezeichnet hat.', mood: 'alert' },
+      { who: 'Stefan Rabe', text: 'Ich. Alle Sonnenhänge von Sexten bis Glurns. Bezahlt hat Elon Maus nie. Und dann hat er meinen Kastanienbaum eingezäunt.', mood: 'dry' },
+      { who: 'Ich', text: 'Und erst der Baum hat dich gestört.', mood: 'dry' },
+      { who: 'Stefan Rabe', text: 'Es ist ein sehr guter Baum. Da, das ist für dich. Kam mit dem Westwind, aus Glurns.', mood: 'smug' },
+      { who: 'Ich', text: 'Ein Birnenblatt mit drei Kratzern. Drei heißt Gefahr. Igel Pop findet sonst alles super.', mood: 'alert' },
+      { who: 'Stefan Rabe', text: 'Die Kasse steht im Buschenschank. Holt sie, dann bekommt ihr bei mir Freundschaftspreise. Die hat noch nie jemand gebraucht.', mood: 'smug' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: 'Die Buschenschank-Laternen flackern! Rollen, schnüffeln, ab in die Kastanien-Deckung, Partner!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Die Laternen gehen an. Unter die Kastanien, und tritt nicht auf die stacheligen Hüllen.', mood: 'alert' },
+      { who: 'Ich', text: 'Ich bin eine stachelige Hülle.', mood: 'dry' }
     ],
     victoryBeats: [
-      {
-        who: 'Stefan Rabe',
-        text: 'Erstklassig! Und schaut mal auf den Beleg in der Kasse: Am Kalterer See bezahlt Elon Maus die Influencerin Chiara Pfauragni dafür, ruhige Täler als „Geheimtipp“ zu fluten – erst 800 Reisebusse, dann sprengen die Preise, dann kauft die ImmoMaus AG billig alles auf.',
-        mood: 'smug'
-      },
-      {
-        who: 'Ich',
-        text: 'Erst Hype, dann Zäune, dann Beton. Und du, Stoney… was meinte der Rabe vorhin mit Elon Maus’ Garage?',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'N-nichts Wichtiges, Partner! Alte Geschichte! Schau lieber nach vorn: Am Kalterer See liegt Elons Bootshaus – dort finden wir den Zeitplan für Glurns!',
-        mood: 'alert'
-      }
+      { who: 'Stefan Rabe', text: 'In der Kasse liegt eine Rechnung. Elon Maus zahlt Chiara Pfauragni dafür, dass sie stille Orte „Geheimtipp“ nennt. Dann kommen achthundert Busse, dann will da keiner mehr wohnen, dann kauft er.', mood: 'smug' },
+      { who: 'Ich', text: 'Erst das Foto, dann der Zaun.', mood: 'dry' },
+      { who: 'Ich', text: 'Stoney. Was war das mit der Garage?', mood: 'dry' },
+      { who: 'Stoney', text: 'Das ist eine lange Geschichte.', mood: 'alert' },
+      { who: 'Ich', text: 'Wir haben noch drei Täler.', mood: 'dry' },
+      { who: 'Stoney', text: 'So lang ist sie auch wieder nicht. Im Bootshaus am Kalterer See liegt der Zeitplan für Glurns. Der ist jetzt wichtiger.', mood: 'alert' }
     ]
   },
   {
     id: 'hq_kaltern',
     act: 2,
     actLabel: 'AKT II · WENDEPUNKT',
-    arcBeat: 'Das #HiddenGem-Komplott & der Abrissbefehl für Glurns',
+    arcBeat: 'Der Termin für Glurns',
     regionId: 'kaltern',
     nextRegionId: 'meran',
     title: 'Pergola & Bootshaus',
-    subtitle: 'Akt II Wendepunkt · Der geheime Glurns-Termin',
+    subtitle: 'Akt II · Der Termin für Glurns',
     housingSatire:
-      '50 Wochen leerstehende See-Zweitwohnsitze – und im Bootshaus lagert der scharfe Abrissbefehl für den Vinschgau.',
+      'Fünfzig Wochen im Jahr steht die Seevilla leer. Im Bootshaus liegt der Abrissbescheid für die letzte freie Wiese im Vinschgau.',
     maxStars: 4,
     lootGoal: 44,
     rewardGlitzer: 52,
@@ -348,64 +279,44 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 560,
     safehouseX: 9150,
     safehouseY: 660,
-    scoutObjective: 'Finde den Einstieg zwischen Vernatsch-Pergola (Nord) und Elon Maus’ Bootshaus (Süd).',
-    infiltrateObjective: 'Hol Pergola-Abwürfe & knack die Bootshaus-Kisten (Kugel-Schub!) bis 44 ★ Beute.',
-    getawayObjective: '★4 See-Alarm! Flieh am Schilfufer entlang ins Überetsch-Versteck.',
+    scoutObjective: 'Zwei Wege hinein: durch die Vernatsch-Pergola im Norden oder über das Bootshaus im Süden.',
+    infiltrateObjective: 'Stoney rüttelt an der Pergola, du knackst die Kisten im Bootshaus mit dem Kugel-Schub: 44 ★.',
+    getawayObjective: '★4 am See! Das Schilf entlang ins Überetscher Versteck.',
     midpointLine:
-      'Stoney: „Hab die versiegelte Mappe!! Oh nein… ‚Abriss Palabirnen-Wiese Glurns – sofort!‘ Hol den Rest und raus hier!“',
+      'Stoney: „Ich hab die Mappe. ‚Palabirnen-Wiese Glurns, Abriss, sofort.‘ Nimm den Rest und komm.“',
     introBeats: [
-      {
-        who: 'Ich',
-        text: 'Fünfzig Wochen im Jahr leer – und trotzdem hängen hier mehr Scheinwerfer als an einer Zollstation. Während draußen Chiara Pfauragni für Elon Maus die nächste Preiswelle live ins Netz bläst.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Wenn wir hier die Baukasse und den Vinschgau-Vertrag rausholen, stoppen wir den ganzen Spuk. Und schau mal: Da unten parkt eine warme Piaggio Ape 50! Wir zwei gegen das Imperium, Partner – gib mir das Zeichen!',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Zwei Wochen im Jahr wohnt hier jemand. Die anderen fünfzig brennt nur das Licht.', mood: 'dry' },
+      { who: 'Stoney', text: 'Scheinwerfer, Kamera, Zaun. Für ein leeres Haus. Und wir haben daheim nicht einmal eine Tür.', mood: 'chill' },
+      { who: 'Ich', text: 'Wir haben nicht einmal ein Daheim.', mood: 'dry' },
+      { who: 'Stoney', text: 'Eben. Drüben an der Straße steht eine Ape, die ist noch warm. Sag was, wenn ich darf.', mood: 'chill' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: '★4 Flutlicht am Steg! Selbst der Fuchs schnuppert schon mit – ich hab die Glurns-Akte, ab ins Schilf!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Flutlicht am Steg, und ein Fuchs ist auch noch da. Ich hab die Akte. Ins Schilf, schnell.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Stoney',
-        text: 'Verdammt, lies das hier: Elon Maus wartet gar nicht bis zum Herbst! Sein gepanzerter „Cyber-Mäher MK-VI“ ist schon auf dem Weg nach Glurns – Igel Pops Wiese soll noch diese Woche plattgemacht werden!',
-        mood: 'alert'
-      },
-      {
-        who: 'Ich',
-        text: 'Dann rennen wir ab jetzt nicht mehr weg. Wenn wir in Meran seine Zentrale knacken, nehmen wir ihm die letzte Baukasse – und holen Sau’l Goodman die Beweise für das Grundbuch.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: '… Hör zu, bevor wir in Meran vor Elon stehen… da gibt’s was, das ich dir sagen sollte…',
-        mood: 'alert'
-      },
-      {
-        who: 'Ich',
-        text: 'Spar’s dir für nachher, Partner. In Meran brennt das Licht schon. Bleib dicht an meiner Seite.',
-        mood: 'dry'
-      }
+      { who: 'Stoney', text: 'Da steht: „Cyber-Mäher MK-VI, Lieferung Glurns, diese Woche“. Der wartet gar nicht bis zum Herbst.', mood: 'alert' },
+      { who: 'Ich', text: 'Was ist ein Cyber-Mäher?', mood: 'dry' },
+      { who: 'Stoney', text: 'Ein Rasenmäher mit Panzerung.', mood: 'dry' },
+      { who: 'Ich', text: 'Gegen wen?', mood: 'dry' },
+      { who: 'Stoney', text: 'Steht nicht da. Gegen alles, glaub ich.', mood: 'dry' },
+      { who: 'Ich', text: 'In Meran sitzt er selbst. Wir holen seine letzte Kasse, und Sau’l Goodman bekommt die Beweise.', mood: 'dry' },
+      { who: 'Stoney', text: 'Bevor wir da hineingehen, muss ich dir was sagen.', mood: 'alert' },
+      { who: 'Ich', text: 'Sag es mir nachher.', mood: 'dry' },
+      { who: 'Stoney', text: 'Nachher ist es schlechter.', mood: 'dry' },
+      { who: 'Ich', text: 'Das ist es immer. Komm.', mood: 'dry' }
     ]
   },
   {
     id: 'hq_meran',
     act: 2,
     actLabel: 'AKT II · TIEFPUNKT',
-    arcBeat: 'Stoneys Geheimnis fliegt auf · Der Bruch & Rosi Haselhoff',
+    arcBeat: 'Die Garage',
     regionId: 'meran',
     nextRegionId: 'vinschgau',
-    title: 'Palmen, Posh & Pulverturm',
-    subtitle: 'Akt II Tiefpunkt · Die Enthüllung am Pulverturm',
+    title: 'Palmen & Pulverturm',
+    subtitle: 'Akt II · Die Garage',
     housingSatire:
-      'In Meran schlägt Elon Maus zurück – nicht nur mit Mährobotern, sondern mit der Wahrheit über Stoneys Vergangenheit.',
+      'Elon Maus residiert unter Palmen. Zwei Mähroboter bewachen die Villa. Das Unangenehmste darin ist ein alter Dienstplan.',
     maxStars: 4,
     lootGoal: 50,
     rewardGlitzer: 64,
@@ -414,89 +325,52 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 520,
     safehouseX: 6750,
     safehouseY: 660,
-    scoutObjective: 'Erkunde die Palmen-Promenade am Pulverturm – zwei Mähroboter sichern Elon Maus’ Villa.',
-    infiltrateObjective: 'Sabotiere die Villa-Kabel mit Stoney, brich die Baukasse auf & sichere 50 ★ Beute.',
-    getawayObjective: '★4 Kurstadt-Falle! Entwische durch die Obstwiesen ins Meraner Versteck.',
+    scoutObjective: 'Geh die Promenade zum Pulverturm ab. Zwei Mähroboter drehen um die Villa ihre Runden.',
+    infiltrateObjective: 'Stoney kappt die Kabel der Villa, du holst die Baukasse: 50 ★.',
+    getawayObjective: '★4 in der Kurstadt! Durch die Obstwiesen ins Meraner Versteck.',
     midpointLine:
-      'Elon Maus (über Megafon): „Sag ihm endlich, warum du unsere Schlösser kennst, Marder!!“ · Stoney: „Lauf einfach weiter… bitte!“',
+      'Elon Maus (Megafon): „Und er schnarcht!“ · Stoney: „Das stimmt auch noch.“',
     introBeats: [
-      {
-        who: 'Elon Maus',
-        text: 'Ach, wie rührend – die berühmte Stachelkugel und mein ehemaliger Angestellter! Hat dir dein kleiner Stinkmarder gar nicht erzählt, woher er jedes einzelne ImmoMaus-Schloss kennt?',
-        mood: 'smug'
-      },
-      {
-        who: 'Ich',
-        text: '… Ehemaliger Angestellter? Stoney?',
-        mood: 'alert'
-      },
-      {
-        who: 'Elon Maus',
-        text: 'Im Januar hat er für eine warme Garage nächtelang bei meinen Konkurrenten die Kabel durchgebissen! Geflogen ist er erst, als er meinen Vorstandswagen vollmarkiert hat. Und jetzt mein Deal für dich, Igel: ein ruhiges, mietfreies Einzel-Nest unter Meraner Palmen – ohne diesen Verräter.',
-        mood: 'smug'
-      },
-      {
-        who: 'Stoney',
-        text: 'Es war minus zwölf Grad, ich wusste nicht mal, dass er euer Sexten-Nest plattmacht! Als ich Glurns auf dem Plan sah, bin ich abgehauen und hab dich gewarnt!!',
-        mood: 'alert'
-      },
-      {
-        who: 'Ich',
-        text: 'Deine Palmen kannst du behalten, Elon – wir holen uns erst deine Baukasse. Und mit dir, Marder, rede ich, sobald wir hier lebend raus sind.',
-        mood: 'dry'
-      }
+      { who: 'Elon Maus', text: 'Der Igel. Und mein ehemaliger Mitarbeiter. Wie schön, ihr habt euch gefunden.', mood: 'smug' },
+      { who: 'Ich', text: 'Dein was?', mood: 'alert' },
+      { who: 'Elon Maus', text: 'Hat er es nicht erwähnt? Kabel, Abteilung Konkurrenz, den ganzen Jänner lang. Dafür gab es eine beheizte Garage.', mood: 'smug' },
+      { who: 'Elon Maus', text: 'Getrennt haben wir uns wegen meines Dienstwagens. Er hat ihn markiert. Innen.', mood: 'dry' },
+      { who: 'Ich', text: 'Stoney?', mood: 'dry' },
+      { who: 'Stoney', text: 'Es waren minus zwölf Grad. Ich hab nicht gewusst, was er mit Sexten vorhat. Wie ich Glurns auf dem Plan gesehen hab, bin ich gegangen.', mood: 'alert' },
+      { who: 'Elon Maus', text: 'Mein Angebot, Igel: ein ruhiges Nest unter Palmen, mietfrei, für eine Person.', mood: 'smug' },
+      { who: 'Ich', text: 'Das ist genau das, was ich immer wollte. Wir nehmen trotzdem die Kasse.', mood: 'dry' },
+      { who: 'Ich', text: 'Und du redest nachher. Jetzt mach das Tor auf.', mood: 'alert' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: '★4 Kurstadt-Lockdown! Ich zieh die Scheinwerfer am Pulverturm auf mich – renn raus in die Obstwiesen!!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Jetzt geht alles an. Ich setz mich auf den Pulverturm, da schauen sie hin. Du nimmst die Obstwiesen.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Ich',
-        text: 'Du hast für den Kerl gearbeitet, der mein Nest zerdrückt hat. Und mich fünf Täler lang angelogen. Ich hab es von Anfang an gewusst: Igel sind Einzelgänger. Wer niemanden reinlässt, wird nicht enttäuscht.',
-        mood: 'alert'
-      },
-      {
-        who: 'Stoney',
-        text: 'Ich wollte es dir sagen! Aber jedes Mal, wenn ich jemandem die Wahrheit sage, fliegt ein Besen! Seit ich klein bin, bin ich überall nur das stinkende Problem… na gut. Dann geh halt allein nach Glurns.',
-        mood: 'alert'
-      },
-      {
-        who: 'Rosi Haselhoff',
-        text: 'Stopp! Alle beide – Puls sofort unter vierzig! Ich wieg genau zwanzig Gramm, wie dieser aufgeblasene Elon Maus. Aber ich hab am Lido gelernt: Wer aus Angst vor Enttäuschung Mauern baut, endet genau wie er – allein in einer Blechkiste.',
-        mood: 'chill'
-      },
-      {
-        who: 'Rosi Haselhoff',
-        text: 'Du, Marder, hörst auf dich hinter Sprüchen zu verstecken. Und du, Kastanie: Er hat sich vor einen Hofhund geworfen und gegen seinen alten Boss gekämpft – nur für dich. Manchmal riecht ein echter Freund eben ein bisschen streng.',
-        mood: 'chill'
-      },
-      {
-        who: 'Stoney',
-        text: '… Tut mir leid, dass ich geschwiegen hab. Hier – die hab ich unterwegs für dich aufgehoben. Eine ungespritzte Palabirne.',
-        mood: 'chill'
-      },
-      {
-        who: 'Ich',
-        text: '… Ein Winter allein war mehr als genug. Lauf im Lee, wenn Wind geht. Aber komm mit nach Glurns, Bruder. Igel Pop braucht uns beide.',
-        mood: 'dry'
-      }
+      { who: 'Ich', text: 'Fünf Täler lang.', mood: 'dry' },
+      { who: 'Stoney', text: 'Ich wollt es dir am See sagen.', mood: 'alert' },
+      { who: 'Ich', text: 'Du hast für den gearbeitet, der mir ein Deck aufs Bett gebaut hat. Igel sind Einzelgänger. Das hat Gründe.', mood: 'dry' },
+      { who: 'Stoney', text: 'Immer wenn ich wo die Wahrheit sag, kommt ein Besen. Bei dir hab ich gedacht, vielleicht nicht. … Passt schon. Dann geh halt allein nach Glurns.', mood: 'dry' },
+      { who: 'Rosi Haselhoff', text: 'Geht das leiser? Ich übe Winterschlaf.', mood: 'dry' },
+      { who: 'Ich', text: 'Jetzt schon?', mood: 'dry' },
+      { who: 'Rosi Haselhoff', text: 'Man kann nicht früh genug anfangen. Er hat Mist gebaut, weil ihm kalt war. Du baust gerade Mist, und dir ist warm.', mood: 'dry' },
+      { who: 'Rosi Haselhoff', text: 'So. Vertragt euch oder geht. Aber leise.', mood: 'chill' },
+      { who: 'Stoney', text: '… Die ist für dich. Eine Palabirne, ungespritzt. Riecht ein bisschen nach mir.', mood: 'chill' },
+      { who: 'Ich', text: 'Sie riecht sehr nach dir.', mood: 'dry' },
+      { who: 'Ich', text: '… Du läufst im Lee. Und jetzt komm, Bruder.', mood: 'dry' },
+      { who: 'Stoney', text: 'Hast du grad —', mood: 'alert' },
+      { who: 'Ich', text: 'Nein.', mood: 'dry' }
     ]
   },
   {
     id: 'hq_vinschgau',
     act: 3,
     actLabel: 'AKT III · FINALE',
-    arcBeat: 'Wiedersehen mit Igel Pop & der 20-Gramm-Showdown',
+    arcBeat: 'Igel Pop, eine Mauer und zwanzig Gramm Größenwahn',
     regionId: 'vinschgau',
     nextRegionId: 'reschensee',
     title: 'Palabirnen-Paradies von Glurns',
-    subtitle: 'Akt III Finale · Gegen Elon Maus’ Cyber-Mäher MK-VI',
+    subtitle: 'Akt III · Cyber-Mäher MK-VI',
     housingSatire:
-      'In Glurns halten Igel Pop und alte Palabirnen-Bäume noch stand – doch Elon Maus rollt im Cyber-Mäher MK-VI an.',
+      'Vor Glurns liegt die letzte Wiese ohne Schild. Elon Maus bringt das Schild persönlich, auf einem gepanzerten Rasenmäher.',
     maxStars: 5,
     lootGoal: 60,
     rewardGlitzer: 95,
@@ -505,74 +379,45 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 460,
     safehouseX: 4240,
     safehouseY: 660,
-    scoutObjective: 'Erreiche die Palabirnen-Streuobstwiese bei Glurns – Elon Maus rückt im Cyber-Mäher an!',
-    infiltrateObjective: 'Teamwork! Stoney kappt das Cyber-Mäher-Kabel, du rammst ihn – sichere 60 ★ für Villa Sonnenschein.',
-    getawayObjective: '★5 Voller Hof-Lockdown! Entkomme durch die Streuobstwiese in eure Villa Sonnenschein!',
+    scoutObjective: 'Geh zur Palabirnen-Wiese vor Glurns. Elon Maus ist schon unterwegs.',
+    infiltrateObjective: 'Stoney kappt das Kabel vom Cyber-Mäher, dann rammst du. Dazu 60 ★ für die Villa Sonnenschein.',
+    getawayObjective: '★5! Durch die Streuobstwiese heim in die Villa Sonnenschein.',
     midpointLine:
-      'Igel Pop (von der Trockenmauer): „Schnauf, schnauf!! Ihr schafft das – Sau’l Goodman hält schon den §-13-Stempel bereit!!“',
+      'Igel Pop (von der Mauer): „Ihr macht das super! Sau’l hat den Stempel schon angefeuchtet!“',
     introBeats: [
-      {
-        who: 'Igel Pop',
-        text: 'Schnauf, schnauf!! Du hast meine drei Kratzspuren auf dem Palabirnen-Blatt gelesen – bis zur Apfelblüte! Und du hast wirklich jemanden mitgebracht! Okay, jemanden mit sehr… durchsetzungsstarkem Eigengeruch.',
-        mood: 'chill'
-      },
-      {
-        who: 'Stoney',
-        text: 'Griaß di, Igel Pop! Und schean schaug’s aus, Bruder… alte Palabirnen-Bäume, warme Trockenmauern, Heuschrecken ohne Ende – die letzte freie Wiese Südtirols!',
-        mood: 'chill'
-      },
-      {
-        who: 'Elon Maus',
-        text: 'Rührende Wiedervereinigung – und völlig zwecklos! Meine §-56-Sondergenehmigung ist gestempelt, und mein gepanzerter Cyber-Mäher MK-VI verwandelt diese Streuobstwiese jetzt in das „Vinschgau-Glamping Resort“! Kläff Bezos, riegle alles ab!',
-        mood: 'smug'
-      },
-      {
-        who: 'Ich',
-        text: 'Dein Schild hält einen Igel allein auf, Elon. Und ein Marder allein knickt keinen Edelstahl. Pech für dich, dass ich kein Einzelgänger mehr bin. Bereit, Bruder?',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Ich kenn deine Kabel in- und auswendig, Elon – diesmal beiß ich für die richtige Seite! Du rammst, ich kapp den Schild!',
-        mood: 'alert'
-      }
+      { who: 'Igel Pop', text: 'Schnauf, schnauf! Du hast mein Blatt gekriegt! Ich hab gewusst, dass du kommst! Also, gehofft. Gepackt hab ich auch.', mood: 'chill' },
+      { who: 'Igel Pop', text: 'Und du hast jemanden mitgebracht! Du! Freiwillig!', mood: 'chill' },
+      { who: 'Ich', text: 'Es hat sich ergeben.', mood: 'dry' },
+      { who: 'Igel Pop', text: 'Er riecht sehr … anwesend.', mood: 'chill' },
+      { who: 'Stoney', text: 'Stoney. Schön habt ihr es da. Keine Kamera, kein Schild, und die Mauer ist noch warm.', mood: 'chill' },
+      { who: 'Elon Maus', text: 'Das Schild kommt gleich. „Vinschgau Glamping Resort“, genehmigt nach § 56. Ihr steht im Empfangsbereich.', mood: 'smug' },
+      { who: 'Ich', text: 'Das ist ein Rasenmäher.', mood: 'dry' },
+      { who: 'Elon Maus', text: 'Das ist der Cyber-Mäher MK-VI! Gebürsteter Edelstahl! Vierhunderttausend Euro!', mood: 'alert' },
+      { who: 'Stoney', text: 'Das Kabel geht hinten links heraus. Ich hab einen Winter lang danebengeschlafen.', mood: 'smug' },
+      { who: 'Ich', text: 'Du das Kabel. Ich den Rest.', mood: 'dry' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: '★5 LOCKDOWN! Alles blinkt und bellt – lei lasn und ab in unsere Villa Sonnenschein!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Jetzt blinkt alles, was er noch hat. Heim, Bruder.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Ich',
-        text: 'Elon Maus ist über alle Berge, seine §-56-Akte geschreddert – und die „Dolomiten-Klatsche“ druckt morgen Sonderauflage. Keine Miete, uralte Palabirnen-Bäume und warme Steine bis in den Winter.',
-        mood: 'dry'
-      },
-      {
-        who: 'Igel Pop',
-        text: 'Ihr habt unsere ganze Wiese gerettet! Und schau mal: Ich habe extra zwei getrennte Eingänge in die Trockenmauer gebuddelt – damit du weiter behaupten kannst, du hättest keine WG!',
-        mood: 'chill'
-      },
-      {
-        who: 'Stoney',
-        text: 'Zwei Eingänge, ein Dach das bleibt, a gscheite Marende… danke, dass du mich nicht weggeschickt hast, Bruder. Ach, und Stefan Rabe hat uns noch einen letzten Weg nach Nordwesten gezeigt: hoch zum Reschensee. Da… muss ich dir noch was zeigen.',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Keine Miete, alte Bäume, und eine Mauer, die bis in den Jänner warm bleibt. Ich suche noch den Haken.', mood: 'dry' },
+      { who: 'Igel Pop', text: 'Schau! Ich hab euch zwei Eingänge gebuddelt! Getrennte! Damit du sagen kannst, es ist keine WG!', mood: 'chill' },
+      { who: 'Ich', text: 'Es ist keine WG.', mood: 'dry' },
+      { who: 'Stoney', text: 'Zwei Eingänge und ein Dach. Für mich hat noch nie einer was gebuddelt.', mood: 'chill' },
+      { who: 'Stoney', text: 'Du … oben am Reschensee steht ein Turm im Wasser. Den würd ich dir gern zeigen.', mood: 'dry' }
     ]
   },
   {
     id: 'hq_reschensee',
     act: 'epilogue',
     actLabel: 'EPILOG · ALT-GRAUN',
-    arcBeat: 'Stoneys verlorener Dachstuhl & was Heimat bedeutet',
+    arcBeat: 'Ein Dachstuhl unter Wasser',
     regionId: 'reschensee',
     nextRegionId: null,
     title: 'Mondschein am versunkenen Turm',
-    subtitle: 'Epilog · Der Kirchturm von Alt-Graun (1950)',
+    subtitle: 'Epilog · Alt-Graun',
     housingSatire:
-      'Das große Südtiroler Denkmal verlorener Heimat: 1950 versank Alt-Graun im Stausee – mit ihm auch Stoneys Familiendach.',
+      '1950 wurde Graun für einen Stausee geflutet. Der Kirchturm durfte stehen bleiben. Im Dachstuhl haben Marder gewohnt, die hat keiner gezählt.',
     maxStars: 3,
     lootGoal: 35,
     rewardGlitzer: 80,
@@ -581,74 +426,59 @@ export const MAIN_HEISTS: readonly MainHeistDef[] = [
     targetY: 560,
     safehouseX: 1680,
     safehouseY: 660,
-    scoutObjective: 'Betrachte den versunkenen Kirchturm von Alt-Graun im Mondlicht – und den 70er-Oldtimer am Ufer.',
-    infiltrateObjective: 'Hol die goldene Erinnerungs-Glocke & sichere 35 ★ am mondhellen Seeufer.',
-    getawayObjective: 'Nacht-Fotograf mit Flutlicht am Ufer! Zieh dich mit der Glocke ins Versteck zurück.',
+    scoutObjective: 'Geh ans Ufer von Alt-Graun. Der Turm steht im Wasser, davor parkt ein Oldtimer aus den Siebzigern.',
+    infiltrateObjective: 'Hol die kleine goldene Glocke und 35 ★ vom Ufer.',
+    getawayObjective: 'Am Ufer steht ein Nachtfotograf mit Flutlicht. Bring die Glocke ins Versteck.',
     midpointLine:
-      'Stoney (ganz leise): „Schau auf die Turmspitze, Bruder… genau unter dem obersten Balken hatte mein Urgroßvater sein Nest.“',
+      'Stoney (leise): „Unter dem obersten Balken war das Nest. So erzählt man es bei uns.“',
     introBeats: [
-      {
-        who: 'Stoney',
-        text: '… Jetzt siehst du’s, Bruder. Da draußen im Wasser steht der Kirchturm von Alt-Graun. 1950 haben sie das ganze Dorf geflutet – und ganz oben im Dachstuhl lebte die Steinmarder-Familie meines Urgroßvaters.',
-        mood: 'chill'
-      },
-      {
-        who: 'Stoney',
-        text: 'Seit das Wasser kam, hat keiner aus unserer Familie je wieder ein Dach behalten dürfen. Immer nur Motoren, Scheunen, Besenstiele… deshalb wollte ich so dringend nach Westen. Einen Ort finden, den niemand mehr unter Wasser setzt oder einzäunt.',
-        mood: 'chill'
-      },
-      {
-        who: 'Ich',
-        text: 'Im ersten Jahr hatte ich sieben Nächte lang Angst vor dem Winter – dabei war er nur kaltes Wasser. Aber das hier… das vergisst man nicht. Holen wir die kleine goldene Erinnerungs-Glocke fürs Regal in der Villa Sonnenschein.',
-        mood: 'dry'
-      }
+      { who: 'Stoney', text: 'Da ist er.', mood: 'chill' },
+      { who: 'Ich', text: 'Da steht ein Kirchturm im Wasser.', mood: 'dry' },
+      { who: 'Stoney', text: 'Da war ein Dorf dran. Graun. 1950 haben sie den See aufgestaut. Oben im Dachstuhl hat mein Urgroßvater gewohnt.', mood: 'chill' },
+      { who: 'Stoney', text: 'Seither hat bei uns keiner mehr ein Dach gehabt, das geblieben ist. Scheune, Motorraum, Scheune. Irgendwann kam immer ein Besen.', mood: 'dry' },
+      { who: 'Ich', text: 'Ich hatte einmal sieben Nächte lang Angst vor etwas. Am Ende war es nur Wasser.', mood: 'dry' },
+      { who: 'Stoney', text: 'Bei uns auch.', mood: 'dry' },
+      { who: 'Ich', text: '… Ja.', mood: 'dry' },
+      { who: 'Stoney', text: 'Am Ufer liegt eine kleine Glocke. Die hätt ich gern im Regal.', mood: 'chill' }
     ],
     getawayBeats: [
-      {
-        who: 'Stoney',
-        text: 'Ein Nacht-Fotograf mit Stativ und Flutlicht! Leise über den Uferwall ins Versteck!',
-        mood: 'alert'
-      }
+      { who: 'Stoney', text: 'Ein Fotograf mit Flutlicht. Der will nur den Turm. Duck dich, sonst sind wir der Vordergrund.', mood: 'alert' }
     ],
     victoryBeats: [
-      {
-        who: 'Ich',
-        text: 'Ab heute hat deine Familie wieder ein Dach, Stoney. Und meins steht direkt daneben. Zwei Meter Abstand. Maximal.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Die goldene Glocke von Alt-Graun steht im Regal, Igel Pop schleppt Palabirnen an, und niemand klopft mehr wegen Miete. Von Sexten bis zum Reschensee, Bruder… wir sind endlich daheim.',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Die Glocke steht im Regal. Das Regal steht unter einem Dach. Ich hab zweimal nachgeschaut.', mood: 'chill' },
+      { who: 'Ich', text: 'Mein Eingang ist der linke.', mood: 'dry' },
+      { who: 'Stoney', text: 'Ich weiß, Bruder.', mood: 'chill' },
+      { who: 'Ich', text: 'Zwei Meter Abstand.', mood: 'dry' },
+      { who: 'Stoney', text: 'Ich weiß.', mood: 'chill' },
+      { who: 'Ich', text: '… Im Winter einer.', mood: 'dry' }
     ]
   }
 ];
 
 export const CYBER_BOSS_PHASE_LINES: readonly string[] = [
-  'Elon Maus: „MEIN GEBÜRSTETER EDELSTAHL!! Ein Stachelkopf und mein gefeuerter Ex-Marder zerlegen meinen 400.000-€-Prototyp?!“',
-  'Elon Maus: „NICHT DIE PANZERUNG!! Ihr habt keine Ahnung, wie es ist, zwanzig Gramm zu wiegen – überall Eulen, Füchse, Marder!! Einmal wollte ICH der mit dem Zaun sein!!“'
+  'Elon Maus: „Das war gebürsteter Edelstahl! Wisst ihr, wie lange man das bürstet?“',
+  'Elon Maus: „Wisst ihr, wer alles Mäuse frisst? Alle! Ich habe eine Liste!“'
 ];
 
 export const CYBER_BOSS_DEFEAT_BEATS: readonly DialogueBeat[] = [
   {
     who: 'Elon Maus',
-    text: 'Mein Cyber-Mäher… komplett hinüber! *pieps* Ihr versteht das nicht! Wenn man zwanzig Gramm wiegt, frisst dich draußen alles! Ich wollte nur genug Stahl, Mauern und Glamping-Zäune zwischen mich und die Welt bauen…',
+    text: 'Zwanzig Gramm! Wisst ihr, wie das ist? Eulen, Füchse, Katzen, Marder. Wenn es sich ergibt, sogar Igel. Ich wollte einmal auf der richtigen Seite vom Zaun sein.',
     mood: 'alert'
   },
   {
     who: 'Ich',
-    text: 'Rosi Haselhoff wiegt auch zwanzig Gramm, Elon. Sie hat ihren Puls gesenkt und anderen geholfen. Du hast Südtirol betoniert.',
+    text: 'Rosi Haselhoff wiegt auch zwanzig Gramm. Die legt sich einfach hin.',
     mood: 'dry'
   },
   {
     who: 'Sau’l Goodman',
-    text: 'Und juristisch gesehen nennt man das §-56-Erschleichung plus Paragraph 13 Heckenrecht! Dein Glamping-Antrag ist hiermit rechtskräftig geschreddert, Elon – alles sau gut, Mann!',
+    text: 'Sau’l Goodman, Rechtsbeistand. Dein Antrag nach § 56 ist abgelehnt. Ich habe ihn geschreddert, das ist juristisch dasselbe. Alles sau gut, Mann.',
     mood: 'smug'
   },
   {
     who: 'Stoney',
-    text: 'Schau mal, wie er ohne Blechkleid Richtung Brenner flitzt! Jetzt schnapp den letzten Glitzerkram und ab in unsere Villa Sonnenschein, Bruder!',
+    text: 'Er geht zu Fuß Richtung Brenner. Ohne Blech schaut er aus wie eine Maus.',
     mood: 'chill'
   }
 ];
@@ -673,33 +503,27 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'sexten',
     giver: 'Bill Murmel',
     title: 'Selfie-Steuer an den Drei Zinnen',
-    description: 'Bill Murmel will die fallengelassenen Müsliriegel & Objektivdeckel am Aussichtspunkt abkassieren.',
+    description: 'Am Aussichtspunkt fällt den Wanderern beim Fotografieren alles Mögliche hinunter. Bill Murmel hätte es gern. Bücken will er sich nicht.',
     kind: 'talk_fetch',
     x: 15020,
     y: 430,
     rewardGlitzer: 20,
     rewardProviant: 30,
     introBeats: [
-      {
-        who: 'Bill Murmel',
-        text: 'Bun dé & bën gnüs in den Dolomiten! Jeden Tag stehen hier hundert Wanderer fürs gleiche Foto. Pfeif mal kurz mit – ich kassier die Selfie-Steuer in Glitzerkram, ihr kriegt euren Anteil!',
-        mood: 'smug'
-      }
+      { who: 'Bill Murmel', text: 'Hundert Leute am Tag, alle dasselbe Foto. Und jeder lässt dabei etwas fallen. Holt mir drei Sachen, ihr kriegt die Hälfte.', mood: 'smug' },
+      { who: 'Ich', text: 'Und was machst du?', mood: 'dry' },
+      { who: 'Bill Murmel', text: 'Ich verwalte.', mood: 'smug' }
     ],
     completeBeats: [
-      {
-        who: 'Bill Murmel',
-        text: 'Sauber kassiert! Ein Objektivdeckel, zwei Müsliriegel – giulan & viel Glück im Westen!',
-        mood: 'smug'
-      }
+      { who: 'Bill Murmel', text: 'Ein Objektivdeckel, ein Müsliriegel, ein Selfie-Clip. Den Riegel kriegt Onkel Ferdl. Dann redet er zehn Minuten nichts.', mood: 'smug' }
     ]
   },
   {
     id: 'sq_buddel_pustertal',
     regionId: 'pustertal',
     giver: 'Buddel Spencer',
-    title: 'Dachs-Riggertalschleife · Pustertal',
-    description: 'Hilf Buddel Spencer, die „Dachs-Riggertalschleife“ freizulegen – direkt nach Westen ohne Umsteigen in Franzensfeste!',
+    title: 'Riggertalschleife · Pustertal',
+    description: 'Ein fester Stoß gegen die Wurzeln, dann ist Buddel Spencers Tunnel vom Pustertal nach Westen offen. Ohne Umsteigen in Franzensfeste.',
     kind: 'tunnel',
     x: 13580,
     y: 910,
@@ -707,44 +531,31 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     rewardProviant: 20,
     unlocksTunnel: 'pustertal',
     introBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Ein kräftiger Stoß gegen die Wurzeln, dann steht meine „Dachs-Riggertalschleife“! Direkt vom Pustertal Richtung Bozen – ohne Umsteigen in Franzensfeste, und 12 Jahre vor dem Brenner Basistunnel fertig!',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Eine Wurzel noch, dann ist der Tunnel durch. Pustertal bis Bozen, ohne Umsteigen in Franzensfeste. Die da oben bauen an derselben Strecke, mit Baggern. Hau einmal fest dagegen.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Röhre frei! Und im Budget geblieben! Öffne die Karte (`M` oder Minimap tippen) für den Buddel-Express.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Röhre frei. Im Zeitplan bin ich auch, weil ich keinen hab. Auf der Karte (M oder Minimap) siehst du, wo du einsteigst. Basta.', mood: 'chill' }
     ]
   },
   {
     id: 'sq_biathlon_antholz',
     regionId: 'pustertal',
     giver: 'Antholz Biathlon 2026',
-    title: 'Olympia 2026 · Antholz-Schießstand',
-    description: 'Triff alle 5 Biathlon-Klappscheiben im Olympia-Fieber von Antholz per Tannenzapfen – null Fehler, koa Strafrunde!',
+    title: 'Fünf Scheiben in Antholz',
+    description: 'In Antholz stehen noch die fünf Scheiben von Olympia 2026. Geschossen wird mit Tannenzapfen.',
     kind: 'talk_fetch',
     x: 12580,
     y: 880,
     rewardGlitzer: 32,
     rewardProviant: 30,
     introBeats: [
-      {
-        who: 'Stoney',
-        text: 'Olympia-Stimmung im Pustertal, Bruder! Alle fünf Antholz-Scheiben von Schwarz auf Weiß – ich mach dir live den Sportreporter!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Fünf Scheiben, Bruder. Du schießt, ich kommentiere.', mood: 'smug' },
+      { who: 'Ich', text: 'Ich habe kein Gewehr.', mood: 'dry' },
+      { who: 'Stoney', text: 'Du hast Tannenzapfen. Und Zeit.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'FÜNF VON FÜNF!! Goldmedaille für Team Igel & Stoney in Antholz – koa Strafrunde, a richtige Gaudi!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Fünf von fünf. Keine Strafrunde.', mood: 'chill' },
+      { who: 'Ich', text: 'Gut. Ich wäre sie nicht gelaufen.', mood: 'dry' }
     ]
   },
   {
@@ -765,26 +576,18 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     id: 'sq_kim_alm',
     regionId: 'pustertal',
     giver: 'Kim Kuhdashian',
-    title: 'Alm-Drama & Glocken-Glanz',
-    description: 'Kim Kuhdashian & Milka Kunis streiten über die glänzendste Kuhglocke auf der Lindenwiese.',
+    title: 'Welche Glocke schöner ist',
+    description: 'Kim Kuhdashian und Milka Kunis streiten, wessen Glocke schöner glänzt. Gesucht wird eine unabhängige Jury. Es gibt Honorar.',
     kind: 'talk_fetch',
     x: 12440,
     y: 340,
     rewardGlitzer: 24,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Kim Kuhdashian',
-        text: 'Milka behauptet, meine Glocke reflektiert das Mondlicht nicht genug! Bring mir eine ehrliche Jury-Meinung, dann schenk ich euch meinen überzähligen Glitzerkram.',
-        mood: 'smug'
-      }
+      { who: 'Kim Kuhdashian', text: 'Milka sagt, ihre Glocke glänzt schöner als meine. Seither reden wir nicht mehr. Wir bimmeln nur noch. Du bist jetzt die Jury.', mood: 'smug' }
     ],
     completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'Bruder, wir haben einfach beiden gesagt, ihre Glocke sei „voll vintage“. Gratis Beute!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Zwei Kühe, eine Frage, vierundzwanzig Glitzer. Wir sollten öfter beraten.', mood: 'chill' }
     ]
   },
   {
@@ -792,7 +595,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'eisacktal',
     giver: 'Buddel Spencer',
     title: 'Südtirol-Tiefbau · Eisacktal',
-    description: 'Verbinde Klausen & Säben mit dem unterirdischen Schnellreisenetz.',
+    description: 'Eine Kastanienwurzel trennt den Eisacktaler Schacht vom restlichen Netz.',
     kind: 'tunnel',
     x: 11180,
     y: 920,
@@ -800,18 +603,10 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     rewardProviant: 20,
     unlocksTunnel: 'eisacktal',
     introBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Unterm Kastanienhang gräbt es sich herrlich! Einmal kurz anpacken, dann ist Station Eisacktal am Netz.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Kastanienwurzeln. Das Zäheste, was es gibt, gleich nach meiner Tante. Einmal kurz dagegen, dann ist die Station offen.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Eisacktal-Express einsatzbereit! Stefan Rabe ist jetzt nur einen Tunnel entfernt.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Station Eisacktal. Bitte nicht auf die Würmer treten, die gehören zum Betrieb.', mood: 'chill' }
     ]
   },
   {
@@ -844,9 +639,9 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       { who: 'Chiara Pfauragni', text: '*Klack.* … Warum geht das nicht auf?', mood: 'alert' },
       { who: 'Murmel Monroe', text: 'Raus kostet auch fünf.', mood: 'smug' },
       { who: 'Chiara Pfauragni', text: 'Ich hab nur Reichweite!', mood: 'alert' },
-      { who: 'Stoney', text: 'Bruder … links und rechts ist Wiese. Soll ich’s ihr sagen?', mood: 'chill' },
+      { who: 'Stoney', text: 'Links und rechts ist Wiese. Soll ich’s ihr sagen?', mood: 'chill' },
       { who: 'Ich', text: 'Nein.', mood: 'dry' },
-      { who: 'Murmel Monroe', text: 'Dilan, Stachelkugel. Nimm die Kasse mit. Ich hab ja keine Taschen.', mood: 'chill' },
+      { who: 'Murmel Monroe', text: 'Dilan, Stacheltier. Nimm die Kasse mit. Ich hab ja keine Taschen.', mood: 'chill' },
       {
         who: 'Ich',
         text: 'Echt: 2025 haben Grundbesitzer auf der Seceda wirklich so ein Drehkreuz aufgestellt. Fünf Euro, Kinder und Einheimische gratis, aus Protest gegen das Gedränge auf ihren Wiesen. Einen Gratisweg zur Aussicht gab es auch. Erfunden: das Murmeltier an der Kasse.',
@@ -901,82 +696,62 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'eisacktal',
     giver: 'Falter White',
     title: 'Ein Stück Dunkelheit',
-    description: 'Falter White bittet Stoney, eine grelle Werbelaterne am Buschenschank lahmzulegen.',
+    description: 'Am Buschenschank brennt die ganze Nacht eine Werbelaterne. Falter White bittet Stoney, sie auszumachen, bevor er schwach wird.',
     kind: 'sabotage',
     x: 10356,
     y: 604,
     rewardGlitzer: 26,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Falter White',
-        text: 'Diese LED-Laterne ruiniert meine ganze Nachtschicht. Dein Marder-Freund sieht aus, als verstünde er etwas von Stromleitungen…',
-        mood: 'dry'
-      }
+      { who: 'Falter White', text: 'Falter White. Der vom letzten Jahr war mein Vater. Ich habe seinen Namen geerbt und seine Schwäche für Laternen.', mood: 'dry' },
+      { who: 'Falter White', text: 'Die da drüben schaut mich seit einer Stunde an. Kann dein Marder etwas tun, bevor ich hinfliege?', mood: 'alert' }
     ],
     completeBeats: [
-      {
-        who: 'Falter White',
-        text: 'Endlich echte Nacht! Echte Fakten: Kunstlicht lockt Falter bis zur Erschöpfung – ohne Laternen überleben ganze Nahrungsketten.',
-        mood: 'chill'
-      }
+      { who: 'Falter White', text: 'Dunkel. Schön. Echt: Künstliches Licht hält Nachtfalter gefangen, bis sie erschöpft sind. Dann fehlen sie an den Blüten und auf dem Speiseplan von Fledermäusen und Igeln.', mood: 'chill' },
+      { who: 'Falter White', text: 'Erfunden: dass es mir nichts mehr ausmacht. … Ist sie wirklich aus?', mood: 'dry' }
     ]
   },
   {
     id: 'sq_watten_eisacktal',
     regionId: 'eisacktal',
     giver: 'Watten-Runde',
-    title: 'Late-Night Watten-Runde',
-    description: 'Echtes Südtiroler Kritisch-Watten (2 gegen 2) am Weinfass mit Stoney gegen Sepp den Schlaudachs & Gitti die Fuchs-Wirtin!',
+    title: 'Watten am Weinfass',
+    description: 'Zwei gegen zwei am Weinfass: du und Stoney gegen Sepp den Schlaudachs und Gitti die Fuchs-Wirtin. Stoney deutet. Nicht immer unauffällig.',
     kind: 'talk_fetch',
     x: 10180,
     y: 780,
     rewardGlitzer: 32,
     rewardProviant: 30,
     introBeats: [
-      {
-        who: 'Stoney',
-        text: 'Griaß enk! Sepp der Schlaudachs und Gitti die Fuchs-Wirtin sitzen am Weinfass – echtes Südtiroler Watten bis 7 Punkte, schau auf mein Deuten!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Sepp und Gitti suchen zwei zum Watten. Bis sieben Punkte. Schau mir beim Spielen ins Gesicht, Bruder, ich deute dir, was ich hab.', mood: 'chill' },
+      { who: 'Ich', text: 'Das ist Schummeln.', mood: 'dry' },
+      { who: 'Stoney', text: 'Beim Watten ist das die Regel.', mood: 'smug' }
     ],
     completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'Ausgschmiert und abkassiert – passt schun! A richtige Gaudi, Bruder!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Gewonnen. Sepp will die Karten nachzählen.', mood: 'chill' },
+      { who: 'Ich', text: 'Soll er. Es sind dreiunddreißig.', mood: 'dry' }
     ]
   },
   {
     id: 'sq_oetzi_bozen',
     regionId: 'eisacktal',
     giver: 'Bozen · Ötzi-Museum',
-    title: 'Bozen: 5.300 Jahre mietfrei!',
-    description: 'Vor dem Ötzi-Museum in den Bozner Lauben liegt eine glänzende Kupferbeil-Replika – und ein Stück echte Südtiroler Geschichte.',
+    title: 'Fünftausend Jahre mietfrei',
+    description: 'In Bozen liegt der Ötzi im Museum. Vor der Tür steht ein Souvenirkorb, und darin liegt ein kleines Kupferbeil.',
     kind: 'talk_fetch',
     x: 9640,
     y: 420,
     rewardGlitzer: 28,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Ich',
-        text: 'Bozen, Bolzano… da drin liegt Ötzi. Der einzige Südtiroler, der 5.300 Jahre lang komplett mietfrei im Eis am Tisenjoch geschlafen hat.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Und heute hat er sogar eine klimatisierte Suite in den Lauben! Elon Maus würde dafür 2.400 Käfer kalt verlangen… schau mal, im Souvenir-Korb blitzt ein Mini-Kupferbeil!',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Da drin liegt der Ötzi. Fünftausenddreihundert Jahre im Eis. Keine Miete, keine Kündigung.', mood: 'dry' },
+      { who: 'Stoney', text: 'Und dann haben sie ihn geweckt.', mood: 'chill' },
+      { who: 'Ich', text: 'Er ist nicht aufgewacht.', mood: 'dry' },
+      { who: 'Stoney', text: 'Hätt ich auch nicht gemacht. … Du, in dem Korb da liegt ein Kupferbeil.', mood: 'dry' }
     ],
     completeBeats: [
-      {
-        who: 'Ich',
-        text: 'Eingepackt. Passt schun als Glücksbringer für unseren Umzug nach Glurns.',
-        mood: 'dry'
-      }
+      { who: 'Ich', text: 'Eingepackt. Fürs neue Zuhause. Man weiß nie, wer klopft.', mood: 'dry' },
+      { who: 'Ich', text: 'Echt: Das richtige Kupferbeil liegt drinnen beim Ötzi. Das Metall kam aus der Toskana. Schon damals war das Teure von auswärts.', mood: 'dry' }
     ]
   },
   {
@@ -984,56 +759,40 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'kaltern',
     giver: 'Sau’l Goodman',
     title: 'Rechtlich graue Hecke',
-    description: 'Sau’l Goodman will die „Zweitwohnsitz-Privat“-Schilder am Kalterer See neu auslegen.',
+    description: 'Zwei PRIVAT-Schilder vor einer Villa, in der fünfzig Wochen im Jahr niemand wohnt. Sau’l Goodman legt das Recht aus, ihr legt die Schilder um.',
     kind: 'talk_fetch',
     x: 8820,
     y: 900,
     rewardGlitzer: 30,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Sau’l Goodman',
-        text: 'Paragraph 13 Südtiroler Heckenrecht: Wenn ein Zweitwohnsitz 50 Wochen leer steht, dürfen Igel zumindest das Fallobst pfänden! Unterschreibt mit der Pfote.',
-        mood: 'smug'
-      }
+      { who: 'Sau’l Goodman', text: 'Paragraph 13 Heckenrecht: Steht ein Haus fünfzig Wochen leer, gehört das Fallobst dem, der sich bückt.', mood: 'smug' },
+      { who: 'Ich', text: 'Den Paragraphen gibt es?', mood: 'dry' },
+      { who: 'Sau’l Goodman', text: 'Ab morgen. Da stehen nur noch zwei Schilder im Weg. Ich darf sie als Anwalt nicht umwerfen. Wegschauen darf ich.', mood: 'smug' }
     ],
     completeBeats: [
-      {
-        who: 'Sau’l Goodman',
-        text: 'Rechtskräftig! Hier euer Honorar in blankem Glitzerkram.',
-        mood: 'smug'
-      }
+      { who: 'Sau’l Goodman', text: 'Zwei Schilder, umgefallen. Der Wind, würde ich sagen. Ich habe ihn schon vertreten. Hier ist euer Anteil.', mood: 'smug' }
     ]
   },
   {
     id: 'sq_pfauragni_kaltern',
     regionId: 'kaltern',
     giver: 'Chiara Pfauragni',
-    title: '#HiddenGem-Sperre am See',
-    description: 'Pfau-Influencerin Chiara Pfauragni livestreamt euren ruhigen See als „Geheimtipp“ für 4,2 Mio. Follower – sprengt ihren Stream!',
+    title: 'Ein Geheimtipp weniger',
+    description: 'Chiara Pfauragni filmt sich am Kalterer See und nennt ihn vor 4,2 Millionen Leuten „geheim“. Bezahlt wird sie von Elon Maus.',
     kind: 'sabotage',
     x: 7660,
     y: 415,
     rewardGlitzer: 30,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Chiara Pfauragni',
-        text: 'OMG Besties!! Sponsored by #ImmoMausAG: Ich hab hier am #KaltererSee einen total UNENTDECKTEN Geheimtipp gefunden! Taggt alle eure Freunde, damit morgen 800 Reisebusse die Quadratmeterpreise sprengen – Code PFAU15 für mein 89-€-Holzbrett!',
-        mood: 'smug'
-      }
+      { who: 'Chiara Pfauragni', text: 'Ihr Lieben, ich habe einen See gefunden, den wirklich niemand kennt. Er liegt direkt neben dem Parkplatz. Morgen seid ihr alle da, ja?', mood: 'smug' },
+      { who: 'Ich', text: 'Der ist auf jeder Landkarte.', mood: 'dry' },
+      { who: 'Chiara Pfauragni', text: 'Auf meiner nicht. Ich habe keine.', mood: 'smug' }
     ],
     completeBeats: [
-      {
-        who: 'Chiara Pfauragni',
-        text: 'NOOO, mein #Aesthetic-Reel ist ruiniert! Elon Maus dreht durch! Ich lösche den Standort-Tag und fliege nach Ibiza!',
-        mood: 'alert'
-      },
-      {
-        who: 'Stoney',
-        text: 'Elon Maus’ Hype-Maschine abgeschaltet! Noch ein Geheimtipp vor 400 € Kaltmiete gerettet – und ihr goldenes Ringlicht gehört jetzt uns.',
-        mood: 'chill'
-      }
+      { who: 'Chiara Pfauragni', text: 'Der Standort ist gelöscht. Den See gibt es nicht mehr. Ich fliege nach Ibiza, da kennt mich keiner.', mood: 'alert' },
+      { who: 'Stoney', text: 'Achthundert Busse weniger. Und das Ringlicht hat sie dagelassen.', mood: 'chill' }
     ]
   },
   {
@@ -1041,7 +800,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'kaltern',
     giver: 'Buddel Spencer',
     title: 'Südtirol-Tiefbau · Kalterer See',
-    description: 'Schalte die Buddel-Tunnel-Station am Überetsch-Ufer frei.',
+    description: 'Buddel Spencer hat am Überetscher Ufer einen Schacht gegraben. Bis jetzt ist er trocken.',
     kind: 'tunnel',
     x: 7620,
     y: 920,
@@ -1049,50 +808,33 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     rewardProviant: 20,
     unlocksTunnel: 'kaltern',
     introBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Knapp oberhalb vom Grundwasser hab ich einen trockenen Schacht gezogen. Fertigstellen?',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Knapp über dem Grundwasser. Einen Meter tiefer, und ich hab ein Hallenbad. Hilf mir mit der Wurzel.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Station Kalterer See eröffnet! Nie wieder zu Fuß an den Mährobotern vorbei.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Station Kalterer See. Handtücher bringt ihr selber mit.', mood: 'chill' }
     ]
   },
   {
     id: 'sq_rosi_meran',
     regionId: 'meran',
     giver: 'Rosi Haselhoff',
-    title: 'Ruhepuls & Zeitlupe am Lido',
+    title: 'Puls unter zwanzig',
     description:
-      'Die Ex-Sängerin („Looking for Moos“) & ehemalige Rettungsschwimmermaus gibt unter Meraner Palmen Zeitlupen-Atemtraining gegen Miet-Stress.',
+      'Rosi Haselhoff gibt in Meran Atemkurse gegen Mietstress. Früher war sie Rettungsschwimmerin und hatte einen Hit. Sie redet ungern darüber.',
     kind: 'talk_fetch',
     x: 6320,
     y: 340,
     rewardGlitzer: 26,
     rewardProviant: 40,
     introBeats: [
-      {
-        who: 'Rosi Haselhoff',
-        text: 'Stopp, Kastanie! Einatmen… Ausatmen… Erst war ich Rettungsschwimmermaus mit roter Boje am Lido, dann Nummer eins mit „I’ve Been Looking for Moos“ – und heute zählt nur noch Puls unter zwanzig!',
-        mood: 'chill'
-      },
-      {
-        who: 'Stoney',
-        text: 'MOMENT! Du bist DIE Rosi Haselhoff?! Deine Kassette lief in jedem warmen Motorraum! Darf ich ein Autogramm auf mein Zündkabel?!',
-        mood: 'alert'
-      }
+      { who: 'Rosi Haselhoff', text: 'Kastanie. Du atmest immer noch wie eine Luftpumpe.', mood: 'dry' },
+      { who: 'Stoney', text: 'Moment. Rosi Haselhoff? Die mit „Looking for Moos“? Das ist bei mir in jedem Motorraum gelaufen.', mood: 'alert' },
+      { who: 'Rosi Haselhoff', text: 'Das war 1989.', mood: 'dry' },
+      { who: 'Ich', text: 'Haselmäuse werden höchstens sechs.', mood: 'dry' },
+      { who: 'Rosi Haselhoff', text: 'Ich hab viel geschlafen. Hinlegen. Einatmen.', mood: 'dry' }
     ],
     completeBeats: [
-      {
-        who: 'Rosi Haselhoff',
-        text: 'Echt: Igel senken ihren Puls im Winterschlaf von fast 200 auf unter 20 Schläge. Erfunden: Dass eine 20-Gramm-Haselmaus in Zeitlupe Badegäste rettet und dabei Balladen schmettert.',
-        mood: 'chill'
-      }
+      { who: 'Rosi Haselhoff', text: 'Echt: Im Winterschlaf sinkt der Puls eines Igels von fast zweihundert auf unter zwanzig Schläge. Erfunden: die Rettungsschwimmerin. Haselmäuse gehen nicht ins Wasser. Ich war nur wegen der Boje dort.', mood: 'chill' }
     ]
   },
   {
@@ -1128,7 +870,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'meran',
     giver: 'Buddel Spencer',
     title: 'Südtirol-Tiefbau · Meran',
-    description: 'Öffne die Tunnel-Anbindung direkt unter dem Tappeinerweg.',
+    description: 'Der Meraner Tunnel führt unter der Kurpromenade durch. Es fehlt nur noch eine Wurzel.',
     kind: 'tunnel',
     x: 5220,
     y: 920,
@@ -1136,49 +878,32 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     rewardProviant: 25,
     unlocksTunnel: 'meran',
     introBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Direkt unter der Kurpromenade durch! Kein Eintritt, keine Kurtaxe.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Unter der Kurpromenade durch. Oben zahlen sie Kurtaxe, unten zahlst du mit einem Stoß gegen die Wurzel.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Buddel Spencer',
-        text: 'Meran ist am Netz! Nur noch eine Etappe bis ins gelobte Vinschgau.',
-        mood: 'chill'
-      }
+      { who: 'Buddel Spencer', text: 'Station Meran. Wenn es tropft, ist das die Therme.', mood: 'chill' }
     ]
   },
   {
     id: 'sq_wolf_meran',
     regionId: 'meran',
     giver: 'Wolf mit Klemmbrett',
-    title: 'EU-Herdenschutz & Formular 47B',
-    description: 'Ein entspannter Südtiroler Wolf hängt vor einem überdrehten EU-Laserzaun fest, der dauernd wegen 350-g-Igeln piept.',
+    title: 'Formular 47B',
+    description: 'Ein Herdenschutzzaun mit Laser löst bei jedem Igel aus. Das Formular dazu muss jedes Mal der Wolf ausfüllen. Er hat nichts getan.',
     kind: 'talk_fetch',
     x: 5160,
     y: 760,
     rewardGlitzer: 28,
     rewardProviant: 30,
     introBeats: [
-      {
-        who: 'Wolf mit Klemmbrett',
-        text: 'Griaß enk… sorry für das Geblinke. Dieser neue „EU-Herdenschutz-Laserzaun“ löst schon aus, wenn ein 350-g-Igel niest – und ich darf hier seit drei Stunden Formular 47B ausfüllen!',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Hahaha, typisch! Ein kurzer Biss ins Sensor-Kabel, Kollege – dann hast deine Ruhe und wir kriegen dein Glitzer-Klemmbrett!',
-        mood: 'chill'
-      }
+      { who: 'Wolf mit Klemmbrett', text: 'Bitte nicht niesen. Sonst geht der Zaun los, und ich muss wieder Formular 47B ausfüllen. „Annäherung, großräumig“.', mood: 'dry' },
+      { who: 'Ich', text: 'Das vorhin war ich.', mood: 'dry' },
+      { who: 'Wolf mit Klemmbrett', text: 'Ich weiß. Igel sind im Formular nicht vorgesehen.', mood: 'dry' },
+      { who: 'Stoney', text: 'Welches Kabel ist es denn?', mood: 'smug' },
+      { who: 'Wolf mit Klemmbrett', text: 'Ich bin im Verfahren. Ich darf dir nicht sagen, dass es das blaue ist.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Wolf mit Klemmbrett',
-        text: 'Vergelt’s Gott, ihr zwoa! Endlich Ruhe am Hang – passt schun, gute Weiterreise in den Vinschgau!',
-        mood: 'chill'
-      }
+      { who: 'Wolf mit Klemmbrett', text: 'Still. Das ist die erste Stunde heute, in der mich keiner verdächtigt. Nehmt das Klemmbrett mit. Vergelt’s Gott.', mood: 'chill' }
     ]
   },
   {
@@ -1186,7 +911,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'vinschgau',
     giver: 'Stefan Rabe',
     title: 'Spur zum versunkenen Turm',
-    description: 'Stefan Rabe kennt den geheimen Waal-Schleichweg hinauf zum Reschensee.',
+    description: 'Stefan Rabe kennt einen Weg hinauf zum Reschensee. Er verlangt nichts dafür. Das ist ungewöhnlich.',
     kind: 'hehler_tip',
     x: 3860,
     y: 900,
@@ -1195,18 +920,12 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     unlocksTunnel: 'vinschgau',
     unlocksReschenseeHint: true,
     introBeats: [
-      {
-        who: 'Stefan Rabe',
-        text: 'Ihr habt es bis in den Vinschgau geschafft! Willst du noch ein echtes Geheimnis? Ganz im Nordwesten liegt der Reschensee – mit dem versunkenen Kirchturm und einem uralten Oldtimer für Stoney!',
-        mood: 'smug'
-      }
+      { who: 'Stefan Rabe', text: 'Im Nordwesten liegt ein See, aus dem schaut ein Kirchturm heraus. Am Ufer steht ein Wagen, den seit den Siebzigern keiner abgeholt hat. Ich zeige euch den Weg.', mood: 'smug' },
+      { who: 'Ich', text: 'Was kostet das?', mood: 'dry' },
+      { who: 'Stefan Rabe', text: 'Nichts. Schau nicht so.', mood: 'dry' }
     ],
     completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'Ein warmer Oldtimer am versunkenen Turm – mit fremdem Marder-Duft aus den Siebzigern?! Bruder, der Weg nach Nordwesten ist jetzt auf unserer Karte!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Ein Kirchturm im Wasser. … Den kenn ich, Bruder. Da müssen wir hin.', mood: 'dry' }
     ]
   },
   {
@@ -1214,25 +933,17 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'vinschgau',
     giver: 'Igel Pop',
     title: 'Nachbar ohne Miete',
-    description: 'Igel Pop genießt bereits die leeren Sonnenberg-Mauern und teilt sein Käfer-Wissen.',
+    description: 'Igel Pop wohnt schon am Sonnenberg und weiß alles über Trockenmauern. Er fragt es auch ab.',
     kind: 'talk_fetch',
     x: 2480,
     y: 340,
     rewardGlitzer: 32,
     rewardProviant: 45,
     introBeats: [
-      {
-        who: 'Igel Pop',
-        text: 'Schnauf, schnauf! Endlich seid ihr da! Seit mein Palabirnen-Blatt mit dem Ostwind rausging, hab ich jeden Abend gewartet – hier in Glurns gibt’s noch mehr Käfer als Makler!',
-        mood: 'chill'
-      }
+      { who: 'Igel Pop', text: 'Da seid ihr ja! Ich hab jeden Abend gewartet! Also, am Dienstag nicht, da waren Käfer. Aber sonst jeden!', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Igel Pop',
-        text: 'Echt: Alte Vinschger Palabirnen-Bäume und Trockenmauern sind ganze Hochhäuser für Käfer, Siebenschläfer und Eidechsen. Und versprochen: Ich respektiere deine zwei Meter Einzelgänger-Abstand!',
-        mood: 'chill'
-      }
+      { who: 'Igel Pop', text: 'Echt: In alten Birnbäumen und Trockenmauern wohnen Käfer, Siebenschläfer und Eidechsen, manchmal alle in derselben Ritze. Erfunden: dass ich deine zwei Meter Abstand einhalte! Nein, echt! Ich mach das! Ich miss es ab!', mood: 'chill' }
     ]
   },
   {
@@ -1240,30 +951,22 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'vinschgau',
     giver: 'Waalschelle',
     title: 'Wenn die Waalschelle schweigt',
-    description: 'Zwei verstopfte Ast-Dämme blockieren den Vinschger Waal – räum sie per Kugel-Schub frei, damit die historische Waalschelle wieder für die Palabirnen-Wiese klackt!',
+    description: 'Im Waal stecken zwei Dämme aus Ästen, seither schweigt die Waalschelle. Räum sie mit dem Kugel-Schub weg.',
     kind: 'sabotage',
     x: 2760,
     y: 622,
     rewardGlitzer: 30,
     rewardProviant: 35,
     introBeats: [
-      {
-        who: 'Ich',
-        text: 'Hörst du das? Nichts. Die hölzerne Waalschelle steht still – das heißt, weiter oben im Vinschger Waal steckt was fest.',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Elon Maus’ Glamping-Gestrüpp verstopft das Wasser für unsere Palabirnen-Streuobstwiese! Hau die zwei Ast-Dämme am Waal weg, dann klackt sie wieder!',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Hörst du das?', mood: 'dry' },
+      { who: 'Stoney', text: 'Nein.', mood: 'chill' },
+      { who: 'Ich', text: 'Eben. Die Waalschelle steht still. Weiter oben steckt etwas im Waal.', mood: 'dry' },
+      { who: 'Stoney', text: 'Äste, keine Kabel. Das ist deine Abteilung.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Stoney',
-        text: 'Klack… klack… klack… Musik in meinen Ohren, Bruder! Echt: Solange die Waalschelle im Takt schlägt, weiß der Waaler, dass der Bewässerungsgraben frei läuft!',
-        mood: 'chill'
-      }
+      { who: 'Stoney', text: 'Klack. Klack. Klack.', mood: 'chill' },
+      { who: 'Ich', text: 'Echt: An der Waalschelle hat der Waaler gehört, dass das Wasser läuft. War sie still, musste er los, auch mitten in der Nacht.', mood: 'dry' },
+      { who: 'Stoney', text: 'Ein Beruf, bei dem man frei hat, solang es Krach macht. Den hätt ich genommen.', mood: 'chill' }
     ]
   },
   {
@@ -1271,30 +974,20 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'reschensee',
     giver: 'Alt-Graun Ufer',
     title: 'Die Glocken von Alt-Graun',
-    description: 'Lausche am mondhellen Ufer von Alt-Graun der berühmten Reschensee-Sage vom versunkenen Kirchturm.',
+    description: 'Am Ufer von Alt-Graun hört man nachts Glocken. Im Turm hängen seit 1950 keine mehr.',
     kind: 'talk_fetch',
     x: 680,
     y: 470,
     rewardGlitzer: 28,
     rewardProviant: 25,
     introBeats: [
-      {
-        who: 'Ich',
-        text: 'Still… hörst du das tiefe Läuten überm Wasser?',
-        mood: 'dry'
-      },
-      {
-        who: 'Stoney',
-        text: 'Gänsehaut bis in die Schwanzspitze, Bruder… Echt: 1950 haben sie die Glocken vor der Flutung abgenommen – aber die Sage im Oberland schwört, in ruhigen Nächten läuten sie immer noch unter dem Reschensee.',
-        mood: 'chill'
-      }
+      { who: 'Ich', text: 'Hörst du das Läuten?', mood: 'dry' },
+      { who: 'Stoney', text: 'Die Glocken haben sie 1950 abgenommen, bevor das Wasser kam.', mood: 'dry' },
+      { who: 'Ich', text: 'Und was läutet dann?', mood: 'dry' },
+      { who: 'Stoney', text: 'Das fragt man hier nicht. Die Leute sagen, in stillen Winternächten hört man sie noch.', mood: 'chill' }
     ],
     completeBeats: [
-      {
-        who: 'Ich',
-        text: 'Ein Stück Südtirol, das man nicht vergisst. Jetzt hoamelen wir wieder runter zu unseren Palabirnen nach Glurns.',
-        mood: 'dry'
-      }
+      { who: 'Ich', text: 'Wir haben noch eine Weile zugehört. Keiner hat etwas gesagt. Nicht einmal Stoney.', mood: 'dry' }
     ]
   }
 ];
@@ -1306,17 +999,17 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
     x: 15890,
     y: 590,
     headline: 'BESETZT! · Dolomiten-Reisig-Chalet',
-    body: '„Exklusiver Laubhaufen mit Drei-Zinnen-Blick. 450 € / Nacht zzgl. 3 kg Moos Endreinigung. Keine Igel, keine Marder.“',
-    stoneyComment: 'Stoney: „3 Kilo Moos Endreinigung?! Für Dreck auf Dreck, Bruder?!“'
+    body: '„Laubhaufen mit Blick auf die Drei Zinnen. 450 € die Nacht, Endreinigung 3 kg Moos. Keine Igel, keine Marder.“',
+    stoneyComment: 'Stoney: „Was wird bei einem Laubhaufen eigentlich gereinigt?“'
   },
   {
     id: 'ad_pustertal',
     regionId: 'pustertal',
     x: 13462,
     y: 566,
-    headline: 'BETTENSTOPP-AUSNAHME § 56! · Parzelle 4B',
-    body: '„Genehmigt als strukturschwache Luxus-Moos-Suite (Ausnahme-Gemeinde Nr. 56/2026)! Pflegeleichter Schottergarten, 24/7 Mähroboter, garantiert insektenfrei.“',
-    stoneyComment: 'Stoney: „Bettenstopp? Elon Maus nennt einfach jeden Laubhaufen ‚strukturschwaches Luxus-Chalet‘!“'
+    headline: 'AUSNAHME § 56 · Parzelle 4B',
+    body: '„Moos-Suite in strukturschwacher Lage. Pflegeleichter Schottergarten, Mähroboter rund um die Uhr, garantiert insektenfrei.“',
+    stoneyComment: 'Stoney: „Was mäht der Roboter im Schotter?“'
   },
   {
     id: 'ad_eisacktal',
@@ -1324,8 +1017,8 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
     x: 11220,
     y: 510,
     headline: 'AUSGEBUCHT! · Törggelen-Airbnb Astloch',
-    body: '„Bis November restlos an Münchner Wochenend-Eichhörnchen vergeben. Check-out streng 09:00 Uhr!“',
-    stoneyComment: 'Stoney: „Um neun schlaf ich doch gerade erst ein, Mann.“'
+    body: '„Bis November an Eichhörnchen aus München vergeben. Check-out 9 Uhr. Vergrabene Nüsse gehen in den Besitz des Hauses über.“',
+    stoneyComment: 'Stoney: „Um neun leg ich mich erst hin.“'
   },
   {
     id: 'ad_kaltern',
@@ -1333,8 +1026,8 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
     x: 8960,
     y: 500,
     headline: 'PRIVAT! · See-Zweitwohnsitz Nr. 12',
-    body: '„Ferien-Wurzelhöhle einer Mailänder Siebenschläfer-Familie. 50 Wochen leer – Betreten löst Hof-Alarm aus.“',
-    stoneyComment: 'Stoney: „Fünfzig Wochen leer, aber wir sollen im Regen stehen. Typisch.“'
+    body: '„Wurzelhöhle einer Siebenschläferfamilie aus Mailand. 50 Wochen im Jahr leer. Betreten löst Alarm aus.“',
+    stoneyComment: 'Stoney: „Siebenschläfer mit Zweitwohnsitz. Die sind ja im ersten schon nie wach.“'
   },
   {
     id: 'ad_meran',
@@ -1342,17 +1035,17 @@ export const RENTAL_ADS: readonly RentalAdDef[] = [
     x: 6460,
     y: 500,
     headline: 'IMMO-MAUS AG · Micro-Living Meran',
-    body: '„Charmantes 11-cm-Regenrohr in bester Tappeiner-Lage! 900 Käfer kalt, Elternbürgschaft Pflicht.“',
-    stoneyComment: 'Stoney: „Elon Maus gehört echt mal die Leitung angeknabbert.“'
+    body: '„Charmantes Regenrohr, 11 cm, beste Tappeiner-Lage. 900 Käfer kalt, bei Regen fließend Wasser. Elternbürgschaft erforderlich.“',
+    stoneyComment: 'Stoney: „Elternbürgschaft. Meine Mutter ist zuletzt in einer Dachrinne gesehen worden.“'
   },
   {
     id: 'ad_vinschgau',
     regionId: 'vinschgau',
     x: 3420,
     y: 350,
-    headline: 'FREI! · Ungespritzte Palabirnen-Wiese (Mals/Glurns)',
-    body: '„Abwanderungsgebiet & pestizidfreie Streuobstwiese: 0 Käfer Miete, 0 Spritzmittel, direkte neue E-Vinschger-Bahn ab Dez. 2026 & tausend Heuschrecken inklusive!“',
-    stoneyComment: 'Stoney: „Bruder… ungespritzte Palabirnen UND keine Schienenersatz-Busse mehr?! Ich hab echt a Träne im Aug!“'
+    headline: 'FREI! · Palabirnen-Wiese (Mals/Glurns)',
+    body: '„Streuobst, ungespritzt. Miete: keine. Nachbar: einer, redet viel. Heuschrecken inklusive.“',
+    stoneyComment: 'Stoney: „Lies das mit der Miete noch einmal vor. Langsam.“'
   }
 ];
 
@@ -1362,7 +1055,7 @@ export const EXTRA_HEISTS: readonly MainHeistDef[] = [
     id: 'hq_gemuesegarten',
     act: 1,
     actLabel: 'EXTRA-COUP · DIETENHEIM',
-    arcBeat: 'Schneckenkorn, Kohlköpfe & ein Zeuge ohne Eile',
+    arcBeat: 'Schneckenkorn, Kohlköpfe und ein Zeuge ohne Eile',
     regionId: 'pustertal',
     nextRegionId: null,
     requires: 'hq_pustertal',
@@ -1382,7 +1075,7 @@ export const EXTRA_HEISTS: readonly MainHeistDef[] = [
     infiltrateObjective: 'Hol die Abo-Kasse und das Schneckenkorn aus den Beeten: 28 ★.',
     getawayObjective: 'Alarm im Gemüse! Raus durch die 13-cm-Lücke und nach Westen in die Wurzelhöhle bei Klausen.',
     midpointLine:
-      'Stoney: „Bruder, zwischen den Salaten liegen blaue Körner. Das ist das Schneckenkorn. Nicht kosten, nur einpacken!“',
+      'Stoney: „Zwischen den Salaten liegen blaue Körner. Das ist das Schneckenkorn. Nicht kosten, nur einpacken.“',
     introBeats: [
       {
         who: 'Dalai Lahm',
@@ -1406,7 +1099,7 @@ export const EXTRA_HEISTS: readonly MainHeistDef[] = [
       },
       {
         who: 'Stoney',
-        text: 'Flechtzaun, Stirnlampe, ein Jätroboter am Ladekabel – und oben am Bohnengerüst hängt die Abo-Kasse! Du gehst unten durch, ich obendrüber. Und das ganze Gemüse gehört dir, Bruder!',
+        text: 'Flechtzaun, Stirnlampe, ein Jätroboter am Ladekabel. Und oben am Bohnengerüst hängt die Abo-Kasse. Du gehst unten durch, ich obendrüber. Das ganze Gemüse gehört dir, Bruder.',
         mood: 'chill'
       },
       {
@@ -1418,7 +1111,7 @@ export const EXTRA_HEISTS: readonly MainHeistDef[] = [
     getawayBeats: [
       {
         who: 'Stoney',
-        text: 'Die Stirnlampe kommt! Durch die Lücke und nach Westen – die Wurzelhöhle bei Klausen ist näher als unser altes Versteck!',
+        text: 'Die Stirnlampe kommt. Durch die Lücke und nach Westen, die Wurzelhöhle bei Klausen ist näher als unser altes Versteck.',
         mood: 'alert'
       }
     ],
@@ -1430,7 +1123,7 @@ export const EXTRA_HEISTS: readonly MainHeistDef[] = [
       },
       {
         who: 'Stoney',
-        text: 'Deko! Für später, wenn wir mal eine Wohnung haben. Der hält länger als jeder Mietvertrag.',
+        text: 'Deko. Für später, wenn wir mal eine Wohnung haben. Der hält länger als jeder Mietvertrag.',
         mood: 'chill'
       },
       {
@@ -1512,7 +1205,7 @@ export function activeObjectiveText(
     return `★ ${trackedMain.title}: ${trackedMain.scoutObjective}`;
   }
   if (!state.reschenseeUnlocked) {
-    return 'Sprich im Vinschgau mit Stefan Rabe für den geheimen Reschensee-Tipp!';
+    return 'Frag Stefan Rabe im Vinschgau nach dem Reschensee.';
   }
-  return 'Freies Spiel in Südtirol: Bau deine Vinschgau-Villa aus oder verkoste alle Kabel-Sorten!';
+  return 'Freies Spiel: Bau die Villa Sonnenschein aus oder lass Stoney die restlichen Kabel kosten.';
 }

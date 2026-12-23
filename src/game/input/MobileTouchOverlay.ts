@@ -294,6 +294,13 @@ export class MobileTouchOverlay {
     if (on) this.releaseAll();
   }
 
+  /** Puts a steady frame round the one control somebody is talking about. */
+  public frame(part: string | null): void {
+    if ((this.root.dataset.frame ?? null) === part) return;
+    if (part) this.root.dataset.frame = part;
+    else delete this.root.dataset.frame;
+  }
+
   public syncHud(snapshot: TouchHudSnapshot): void {
     if (!this.enabled || this.destroyed) return;
     const { interaction, isCurled, isSniffing } = snapshot;

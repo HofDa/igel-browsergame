@@ -1,4 +1,5 @@
 import { caseForQuest, KUNO, duelConfrontation, duelVictory, recordDuelClue } from './DuelStory';
+import { ALL_LESSONS, FIRST_COUP, FirstCoupGuide, openLessons, type LessonCard } from './FirstCoupLessons';
 import { laneSign } from './KegelArt';
 import { HEDGEHOG_CURL_SHEET } from '../art/artManifest';
 import * as Phaser from 'phaser';
@@ -493,6 +494,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.activeHeist = null;
     this.scoutSeconds = this.scentPulseSec = this.rollRamSec = 0;
     this.firstTrailShown = false;
+    this.guide = this.lesson = null;
     this.heistMidpointShown.clear();
     this.guards = [];
     this.wallVisuals.clear();
@@ -840,6 +842,11 @@ export class BeutezugScene extends Phaser.Scene {
           this.saveStore.clear();
           this.scene.restart({ loadSaved: false, audioContext: this.initData.audioContext });
         },
+        onSkipLessons: () => {
+          this.save.lessons = ALL_LESSONS;
+          this.showLesson(null);
+          this.checkpoint();
+        },
         onReturnToMenu: () => {
           this.checkpoint();
           this.scene.start(SCENE_KEYS.MENU);
@@ -951,7 +958,7 @@ export class BeutezugScene extends Phaser.Scene {
     if (!this.save.coldOpenDone && !this.save.completedMainQuests.includes('hq_sexten')) {
       this.save.coldOpenDone = true;
       this.audio.playRegionCard();
-      this.hud.showBanner('AKT I · SEXTEN', 'Projekt Alpen-Gold · Räumung unter den Drei Zinnen', 'region', 3200);
+      this.hud.showBanner('AKT I · SEXTEN', 'Projekt Alpen-Gold · Die Räumung', 'region', 3200);
       this.startMainHeist('hq_sexten');
       this.checkpoint();
     } else {
@@ -1777,7 +1784,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.addLazyWorldText(
       11200,
       717,
-      '🌰 Keschtn & Siaßer',
+      '🌰 Keschtn & Sußer',
       {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '8px',
@@ -2374,7 +2381,8 @@ export class BeutezugScene extends Phaser.Scene {
       }
       if (this.listener && !this.save.noiseHint && !this.stoney.getSnapshot(this.save).sayLine) {
         this.save.noiseHint = true;
-        this.stoney.say('„Bruder, du trampelst, die hören dich! Langsam gehen – oder ab in die Büsche.“', 5);
+        if (this.lesson && this.guide) this.guide.heardSec = 5;
+        else this.stoney.say('„Du trampelst, Bruder. Langsam, oder ab in die Büsche.“', 5);
         this.checkpoint();
       }
     }
@@ -2392,7 +2400,7 @@ export class BeutezugScene extends Phaser.Scene {
       if (tr.chimeCooldown <= 0 && Math.abs(tr.x - newFoot.x) < 280 && newFoot.y < 540) {
         tr.chimeCooldown = 14;
         this.audio.playTrainChime();
-        this.spawnFloatingText(tr.x, 168, '🚆 E-Vinschger Bahn · Direkt bis Mals!', '#aef2ff');
+        this.spawnFloatingText(tr.x, 168, '🚆 Vinschger Bahn · direkt bis Mals', '#aef2ff');
       }
     }
     if (this.wolfLaserFence) {
@@ -2515,7 +2523,7 @@ export class BeutezugScene extends Phaser.Scene {
 
     // Ambient road-trip banter from Stoney during peaceful exploration
     this.banterTimer -= dt;
-    if (this.banterTimer <= 0 && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.onlyLooking && !this.west.silent && !rowing) {
+    if (this.banterTimer <= 0 && !this.lesson && this.alarm.stars === 0 && !this.hud.isDialogueOpen && !this.mandln.hush && !this.onlyLooking && !this.west.silent && !rowing) {
       this.banterTimer = 26;
       const lines = REGIONAL_BANTER[currentRegion.id];
       const idx = this.spokenBanterIndex.get(currentRegion.id) ?? 0;
@@ -2552,6 +2560,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.sideQuestMarkers.get(UHR_QUEST)?.badge.setVisible(!this.sonnenuhr.watching && !this.sonnenuhr.tellsTime);
     this.sideQuestMarkers.get(SPATZEN_QUEST)?.badge.setVisible(!this.spatzen.watching);
     this.hud.objectiveNote = this.leadingJob()?.objective ?? this.passNote(newFoot);
+    this.teach(dt, newFoot, inCover, rowing ? 0 : moveSpeed * dt);
     this.jobSaveSec += dt;
     if (this.jobSaveSec > 0.5) {
       this.jobSaveSec = 0;
@@ -2633,6 +2642,71 @@ export class BeutezugScene extends Phaser.Scene {
 
   private scoutSeconds = 0;
   private firstTrailShown = false;
+  private guide: FirstCoupGuide | null = null;
+  /** The card of the first coup that is up just now. */
+  private lesson: LessonCard | null = null;
+
+  /** Stoney's cards during the first coup. Everything else that wants to be looked at goes first. */
+  private teach(dt: number, foot: { x: number; y: number }, inCover: boolean, walked: number): void {
+    const open = openLessons(this.save);
+    const heist = this.activeHeist;
+    const won = this.save.completedMainQuests.includes(FIRST_COUP);
+    const getaway = heist?.phase === 'getaway';
+    const here = heist ? heist.questId === FIRST_COUP && !won && (getaway || this.save.trackedQuestId === FIRST_COUP) : won;
+    if (open === null || !here || this.onlyLooking || this.prags.rowing || this.leadingJob()) return this.showLesson(null);
+    this.guide ??= new FirstCoupGuide(open);
+    this.guide.walked += walked;
+    if (this.lesson?.id === 'NOSE' && this.scentPulseSec > 0) this.guide.sniffed = true;
+    const before = this.guide.mask;
+    const card = this.guide.update(dt, {
+      touch: this.touchOverlay.isEnabled(),
+      gateOpen: !this.firstGate(),
+      inside: this.insideFirstCoup(foot),
+      offer: this.currentStoneyTarget?.kind ?? null,
+      lightOut: this.world.cableBoxes.some(c => c.questId === FIRST_COUP && this.save.cutCircuits.includes(c.id)),
+      crateNear: this.world.crates.some(c => c.questId === FIRST_COUP && !this.save.brokenCrates.includes(c.id) && Math.hypot(c.x - foot.x, c.y - foot.y) < 90),
+      crateBroken: this.world.crates.some(c => c.questId === FIRST_COUP && this.save.brokenCrates.includes(c.id)),
+      getaway,
+      atHideout: getaway && this.currentContext?.actionKind === 'nest',
+      stars: this.alarm.stars,
+      inCover,
+      won,
+      mapOpened: this.hud.mapOpened
+    });
+    if (this.guide.mask !== before || this.save.lessons === undefined) {
+      this.save.lessons = this.guide.mask;
+      this.checkpoint();
+    }
+    // The trail runs again for every part of the way.
+    if (card && card.id !== this.lesson?.id && ['CRATE', 'HOME'].includes(card.id) && !this.alarm.stars) this.scoutSeconds = Math.max(this.scoutSeconds, 8);
+    this.showLesson(card);
+  }
+
+  private showLesson(card: LessonCard | null): void {
+    this.lesson = card;
+    this.hud.showLesson(card);
+    this.touchOverlay.frame(card && !card.done ? card.part : null);
+  }
+
+  private firstGate(): { x: number; y: number } | null {
+    for (const { rect } of this.wallVisuals.values()) {
+      if (rect.gateId === `gate_${FIRST_COUP}`) return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    }
+    return null;
+  }
+
+  /** Between the walls of the alpine hut in Sexten. */
+  private insideFirstCoup(foot: { x: number; y: number }): boolean {
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const w of this.world.walls) {
+      if (!w.id.startsWith(`${FIRST_COUP}_`)) continue;
+      left = Math.min(left, w.x);
+      right = Math.max(right, w.x);
+      top = Math.min(top, w.y);
+      bottom = Math.max(bottom, w.y + w.h);
+    }
+    return foot.x > left && foot.x < right && foot.y > top && foot.y < bottom;
+  }
 
   /**
    * The very first step in Sexten shows itself: the trail to the first crate runs once, as soon as the player can move,
@@ -2694,7 +2768,12 @@ export class BeutezugScene extends Phaser.Scene {
           const urgent = this.alarm.stars > 0;
           return { x: def.safehouseX, y: def.safehouseY, label: urgent ? 'Flucht ins Versteck' : 'Leise ins Versteck', urgent };
         }
-        if (this.scoutSeconds > 0 || def.id === 'hq_sexten' || this.scentPulseSec > 0) {
+        if (def.id === FIRST_COUP) {
+          // The way to the first loot leads through the gate, not into the fence next to it.
+          const gate = this.firstGate();
+          if (gate && !this.insideFirstCoup(this.hedgehog.getFootPosition())) return { ...gate, label: 'Zum Tor', urgent: false };
+        }
+        if (this.scoutSeconds > 0 || def.id === FIRST_COUP || this.scentPulseSec > 0) {
           const pickup = this.nextPickup(def.id);
           if (pickup) return pickup;
         }
@@ -2840,7 +2919,7 @@ export class BeutezugScene extends Phaser.Scene {
           label:clue.title, run:()=>this.hud.openLaneGame(this.save,clue.game,true)
         });
       } else if (clue) {
-        this.hud.startDialogue([...def.introBeats, {who:'Stoney',text:clue.name+'s Code hab ich dabei. Bleib ungesehen, dann lösen wir beim Griff in die Kasse keinen Alarm aus.'}]);
+        this.hud.startDialogue([...def.introBeats, {who:'Stoney',text:clue.name+'s Code hab ich dabei. Solang dich keiner sieht, bleibt die Kasse still.'}]);
       } else this.hud.startDialogue([...def.introBeats,...duelConfrontation(this.save,def.id)]);
     }
     return this.activeHeist;
@@ -2868,14 +2947,14 @@ export class BeutezugScene extends Phaser.Scene {
       if (this.canSilenceTill(heistDef.id) && !this.alarm.stars && !this.activeHeist.peakAlarmStars) {
         this.hud.showBanner('LEISE RAUS', 'Kein Alarm. Bring die Beute ungesehen ins Versteck.', 'kick', 3200);
         const clue = caseForQuest(heistDef.id);
-        this.stoney.say(clue && this.save[clue.flag] ? '„'+clue.name+'s Code stimmt! Die Kasse schweigt. Jetzt ab ins Versteck!“' :
-          '„Die Anlage schläft. Die Wachen leider nicht. Ab ins Versteck!“', 5);
+        this.stoney.say(clue && this.save[clue.flag] ? '„'+clue.name+'s Code stimmt. Die Kasse schweigt. Jetzt leise ins Versteck.“' :
+          '„Die Anlage schläft. Die Wachen leider nicht. Ab ins Versteck.“', 5);
         return;
       }
       const stars = this.alarm.ensureMinimumStars(Math.min(heistDef.maxStars, 2) as AlarmStars);
       this.activeHeist.peakAlarmStars = Math.max(this.activeHeist.peakAlarmStars ?? 0, stars);
       this.audio.playAlarmStar(stars);
-      this.hud.showBanner('HOF-ALARM!', 'Beute komplett – ab ins Versteck oder abtauchen!', 'busted', 2400);
+      this.hud.showBanner('HOF-ALARM!', 'Beute komplett. Ab ins Versteck.', 'busted', 2400);
       this.hud.startDialogue(heistDef.getawayBeats);
     }
   }
@@ -2924,7 +3003,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.audio.playHeistVictory();
     const badgeText = gradeReport.badges.length ? ` · ${gradeReport.badges.join(' · ')}` : '';
     this.hud.showBanner(
-      `COUP GELUNGEN! · RANG ${gradeReport.grade}`,
+      `COUP GELUNGEN · RANG ${gradeReport.grade}`,
       `${def.title} · +${totalBonus} ★${badgeText}`,
       'victory',
       3800
@@ -3004,7 +3083,7 @@ export class BeutezugScene extends Phaser.Scene {
         kind: 'chew_cable',
         x: this.cyberBoss.x - this.cyberBoss.dir * 34,
         y: this.cyberBoss.y + 4,
-        label: 'Cyber-Mäher Schild kappen!'
+        label: 'Kabel vom Cyber-Mäher kappen'
       });
     }
     // 2. Locked Stoney gates
@@ -3098,8 +3177,8 @@ export class BeutezugScene extends Phaser.Scene {
       if (masteredNow) {
         this.audio.playHeistVictory();
         this.hud.showBanner(
-          'KABEL-SOMMELIER MEISTER!',
-          'Alle 4 Fahrzeug-Sorten verkostet · +40 ★ & +20 % Kabel-Kick-Dauer!',
+          'KABEL-SOMMELIER',
+          'Alle vier Kabel gekostet · +40 ★ · Kabel-Kick hält 20 % länger',
           'victory',
           3600
         );
@@ -3167,13 +3246,13 @@ export class BeutezugScene extends Phaser.Scene {
         this.spawnBurst(this.cyberBoss.x, this.cyberBoss.y - 6, 14, 0x79ffe0);
         this.spawnFloatingText(this.cyberBoss.x, this.cyberBoss.y - 34, '⚡ SCHILD GEKAPPT! RAMM IHN!', '#79ffe0');
         this.audio.playCableKick();
-        this.stoney.say('„Schildkabel durch, Bruder! Jetzt gib Elon den Kugel-Schub!“', 4.0);
+        this.stoney.say('„Kabel ist durch. Jetzt du, Bruder!“', 4.0);
         return;
       }
       if (!this.save.cutCircuits.includes(target.id) && this.disableCircuit(target.id, true)) {
         this.save.cutCircuits.push(target.id);
         if (!this.activeHeist?.peakAlarmStars && !this.alarm.stars)
-          this.stoney.say('„Strom weg! Bleib unentdeckt, dann lösen wir beim Abhauen keinen Alarm aus.“', 5);
+          this.stoney.say('„Strom ist weg. Solang dich keiner sieht, geht auch beim Abhauen nichts los.“', 5);
       }
       this.audio.playCableKick();
       if (this.activeHeist?.phase === 'scout') this.activeHeist.phase = 'infiltrate';
@@ -3513,9 +3592,9 @@ export class BeutezugScene extends Phaser.Scene {
       g.cone.fillPath();
 
       if (inMuskCloud) {
-        this.setGuardAlert(g, '☁️ Hust! Marder!');
+        this.setGuardAlert(g, '☁️ Hust. Marder!');
       } else if (lured) {
-        this.setGuardAlert(g, '☁️ Boah, Stoney!');
+        this.setGuardAlert(g, '☁️ Wer war das?');
       } else if (sees) {
         this.setGuardAlert(g, alarmSnap.spottedMeter > 0.65 ? '!' : `? ${Math.round(alarmSnap.spottedMeter * 100)}%`);
       } else if (g === this.listener) {
@@ -3596,11 +3675,11 @@ export class BeutezugScene extends Phaser.Scene {
     this.audio.playBusted();
     this.hud.showBanner(
       'EINKASSIERT!',
-      lost > 0 ? `${lost} ★ heiße Taschenbeute weg · Neustart am Versteck` : 'Zurück im Versteck · Versuch’s nochmal mit Stoney!',
+      lost > 0 ? `${lost} ★ aus der Tasche sind weg · Neustart am Versteck` : 'Zurück im Versteck. Noch einmal.',
       'busted',
       3200
     );
-    this.stoney.say('„Autsch, Bruder… kein Stress, mein Fell ist auch noch dran. Neuer Anlauf!“', 4.5);
+    this.stoney.say('„Das war nichts, Bruder. Einmal schnaufen, dann noch einmal.“', 4.5);
     this.checkpoint();
   }
 
@@ -3646,7 +3725,7 @@ export class BeutezugScene extends Phaser.Scene {
       return {
         label:
           enc.kind === 'hot_oldtimer'
-            ? 'Stoney ans Oldtimer-Kabel pfeifen!'
+            ? 'Stoney ans Oldtimer-Kabel pfeifen'
             : `${enc.title} schnappen`,
         actionKind: enc.kind === 'hot_oldtimer' ? 'inspect' : 'eat',
         run: () => {
@@ -3748,7 +3827,7 @@ export class BeutezugScene extends Phaser.Scene {
     // 2.55 Carved Pustertal Krampus / Tuifl Mask (scares Kläff Bezos & all nearby guards!)
     if (this.krampusCooldownSec <= 0 && Math.hypot(13440 - x, 415 - y) < 58) {
       return {
-        label: '👹 Krampus-Maske schütteln (Tuifl-Schreck!)',
+        label: '👹 Krampus-Maske schütteln',
         actionKind: 'inspect',
         run: () => this.triggerKrampusScare()
       };
@@ -3763,12 +3842,12 @@ export class BeutezugScene extends Phaser.Scene {
           this.hud.startDialogue([
             {
               who: 'Ich',
-              text: 'Der brandneue „Walther-Maus-Park“ direkt neben den alten Bozner Lauben – Glas, Marmor und eine automatische Schiebetür.',
+              text: 'Der Walther-Maus-Park. Glas, Marmor, eine Schiebetür. Daneben stehen seit achthundert Jahren die Lauben und kommen ohne aus.',
               mood: 'dry'
             },
             {
               who: 'Stoney',
-              text: 'Drinnen kostet a geröstete Keschtn 14 Euro mit Hafermilch-Schaum, Bruder! Komm, bleib ma lieber draußen bei Ötzi und den Lauben – passt schun!',
+              text: 'Da drin kostet eine einzige Keschtn vierzehn Euro, mit Haferschaum. Ich hab die Tür zehnmal auf- und zugehen lassen. Das war gratis.',
               mood: 'chill'
             }
           ]);
@@ -3779,7 +3858,7 @@ export class BeutezugScene extends Phaser.Scene {
     // 2.57 Eisacktal Törggelen Keschtn-Röster & „Siaßer“ (warm chestnut energy boost + Stoney wine-must banter!)
     if (this.keschtnCooldownSec <= 0 && Math.hypot(11200 - x, 760 - y) < 56) {
       return {
-        label: '🌰 Heiße Keschtn & Siaßer kosten (+35 ⚡)',
+        label: '🌰 Heiße Keschtn & Sußer kosten (+35 ⚡)',
         actionKind: 'eat',
         run: () => {
           this.keschtnCooldownSec = 25;
@@ -3789,7 +3868,7 @@ export class BeutezugScene extends Phaser.Scene {
           this.spawnBurst(11200, 740, 10, 0xffc864);
           this.spawnFloatingText(x, y - 34, '+35 ⚡ 🌰 Heiße Keschtn!', '#ffe278');
           this.stoney.say(
-            '„Boah, der frische Siaße riecht himmlisch, Bruder! *hicks* A echte Eisacktaler Törggelen-Marende!“',
+            '„Der Sußer ist noch gar kein Wein, sagen sie. Ich merk überhaupt nichts. … Warum bist du zwei?“',
             4.8
           );
           this.checkpoint();
@@ -3814,7 +3893,7 @@ export class BeutezugScene extends Phaser.Scene {
               this.audio.playVaultOpen();
               this.spawnBurst(v.x, v.y - 6, 16, 0xffe278);
               this.recordHeistLoot(Math.max(gained, v.rewardGlitzer), v.questId);
-              this.hud.showBanner('🔐 TRESOR GEKNACKT!', `${v.label} · +${v.rewardGlitzer} ★ Glitzerkram`, 'victory', 2800);
+              this.hud.showBanner('🔐 TRESOR OFFEN', `${v.label} · +${v.rewardGlitzer} ★ Glitzerkram`, 'victory', 2800);
               this.checkAndCelebrateTrophies();
               this.checkpoint();
             });
@@ -3965,7 +4044,7 @@ export class BeutezugScene extends Phaser.Scene {
               this.save.bankedGlitzer += 12;
               this.postcardMarkers.get(pc.id)?.badge.setText('📸 ✓').setColor('#a8f288');
               this.spawnBurst(pc.x, pc.y - 10, 10, 0xffe896);
-              this.hud.showBanner('📸 POSTKARTE GEKNIPST!', `${pc.title} · +12 ★ Glitzerkram`, 'victory', 2600);
+              this.hud.showBanner('📸 POSTKARTE', `${pc.title} · +12 ★ Glitzerkram`, 'victory', 2600);
               this.checkAndCelebrateTrophies();
               this.checkpoint();
             }
@@ -4122,7 +4201,7 @@ export class BeutezugScene extends Phaser.Scene {
       return;
     }
     if (this.alarm.stars > 0) {
-      this.stoney.say('„Bei Hof-Alarm gräbt Buddel nicht, Bruder – erst die Sterne abschütteln!“', 3.4);
+      this.stoney.say('„Bei Alarm gräbt Buddel nicht. Erst die Sterne abschütteln.“', 3.4);
       return;
     }
     const r = regionById(regionId);
@@ -4230,7 +4309,7 @@ export class BeutezugScene extends Phaser.Scene {
     }
     if (q.id === SECEDA_QUEST) {
       if (this.secedaStage === 'camera') {
-        this.stoney.say('„Drüben beim Ringlicht, Bruder. Die mit dem anderen Rad.“', 3.5);
+        this.stoney.say('„Drüben beim Ringlicht. Die mit dem anderen Rad.“', 3.5);
       } else if (this.secedaStage === 'open') {
         this.hud.startDialogue(q.introBeats, () => {
           this.secedaStage = 'camera';
@@ -4249,7 +4328,7 @@ export class BeutezugScene extends Phaser.Scene {
         });
       } else {
         this.stoney.say({
-          ranger: '„Vorne am Geländer schwebt der Ranger, Bruder.“', drones: '„Lass dich filmen. Und dann schön langsam zum Ranger.“'
+          ranger: '„Vorne am Geländer schwebt der Ranger.“', drones: '„Lass dich filmen. Und dann schön langsam zum Ranger.“'
         }[this.karer.stage as string] ?? '„Scherbe für Scherbe, bis der Mond in der Mitte landet.“', 3.4);
       }
       return;
@@ -4284,7 +4363,7 @@ export class BeutezugScene extends Phaser.Scene {
           this.hud.showBanner('BOOT NEUN, BITTE ZURÜCK', 'Erst der Schwan, dann das Boot.', 'region', 2600);
         });
       } else {
-        this.stoney.say(this.prags.stage === 'swan' ? '„Erst der Schwan, Bruder. Frag ihn nach Boot neun.“' : '„Boot sechs, vorne am Steg.“', 3);
+        this.stoney.say(this.prags.stage === 'swan' ? '„Erst der Schwan. Frag ihn nach Boot neun.“' : '„Boot sechs, vorne am Steg.“', 3);
       }
       return;
     }
@@ -4296,13 +4375,13 @@ export class BeutezugScene extends Phaser.Scene {
           this.hud.showBanner('VIER MINUTEN', 'Beim nächsten Bus: Schaf, Kabel, Fähnchen.', 'region', 2600);
         });
       } else {
-        this.stoney.say('„Schaf vor den Bus, ich ans Kabel, du ans Fähnchen. Das Schaf zuerst, Bruder.“', 3.5);
+        this.stoney.say('„Schaf vor den Bus, ich ans Kabel, du ans Fähnchen. Das Schaf zuerst.“', 3.5);
       }
       return;
     }
     if (q.id === MANDLN_QUEST) {
       if (this.mandln.stage === 'count') {
-        this.stoney.say('„Zu jedem hin, hat sie gesagt. Den ganz oben am Weg auch, Bruder.“', 3.5);
+        this.stoney.say('„Zu jedem hin, hat sie gesagt. Den ganz oben am Weg auch.“', 3.5);
       } else if (this.mandln.stage === 'open') {
         this.hud.startDialogue(q.introBeats, () => {
           this.mandln.begin();
@@ -4310,7 +4389,7 @@ export class BeutezugScene extends Phaser.Scene {
           this.hud.showBanner('STOANERNE MANDLN', 'Geh zu jedem hin. Lass keinen aus.', 'region', 2600);
         });
       } else {
-        this.stoney.say('„Frag nicht die Kröte, Bruder. Geh dem Licht nach.“', 3);
+        this.stoney.say('„Frag nicht die Kröte. Geh dem Licht nach.“', 3);
       }
       return;
     }
@@ -4335,10 +4414,10 @@ export class BeutezugScene extends Phaser.Scene {
         const left = this.sideSubTargets.filter((s) => s.def.questId === q.id && !s.done).length;
         this.stoney.say(
           q.id === 'sq_bill_murmel'
-            ? `„Noch ${left} Selfie-Fundstücke am Drei-Zinnen-Aussichtspunkt einsammeln, Bruder!“`
+            ? `„Beim Aussichtspunkt liegen noch ${left} Fundstücke. Die Leute lassen alles fallen.“`
             : q.id === 'sq_waalschelle_vinschgau'
-              ? `„Noch ${left} Ast-Dämme im Vinschger Waal weghauen, damit die Waalschelle klackt!“`
-              : `„Noch ${left} PRIVAT-Schilder mit Kugel-Schub oder [F] umhauen!“`,
+              ? `„Dämme im Waal: noch ${left}. Dann klopft es wieder.“`
+              : `„PRIVAT-Schilder: noch ${left}. Roll dagegen oder drück [F].“`,
           3.5
         );
         return;
@@ -4368,7 +4447,7 @@ export class BeutezugScene extends Phaser.Scene {
         }
         this.save.bankedGlitzer += 12;
         this.audio.playHeistVictory();
-        this.hud.showBanner('🃏 WATTEN-REVANCHE GWONNEN!', 'Sepp & Gitti ausgschmiert · +12 ★ Glitzerkram', 'victory', 2800);
+        this.hud.showBanner('🃏 REVANCHE GEWONNEN', 'Sepp verlangt eine Revanche für die Revanche · +12 ★', 'victory', 2800);
         this.checkpoint();
       },
       { rewardGlitzer: alreadyDone ? 12 : q?.rewardGlitzer ?? 32, isReplay: alreadyDone }
@@ -4386,20 +4465,20 @@ export class BeutezugScene extends Phaser.Scene {
       if (Math.hypot(g.x - 13440, g.y - 415) < 520) {
         g.stunSec = 9.0;
         g.cone.clear();
-        this.setGuardAlert(g, '😱 AH! DER TUIFL!!');
+        this.setGuardAlert(g, '😱 Der Tuifl!');
         scared += 1;
       }
     }
     this.save.krampusScares += 1;
     this.hud.showBanner(
-      '👹 TUIFL-SCHRECK!',
+      '👹 NUR BRAUCHTUM',
       scared > 0
-        ? `Kläff Bezos & ${scared} Wachen zittern vor der Krampus-Maske!`
-        : 'Stoney rasselt mit den Krampus-Glocken – Respekt im ganzen Pustertal!',
+        ? `Kläff Bezos und ${scared} Wachen sind kurz weg.`
+        : 'Stoney läutet dazu. Es ist keiner da, aber er läutet schön.',
       'busted',
       2800
     );
-    this.stoney.say('„Ho-ho, Kläff Bezos! Der Pustertaler Tuifl ist da – passt schun, Bruder, freie Bahn!“', 4.5);
+    this.stoney.say('„Keine Angst, Kläffi. Ist nur Brauchtum.“', 4.5);
     this.checkAndCelebrateTrophies();
     this.checkpoint();
   }
@@ -4446,10 +4525,10 @@ export class BeutezugScene extends Phaser.Scene {
           : 'SCHILDER-SABOTAGE AKTIV!';
     const sub =
       questId === 'sq_bill_murmel'
-        ? 'Sammle alle 3 Fundstücke am Aussichtspunkt!'
+        ? 'Sammle alle 3 Fundstücke am Aussichtspunkt.'
         : questId === 'sq_waalschelle_vinschgau'
-          ? 'Räum beide Ast-Dämme im Vinschger Waal mit Kugel-Schub oder [F] frei!'
-          : 'Stoß beide PRIVAT-Schilder mit Kugel-Schub oder [F] um!';
+          ? 'Räum beide Dämme im Waal weg, mit Kugel-Schub oder [F].'
+          : 'Stoß beide PRIVAT-Schilder um, mit Kugel-Schub oder [F].';
     this.hud.showBanner(title, sub, 'region', 2400);
   }
 
@@ -4487,7 +4566,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.checkAndCelebrateTrophies();
     this.checkpoint();
     this.audio.playHeistVictory();
-    this.hud.showBanner('NEBENMISSION ERLEDIGT!', `${q.title} · +${q.rewardGlitzer} ★`, 'victory', 2600);
+    this.hud.showBanner('NEBENMISSION ERLEDIGT', `${q.title} · +${q.rewardGlitzer} ★`, 'victory', 2600);
   }
 
   private buyShopUpgrade(id: DuoPerkId | VillaUpgradeId): void {
@@ -4585,7 +4664,7 @@ export class BeutezugScene extends Phaser.Scene {
 
   private replayMainHeist(questId: string): void {
     if (this.alarm.stars > 0 || this.activeHeist?.phase === 'getaway') {
-      this.stoney.say('„Erst die Beute sichern und die Sterne abkühlen, Bruder – dann ziehen wir den nächsten Coup durch!“', 3.4);
+      this.stoney.say('„Eins nach dem anderen. Erst die Beute heim, dann der nächste Coup.“', 3.4);
       return;
     }
     const def = heistById(questId);
@@ -4622,7 +4701,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.save.playerY = def.safehouseY + 34;
     this.checkpoint();
     this.audio.playRegionCard();
-    this.hud.showBanner(`COUP-WIEDERHOLUNG · ${def.title}`, 'Kisten & Wachen sind frisch besetzt!', 'region', 2600);
+    this.hud.showBanner(`COUP-WIEDERHOLUNG · ${def.title}`, 'Kisten und Wachen sind wieder da.', 'region', 2600);
   }
 
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {
@@ -4705,7 +4784,7 @@ export class BeutezugScene extends Phaser.Scene {
     this.spawnFloatingText(enc.x, enc.y - 20, `◆ +${enc.rewardGlitzer} ★`, '#7ce6ff');
     this.audio.playHeistVictory();
     this.hud.showBanner(
-      'ZUFALLS-BEUTE GESCHNAPPT!',
+      'LAG DA SO HERUM',
       `${enc.title} · +${enc.rewardGlitzer} ★ · +${enc.rewardProviant} g`,
       'event',
       2600
@@ -4900,8 +4979,8 @@ export class BeutezugScene extends Phaser.Scene {
       this.audio.playBossHit(true);
       this.spawnBurst(boss.x, boss.y, 26, 0xffe07d);
       this.hud.showBanner(
-        'CYBER-MÄHER ZERLEGT!',
-        'Elon Maus flieht vom Sonnenberg · +20 ★ Beute abgeworfen!',
+        'CYBER-MÄHER ZERLEGT',
+        'Elon Maus geht zu Fuß · +20 ★ Beute',
         'victory',
         3200
       );
@@ -4913,18 +4992,18 @@ export class BeutezugScene extends Phaser.Scene {
 
     boss.shielded = true;
     this.audio.playBossHit(false);
-    this.spawnFloatingText(boss.x, boss.y - 36, `💥 TREFFER! (${boss.hp}/${boss.maxHp})`, '#ffe278');
+    this.spawnFloatingText(boss.x, boss.y - 36, `💥 Treffer (${boss.hp}/${boss.maxHp})`, '#ffe278');
     this.stoney.say(CYBER_BOSS_PHASE_LINES[boss.maxHp - boss.hp - 1] ?? CYBER_BOSS_PHASE_LINES[0]!, 5.0);
   }
 
   public setWeather(mode: WeatherMode): void {
     this.weatherMode = mode;
     if (mode === 'rain') {
-      this.stoney.say('„Südtiroler Sommerregen, Bruder! Dämpft unsere Schritte um 30 % – bestes Coup-Wetter!“', 4.5);
+      this.stoney.say('„Regen, Bruder. Da hört uns keiner.“', 4.5);
     } else if (mode === 'fireflies') {
-      this.stoney.say('„Glühwürmchen-Nacht im Tal… fast schon romantisch, Mann.“', 3.8);
+      this.stoney.say('„Glühwürmchen. Sag nichts.“', 3.8);
     } else if (mode === 'bergfeuer') {
-      this.stoney.say('„Schau mal hoch zu den Gipfeln, Bruder – Herz-Jesu-Bergfeuer! Schean schaug’s aus!“', 4.8);
+      this.stoney.say('„Da oben brennen die Herz-Jesu-Feuer. Einmal im Jahr machen sie Licht, das mir gefällt.“', 4.8);
     }
   }
 

@@ -148,7 +148,7 @@ try {
     await page.getByRole('button', { name: 'Welt gestalten' }).tap();
     await page.waitForSelector('#we-grid button');
     const editorBox = await page.locator('.world-editor').boundingBox();
-    const canvasBox = await page.locator('canvas').boundingBox();
+    const canvasBox = await page.locator('#game-container canvas').boundingBox();
     assert.ok(editorBox && canvasBox, `${label}: editor and canvas visible`);
     assert.ok(canvasBox.width >= 200 && canvasBox.height >= 140, `${label}: canvas has usable area`);
     assert.ok(editorBox.x + editorBox.width <= width + 1 && editorBox.y + editorBox.height <= height + 1, `${label}: editor fits inside viewport`);

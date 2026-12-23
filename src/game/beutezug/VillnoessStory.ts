@@ -48,7 +48,7 @@ export const VILLNOESS_INTRO: readonly DialogueBeat[] = [
   { who: ELTON_SCHUR, text: 'Vier Minuten.', mood: 'dry' },
   { who: 'Ich', text: 'Was?', mood: 'dry' },
   { who: ELTON_SCHUR, text: 'So lange bleiben sie. Aussteigen, knipsen, einsteigen. Den ganzen Tag. Die Kirche steht seit 1744. Fotografiert wird sie ständig. Angeschaut hat sie heuer noch keiner.', mood: 'dry' },
-  { who: 'Stoney', text: 'Vier Minuten, Bruder. So lange brauche ich für ein Zündkabel. Mit Vorspeise.', mood: 'smug' },
+  { who: 'Stoney', text: 'Vier Minuten. So lange brauche ich für ein Zündkabel. Mit Vorspeise.', mood: 'smug' },
   { who: ELTON_SCHUR, text: 'Macht, dass einmal einer fünf bleibt.', mood: 'chill' },
   { who: 'Stoney', text: 'Kabel. Fähnchen vom Reiseleiter. Und eine von euch vor den Bus.', mood: 'chill' },
   { who: ELTON_SCHUR, text: 'Mähdonna. Die geht keinem aus dem Weg. Aber schick sie früh los. Sie geht in ihrem Tempo.', mood: 'smug' }
@@ -74,11 +74,11 @@ export const GROUP_TALKS: readonly (readonly DialogueBeat[])[] = [
 ];
 
 export const SHEEP_SENT = 'Mähdonna: „Ich gehe ja schon. Das hier ist gehen.“';
-export const CABLE_ORDER = '„Zündkabel am Heck. Das ist kein Auftrag, Bruder, das ist ein Hobby.“';
+export const CABLE_ORDER = '„Zündkabel am Heck. Das ist kein Auftrag, das ist ein Hobby.“';
 export const CABLE_OUT = '„Ausgesteckt. Nicht einmal angebissen. Ich werde alt.“';
 export const FLAG_SEEN = 'Käpt’n Jack Spatz: „Pfoten weg! Eigentum der ImmoMaus!“';
-export const FLAG_TAKEN = '„Hab es, Bruder. Jetzt ist er nur noch ein Spatz.“';
-export const BUS_GONE = '„Weg sind sie. Der nächste kommt gleich, Bruder. Der nächste kommt immer.“';
+export const FLAG_TAKEN = '„Hab es. Jetzt ist er nur noch ein Spatz.“';
+export const BUS_GONE = '„Weg sind sie. Der nächste kommt gleich. Der nächste kommt immer.“';
 
 export const BUS_STUCK: readonly DialogueBeat[] = [
   { who: JACK, text: 'Einsteigen! Hopp, hopp! Um achtzehn Uhr ist Venedig!', mood: 'alert' },

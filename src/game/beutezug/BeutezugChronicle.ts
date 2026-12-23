@@ -18,81 +18,81 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     heistId: 'hq_sexten',
     issueNo: 1,
     regionLabel: 'AKT I · SEXTEN · DREI ZINNEN',
-    headline: 'GLAMPING-ALMHÜTTE AUSGERÄUMT – VERTRAG „PROJEKT ALPEN-GOLD“ VERSCHWUNDEN!',
-    lead: 'Ein mürrischer Stachelkopf und ein auffällig streng riechender Steinmarder leerten über Nacht die Baukasse eines 450-€-ImmoMaus-Glamping-Decks. Am Parkplatz wurden fein säuberlich durchtrennte Zündkabel entdeckt.',
-    quote: 'Hüttenwirt: „Die Kaution von 3 Kilo Moos wollten sie nicht zahlen – und unsere Baupläne Richtung Pustertal sind auch weg!“'
+    headline: 'GLAMPING-KASSE LEER: GÄSTE SCHLIEFEN BESTENS!',
+    lead: 'Unbekannte haben in Sexten die Baukasse eines Glamping-Decks geleert und einen Bauplan mitgenommen. Die Kaution, drei Kilo Moos, ließen sie liegen. Auf dem Parkplatz startet seither ein SUV aus München nicht mehr. Der Besitzer spricht von einem Anschlag, die Werkstatt von einem Marder.',
+    quote: 'Hüttenwirt: „Einer war klein und hatte Stacheln. Den anderen hat man gerochen.“'
   },
   {
     heistId: 'hq_pustertal',
     issueNo: 2,
     regionLabel: 'AKT I · PUSTERTAL · LINDENWIESE',
-    headline: '§-56-TRICK AUFGEDEKT: KLÄFF BEZOS ÜBERLISTET – MÄHROBOTER VERSTUMMT!',
-    lead: 'Trotz Security-Einsatz der ImmoMaus AG räumte das ungewöhnliche Duo den frisch umgewidmeten VIP-Hühnerstall aus. Zeugen berichten von einer dichten Moschus-Wolke, mit der der Marder den Hund vom Igel weglockte.',
-    quote: 'Hennifer Lopez: „Endlich schneidet dieses rote Blechding nachts keine Gänseblümchen mehr.“'
+    headline: 'HOFHUND JAGT MARDER, KASSE GEHT IN DIE ANDERE RICHTUNG!',
+    lead: 'Während Kläff Bezos einen Marder dreimal um den Misthaufen verfolgte, verschwand hinter ihm die Kasse des frisch umgewidmeten Hühnerstalls. Die ImmoMaus AG bezeichnet den Stall weiterhin als „strukturschwach“. Dem widerspricht seit gestern niemand mehr.',
+    quote: 'Hennifer Lopez, Mieterin: „Der Mäher ist endlich still. Jetzt höre ich wieder die anderen Hennen.“'
   },
   {
     heistId: 'hq_eisacktal',
     issueNo: 3,
     regionLabel: 'AKT II · EISACKTAL · KLAUSEN',
-    headline: 'LUFTKARTEN-AFFÄRE: STEFAN RABE PACKT ÜBER ELON MAUS AUS!',
-    lead: 'Nach der Razzia am Buschenschank unter Kloster Säben kam ans Licht: Elon Maus ließ sämtliche Sonnenhänge von Sexten bis Glurns aus der Luft kartieren – und vergraulte ausgerechnet seinen eigenen Späher.',
-    quote: 'Stefan Rabe (Hehler): „Geschäft ist Geschäft – aber wer meinen Kastanienbaum einzäunt, bekommt Ärger.“'
+    headline: 'LUFTKARTEN VERKAUFT: RABE BEREUT DEN PREIS!',
+    lead: 'Ein Rabe aus dem Eisacktal hat sämtliche Sonnenhänge von Sexten bis Glurns aus der Luft kartiert und an die ImmoMaus AG geliefert. Bedenken kamen ihm, als diese seinen eigenen Kastanienbaum einzäunte. Bezahlt wurde die Arbeit nie, was ihn nach eigener Aussage mehr schmerzt.',
+    quote: 'Stefan Rabe, Luftbild: „Ich habe nicht gefragt, wofür. Fragen hätte extra gekostet.“'
   },
   {
     heistId: 'hq_kaltern',
     issueNo: 4,
     regionLabel: 'AKT II · ÜBERETSCH · KALTERER SEE',
-    headline: 'GEHEIMER ABRISSPLAN ENTDECKT: CYBER-MÄHER ROLLT AUF GLURNS ZU!',
-    lead: 'Aus einer 50 Wochen leerstehenden ImmoMaus-Seevilla entwendeten die Täter nicht nur die Baukasse, sondern auch den scharfen Abrissbefehl für die letzte freie Palabirnen-Wiese im Vinschgau.',
-    quote: 'Sau’l Goodman (Anwalt): „Laut Paragraph 13 Heckenrecht war das eine reguläre Beweis-Sicherung. Alles sau gut, Mann!“'
+    headline: 'SEEVILLA AUSGERÄUMT: BESITZER IST SEIT 48 WOCHEN NICHT DA!',
+    lead: 'Aus dem Bootshaus einer Villa am Kalterer See fehlen die Kasse und ein Abrissbescheid für eine Wiese bei Glurns. Das Flutlicht am Steg brannte die ganze Nacht, so wie jede Nacht. Der Eigentümer wird verständigt, sobald er Urlaub hat.',
+    quote: 'Sau’l Goodman, Anwalt: „Ein Einbruch setzt voraus, dass jemand wohnt.“'
   },
   {
     heistId: 'hq_meran',
     issueNo: 5,
     regionLabel: 'AKT II · MERAN · TAPPEINERWEG',
-    headline: 'SKANDAL AM PULVERTURM: MARDER WAR EINST ELON MAUS’ WINTER-SABOTEUR!',
-    lead: 'Bei einer hitzigen Konfrontation in Meran enthüllte Elon Maus die Vergangenheit des Steinmarders – doch nach einem klärenden Gespräch bei Ex-Sängerin Rosi Haselhoff zogen beide versöhnt weiter in den Vinschgau.',
-    quote: 'Rosi Haselhoff: „Zwanzig Gramm reichen für Mut – man braucht keinen Stahlzaun, nur den richtigen Puls.“'
+    headline: 'STREIT AM PULVERTURM: ZWEI SCHREIEN, EINE WILL SCHLAFEN!',
+    lead: 'Elon Maus hat in Meran öffentlich gemacht, dass ein Steinmarder einen Winter lang für ihn Kabel durchgebissen hat. Der Marder bestreitet nichts, auch nicht die Sache mit dem Dienstwagen. Sein Begleiter, ein Igel, war danach längere Zeit sehr laut. Später zogen beide gemeinsam weiter, mit zwei Metern Abstand.',
+    quote: 'Rosi Haselhoff, Anwohnerin: „Ich habe sie gebeten, leiser zu streiten. Dann haben sie geflüstert. Das war schlimmer.“'
   },
   {
     heistId: 'hq_vinschgau',
     issueNo: 6,
     regionLabel: 'AKT III · GLURNS · VINSCHGAU',
-    headline: 'SENSATION IN GLURNS: 20-GRAMM-MOGUL FLIEHT – PROJEKT ALPEN-GOLD GEPLATZT!',
-    lead: 'In der Palabirnen-Streuobstwiese vor den Glurnser Stadtmauern zerlegten Igel & Stoney im Teamwork den Cyber-Mäher MK-VI. Ohne Blechkleid suchte CEO Elon Maus kleinlaut das Weite – Villa Sonnenschein bleibt mietfrei!',
-    quote: 'Igel Pop (Nachbar): „Drei Kratzspuren haben gereicht! Zwei Eingänge, null Miete und endlich ein Zuhause, das bleibt!“'
+    headline: 'RASENMÄHER FÜR 400.000 EURO KAPUTT: FAHRER GEHT ZU FUSS!',
+    lead: 'Vor den Stadtmauern von Glurns ist ein gepanzerter Rasenmäher nach mehreren Zusammenstößen mit einem Igel ausgefallen. Der Fahrer, ein Unternehmer von zwanzig Gramm, wurde zuletzt Richtung Brenner gesehen. Die Wiese bleibt eine Wiese. Ein Schild dafür ist nicht vorgesehen.',
+    quote: 'Igel Pop, Nachbar: „Ich hab zwei Eingänge gebuddelt! Getrennte! Bitte schreiben Sie: getrennte!“'
   },
   {
     heistId: 'hq_reschensee',
     issueNo: 7,
     regionLabel: 'EPILOG · OBERER VINSCHGAU · RESCHENSEE',
-    headline: 'MONDSCHEIN ÜBER ALT-GRAUN: DIE GLOCKE KEHRT UNTER EIN DACH ZURÜCK!',
-    lead: 'Ein Nacht-Fotograf beobachtete das legendäre Duo still am Ufer des Reschensees. Die goldene Erinnerungs-Glocke von Alt-Graun ziert nun Villa Sonnenschein – dort, wo der versunkene Kirchturm einst Stoneys Vorfahren schützte.',
-    quote: 'Stoney (leise): „1950 hat das Wasser unseren Dachstuhl geholt. Heute haben wir endlich wieder ein Dach.“'
+    headline: 'GLOCKE AM RESCHENSEE WEG, TURM NOCH DA!',
+    lead: 'Am Ufer von Alt-Graun fehlt seit der Nacht eine kleine goldene Glocke. Ein Fotograf hatte zur fraglichen Zeit sein Flutlicht aufgebaut, allerdings für den Turm. Auf dem Bild sind unten rechts zwei Schatten zu erkennen, einer davon mit Stacheln. Sie sollen ziemlich lange dagestanden sein.',
+    quote: 'Stoney: „Dazu sag ich nichts.“'
   },
   {
     heistId: 'sq_pfauragni_kaltern',
     issueNo: 8,
     regionLabel: 'EXTRA-BLATT · KALTERER SEE',
-    headline: 'INFLUENCER-SKANDAL: CHIARA PFAURAGNI AUF ELON MAUS’ GEHALTSLISTE!',
-    lead: 'Ein von der ImmoMaus AG gesponserter 4,2-Millionen-#HiddenGem-Stream brach abrupt ab, nachdem Stoney ihr Ringlicht kappte und der Igel im Chat vor fehlendem WLAN warnte. 800 Reisebusse stornierten sofort.',
-    quote: 'Chiara Pfauragni: „Total un-aesthetic!! Elon geht nicht mehr ans Handy – ich fliege nach Dubai!“'
+    headline: 'GEHEIMTIPP BLEIBT GEHEIM: 800 BUSSE DREHEN UM!',
+    lead: 'Ein Livestream vom Kalterer See ist vor 4,2 Millionen Zuschauern plötzlich abgebrochen. Nach Unterlagen, die dieser Zeitung vorliegen, hat die ImmoMaus AG den Auftritt bezahlt. Achthundert Reisebusse waren bereits unterwegs. Sie stehen jetzt auf der A22, wo sie nicht weiter auffallen.',
+    quote: 'Chiara Pfauragni: „Kein Kommentar. Ich bin auf Ibiza, da kennt mich keiner.“'
   },
   {
     heistId: 'sq_oetzi_bozen',
     issueNo: 9,
     regionLabel: 'BOZEN · BOLZANO · LAUBEN',
-    headline: 'BOZNER LAUBEN-STAUNEN: IGEL BESICHTIGT ÖTZI – „5.300 JAHRE MIETFREI!“',
-    lead: 'Vor dem Archäologiemuseum in Bozen wurde das gesuchte Duo beim Fachsimpeln über historische Wohnpreise gesichtet. Eine Mini-Kupferbeil-Replika aus dem Souvenir-Korb fehlt.',
-    quote: 'Bozner Zeuge: „I hon gmoant i schaug nit recht – da Marder hot no ‚Passt schun!‘ gschrien!“'
+    headline: 'KUPFERBEIL AUS DEM SOUVENIRKORB WEG: DAS ECHTE LIEGT NOCH!',
+    lead: 'Vor dem Archäologiemuseum in Bozen haben sich ein Igel und ein Steinmarder längere Zeit über Wohnkosten unterhalten. Als sie gingen, fehlte im Souvenirkorb ein kleines Kupferbeil. Der Ötzi selbst wurde nicht geweckt. Er liegt seit 5300 Jahren und hat noch keine Betriebskostenabrechnung bekommen.',
+    quote: 'Verkäuferin: „Der Marder hat noch freundlich genickt. Das hätte mir auffallen müssen.“'
   },
   {
     heistId: 'sq_watten_eisacktal',
     issueNo: 10,
     regionLabel: 'EISACKTAL · BUSCHENSCHANK',
-    headline: 'WATTEN-SKANDAL AM WEINFASS: MARDER DEUTET WELI, MAX & SPITZE!',
-    lead: 'Bei einer nächtlichen Watten-Runde im Eisacktal räumten Igel und Steinmarder gegen Sepp den Schlaudachs und Gitti die Fuchs-Wirtin den gesamten Glitzer-Pott ab.',
-    quote: 'Sepp der Schlaudachs: „Wenn a Marder die Nase rümpft, riecht man’s übern ganzen Hof – des is koa feines Deuten!“'
+    headline: 'MARDER RÜMPFT NASE, SEPP VERLIERT POTT!',
+    lead: 'Eine Kartenrunde am Weinfass ist im Eisacktal zugunsten eines Igels und eines Steinmarders ausgegangen. Geprüft wird noch, ob das Naserümpfen des Marders ein erlaubtes Zeichen war oder ob er sich selbst gerochen hat. Die Karten wurden nachgezählt. Es waren dreiunddreißig.',
+    quote: 'Sepp der Schlaudachs: „Ich verlange eine Revanche. Und ein offenes Fenster.“'
   },
   {
     heistId: 'sq_seceda_foto',
@@ -106,25 +106,25 @@ export const NEWSPAPER_ARTICLES: readonly NewspaperArticle[] = [
     heistId: 'sq_biathlon_antholz',
     issueNo: 12,
     regionLabel: 'OLYMPIA 2026 · ANTHOLZ / PUSTERTAL',
-    headline: 'SENSATION IN ANTHOLZ: IGEL SCHIESST 5 VON 5 OHNE STRAFRUNDE!',
-    lead: 'Nach den Olympischen Winterspielen 2026 sorgte ein nächtlicher Überraschungsgast am Biathlon-Stand für Staunen: Fünf Treffer mit Tannenzapfen, null Fehler – und das VIP-Shuttle sprang danach wegen angeknabberter Zündkabel nicht mehr an.',
-    quote: 'Stoney am Mikrofon: „Fünf von fünf! Und im Vinschgau fährt seit Dezember 2026 sogar die neue E-Bahn direkt bis Mals!“'
+    headline: 'IGEL TRIFFT FÜNF VON FÜNF, SHUTTLE TRIFFT NICHT EIN!',
+    lead: 'Am Schießstand von Antholz hat ein Igel nachts alle fünf Scheiben getroffen, mit Tannenzapfen. Eine Strafrunde hatte er vorsorglich abgelehnt. Das Shuttle zur Siegerehrung sprang nicht an. Unter der Haube fanden sich Bissspuren und ein Geruch.',
+    quote: 'Kommentator Stoney: „Unter welcher Haube?“'
   },
   {
     heistId: 'sq_wolf_meran',
     issueNo: 13,
     regionLabel: 'MERAN · BÜROKRATIE-POSSE',
-    headline: 'EU-LASERZAUN MELDET 350-G-IGEL ALS GROSSRAUBTIER – WOLF GENERFT!',
-    lead: 'Im Meraner Umland musste ein örtlicher Wolf über drei Stunden lang das EU-Formular 47B ausfüllen, weil ein moderner Herdenschutz-Laserzaun wiederholt auf einen vorbeilaufenden Igel ansprang.',
-    quote: 'Wolf mit Klemmbrett: „Vergelt’s Gott an den Marder für’s Kabel – endlich wieder a ruhige Nacht!“'
+    headline: 'WOLF FÜLLT FORMULAR AUS: „ANNÄHERUNG, GROSSRÄUMIG“ WAR IGEL!',
+    lead: 'Ein Herdenschutzzaun bei Meran hat in einer Nacht vierzehnmal Alarm gegeben, jedes Mal wegen desselben Igels. Zuständig war jedes Mal der Wolf. Er kann das Formular 47B inzwischen auswendig und bittet um ein Feld für „klein, stachelig, schlecht gelaunt“. Seit gestern ist der Zaun aus. Schuld ist ein Kabel, und zwar das blaue.',
+    quote: 'Wolf mit Klemmbrett: „Ich habe niemandem gesagt, dass es das blaue ist.“'
   },
   {
     heistId: 'sq_rosi_meran',
     issueNo: 14,
     regionLabel: 'MERAN · PROMI-COMEBACK',
-    headline: 'EX-SÄNGERIN & RETTUNGSSCHWIMMERMAUS ROSI HASELHOFF GIBT ZEITLUPEN-COACHING!',
-    lead: 'Zwischen Meraner Palmen, roter Mini-Rettungsboje und Retro-Bühnenmikrofon brachte die Kult-Haselmaus („I’ve Been Looking for Moos“) den gesuchten Igel und einen moschusduftenden Steinmarder auf 14 Schläge pro Minute.',
-    quote: 'Rosi Haselhoff: „Erst Rettungsschwimmermaus am Lido, dann Platin-Nuss 1989, jetzt Winterschlaf. Alles andere ist Hektik.“'
+    headline: 'STAR VON 1989 LEHRT LIEGEN: KURS AUSGEBUCHT, ALLE SCHLAFEN!',
+    lead: 'Rosi Haselhoff („Looking for Moos“) gibt in Meran Atemkurse. Zuletzt brachte sie einen gesuchten Igel auf vierzehn Schläge pro Minute und seinen Begleiter zum Schweigen, Letzteres für fast eine Minute. Fragen nach einem Comeback beantwortet sie nicht. Sie atmet dann aus.',
+    quote: 'Rosi Haselhoff: „Es gibt keine Zugabe.“'
   },
   {
     heistId: 'hq_gemuesegarten',
@@ -206,150 +206,150 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     id: 'tr_first_heist',
     icon: '🥾',
     title: 'Kautions-Verweigerer',
-    description: 'Schließe den Kaltstart-Coup in Sexten ab und brich nach Westen auf.',
+    description: 'Räum die Baukasse in Sexten aus und zieh weiter nach Westen.',
     rewardGlitzer: 12,
     check: (s) => s.completedMainQuests.includes('hq_sexten')
   },
   {
     id: 'tr_s_rank',
     icon: '🏅',
-    title: 'Geist der Alpen',
-    description: 'Verdiene Rang S in mindestens einem Hauptcoup.',
+    title: 'Es war niemand da',
+    description: 'Schaffe einen Hauptcoup mit Rang S.',
     rewardGlitzer: 20,
     check: (s) => Object.values(s.bestHeistGrades).includes('S')
   },
   {
     id: 'tr_sommelier',
     icon: '⚡',
-    title: 'Kabel-Sommelier 4/4',
-    description: 'Lass Stoney alle 4 Fahrzeug-Sorten (SUV, E-Bike, Traktor, Vespa) verkosten.',
+    title: 'Vier Gänge',
+    description: 'Lass Stoney alle vier Kabel kosten: SUV, E-Bike, Traktor und Ape.',
     rewardGlitzer: 25,
     check: (s) => s.sommelierMastered || s.tastedStrains.length >= 4
   },
   {
     id: 'tr_mower_tipper',
     icon: '💥',
-    title: 'Mäher-Kipper',
-    description: 'Kippe einen Mähroboter mit dem Kugel-Schub ([C] beim Laufen) um.',
+    title: 'Rasen betreten',
+    description: 'Kipp einen Mähroboter mit dem Kugel-Schub um ([C] beim Laufen).',
     rewardGlitzer: 15,
     check: (s) => s.mowersTipped >= 1
   },
   {
     id: 'tr_combo_king',
     icon: '🔥',
-    title: 'Beute-Rausch ×3',
-    description: 'Erreiche eine 3er-Beute-Combo während eines Coups.',
+    title: 'Drei auf einmal',
+    description: 'Schnapp dir während eines Coups drei Beutestücke kurz hintereinander.',
     rewardGlitzer: 16,
     check: (s) => s.maxCombo >= 3
   },
   {
     id: 'tr_ad_critic',
     icon: '🪧',
-    title: 'Immobilien-Kritiker',
-    description: 'Inspiziere alle 6 absurden „BESETZT!“-Inserate von Sexten bis Vinschgau.',
+    title: 'Nur mal schauen',
+    description: 'Lies alle sechs Inserate von Sexten bis in den Vinschgau.',
     rewardGlitzer: 18,
     check: (s) => s.inspectedAds.length >= 6
   },
   {
     id: 'tr_tunnel_baron',
     icon: '🚇',
-    title: 'Südtirol-Tiefbau-Baron',
-    description: 'Schalte mindestens 5 Buddel-Tunnel-Stationen frei.',
+    title: 'Dauerkarte',
+    description: 'Schalte fünf Stationen von Buddel Spencers Tunnelnetz frei.',
     rewardGlitzer: 20,
     check: (s) => s.unlockedTunnels.length >= 5
   },
   {
     id: 'tr_street_opportunist',
     icon: '◆',
-    title: 'Zufalls-Abstauber',
-    description: 'Schnapp dir 3 dynamische Südtirol-Zufalls-Begegnungen.',
+    title: 'Lag da so herum',
+    description: 'Nimm bei drei zufälligen Begegnungen etwas mit.',
     rewardGlitzer: 18,
     check: (s) => s.encountersCompleted >= 3
   },
   {
     id: 'tr_villa_tycoon',
     icon: '🏡',
-    title: 'Mietfrei & Dekadent',
-    description: 'Rüste die Villa Sonnenschein mit mindestens 4 Luxus-Ausbauten aus.',
+    title: 'Mietfrei mit Leuchter',
+    description: 'Kauf vier Ausbauten für die Villa Sonnenschein.',
     rewardGlitzer: 28,
     check: (s) => s.villaUpgrades.length >= 4
   },
   {
     id: 'tr_reschen_legend',
     icon: '🌙',
-    title: 'Legende vom Reschensee',
-    description: 'Hol die goldene Kirchturm-Trophäe im geheimen Reschensee-Coup.',
+    title: 'Unter dem obersten Balken',
+    description: 'Hol die kleine goldene Glocke vom Ufer des Reschensees.',
     rewardGlitzer: 35,
     check: (s) => s.completedMainQuests.includes('hq_reschensee')
   },
   {
     id: 'tr_cyber_boss',
     icon: '🤖',
-    title: 'Cyber-Mäher-Bezwinger',
-    description: 'Zerlege Elon Maus’ ImmoMaus Cyber-Mäher MK-VI am Vinschger Sonnenberg.',
+    title: 'Gebürsteter Edelstahl',
+    description: 'Zerleg Elon Maus’ Cyber-Mäher MK-VI vor Glurns.',
     rewardGlitzer: 30,
     check: (s) => s.bossDefeated
   },
   {
     id: 'tr_postcards',
     icon: '📸',
-    title: 'Südtirol-Postkarten-Profi',
-    description: 'Knipse mindestens 5 Südtirol-Postkarten an den Aussichtspunkten (ohne Selfie-Stick!).',
+    title: 'Gruß an niemanden',
+    description: 'Knips mindestens fünf Postkarten an den Aussichtspunkten.',
     rewardGlitzer: 24,
     check: (s) => s.collectedPostcards.length >= 5
   },
   {
     id: 'tr_no_hidden_gem',
     icon: '📵',
-    title: '#KeinGeheimtipp',
-    description: 'Spreng Chiara Pfauragnis #HiddenGem-Livestream am Kalterer See, bevor 800 Busse kommen.',
+    title: 'Kein Geheimtipp',
+    description: 'Beende Chiara Pfauragnis Livestream am Kalterer See, bevor die Busse kommen.',
     rewardGlitzer: 25,
     check: (s) => s.completedSideQuests.includes('sq_pfauragni_kaltern')
   },
   {
     id: 'tr_vault_cracker',
     icon: '🔐',
-    title: 'Meister-Knacker',
-    description: 'Knacke mindestens einen gepanzerten ImmoMaus-Tresor am Zahlenschloss.',
+    title: 'Ohr am Blech',
+    description: 'Knack einen Tresor der ImmoMaus am Zahlenschloss.',
     rewardGlitzer: 25,
     check: (s) => s.crackedVaults.length >= 1
   },
   {
     id: 'tr_vinschgau_arrival',
     icon: '🥾',
-    title: 'Ost-West-Auswanderer',
-    description: 'Schlage dich zu Fuß von Sexten bis in die Palabirnen-Wiese von Glurns durch.',
+    title: 'Ohne Umsteigen',
+    description: 'Komm zu Fuß von Sexten bis zur Palabirnen-Wiese vor Glurns.',
     rewardGlitzer: 20,
     check: (s) => s.unlockedRegions.includes('vinschgau')
   },
   {
     id: 'tr_watten_king',
     icon: '🃏',
-    title: 'Watten-König vom Eisacktal',
-    description: 'Gewinne alle 3 Stiche der nächtlichen Südtiroler Watten-Runde durch Stoneys Deuten.',
+    title: 'Nase gerümpft',
+    description: 'Gewinn am Weinfass die Partie gegen Sepp und Gitti.',
     rewardGlitzer: 24,
     check: (s) => s.completedSideQuests.includes('sq_watten_eisacktal')
   },
   {
     id: 'tr_krampus_scare',
     icon: '👹',
-    title: 'Tuifl-Schreck',
-    description: 'Erschrecke Kläff Bezos oder Hofwachen mit der geschnitzten Pustertaler Krampus-Maske.',
+    title: 'Nur Brauchtum',
+    description: 'Erschreck Kläff Bezos oder die Wachen mit der Krampus-Maske.',
     rewardGlitzer: 22,
     check: (s) => s.krampusScares >= 1
   },
   {
     id: 'tr_waaler_honor',
     icon: '🔨',
-    title: 'Waaler-Ehre von Glurns',
-    description: 'Befreie den Vinschger Waal von Ästen, damit die Waalschelle wieder für die Palabirnen klackt.',
+    title: 'Klack',
+    description: 'Räum die Äste aus dem Waal, bis die Waalschelle wieder klopft.',
     rewardGlitzer: 24,
     check: (s) => s.completedSideQuests.includes('sq_waalschelle_vinschgau')
   },
   {
     id: 'tr_no_timeslot',
     icon: '🎟️',
-    title: 'Ohne Timeslot durch!',
+    title: 'Ohne Timeslot',
     description: 'Zeig auf der Seceda live, was neben dem Foto steht. Ohne Eintritt und ohne Online-Buchung.',
     rewardGlitzer: 22,
     check: (s) => s.completedSideQuests.includes('sq_seceda_foto')
@@ -413,16 +413,16 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
   {
     id: 'tr_antholz_gold',
     icon: '🎯',
-    title: 'Antholz-Biathlon-Gold 2026',
-    description: 'Triff alle 5 Biathlon-Scheiben im Pustertal ohne Strafrunde.',
+    title: 'Keine Strafrunde',
+    description: 'Triff in Antholz alle fünf Scheiben.',
     rewardGlitzer: 26,
     check: (s) => s.completedSideQuests.includes('sq_biathlon_antholz')
   },
   {
     id: 'tr_wolf_diplomat',
     icon: '🐺',
-    title: 'Formular-47B-Befreier',
-    description: 'Erlöse den Südtiroler Wolf vom überdrehten EU-Laserzaun.',
+    title: 'Verfahren eingestellt',
+    description: 'Schalt den Laserzaun ab, damit der Wolf kein Formular mehr ausfüllen muss.',
     rewardGlitzer: 22,
     check: (s) => s.completedSideQuests.includes('sq_wolf_meran')
   },
@@ -430,7 +430,7 @@ export const BEUTEZUG_TROPHIES: readonly TrophyDef[] = [
     id: 'tr_rosi_baywatch',
     icon: '🛟',
     title: 'Looking for Moos',
-    description: 'Meistere das Zeitlupen- & Ruhepuls-Training bei Ex-Sängerin & Rettungsschwimmermaus Rosi Haselhoff.',
+    description: 'Bring bei Rosi Haselhoff deinen Puls auf vierzehn.',
     rewardGlitzer: 22,
     check: (s) => s.completedSideQuests.includes('sq_rosi_meran')
   }
@@ -464,39 +464,39 @@ export interface CastDossierEntry {
 export const CAST_DOSSIER: readonly CastDossierEntry[] = [
   {
     who: 'Ich',
-    role: 'Der Igel (Jahr 2) · Ex-Einzelgänger',
+    role: 'Igel, Einzelgänger, neuerdings zu zweit',
     region: 'Sexten → Glurns',
-    bio: 'Überlebte den ersten Winter allein, verlor sein Nest an ein ImmoMaus-Glamping-Deck – und lernt widerwillig, dass man gegen ein ganzes Immobilien-Kartell nicht allein bestehen kann.'
+    bio: 'Hat den ersten Winter allein überstanden und dann das Nest an ein Holzdeck verloren. Legt Wert auf zwei Meter Abstand, hat aber schon länger nicht nachgemessen.'
   },
   {
     who: 'Stoney',
-    role: 'Steinmarder · Ex-Saboteur & Kabel-Sommelier',
-    region: 'Alt-Graun → Überall mit warmen Motoren',
-    bio: 'Nachkomme der Kirchturm-Marder von Alt-Graun (1950). Biss einen Winter lang für Elon Maus Konkurrenz-Kabel durch, lief über, als er den Glurns-Plan sah, und beweist, dass ein streng riechender Außenseiter der treueste Freund sein kann.'
+    role: 'Steinmarder, zuständig für Schlösser und Kabel',
+    region: 'Überall, wo der Motor noch warm ist',
+    bio: 'Kostet Kabel, redet gern, antwortet ungern. Hat die Schlösser der ImmoMaus erstaunlich schnell offen und nennt das Talent. Wäscht sich nicht, aus Überzeugung.'
   },
   {
     who: 'Elon Maus',
-    role: 'CEO der ImmoMaus AG · 20-Gramm-Kontrollfreak',
+    role: 'Vorstand der ImmoMaus AG, zwanzig Gramm',
     region: 'Sexten → Meran → Glurns',
-    bio: 'Baut aus panischer Angst vor Eulen, Füchsen und Mardern ein Imperium aus Zäunen, §-56-Glamping und Stahlpanzerung (Cyber-Mäher MK-VI) – das exakte Gegenbild zur gelassenen 20-Gramm-Haselmaus Rosi Haselhoff.'
+    bio: 'Kauft Wiesen, stellt Zäune auf und nennt das Natur. Führt eine Liste mit allen Tieren, die Mäuse fressen. Sie ist lang, und er arbeitet sie ab.'
   },
   {
     who: 'Igel Pop',
-    role: 'Alter Freund aus Jahr 1 · Hüter von Glurns',
+    role: 'Freund aus dem ersten Jahr, Nachbar in Glurns',
     region: 'Glurns · Palabirnen-Wiese',
-    bio: 'Schenkte dem Igel im ersten Herbst das Blatt fürs Winter-Nest („Bis zur Apfelblüte!“). Schickte mit drei Kratzspuren auf einem Palabirnen-Blatt den Hilferuf aus der belagerten Vinschger Streuobstwiese.'
+    bio: 'Hat dem Igel im ersten Herbst ein Blatt fürs Winternest geliehen, bis zur Apfelblüte. Findet fast alles super. Wenn er dreimal kratzt, ist es ernst.'
   },
   {
     who: 'Stefan Rabe',
-    role: 'Glitzerkram-Hehler & reuiger Luft-Späher',
+    role: 'Ankauf, Verkauf, Luftbild',
     region: 'Eisacktal & Vinschgau',
-    bio: 'Kartierte anfangs Südtirols Sonnenhänge aus der Luft für Elon Maus – bis der ihn prellte. Seitdem rüstet er Igel & Stoney aus und kennt den Pfad zum versunkenen Kirchturm am Reschensee.'
+    bio: 'Kauft alles, was glänzt, und verkauft es teurer zurück. Hat für Elon Maus die Sonnenhänge kartiert und wurde nicht bezahlt. Seither hat er Prinzipien, zu fairen Preisen.'
   },
   {
     who: 'Chiara Pfauragni',
-    role: '#HiddenGem-Influencerin (ImmoMaus-Sponsoring)',
+    role: 'Influencerin, 4,2 Millionen Zuschauer',
     region: 'Seceda & Kalterer See',
-    bio: 'Flutet ruhige Täler auf Elon Maus’ Rechnung mit #DolomitesVibes und 89-€-Holzbrett-Codes, um die Preise hochzutreiben – bis Stoney ihr Ringlicht kappt.'
+    bio: 'Findet unberührte Orte und bringt achthundert Busse mit. Allein ist sie nur im Bild, links und rechts davon stehen die anderen. Die Rechnung geht an Elon Maus.'
   },
   {
     who: 'Murmel Monroe',
@@ -602,21 +602,21 @@ export const CAST_DOSSIER: readonly CastDossierEntry[] = [
   },
   {
     who: 'Sau’l Goodman',
-    role: 'Hecken-Anwalt & Meraner Grau-Markt-Partner',
+    role: 'Anwalt für Heckenrecht, nebenbei Handel',
     region: 'Kalterer See & Meran',
-    bio: 'Betreibt in Meran den legal-grauen Ausrüstungsstand gegen die ImmoMaus AG und schreddert Elon Maus’ §-56-Antrag per Paragraph 13 Heckenrecht.'
+    bio: 'Kennt jeden Paragraphen, auch die, die es noch nicht gibt. Verkauft in Meran Ausrüstung und nennt sie Beweismittel. Hat noch nie verloren, höchstens vertagt.'
   },
   {
     who: 'Buddel Spencer',
-    role: 'Chef von Südtirol-Tiefbau',
+    role: 'Südtirol-Tiefbau, Alleinunternehmer',
     region: 'Alle Täler',
-    bio: 'Gräbt das unterirdische Schnellreisenetz von Sexten bis zum Reschensee – 12 Jahre vor dem Brenner Basistunnel und ganz ohne Maut.'
+    bio: 'Gräbt ein Tunnelnetz von Sexten bis zum Reschensee, ohne Maut, ohne Ausschreibung und ohne Plan. Fertig wird er immer. Wann, sagt er danach.'
   },
   {
     who: 'Rosi Haselhoff',
-    role: 'Ex-Sängerin, Rettungsschwimmermaus & Ruhepuls-Coach',
-    region: 'Meran (früher Lido Kaltern)',
-    bio: 'Erst stürmte sie mit „I’ve Been Looking for Moos“ die Charts, dann patrouillierte sie in roter Zeitlupe mit Mini-Rettungsboje am Lido. In Meran bringt sie Igel & Stoney wieder auf Kurs – und auf 14 Schläge pro Minute.'
+    role: 'Haselmaus, Atemkurse, früher berühmt',
+    region: 'Meran, meistens liegend',
+    bio: 'Hatte 1989 einen Hit, über den sie nicht spricht. Wiegt so viel wie Elon Maus und regt sich über nichts auf. Schläft sieben Monate im Jahr und übt in den anderen fünf.'
   }
 ];
 
@@ -634,18 +634,18 @@ export function computeWantedRank(save: BeutezugSaveData): WantedRankInfo {
     save.crackedVaults.length * 2 +
     (save.bossDefeated ? 3 : 0);
   if (score >= 22) {
-    return { tier: 5, title: 'Mietfreier Vinschgau-Pate', subtitle: 'Ganz Südtirol flüstert eure Namen – Elon Maus hat eingepackt.' };
+    return { tier: 5, title: 'Verjährt', subtitle: 'Elon Maus hat eingepackt. Gesucht werdet ihr noch, aber keiner will euch finden.' };
   }
   if (score >= 14) {
-    return { tier: 4, title: 'Schrecken der ImmoMaus AG', subtitle: 'Auf jedem Makler-Schwarzen-Brett klebt euer Steckbrief.' };
+    return { tier: 4, title: 'Gesucht, auch am Wochenende', subtitle: 'Euer Steckbrief hängt in jedem Maklerbüro, gleich neben den Wohnungen.' };
   }
   if (score >= 8) {
-    return { tier: 3, title: 'Kabel-Kartell des Westens', subtitle: 'Kläff Bezos bellt schon bei jedem entfernten Marder-Geruch.' };
+    return { tier: 3, title: 'Der Behörde bekannt', subtitle: 'Kläff Bezos bellt schon, wenn nur der Wind dreht.' };
   }
   if (score >= 3) {
-    return { tier: 2, title: 'Sextner Kautions-Flüchtling', subtitle: 'Erster Coup geschafft – unterwegs Richtung Abwanderungs-Paradies.' };
+    return { tier: 2, title: 'Sachbeschädigung, geringfügig', subtitle: 'Eine Kasse, ein paar Kabel. Die Akte ist noch dünn.' };
   }
-  return { tier: 1, title: 'Wohnungsloser Laub-Nomade', subtitle: 'Frisch aus Sexten verdrängt, aber Stoney hat schon einen Plan.' };
+  return { tier: 1, title: 'Ohne festen Wohnsitz', subtitle: 'Das Nest ist weg. Stoney sagt, er hat einen Plan.' };
 }
 
 /** Pure helper: returns whether a safe-dial cursor [0..1] lands on the glowing brass target pin. */
@@ -673,8 +673,8 @@ export const POSTCARD_SPOTS: readonly PostcardSpotDef[] = [
     x: 16360,
     y: 410,
     accentHex: '#e69ea6',
-    caption: 'Abendrot über den Dolomiten – unter uns 450-€-Glamping, über uns echte Freiheit.',
-    stoneyNote: 'Stoney: „Mach schnell, Bruder, ich halt mein bestes Zündkabel ins Bild!“'
+    caption: 'Abendrot über den Dolomiten. Unten 450 Euro die Nacht, oben nichts.',
+    stoneyNote: 'Stoney: „Wart, ich hab das Kabel verkehrt herum gehalten. Noch eins.“'
   },
   {
     id: 'pc_pustertal',
@@ -683,8 +683,8 @@ export const POSTCARD_SPOTS: readonly PostcardSpotDef[] = [
     x: 12580,
     y: 460,
     accentHex: '#9fda72',
-    caption: 'Grüne Weiden, stolze Almkühe und ein verdächtig leiser Mähroboter im Hintergrund.',
-    stoneyNote: 'Stoney: „Kim Kuhdashian hat sich direkt mit in den Fokus gedrängelt.“'
+    caption: 'Lindenwiese, zwei Kühe und ein Mähroboter, der so tut, als wäre er auch eine.',
+    stoneyNote: 'Stoney: „Vorne links, das ist Kim Kuhdashian. Rechts auch. Sie ist zweimal durchs Bild.“'
   },
   {
     id: 'pc_eisacktal',
@@ -693,18 +693,18 @@ export const POSTCARD_SPOTS: readonly PostcardSpotDef[] = [
     x: 11340,
     y: 360,
     accentHex: '#e6a15c',
-    caption: 'Goldene Kastanienblätter, Buschenschank-Laternen und kein einziges freies Airbnb.',
-    stoneyNote: 'Stoney: „Riecht sogar auf dem Foto nach heißen Maroni!“'
+    caption: 'Goldene Kastanien, ein Kloster am Felsen und an jeder Tür ein Schlüsselkasten.',
+    stoneyNote: 'Stoney: „Da war noch eine Keschtn im Bild. Die hab ich dann gegessen.“'
   },
   {
     id: 'pc_kaltern',
     regionId: 'kaltern',
-    title: 'Abendglanz am Kalterer See',
+    title: 'Abend am Kalterer See',
     x: 8480,
     y: 1015,
     accentHex: '#67d0c4',
-    caption: 'Schilfgürtel, Vernatsch-Pergolen und 50 Wochen lang menschenleere Privatstege.',
-    stoneyNote: 'Stoney: „Vice-City-Vibes auf Südtirolerisch, Bruder!“'
+    caption: 'Schilf, Wein und siebzehn Stege, auf denen niemand steht.',
+    stoneyNote: 'Stoney: „Überall brennt Licht. Sollen wir winken?“'
   },
   {
     id: 'pc_meran',
@@ -713,18 +713,18 @@ export const POSTCARD_SPOTS: readonly PostcardSpotDef[] = [
     x: 6120,
     y: 350,
     accentHex: '#ff96bd',
-    caption: 'Mittelmeer-Palmen unterm Pulverturm – Quadratmeterpreis unbezahlbar, Aussicht gratis.',
-    stoneyNote: 'Stoney: „Schick die Karte direkt an Elon Maus’ Maklerbüro!“'
+    caption: 'Palmen unter dem Pulverturm. Die Aussicht ist gratis, der Rest nicht.',
+    stoneyNote: 'Stoney: „Schick eine an Elon Maus. Ohne Absender. Er riecht es dann eh.“'
   },
   {
     id: 'pc_vinschgau',
     regionId: 'vinschgau',
-    title: 'Sonnenberg · Endlich mietfrei!',
+    title: 'Sonnenberg, mietfrei',
     x: 2940,
     y: 340,
     accentHex: '#ffc864',
-    caption: 'Feigenkakteen, rauschender Waal, warme Trockenmauern – unser neues Zuhause im Westen.',
-    stoneyNote: 'Stoney: „Null Euro Miete, tausend Heuschrecken – bester Umzug meines Lebens.“'
+    caption: 'Trockenmauer, Waal, Birnbaum. Im Hintergrund winkt Igel Pop. Seit einer Stunde.',
+    stoneyNote: 'Stoney: „Das ist das erste Foto von mir vor einer eigenen Tür.“'
   },
   {
     id: 'pc_reschensee',
@@ -733,8 +733,8 @@ export const POSTCARD_SPOTS: readonly PostcardSpotDef[] = [
     x: 1120,
     y: 440,
     accentHex: '#7bc7e8',
-    caption: 'Der versunkene Kirchturm im silbernen Mondlicht – stilles Denkmal im oberen Vinschgau.',
-    stoneyNote: 'Stoney: „Selbst ich bleib da kurz ganz leise, Bruder.“'
+    caption: 'Der Turm, das Wasser, der Mond. Sonst war keiner da.',
+    stoneyNote: 'Stoney: „Da schreib ich nichts drauf.“'
   }
 ];
 

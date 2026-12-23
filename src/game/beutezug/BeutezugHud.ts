@@ -1,4 +1,5 @@
 import { caseForQuest, KUNO, DUEL_CASES } from './DuelStory';
+import type { LessonCard } from './FirstCoupLessons';
 import { mountKegeln } from './KegelGame';
 import { mountPhotoGame, type PhotoArt } from './SecedaPhotoGame';
 import { mountMossGame } from './MossGame';
@@ -129,6 +130,7 @@ export interface BeutezugHudCallbacks {
   onLaneWin(game: 'moss' | 'kegel', score: number, opponent?:number): number;
   curlFrames(): HTMLCanvasElement[];
   onResetSave(): void;
+  onSkipLessons(): void;
   onReturnToMenu(): void;
   onSwitchToClassic(): void;
   onModalToggle(open: boolean): void;
@@ -139,6 +141,37 @@ function heistCount(save: BeutezugSaveData): string {
   const available = MAIN_HEISTS.filter(h => h.regionId !== 'reschensee' || save.reschenseeUnlocked);
   return available.filter(h => save.completedMainQuests.includes(h.id)).length + '/' + available.length;
 }
+
+/** „Drück [Q]“ with the Q drawn as a key. */
+function withKeys(text: string): (string | HTMLElement)[] {
+  return text.split(/(\[[^\]]+\])/).filter(Boolean).map(part => {
+    if (part[0] !== '[') return part;
+    const key = document.createElement('kbd');
+    key.textContent = part.slice(1, -1);
+    return key;
+  });
+}
+
+const TOUCH_CONTROLS: readonly (readonly [string, string])[] = [
+  ['Stick', 'Laufen. Nur halb gezogen schleichst du, das hört keiner.'],
+  ['Goldene Taste', 'Kisten, Versteck, Reden. Leuchtet, wenn etwas in Reichweite ist.'],
+  ['Einrollen', 'Im Stehen Schutz. Im Laufen Kugel-Schub: rammt Kisten und Schilder auf.'],
+  ['Schnüffeln', 'Zeigt Beute, Lücken und Verstecktes. Gehalten gehst du leise.'],
+  ['Stoney', 'Er macht, was gerade draufsteht: Öffnen, Kappen, Ablenken, Abwerfen.'],
+  ['•••', 'Alle Aufträge für Stoney. Auch „Spur zeigen“ und zurückrufen.'],
+  ['Kleine Karte', 'Aufträge, Täler, Postkarten.'],
+  ['📻', 'Nächster Sender.']
+];
+const KEY_CONTROLS: readonly (readonly [string, string])[] = [
+  ['[WASD]', 'Laufen, geht auch mit den Pfeiltasten. Mit [Shift] schleichst du, das hört keiner.'],
+  ['[F]', 'Kisten, Versteck, Reden.'],
+  ['[C]', 'Einrollen. Im Stehen Schutz, im Laufen Kugel-Schub: rammt Kisten und Schilder auf.'],
+  ['[E]', 'Schnüffeln: zeigt Beute, Lücken und Verstecktes.'],
+  ['[Q]', 'Stoney macht, was unten gerade steht: Riegel, Kabel, Wachen, Beute von oben.'],
+  ['[T]', 'Alle Aufträge für Stoney. Auch „Spur zeigen“ und zurückrufen.'],
+  ['[M]', 'Karte: Aufträge, Täler, Postkarten.'],
+  ['[R]', 'Nächster Sender.']
+];
 
 export class BeutezugHud {
   private readonly root = document.createElement('div');
@@ -168,6 +201,13 @@ export class BeutezugHud {
   private readonly trophyToast = document.createElement('div');
   private readonly flashOverlay = document.createElement('div');
   private readonly stoneySay = document.createElement('div');
+  private readonly lessonEl = document.createElement('div');
+  private readonly lessonTitle = document.createElement('b');
+  private readonly lessonText = document.createElement('p');
+  private readonly lessonRemark = document.createElement('small');
+  private lessonKey = '';
+  /** The big map has been looked at since the scene began. */
+  public mapOpened = false;
   private readonly stoneySayName = document.createElement('b');
   private readonly stoneySayBody = document.createTextNode('');
   private readonly actionHint = document.createElement('div');
@@ -326,6 +366,19 @@ export class BeutezugHud {
     this.stoneyHint.hidden = true;
     hints.append(this.actionHint, this.stoneyHint);
 
+    // --- STONEY'S LESSONS IN THE FIRST COUP ---
+    this.lessonEl.className = 'bz-lesson';
+    this.lessonEl.hidden = true;
+    this.lessonEl.setAttribute('role', 'status');
+    const lessonFace = document.createElement('i');
+    const stoneyFace = callbacks.resolvePortrait?.('Stoney');
+    if (stoneyFace) lessonFace.style.backgroundImage = `url(${stoneyFace})`;
+    const lessonSkip = document.createElement('button');
+    lessonSkip.type = 'button';
+    lessonSkip.textContent = 'Überspringen';
+    lessonSkip.onclick = () => this.callbacks.onSkipLessons();
+    this.lessonEl.append(lessonFace, this.lessonTitle, lessonSkip, this.lessonText, this.lessonRemark);
+
     // --- GTA BANNER ---
     this.bannerWrap.className = 'bz-banner';
     this.bannerWrap.hidden = true;
@@ -381,11 +434,12 @@ export class BeutezugHud {
       this.flashOverlay,
       this.stoneySay,
       hints,
+      this.lessonEl,
       this.bannerWrap,
       this.dialogueBox,
       this.modalBackdrop
     );
-    if (touchOverlay?.isEnabled()) center.append(this.bannerWrap, this.stoneySay);
+    if (touchOverlay?.isEnabled()) center.append(this.lessonEl, this.bannerWrap, this.stoneySay);
     document.body.append(this.root);
   }
 
@@ -393,6 +447,21 @@ export class BeutezugHud {
 
   public get isModalOpen(): boolean {
     return this.modalOpen;
+  }
+
+  public showLesson(card: LessonCard | null): void {
+    const key = card ? `${card.title}|${card.text}|${card.done}` : '';
+    if (key === this.lessonKey) return;
+    this.lessonKey = key;
+    this.lessonEl.hidden = !card;
+    this.root.dataset.lesson = card && !card.done ? card.part ?? '' : '';
+    if (!card) return;
+    this.lessonEl.classList.toggle('urgent', card.urgent);
+    this.lessonEl.classList.toggle('done', card.done);
+    this.lessonTitle.textContent = card.title + (card.done ? ' ✓' : '');
+    this.lessonText.replaceChildren(...withKeys(card.text));
+    this.lessonRemark.textContent = card.remark ?? '';
+    this.lessonRemark.hidden = !card.remark;
   }
 
   public get isDialogueOpen(): boolean {
@@ -873,7 +942,7 @@ export class BeutezugHud {
         if (!known && save[clue.flag]) {
           const note = document.createElement('p');
           note.className='duel-note';
-          note.textContent=clue.reveal + (save.kunoSexten && save.kunoPustertal ? ' Zwei Wiesen, eine Nummer. Das ist der Beweis!' : '');
+          note.textContent=clue.reveal + (save.kunoSexten && save.kunoPustertal ? ' Zwei Wiesen, eine Nummer. Das ist der Beweis.' : '');
           section.querySelector('button')!.before(note);
         }
         return reward;
@@ -942,6 +1011,7 @@ export class BeutezugHud {
 
   public openMap(save: BeutezugSaveData, tab: 'map' | 'paper' | 'postcards' | 'dossier' | 'trophies' = 'map'): void {
     if (!save) return;
+    this.mapOpened = true;
     const titles = {
       map: 'Südtirol-Karte (West ◄── Ost) & Aufträge',
       paper: '📰 Dolomiten-Klatsche · Südtiroler Tageblatt',
@@ -1007,7 +1077,7 @@ export class BeutezugHud {
       if (tab === 'postcards') {
         const lead = document.createElement('p');
         lead.textContent =
-          'Knipse an den 7 Südtiroler Aussichtspunkten (📸 Kamera-Stative) eine Erinnerungs-Postkarte für eure Villa Sonnenschein – ganz ohne Selfie-Stick!';
+          'An sieben Aussichtspunkten steht ein Stativ. Jedes Bild kommt als Postkarte in die Villa Sonnenschein.';
         body.append(lead);
         const grid = document.createElement('div');
         grid.className = 'bz-list-grid';
@@ -1018,7 +1088,7 @@ export class BeutezugHud {
           card.innerHTML =
             `<div class="bz-postcard-stripe" style="background:${pc.accentHex}"></div>` +
             `<h4>${got ? '📸' : '🔒'} ${pc.title}</h4>` +
-            `<p>${got ? pc.caption : 'Noch nicht geknipst – suche das Kamera-Stativ in dieser Region!'}</p>` +
+            `<p>${got ? pc.caption : 'Noch nicht geknipst. Das Stativ steht irgendwo in dieser Region.'}</p>` +
             `<small>${got ? pc.stoneyNote : 'Belohnung: +12 ★ Glitzerkram'}</small>`;
           grid.append(card);
         }
@@ -1035,7 +1105,7 @@ export class BeutezugHud {
         if (!unlockedArticles.length) {
           const empty = document.createElement('p');
           empty.textContent =
-            'Noch keine Schlagzeilen! Schließe deinen ersten Hauptcoup in Sexten ab, damit ganz Südtirol über Igel & Stoney spricht.';
+            'Noch keine Schlagzeilen. Nach dem ersten Coup in Sexten ändert sich das.';
           body.append(empty);
           return;
         }
@@ -1130,7 +1200,7 @@ export class BeutezugHud {
 
       // 3-Act Narrative Arc progress strip (Projekt Alpen-Gold)
       const h3Arc = document.createElement('h3');
-      h3Arc.textContent = 'Story-Bogen · Projekt Alpen-Gold (Akt I → III + Epilog)';
+      h3Arc.textContent = 'Projekt Alpen-Gold · Akt I bis III und Epilog';
       body.append(h3Arc);
       const actStrip = document.createElement('div');
       actStrip.className = 'bz-act-strip';
@@ -1243,14 +1313,14 @@ export class BeutezugHud {
 
       // Kabel-Menü cheat sheet + real Stone Marten biology fact
       const h3Cable = document.createElement('h3');
-      h3Cable.textContent = 'Stoneys Kabel-Menü (Wärme → Rivalengeruch → Beiß-Kick)';
+      h3Cable.textContent = 'Stoneys Kabel-Menü';
       body.append(h3Cable);
       const bioNote = document.createElement('p');
       bioNote.style.margin = '0';
       bioNote.style.fontSize = '12.5px';
       bioNote.style.color = '#c7e8d6';
       bioNote.textContent =
-        'Echt: Steinmarder suchen warme Automotoren zuerst wegen der Wärme auf und beißen erst zu, wenn sie dort den Geruch eines fremden Rivalen wittern. Außerdem tragen sie kräftige Duftdrüsen – ihr strenger Moschusgeruch markiert das Revier (und lenkt im Spiel Kläff Bezos von weitem ab!).';
+        'Echt: Steinmarder kriechen in Motorräume, weil es dort warm ist. Zugebissen wird vor allem, wenn schon ein anderer Marder markiert hat. Der Geruch ist auch echt.';
       body.append(bioNote);
       const cableGrid = document.createElement('div');
       cableGrid.className = 'bz-list-grid';
@@ -1627,7 +1697,7 @@ export class BeutezugHud {
       (selGrade ? `<span class="bz-grade-badge grade-${selGrade}">Rang ${selGrade}</span>` : '');
     const desc = document.createElement('p');
     desc.textContent = !selUnlocked
-      ? `🔒 Noch gesperrt – schließe zuerst den Hauptcoup weiter östlich ab (${selSpan.subtitle}).`
+      ? `🔒 Noch gesperrt. Zuerst den Hauptcoup weiter östlich abschließen (${selSpan.subtitle}).`
       : `${selHeist ? (selDone ? `✓ Hauptcoup erledigt: ${selHeist.title}` : `★ Hauptcoup: ${selHeist.title}`) : selSpan.subtitle} · Nebenmissionen: ${selSideDone}/${selSideAll.length} · Postkarte: ${selPostcardGot ? '📸 ✓' : '📸 offen'}`;
     copy.append(sign, h4, desc);
 
@@ -1672,13 +1742,13 @@ export class BeutezugHud {
   }
 
   public openHehlerShop(save: BeutezugSaveData, seller: 'stefan_rabe' | 'saul_goodman'): void {
-    const title = seller === 'stefan_rabe' ? 'Stefan Rabe · Glitzerkram-Hehler' : 'Sau’l Goodman · Grau-Markt & Villa-Akten';
+    const title = seller === 'stefan_rabe' ? 'Stefan Rabe · Ankauf, Verkauf' : 'Sau’l Goodman · Anwalt & Handel';
     this.openModalFrame(`${title} (★ ${save.bankedGlitzer})`, (body) => {
       const intro = document.createElement('p');
       intro.textContent =
         seller === 'stefan_rabe'
-          ? '„Alles was glänzt, landet bei mir – und gegen Elon Maus gebe ich sogar Kampfpreise. Such dir Duo-Perks oder Villa-Ausbau aus!“'
-          : '„Alles sau gut, Mann! Mit Elon Maus’ eigenem Glitzerkram rüsten wir euch aus und sichern eure Villa Sonnenschein grundbuchfest ab!“';
+          ? '„Was glänzt, nehme ich. Was du brauchst, habe ich. Fragen stellen wir beide keine.“'
+          : '„Elon Maus zahlt eure Ausrüstung. Er weiß es noch nicht. Alles sau gut, Mann.“';
       body.append(intro);
 
       const grid = document.createElement('div');
@@ -1724,15 +1794,15 @@ export class BeutezugHud {
     mapBtn.onclick = () => this.openMap(save);
 
     this.openModalFrame(
-      'MIETFREI IM VINSCHGAU! · Villa Sonnenschein',
+      'Mietfrei im Vinschgau · Villa Sonnenschein',
       (body) => {
         const hero = document.createElement('p');
         hero.textContent =
-          'Von Sexten unter den Drei Zinnen bis in Igel Pops Palabirnen-Wiese bei Glurns: Elon Maus’ §-56-Schwindel ist geplatzt, Stoney hat sein Geheimnis überwunden, und eure mietfreie Villa Sonnenschein hat sogar zwei getrennte Eingänge! Jetzt wartet ganz oben am Reschensee noch der versunkene Kirchturm von Alt-Graun – Stoneys letzte Geschichte.';
+          'Sechs Täler, sechs Coups, kein Mietvertrag. Elon Maus’ Genehmigung ist geplatzt, und in Igel Pops Trockenmauer sind zwei Eingänge frei. Getrennte. Oben am Reschensee steht noch ein Kirchturm im Wasser. Stoney redet nicht gern darüber.';
         body.append(hero);
         if (save.kunoSexten && save.kunoPustertal) {
           const extra=document.createElement('p');
-          extra.textContent='Sonderausgabe · Zwei Wiesen, ein Bauschein! Kunos Kegelzettel und Gittis Bauantrag belegen den Betrug in Sexten und im Pustertal.';
+          extra.textContent='Sonderausgabe: zwei Wiesen, ein Bauschein. Belegt durch Kunos Kegelzettel und Gittis Tischbein.';
           body.append(extra);
         }
 
@@ -1741,7 +1811,7 @@ export class BeutezugHud {
         const sRanks = Object.values(save.bestHeistGrades).filter((g) => g === 'S').length;
         const cards = [
           ['★ Glitzerkram-Kasse', `★ ${save.bankedGlitzer} gebunkert`],
-          ['⚡ Kabel-Sommelier', `${save.tastedStrains.length}/4 Sorten${save.sommelierMastered ? ' · MEISTER!' : ''}`],
+          ['⚡ Kabel-Sommelier', `${save.tastedStrains.length}/4 Sorten${save.sommelierMastered ? ' · alle' : ''}`],
           ['⌂ Villa Sonnenschein', `${save.villaUpgrades.length}/5 Luxus-Ausbauten`],
           ['? Südtirol-Nebenmissionen', `${save.completedSideQuests.length}/${SIDE_QUESTS.length} erledigt`],
           ['◆ Zufalls-Begegnungen', `${save.encountersCompleted} geschnappt · ${save.inspectedAds.length}/${RENTAL_ADS.length} Inserate`],
@@ -1757,7 +1827,7 @@ export class BeutezugHud {
 
         const epilogue = document.createElement('p');
         epilogue.innerHTML =
-          '<b>Stoney:</b> „Bruder… null Euro Miete, warme Steine bis Januar – und oben am <b>Reschensee</b> wartet noch der versunkene Kirchturm von Alt-Graun samt legendärem Oldtimer-Kabel. Sollen wir rauf?“';
+          '<b>Stoney:</b> „Null Euro Miete, Bruder. Ich hab zweimal nachgefragt. Kommst du noch mit an den <b>Reschensee</b>? Ist was Privates.“';
         body.append(epilogue);
       },
       [reschenBtn, mapBtn]
@@ -1773,7 +1843,7 @@ export class BeutezugHud {
     const reducedMotion =
       typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    this.openModalFrame('Rosi Haselhoff · Ruhepuls & Zeitlupe', (body) => {
+    this.openModalFrame('Rosi Haselhoff · Puls unter zwanzig', (body) => {
       const hero = document.createElement('div');
       hero.className = 'bz-activity-hero';
       const pic = this.callbacks.resolvePortrait?.('Rosi Haselhoff');
@@ -1858,7 +1928,7 @@ export class BeutezugHud {
           syncStep();
         } else {
           rosiSay.textContent =
-            'Rosi Haselhoff: „Zu hektisch! Zeitlupe, Kastanie – warte, bis der Zeiger im goldenen Bereich ist!“';
+            'Rosi Haselhoff: „Zu früh. Wart, bis der Zeiger im Goldenen ist. Du hast Zeit. Das ist der ganze Trick.“';
         }
       };
       exhaleBtn.onpointerdown = (ev) => {
@@ -1890,7 +1960,7 @@ export class BeutezugHud {
 
   /** Interactive Mini-Game #2: Kim Kuhdashian's 3-way Alm-Drama jury verdict. */
   public openKimJuryGame(onComplete: () => void): void {
-    this.openModalFrame('Kim Kuhdashian · Alm-Drama Jury', (body) => {
+    this.openModalFrame('Kim Kuhdashian · Die Glocken-Jury', (body) => {
       const hero = document.createElement('div');
       hero.className = 'bz-activity-hero';
       const pic = this.callbacks.resolvePortrait?.('Kim Kuhdashian');
@@ -1903,7 +1973,7 @@ export class BeutezugHud {
       const prompt = document.createElement('p');
       prompt.style.margin = '0';
       prompt.textContent =
-        '„Milka behauptet, ihre Vintage-Glocke glänzt im Mondlicht schöner als meine Gold-Glocke! Du bist die offizielle Südtirol-Jury – wer gewinnt?“';
+        '„Schau dir beide in Ruhe an. Und dann sag, dass es meine ist.“';
       hero.append(prompt);
       body.append(hero);
 
@@ -1988,10 +2058,10 @@ export class BeutezugHud {
 
   /** Interactive Mini-Game #4: Chiara Pfauragni #HiddenGem Livestream Sabotage parody! */
   public openPfauragniGame(onComplete: () => void): void {
-    this.openModalFrame('Chiara Pfauragni · #HiddenGem-Livestream', (body) => {
+    this.openModalFrame('Chiara Pfauragni · Live vom Kalterer See', (body) => {
       const liveBar = document.createElement('div');
       liveBar.className = 'bz-live-pill';
-      liveBar.textContent = '🔴 LIVE · 4,2 Mio. Zuschauer · #HiddenGemSüdtirol #NoFilter';
+      liveBar.textContent = '🔴 LIVE · 4,2 Mio. Zuschauer · „Nur für euch“';
       body.append(liveBar);
 
       const hero = document.createElement('div');
@@ -2006,13 +2076,13 @@ export class BeutezugHud {
       const prompt = document.createElement('p');
       prompt.style.margin = '0';
       prompt.textContent =
-        '„OMG Besties!! Ich hab hier am #KaltererSee einen TOTAL geheimen Spot gefunden! Taggt alle eure Freunde, damit morgen 800 Reisebusse herkommen – Code PFAU15 für mein 89-€-Holzbrett-Frühstück!“';
+        '„Ich bin hier ganz allein. Mit euch vier Millionen. Den Standort habe ich unten verlinkt, und mit dem Code PFAU15 wird das Frühstück billiger. Es kostet dann neunundachtzig Euro.“';
       hero.append(prompt);
       body.append(hero);
 
       const chat = document.createElement('div');
       chat.className = 'bz-live-chat';
-      chat.textContent = '💬 Live-Chat: „OMG wo ist das?? Ich buche sofort 12 Miet-SUVs!! 🔥😍“ · „#DolomitesVibes!“';
+      chat.textContent = '💬 Chat: „Endlich was Ruhiges. Wir kommen mit dem Bus.“ · „Wo parkt man da?“';
       body.append(chat);
 
       const choices = document.createElement('div');
@@ -2027,7 +2097,7 @@ export class BeutezugHud {
         btn.className = 'bz-btn bz-choice-btn';
         btn.innerHTML = `<span>${opt.label}</span><small>${opt.sublabel}</small>`;
         btn.onclick = () => {
-          liveBar.textContent = '⚫ STREAM ABGEBROCHEN · 0 Zuschauer · Standort-Tag gelöscht!';
+          liveBar.textContent = '⚫ Stream beendet · 0 Zuschauer · Standort gelöscht';
           chat.textContent = opt.chatSpam;
           choices.hidden = true;
           resultBox.hidden = false;
@@ -2079,7 +2149,7 @@ export class BeutezugHud {
       const stoneyWhisper = document.createElement('p');
       stoneyWhisper.style.margin = '0';
       stoneyWhisper.textContent =
-        'Stoney: „Ohr ans Blech, Bruder… sobald der Zeiger über dem goldenen Stift liegt, sofort einrasten! Drei Stifte, dann gehört uns Elon Maus’ Baukasse!“';
+        'Stoney: „Ohr ans Blech. Wenn der Zeiger über dem goldenen Stift ist, einrasten. Dreimal.“';
       hero.append(stoneyWhisper);
       body.append(hero);
 
@@ -2106,7 +2176,7 @@ export class BeutezugHud {
       const lockBtn = document.createElement('button');
       lockBtn.type = 'button';
       lockBtn.className = 'bz-btn primary';
-      lockBtn.textContent = '🔓 Stift 1/3 einrasten!';
+      lockBtn.textContent = '🔓 Stift 1/3 einrasten';
       body.append(lockBtn);
 
       const syncUi = () => {
@@ -2117,11 +2187,11 @@ export class BeutezugHud {
         if (pin >= targets.length) {
           track.hidden = true;
           stoneyWhisper.textContent =
-            'Stoney: „KLACK!! Tresortür schwingt auf wie Butter, Bruder! Alles Glitzerkram gehört jetzt uns!“';
+            'Stoney: „Offen. Hundertzwanzig Kilo Stahl, und dann drei Stifte.“';
           lockBtn.textContent = `💰 Tresor plündern (+${rewardGlitzer} ★)`;
         } else {
           targetZone.style.left = `${(targets[pin]! * 100).toFixed(1)}%`;
-          lockBtn.textContent = `🔓 Stift ${pin + 1}/3 einrasten!`;
+          lockBtn.textContent = `🔓 Stift ${pin + 1}/3 einrasten`;
         }
       };
       syncUi();
@@ -2139,14 +2209,14 @@ export class BeutezugHud {
           this.callbacks.onDialClick?.(pin);
           pin += 1;
           const lines = [
-            'Stoney: „Klick! Erster Stift sitzt – jetzt ganz ruhig bei Nummer zwei!“',
-            'Stoney: „Noch ein einziger Stift, Bruder… ich riech die Kronkorken schon!“'
+            'Stoney: „Einer sitzt. Nicht hudeln.“',
+            'Stoney: „Zwei. Jetzt nicht niesen.“'
           ];
           if (pin < targets.length) stoneyWhisper.textContent = lines[pin - 1] ?? stoneyWhisper.textContent;
           syncUi();
         } else {
           stoneyWhisper.textContent =
-            'Stoney: „Daneben gerutscht! Warte kurz, bis der blaue Zeiger im goldenen Feld blinkt!“';
+            'Stoney: „Daneben. Wart, bis er wieder vorbeikommt. Er kommt immer wieder vorbei.“';
         }
       };
       lockBtn.onpointerdown = (ev) => {
@@ -2299,7 +2369,7 @@ export class BeutezugHud {
               ? `Schlag: <b>${rankFullLabel(match.schlag)}</b> · Trumpf: <b>${suitIcon(match.trump)} ${suitLabel(match.trump)}</b>`
               : match.schlag !== null
                 ? `Schlag: <b>${rankFullLabel(match.schlag)}</b> · Trumpf offen`
-                : `Gspül #${match.roundNumber} · Ansage läuft`;
+                : `Runde ${match.roundNumber} · Ansage läuft`;
           infoBox.innerHTML = `<div>${callLine}</div><div class="bz-wt-meta-sub">${
             match.gspannt ? '<span class="bz-wt-gspannt-tag">⚡ GSPANNT</span> · ' : ''
           }Um <b>${match.stakes} Pkt.</b> · Stiche <b>${match.tricksUs}–${match.tricksThem}</b></div>`;
@@ -2337,7 +2407,7 @@ export class BeutezugHud {
               const tell = document.createElement('div');
               tell.className = 'bz-wt-tell-pill';
               tell.title = match.stoneyTell.meaning;
-              tell.textContent = `${match.stoneyTell.icon} ${match.stoneyTell.tag === 'NIX' ? 'Nix Gscheites' : `Deutet: ${match.stoneyTell.tag}`}`;
+              tell.textContent = `${match.stoneyTell.icon} ${match.stoneyTell.tag === 'NIX' ? 'nichts' : `Deutet: ${match.stoneyTell.tag}`}`;
               box.append(tell);
             }
             return box;
@@ -2359,17 +2429,17 @@ export class BeutezugHud {
             empty.className = 'bz-wt-barrel-empty';
             empty.textContent =
               match.phase === 'choose_schlag'
-                ? '🎯 Wähle deinen Schlag!'
+                ? '🎯 Wähle deinen Schlag'
                 : match.phase === 'choose_trump'
-                  ? '🎨 Wähle deine Trumpffarbe!'
+                  ? '🎨 Wähle deine Trumpffarbe'
                   : match.phase === 'playing' && match.turnSeat === 0
-                    ? '🃏 Du bist dran – spiel eine Karte!'
+                    ? '🃏 Du bist dran'
                     : match.phase === 'round_done'
-                      ? '🍺 Gspül beendet!'
+                      ? '🍺 Runde vorbei'
                       : match.phase === 'match_done'
                         ? match.matchWinnerTeam === 'us'
-                          ? '🏆 Sieg am Weinfass!'
-                          : '🦡 Revanche gefällig?'
+                          ? '🏆 Gewonnen'
+                          : '🦡 Verloren'
                         : `${WATTEN_SEATS[match.turnSeat]!.shortName} überlegt…`;
             barrel.append(empty);
           } else {
@@ -2420,7 +2490,7 @@ export class BeutezugHud {
             picker.className = 'bz-wt-picker';
             const lbl = document.createElement('div');
             lbl.className = 'bz-wt-picker-label';
-            lbl.textContent = '1️⃣ Sag deinen SCHLAG an (alle Karten dieses Werts werden „Linke/Rechter“!):';
+            lbl.textContent = '1️⃣ Sag den SCHLAG an. Alle Karten mit diesem Wert werden Linke, eine davon der Rechte:';
             const grid = document.createElement('div');
             grid.className = 'bz-wt-rank-grid';
             for (const rank of WATTEN_SCHLAG_RANKS) {
@@ -2469,7 +2539,7 @@ export class BeutezugHud {
             const acceptBtn = document.createElement('button');
             acceptBtn.type = 'button';
             acceptBtn.className = 'bz-btn primary';
-            acceptBtn.textContent = `✊ Mitgehen! (Um ${nextStakes} Pkt.)`;
+            acceptBtn.textContent = `✊ Mitgehen (um ${nextStakes} Pkt.)`;
             acceptBtn.onclick = () => {
               this.callbacks.onWattenSound?.('knock');
               match.respondToEnemyBid(true);
@@ -2494,7 +2564,7 @@ export class BeutezugHud {
             const nextBtn = document.createElement('button');
             nextBtn.type = 'button';
             nextBtn.className = 'bz-btn primary';
-            nextBtn.textContent = '🃏 Nächstes Gspül austeilen ▸';
+            nextBtn.textContent = '🃏 Nächste Runde ▸';
             nextBtn.onclick = () => {
               this.callbacks.onWattenSound?.('slap');
               match.startRound(false);
@@ -2508,8 +2578,8 @@ export class BeutezugHud {
             const won = match.matchWinnerTeam === 'us';
             const p = document.createElement('p');
             p.textContent = won
-              ? `Endstand ${match.scoreUs}:${match.scoreThem} für Team Igel & Stoney! ${match.roundResultSummary}`
-              : `Endstand ${match.scoreUs}:${match.scoreThem} für Sepp & Gitti. ${match.roundResultSummary}`;
+              ? `Endstand ${match.scoreUs}:${match.scoreThem} für Igel und Stoney. ${match.roundResultSummary}`
+              : `Endstand ${match.scoreUs}:${match.scoreThem} für Sepp und Gitti. ${match.roundResultSummary}`;
             const row = document.createElement('div');
             row.className = 'bz-wt-actions';
             if (won && !rewardClaimed) {
@@ -2527,7 +2597,7 @@ export class BeutezugHud {
             const rematchBtn = document.createElement('button');
             rematchBtn.type = 'button';
             rematchBtn.className = won ? 'bz-btn' : 'bz-btn primary';
-            rematchBtn.textContent = '🔄 Revanche am Weinfass!';
+            rematchBtn.textContent = '🔄 Revanche am Weinfass';
             rematchBtn.onclick = () => {
               if (won && !rewardClaimed) {
                 rewardClaimed = true;
@@ -2548,7 +2618,7 @@ export class BeutezugHud {
             handLabel.className = 'bz-wt-hand-label';
             handLabel.textContent =
               match.phase === 'playing' && match.turnSeat === 0
-                ? 'Deine Karten — tippe eine Karte zum Ausspielen:'
+                ? 'Deine Karten. Tippe eine an, um sie auszuspielen:'
                 : 'Deine Handkarten:';
             const handRow = document.createElement('div');
             handRow.className = 'bz-wt-hand';
@@ -2622,7 +2692,7 @@ export class BeutezugHud {
               rules.innerHTML =
                 '<b>Südtiroler Kritisch-Watten (2 gegen 2, 33 Blatt):</b><br>' +
                 '• <b>Stichfolge:</b> 👑 <b>Max</b> (♥️K) &gt; 🔔 <b>Weli</b> (🔔6) &gt; 🌰 <b>Spitz</b> (🌰7) &gt; ⚡ <b>Rechter</b> (Schlag+Trumpf) &gt; <b>Linke</b> (Schlag-Wert) &gt; <b>Trumpffarbe</b> &gt; angespielte Farbe.<br>' +
-                '• <b>Kein Farbzwang!</b> 3 Stiche gewinnen das Gspül (2 Pkt., mit <b>Bieten</b> bis 4 Pkt., ab 5 Pkt. = <b>⚡ Gspannt</b> um 3 Pkt.).<br>' +
+                '• <b>Kein Farbzwang!</b> 3 Stiche gewinnen die Runde (2 Pkt., mit <b>Bieten</b> bis 4 Pkt., ab 5 Pkt. = <b>⚡ Gspannt</b> um 3 Pkt.).<br>' +
                 '• <b>Stoney-Deuten:</b> 👃 Nase = Max · 😉 Zwinkern = Weli · 👅 Schnalzen = Spitz · 🤨 Braue = Rechter.';
               root.append(rules);
             }
@@ -2647,7 +2717,7 @@ export class BeutezugHud {
 
     const targetCenters = [0.11, 0.305, 0.5, 0.695, 0.89] as const;
 
-    this.openModalFrame('🎯 Olympia 2026 · Antholz Biathlon-Schießstand', (body) => {
+    this.openModalFrame('🎯 Antholz · Schießstand', (body) => {
       const hero = document.createElement('div');
       hero.className = 'bz-activity-hero';
       const pic = this.callbacks.resolvePortrait?.('Stoney');
@@ -2660,7 +2730,7 @@ export class BeutezugHud {
       const comm = document.createElement('p');
       comm.style.margin = '0';
       comm.textContent =
-        '🎙️ Stoney: „Live aus Antholz! Sobald das Fadenkreuz auf der schwarzen Klappscheibe liegt, sofort abdrücken – 5 Tannenzapfen, null Strafrunden!“';
+        '🎙️ Stoney: „Willkommen in Antholz. Am Start: ein Igel. Er wirkt nicht, als hätte er trainiert.“';
       hero.append(comm);
       body.append(hero);
 
@@ -2681,11 +2751,11 @@ export class BeutezugHud {
       const fireBtn = document.createElement('button');
       fireBtn.type = 'button';
       fireBtn.className = 'bz-btn primary';
-      fireBtn.textContent = '🌰 Tannenzapfen abfeuern! (Scheibe 1/5)';
+      fireBtn.textContent = '🌰 Zapfen werfen (Scheibe 1/5)';
 
       const statusLine = document.createElement('div');
       statusLine.className = 'bz-item-card';
-      statusLine.textContent = 'Ziele auf Scheibe 1 – tipp, wenn der Button golden aufleuchtet!';
+      statusLine.textContent = 'Scheibe 1: abdrücken, wenn der Knopf golden wird.';
 
       const claimBtn = document.createElement('button');
       claimBtn.type = 'button';
@@ -2714,19 +2784,19 @@ export class BeutezugHud {
             statusLine.classList.add('done');
             statusLine.textContent =
               misses === 0
-                ? '🏆 5/5 OHNE FEHLER! Perfektes Liegend-Schießen wie bei Olympia 2026 in Antholz!'
-                : `🏅 5/5 ABGERÄUMT! (${misses} Fehlschuss – Stoney drückt ein Auge zu!)`;
+                ? '🏆 5 von 5, kein Fehler, keine Strafrunde.'
+                : `🏅 5 von 5. Fehlschüsse: ${misses}. Stoney hat nur die Treffer gezählt.`;
             claimBtn.hidden = false;
             return;
           }
           targetCenter = targetCenters[hits]!;
           discs[hits]!.classList.add('is-active');
-          fireBtn.textContent = `🌰 Tannenzapfen abfeuern! (Scheibe ${hits + 1}/5)`;
-          statusLine.textContent = `Treffer ${hits}/5! Weiter auf Scheibe ${hits + 1}!`;
+          fireBtn.textContent = `🌰 Zapfen werfen (Scheibe ${hits + 1}/5)`;
+          statusLine.textContent = `Treffer ${hits} von 5. Weiter mit Scheibe ${hits + 1}.`;
         } else {
           misses += 1;
           this.callbacks.onBiathlonHit?.(false);
-          statusLine.textContent = '✕ Knapp daneben im Pustertaler Wind! Nochmal sauber zielen!';
+          statusLine.textContent = '✕ Daneben. Der Wind, sagt Stoney. Es geht kein Wind.';
         }
       };
 
@@ -2778,7 +2848,7 @@ export class BeutezugHud {
       const intro = document.createElement('p');
       intro.style.margin = '0';
       intro.textContent =
-        '„Bevor wir Nachbarn am Sonnenberg werden, kleiner Vinschgau-Check: Echt oder erfunden?“';
+        '„Bevor wir Nachbarn werden: zwei Fragen! Echt oder erfunden?“';
       hero.append(intro);
       body.append(hero);
 
@@ -2953,14 +3023,24 @@ export class BeutezugHud {
 
       const controls = document.createElement('div');
       controls.className = 'bz-item-card';
-      controls.innerHTML =
-        '<h4>Steuerung</h4><p><b>WASD / Stick:</b> Laufen & Schleichen (Rennen hören Wachen in der Nähe: Staub an den Pfoten) · <b>[F] / Aktion:</b> Beute, Kisten, Versteck, Sprechen · <b>[C] / Einrollen:</b> Schutz & <b>Kugel-Schub</b> (Kisten & Schilder aufbrechen!) · <b>[Q] / Stoney-Taste:</b> Stoney pfeifen · <b>[T] / •••</b> Auftrag wählen · <b>[E] / Schnüffeln:</b> Duft-GPS & geheime Verstecke · <b>[R] / 📻:</b> Südtirol FM · <b>[M] / Minimap:</b> Südtirol-Karte.</p>';
+      const head = document.createElement('h4');
+      head.textContent = 'Steuerung';
+      const list = document.createElement('dl');
+      list.className = 'bz-controls';
+      for (const [name, what] of [...(this.touchOverlay?.isEnabled() ? TOUCH_CONTROLS : KEY_CONTROLS),
+        ['★ Sterne', 'Du wurdest gesehen. Ins Gebüsch, bis sie weg sind.'] as const]) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.append(...withKeys(name));
+        dd.append(...withKeys(what));
+        list.append(dt, dd);
+      }
+      controls.append(head, list);
       body.append(controls);
 
       const radioBox = document.createElement('div');
       radioBox.className = 'bz-item-card';
       const activeStation = this.callbacks.getRadioStation();
-      radioBox.innerHTML = `<h4>📻 Südtirol FM · ${activeStation.name}</h4><p>${activeStation.tagline} (Wechselt bei Hof-Alarm automatisch auf Verfolgungs-Beat!)</p>`;
+      radioBox.innerHTML = `<h4>📻 Südtirol FM · ${activeStation.name}</h4><p>${activeStation.tagline} (Bei Hof-Alarm wechselt die Musik von selbst.)</p>`;
       const radioGrid = document.createElement('div');
       radioGrid.className = 'bz-radio-grid';
       for (const st of RADIO_STATIONS) {

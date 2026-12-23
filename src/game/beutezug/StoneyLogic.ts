@@ -52,27 +52,27 @@ const CHANGE_SIDE_SEC = 0.3;
 
 const STONEY_LINES: Record<StoneyActionKind, readonly string[]> = {
   distract: [
-    '„Hey Kläffi! Riech mal mein frisches Revier-Moschus – fang mich doch, Bruder!“',
-    '„Kein Stress, ich lass hier kurz eine Duftwolke stehen. Der Hund riecht dich zehn Meter nicht!“',
-    '„Ablenkung läuft im entspannten 4/4-Takt… plus meine beste Stinknote!“'
+    '„Kläffi! Da bin ich! Riechst du mich? Gut.“',
+    '„Ich lass da was stehen. In fünf Minuten geht’s wieder.“',
+    '„Ich red mit ihm. Also, ich lauf, und er schreit.“'
   ],
   drop_loot: [
-    '„Oben auf der Pergola liegt das gute Zeug… Achtung, es regnet Beute!“',
-    '„Klettern ist wie Zen, Bruder – fang auf!“',
-    '„Schau mal, was die Touris oben vergessen haben. 50/50, eh klar.“'
+    '„Kopf weg, da kommt was.“',
+    '„Das haben die da oben liegen lassen. Fremde Leute sind so großzügig.“',
+    '„Halb du, halb ich. Fang du.“'
   ],
   crack_gate: [
-    '„Geschlossenes ImmoMaus-Tor? Pff… erst links drücken, dann übern Riegel – frag nicht, woher ich das weiß!“',
-    '„Kein Privatweg hält einen Südtiroler Steinmarder auf!“',
-    '„Klack! Dein persönlicher VIP-Durchgang nach Westen steht offen.“'
+    '„Erst links drücken, dann über den Riegel. Frag nicht.“',
+    '„Da steht ‚Privat‘. Ich komm ganz privat.“',
+    '„Offen. War es eigentlich schon immer.“'
   ],
   chew_cable: [
-    '„Warte… an dem Mähroboter-Kabel klebt der Geruch von einem anderen Marder! Ein Bissen und Strom aus!“',
-    '„Warmer Schaltkasten und fremder Tiergeruch? Revier-Reflex kickt, Bruder – zack, Licht aus!“',
-    '„Wenn da ein Rivale geschnüffelt hat, kann ich einfach nicht anders… Leitung durch!“'
+    '„An dem Kabel war schon einer. Den kenn ich nicht, und den mag ich nicht.“',
+    '„Licht aus. Bitte, gern geschehen.“',
+    '„Kupfer, junger Jahrgang, etwas Gummi im Abgang.“'
   ],
   taste_vehicle: [
-    '„Schön warm unter der Haube… warte mal, riecht das hier nach einem fremden Marder?!“'
+    '„Warm unter der Haube. … Moment. Da war schon wer.“'
   ]
 };
 
@@ -160,12 +160,12 @@ export class StoneyController {
       this.activeTarget = null;
       this.distractRemainingSec = 0;
       this.performRemainingSec = 0;
-      this.say('„Bin schon da, Bruder – und nein, ich hab mich nicht gewaschen. Das ist Charakter.“', 2.8);
+      this.say('„Bin schon da, Bruder. Nein, gewaschen hab ich mich nicht.“', 2.8);
       return true;
     }
     // Tasting a parked vehicle is always allowed immediately (it *gives* a buff).
     if (target.kind !== 'taste_vehicle' && this.cooldownSec > 0) {
-      this.say('„Ganz ruhig, Bruder… kurz verschnaufen.“', 1.8);
+      this.say('„Gleich. Ich muss kurz sitzen.“', 1.8);
       return false;
     }
     this.activeTarget = target;
@@ -319,9 +319,12 @@ export class StoneyController {
     if (this.speed > 0) {
       this.idleSec = 0;
       this.aiState = 'follow';
-      const step = Math.min(dist, this.speed * dt);
-      this.x += (dx / dist) * step;
-      this.y += (dy / dist) * step;
+      if (dist > 0) {
+        // Coasting may have put him exactly on his place already.
+        const step = Math.min(dist, this.speed * dt);
+        this.x += (dx / dist) * step;
+        this.y += (dy / dist) * step;
+      }
       if (dist > 6) this.facing8 = resolveSteadyFacing8(dx, dy, this.facing8);
     } else {
       this.idleSec += dt;

@@ -21,7 +21,7 @@ export const RADIO_STATIONS: readonly RadioStationSpec[] = [
   {
     id: 'sonnenberg',
     name: 'Radio Sonnenberg FM',
-    tagline: 'Vice-Sunset · Vinschgau Synth-Chill',
+    tagline: 'Sonnenuntergang, langsam, Vinschgau',
     bpm: 104,
     // Warm D-minor / F-major sunset groove (8th-note steps)
     bassline: [50, 0, 50, 0, 53, 0, 55, 0, 57, 0, 55, 0, 53, 0, 52, 0],
@@ -32,7 +32,7 @@ export const RADIO_STATIONS: readonly RadioStationSpec[] = [
   {
     id: 'zuendkabel',
     name: 'Radio Zündkabel Dub',
-    tagline: 'Stoneys Marder-Reggae · 92 BPM',
+    tagline: 'Stoneys Reggae · 92 BPM',
     bpm: 92,
     // Deep dub bass + offbeat skank
     bassline: [45, 0, 0, 45, 48, 0, 45, 0, 43, 0, 0, 43, 45, 0, 40, 0],
@@ -43,7 +43,7 @@ export const RADIO_STATIONS: readonly RadioStationSpec[] = [
   {
     id: 'toerggelen',
     name: 'Radio Törggelen Funk',
-    tagline: 'Alpen-Zither & Keller-Groove',
+    tagline: 'Zither aus dem Weinkeller',
     bpm: 114,
     // Bouncy Alpine polka-funk bass & plucked Zither notes
     bassline: [48, 0, 55, 0, 48, 0, 55, 53, 50, 0, 55, 0, 50, 53, 55, 0],
@@ -54,7 +54,7 @@ export const RADIO_STATIONS: readonly RadioStationSpec[] = [
   {
     id: 'off',
     name: 'Radio aus',
-    tagline: 'Nur Südtiroler Nachtgeräusche',
+    tagline: 'Nur die Nacht',
     bpm: 100,
     bassline: [],
     melody: [],

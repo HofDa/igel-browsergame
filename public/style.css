@@ -275,6 +275,12 @@ body:has(> .title-screen.touch-menu, > .journey-ui.mobile) #app {
 }
 .igel-touch-btn:focus-visible { outline: 3px solid #fff7ce; outline-offset: 3px; }
 .igel-touch-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+/* The control a lesson talks about: a frame that simply stays. */
+[data-frame="stick"] .igel-joy-base,
+[data-frame="curl"] .igel-btn-curl,
+[data-frame="interact"] .igel-btn-interact,
+[data-frame="sense"] .igel-btn-sense,
+[data-frame="stoney"] .igel-btn-stoney { outline: 3px solid #ffd45e; outline-offset: 3px; opacity: 1; }
 .igel-touch-btn-icon {
   grid-area: 1 / 1;
   width: 68%;

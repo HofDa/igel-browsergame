@@ -18,42 +18,42 @@ export const ALARM_STAGES: Readonly<Record<AlarmStars, AlarmStageInfo>> = {
   0: {
     stars: 0,
     label: 'Ruhige Nacht',
-    threatNote: 'Freies Erkunden ohne Hof-Alarm.',
+    threatNote: 'Kein Alarm. Schau dich um.',
     patrolSpeedMultiplier: 1,
     coneRangeMultiplier: 1
   },
   1: {
     stars: 1,
     label: '★1 Bewegungsmelder',
-    threatNote: 'Hoflichter schwenken über den Platz – bleib in den Hecken!',
+    threatNote: 'Hoflichter schwenken über den Platz. Bleib in den Hecken.',
     patrolSpeedMultiplier: 1.08,
     coneRangeMultiplier: 1.08
   },
   2: {
     stars: 2,
     label: '★2 Wachhund-Spur',
-    threatNote: 'Kläff Bezos nimmt Witterung auf – schick Stoney zum Ablenken!',
+    threatNote: 'Kläff Bezos hat eine Witterung. Schick Stoney zum Ablenken.',
     patrolSpeedMultiplier: 1.2,
     coneRangeMultiplier: 1.15
   },
   3: {
     stars: 3,
     label: '★3 Mäher & Taschenlampe',
-    threatNote: 'Mähroboter & Hofbesitzer riegeln den Hof ab!',
+    threatNote: 'Mähroboter und Hofbesitzer suchen den Hof ab.',
     patrolSpeedMultiplier: 1.32,
     coneRangeMultiplier: 1.22
   },
   4: {
     stars: 4,
     label: '★4 Jäger der Nacht',
-    threatNote: 'Fuchs & Uhu nutzen das Chaos im offenen Gelände!',
+    threatNote: 'Fuchs und Uhu nutzen das Durcheinander im offenen Gelände.',
     patrolSpeedMultiplier: 1.44,
     coneRangeMultiplier: 1.28
   },
   5: {
     stars: 5,
-    label: '★5 Voller Hof-Lockdown',
-    threatNote: 'Alle Lichter an! Durch 13-cm-Lücken ins Versteck abtauchen!',
+    label: '★5 Alles an',
+    threatNote: 'Alle Lichter an! Durch die 13-cm-Lücken ins Versteck.',
     patrolSpeedMultiplier: 1.56,
     coneRangeMultiplier: 1.35
   }

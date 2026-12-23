@@ -81,8 +81,8 @@ export function mountPhotoGame(body: HTMLElement, art: PhotoArt, finish: () => v
         <button type="button" class="bz-btn" aria-label="Kamera nach rechts">▶</button>
       </div>
       <button type="button" class="bz-btn primary sp-done" hidden>Kamera zurückgeben</button>
-      <div class="bz-activity-hero"><p aria-live="polite">„Nur ich und die Berge! Sonst NICHTS!“</p></div>
-      <div class="bz-live-chat">💬 Chat: „Erste!!“</div>
+      <div class="bz-activity-hero"><p aria-live="polite">„Nur ich und die Berge. Sonst nichts.“</p></div>
+      <div class="bz-live-chat">💬 Chat: „Erste!“</div>
       <div class="sp-strip" aria-label="Echte Bilder"></div>
     </div>`;
   const $ = <T extends HTMLElement>(sel: string) => body.querySelector<T>(sel)!;
@@ -154,7 +154,7 @@ export function mountPhotoGame(body: HTMLElement, art: PhotoArt, finish: () => v
   const texts = () => {
     live.textContent = session.done ? `⚫ ${session.viewers} Zuschauer` : `🔴 LIVE · ${viewerText(session.viewers)} Zuschauer`;
     const subject = photoSubject(x);
-    label.textContent = subject === 'stoney' && weasel ? 'Stoney, beleidigt: „WIESEL?!“' : PHOTO_LABELS[subject];
+    label.textContent = subject === 'stoney' && weasel ? 'Stoney, beleidigt: „Wiesel?“' : PHOTO_LABELS[subject];
   };
   const tick = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);

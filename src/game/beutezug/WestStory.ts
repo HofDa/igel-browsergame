@@ -117,14 +117,14 @@ export const INTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
     { who: SISI, text: 'Bitte keine Bilder.', mood: 'dry' },
     { who: 'Ich', text: 'Wir haben keine Kamera.', mood: 'dry' },
     { who: SISI, text: 'Dann sind Sie die Ersten seit 1870.', mood: 'chill' },
-    { who: 'Stoney', text: 'Bruder, das ist die Kaiserin!', mood: 'alert' },
+    { who: 'Stoney', text: 'Das ist die Kaiserin!', mood: 'alert' },
     { who: SISI, text: 'Ich war zweimal hier zur Kur. Seither hat jeder Gasthof im Burggrafenamt ein Bett, in dem ich geschlafen habe.', mood: 'dry' },
     { who: 'Ich', text: 'Und? Haben Sie?', mood: 'dry' },
     { who: SISI, text: 'Ich habe kaum geschlafen. Ich bin spazieren gegangen, stundenlang. Den Hofdamen hat es gereicht. Kommen Sie mit?', mood: 'smug' }
   ],
   laerche: [
     { who: KAUZ, text: 'Nicht so laut. Es ist erst Mitternacht.', mood: 'dry' },
-    { who: 'Stoney', text: 'Kauz Richards! Bruder, ich hab gedacht, der ist —', mood: 'alert' },
+    { who: 'Stoney', text: 'Kauz Richards! Ich hab gedacht, der ist —', mood: 'alert' },
     { who: KAUZ, text: 'Denken alle. Jedes Jahr. Ich schick dann eine Karte.', mood: 'chill' },
     { who: 'Ich', text: 'Wie alt ist der Baum?', mood: 'dry' },
     { who: KAUZ, text: 'Der Prospekt sagt zweitausend Jahre, das Labor sagt achthundertfünfzig. Seither redet der Baum nicht mehr mit dem Labor.', mood: 'dry' },
@@ -142,11 +142,11 @@ export const INTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
     { who: GEMSE, text: 'Nicht atmen. Ich arbeite.', mood: 'dry' },
     { who: 'Ich', text: 'Woran?', mood: 'dry' },
     { who: GEMSE, text: 'Ich schaue ihn an. Seit vier Jahren.', mood: 'chill' },
-    { who: 'Stoney', text: 'Und was wird das, Bruder?', mood: 'chill' },
+    { who: 'Stoney', text: 'Und was wird das?', mood: 'chill' },
     { who: GEMSE, text: 'Es ist schon drin. Man muss nur weghauen, was nicht dazugehört.', mood: 'smug' },
     { who: 'Ich', text: 'Und warum haust du nicht?', mood: 'dry' },
     { who: GEMSE, text: 'Ich habe Hufe.', mood: 'dry' },
-    { who: 'Stoney', text: 'Bruder. Zeig ihm den Kugel-Schub.', mood: 'smug' }
+    { who: 'Stoney', text: 'Zeig ihm den Kugel-Schub.', mood: 'smug' }
   ],
   stelvio: [
     { who: HOPPI, text: 'Achtundvierzig Kehren! Und in jeder steht ein Motorrad und macht ein Foto von sich.', mood: 'alert' },
@@ -158,7 +158,7 @@ export const INTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
   ],
   kloster: [
     { who: HILDEGARD, text: 'Grüß Gott. Wir schweigen hier.', mood: 'chill' },
-    { who: 'Stoney', text: 'Cool, Bruder! Seit wann?', mood: 'chill' },
+    { who: 'Stoney', text: 'Cool. Seit wann?', mood: 'chill' },
     { who: HILDEGARD, text: 'Seit 1150. Mit Unterbrechungen. Eine davon sind Sie.', mood: 'dry' },
     { who: 'Ich', text: 'Er redet, wenn er nervös ist. Und sonst.', mood: 'dry' },
     { who: HILDEGARD, text: 'Das höchste Benediktinerkloster Europas. Näher kommt man zu Fuß nicht hin. Oben erwartet man dafür ein wenig Ruhe.', mood: 'smug' },
@@ -205,7 +205,7 @@ export const OUTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
     { who: GEMSE, text: 'Da. Ich habe es immer gesagt: Es war ein Igel.', mood: 'smug' },
     { who: 'Ich', text: 'Das bin ich.', mood: 'dry' },
     { who: GEMSE, text: 'Nein. Das ist Marmor. Sie sind nur ähnlich.', mood: 'dry' },
-    { who: 'Stoney', text: 'Und was kostet so was, Bruder?', mood: 'chill' },
+    { who: 'Stoney', text: 'Und was kostet so was?', mood: 'chill' },
     { who: GEMSE, text: 'In New York liegen vierzigtausend Quadratmeter davon in einem Bahnhof. Fragen Sie dort. Und setzen Sie sich vorher.', mood: 'smug' },
     { who: 'Ich', text: 'Dann bin ich das Teuerste, was in diesem Tal je frei herumgelegen ist.', mood: 'dry' }
   ],
@@ -213,7 +213,7 @@ export const OUTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
     { who: HOPPI, text: 'Einmal im Jahr sperren sie die Straße für alles mit Motor. Dann hört man die Murmeltiere.', mood: 'chill' },
     { who: 'Ich', text: 'Und was sagen sie?', mood: 'dry' },
     { who: HOPPI, text: 'Sie schimpfen über die Radfahrer.', mood: 'dry' },
-    { who: 'Stoney', text: 'Und oben, Bruder? Was gibt’s oben?', mood: 'chill' },
+    { who: 'Stoney', text: 'Und oben? Was gibt’s oben?', mood: 'chill' },
     { who: HOPPI, text: 'Bratwurst. Zweitausendsiebenhundertsiebenundfünfzig Meter Bergeinsamkeit, und dann Bratwurst.', mood: 'smug' }
   ],
   kloster: [
@@ -226,7 +226,7 @@ export const OUTROS: Readonly<Record<StationId, readonly DialogueBeat[]>> = {
   ],
   plamort: [
     { who: LAUREN, text: 'Endlich. Die Sperre ist geschlossen.', mood: 'smug' },
-    { who: 'Stoney', text: 'Und wenn jetzt einer durchwill, Bruder?', mood: 'chill' },
+    { who: 'Stoney', text: 'Und wenn jetzt einer durchwill?', mood: 'chill' },
     { who: LAUREN, text: 'Dann muss er außen herum. Da ist Wiese.', mood: 'dry' },
     { who: 'Ich', text: 'Die Grenze ist seit 1998 offen.', mood: 'dry' },
     { who: LAUREN, text: 'Das hat mir keiner gesagt. … Unten im Tal verkaufen sie meinen Mantel übrigens als Mode.', mood: 'dry' },
@@ -279,28 +279,28 @@ export const TASKS: Readonly<Record<StationId, string>> = {
   plamort: 'Stell dich in die Lücke der Sperre und roll dich ein.'
 };
 
-export const STROLL_GONE = '„Weg ist sie, Bruder. Die geht ja schneller als meine Nebenkosten.“';
+export const STROLL_GONE = '„Weg ist sie. Die geht ja schneller als meine Nebenkosten.“';
 export const NOT_SILENT = 'Von vorne, bitte.';
 export const CHIPS: readonly string[] = ['Mehr Gefühl!', 'Jetzt ist es ein Ball. Ein teurer.', 'NICHT MEHR ANFASSEN!'];
 
 // --- Guest books: always the next page, wherever the two are ---
 
 export const FIRST_BOX: readonly DialogueBeat[] = [
-  { who: 'Stoney', text: 'Schau, Bruder, ein Stempelkasten! Und da liegt ein Pass drin, den hat einer vergessen. Sieben Felder, alle leer.', mood: 'alert' },
+  { who: 'Stoney', text: 'Schau, ein Stempelkasten. Und da liegt ein Pass drin, den hat einer vergessen. Sieben Felder, alle leer.', mood: 'alert' },
   { who: 'Ich', text: 'Und ein Gästebuch.', mood: 'dry' }
 ];
 export const GUEST_BOOK: readonly (readonly DialogueBeat[])[] = [
   [{ who: 'Gästebuch', text: '„Sehr schön hier. Günther hat die Karte im Hotel gelassen. Wir gehen nach Gefühl. Renate“' }],
   [{ who: 'Gästebuch', text: '„Das hier war nicht geplant. Günther sagt, doch. Renate“' }],
   [{ who: 'Gästebuch', text: '„Haben einen Einheimischen nach dem Weg gefragt. Er hat ‚sell woll‘ gesagt. Günther ist links gegangen, ich rechts. Renate“' }],
-  [{ who: 'Gästebuch', text: '„Ruhig hier. Renate“' }, { who: 'Stoney', text: 'Da fehlt einer, Bruder.', mood: 'chill' }],
+  [{ who: 'Gästebuch', text: '„Ruhig hier. Renate“' }, { who: 'Stoney', text: 'Da fehlt einer.', mood: 'chill' }],
   [{ who: 'Gästebuch', text: '„HERRLICH. Renate“' }],
   [{ who: 'Gästebuch', text: '„Suche meine Frau. Grüne Jacke. Günther“' }, { who: 'Ich', text: 'Darunter hat jemand geschrieben: Welche Jacke?', mood: 'dry' }],
   [{ who: 'Gästebuch', text: '„Falls ein Mann nach mir fragt: Ihr habt mich nicht gesehen. Die Jacke hängt am Kasten, wer friert, nimmt sie. Renate“' }, { who: 'Ich', text: 'Die Jacke ist weg.', mood: 'dry' }]
 ];
 
 export const WEST_COMPLETE: readonly DialogueBeat[] = [
-  { who: 'Stoney', text: 'Sieben von sieben, Bruder! Was kriegen wir?', mood: 'alert' },
+  { who: 'Stoney', text: 'Sieben von sieben! Was kriegen wir?', mood: 'alert' },
   { who: 'Ich', text: 'Hier steht: „Den vollen Pass im Tourismusbüro abgeben. Montag bis Freitag, neun bis zwölf.“', mood: 'dry' },
   { who: 'Stoney', text: 'Da schlafen wir.', mood: 'dry' },
   { who: 'Ich', text: 'Genau. Dann behalten wir ihn. Er ist das Erste in diesem Land, wo unser Name draufsteht.', mood: 'chill' },

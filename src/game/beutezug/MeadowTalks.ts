@@ -9,7 +9,7 @@ export const MEADOW_TALKS: Record<MeadowName, readonly (readonly DialogueBeat[])
     [
       { who: 'Gwen Stutefani', text: 'Ja, die Mähne ist echt. Blond ab Werk. Gwen Stutefani, Haflingerin. Das Dorf zum Namen liegt gleich da oben.', mood: 'smug' },
       { who: 'Ich', text: 'Ich heiße Igel. Mehr Mühe hat sich da keiner gemacht.', mood: 'dry' },
-      { who: 'Stoney', text: 'Bruder, fast eins fünfzig Schulterhöhe und kein einziges Kabel. So eine Verschwendung.', mood: 'chill' }
+      { who: 'Stoney', text: 'Fast eins fünfzig Schulterhöhe und kein einziges Kabel. So eine Verschwendung.', mood: 'chill' }
     ],
     [
       { who: 'Gwen Stutefani', text: 'Alle Haflinger der Welt gehen auf einen einzigen Hengst zurück. Folie, Schluderns, 1874. Ein Vater für alle.', mood: 'smug' },

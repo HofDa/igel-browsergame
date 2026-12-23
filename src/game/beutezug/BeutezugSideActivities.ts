@@ -13,38 +13,38 @@ export interface RosiBreathStep {
 export const ROSI_BREATH_STEPS: readonly RosiBreathStep[] = [
   {
     bpm: 190,
-    rosiLine: '„Du hechelst ja schlimmer als ein Tourist ohne Schwimmflügel am Lido! Erst wenn der Balken golden leuchtet, in Zeitlupe ausatmen – wie ich damals mit der roten Boje.“',
-    stoneyLine: 'Stoney: „Warte… DU bist DIE Rosi Haselhoff?! ‚I’ve Been Looking for Moos‘ lief bei mir auf Kassette!“'
+    rosiLine: '„Hundertneunzig. Bei dem Puls fängt man normalerweise an, etwas zu verkaufen. Wart, bis der Balken golden ist, und atme dann aus.“',
+    stoneyLine: 'Stoney: „Singst du noch?“'
   },
   {
     bpm: 112,
-    rosiLine: '„Ja, ja, Platin-Nuss 1989 und drei Sommer Rettungsschwimmermaus am Kalterer See. Jetzt konzentrier dich – Bauchatmung statt Zugabe!“',
-    stoneyLine: 'Stoney: „Darf ich nachher ein Autogramm auf mein Lieblings-Zündkabel, Legende?!“'
+    rosiLine: '„Nein. Hundertzwölf. Weiteratmen. Er auch. Er vor allem woanders.“',
+    stoneyLine: 'Stoney: „Ich hab die Kassette noch. Ein bisschen angebissen.“'
   },
   {
     bpm: 48,
-    rosiLine: '„Stark. Langsamer als mein berühmter Zeitlupen-Sprint am Strand. Weißt du: Elon Maus wiegt auch nur zwanzig Gramm – aber statt auszuatmen, betoniert er aus Angst das ganze Tal.“',
-    stoneyLine: 'Stoney: „Bruder… mein Puls ist schon bei zwölf. Und Rosi hat echt mehr Durchblick als ganz Meran.“'
+    rosiLine: '„Achtundvierzig. Elon Maus wiegt genauso viel wie ich. Der atmet seit Jahren nur ein.“',
+    stoneyLine: 'Stoney: „Ich glaub, ich bin schon bei zwölf. Ist das gut?“'
   },
   {
     bpm: 14,
-    rosiLine: '„Vierzehn Schläge – Baywatch-Niveau! Echtes Naturwissen: Im Winterschlaf senken Igel ihren Puls von fast 200 auf unter 20. Kein Encore, ich übe Winterschlaf.“',
-    stoneyLine: 'Stoney: „Tiefenentspannt UND eine echte Südtirol-Ikone getroffen! Her mit der Belohnung!“'
+    rosiLine: '„Vierzehn. Genau so. Wer jetzt redet, fängt von vorne an.“',
+    stoneyLine: 'Stoney nickt. Sehr langsam.'
   }
 ];
 
 export const ROSI_DECOYS = [
   {
-    label: '🎤 „Zugabe! Looking for Moos!“',
-    scold: 'Rosi Haselhoff: „Meine Bühnenjahre sind vorbei – außer vielleicht für ein Akustik-Set im April! Weiter atmen!“'
+    label: '🎤 „Zugabe!“',
+    scold: 'Rosi Haselhoff: „Es gibt keine Zugabe. Schon das Konzert war ein Versehen.“'
   },
   {
-    label: '🛟 „Zeitlupe am Lido!“',
-    scold: 'Rosi Haselhoff: „Ohne Schwimmabzeichen bleibt die rote Rettungsboje schön im Trockenen! Puls runter!“'
+    label: '🛟 Jemand ruft um Hilfe',
+    scold: 'Rosi Haselhoff: „Der steht im Flachen. Weiteratmen.“'
   },
   {
-    label: '📄 ImmoMaus erhöht Miete!',
-    scold: 'Rosi Haselhoff: „Ignorier Elon Maus’ Briefe – im Vinschgau zahlt niemand Miete! Tief ausatmen!“'
+    label: '📄 Brief von der ImmoMaus',
+    scold: 'Rosi Haselhoff: „Briefe macht man im April auf.“'
   }
 ] as const;
 
@@ -60,30 +60,30 @@ export interface JuryOption {
 export const KIM_ALM_JURY_OPTIONS: readonly JuryOption[] = [
   {
     id: 'kim',
-    label: '🏆 Kims Gold-Glocke gewinnt',
-    sublabel: '„Glänzt bis hinunter nach Bruneck!“',
+    label: '🏆 Kims goldene Glocke',
+    sublabel: '„Die sieht man bis Bruneck.“',
     reactionWho: 'Kim Kuhdashian',
     reactionText:
-      '„Endlich jemand mit Geschmack! Milka schmollt jetzt eine Woche im Heu – nehmt meinen Reserve-Glitzerkram!“',
-    stoneyLine: 'Stoney: „Klare Jury-Entscheidung, Bruder. Hauptsache die Beute glänzt.“'
+      '„Danke. Milka hat das nicht gehört. Milka! Hast du das gehört?“',
+    stoneyLine: 'Stoney: „Und jetzt langsam rückwärts, Bruder.“'
   },
   {
     id: 'milka',
-    label: '🔔 Milkas Vintage-Glocke gewinnt',
-    sublabel: '„Echter Patina-Klang statt Bling-Bling!“',
+    label: '🔔 Milkas alte Glocke',
+    sublabel: '„Die hat wenigstens schon etwas erlebt.“',
     reactionWho: 'Kim Kuhdashian',
     reactionText:
-      '„Skandal! … Aber gut, mein PR-Berater sagt, Drama bringt Reichweite. Hier euer Jury-Honorar!“',
-    stoneyLine: 'Stoney: „Drama zahlt am besten, Mann.“'
+      '„Interessant. Und wer hat dich gefragt? … Ich. Stimmt. Da ist dein Honorar.“',
+    stoneyLine: 'Stoney: „Sie hat es gut aufgenommen. Geh trotzdem nicht hinter ihr vorbei.“'
   },
   {
     id: 'both',
-    label: '✨ Beide sind „voll Instagram-tauglich“',
-    sublabel: 'Diplomatischer Südtirol-Kompromiss',
+    label: '✨ Beide gleich schön',
+    sublabel: 'Feige, aber sicher',
     reactionWho: 'Kim Kuhdashian',
     reactionText:
-      '„Oh, Doppel-Krone! Das teilen wir sofort in der Alm-Story – schnappt euch den Glitzer-Beutel!“',
-    stoneyLine: 'Stoney: „Bruder, Diplomatie ist der einfachste Coup überhaupt.“'
+      '„Beide. Gut. Dann bin ich nicht Zweite. Mehr wollte ich nicht wissen.“',
+    stoneyLine: 'Stoney: „Das ist Politik. Die verdienen auch gut.“'
   }
 ];
 
@@ -99,30 +99,30 @@ export interface InfluencerSabotageOption {
 export const PFAURAGNI_SABOTAGE_OPTIONS: readonly InfluencerSabotageOption[] = [
   {
     id: 'cable',
-    label: '⚡ Stoney kappt das Ringlicht-Kabel',
-    sublabel: '„Warmer Akku, fremder Mailänder Marder-Duft – knips!“',
-    chatSpam: '💬 Chat: „Äh… warum ist plötzlich stockdunkel? Wo ist der Beauty-Filter hin?!“',
+    label: '⚡ Stoney ans Ringlicht-Kabel',
+    sublabel: '„Es ist warm, und es brummt. Ich mein ja nur.“',
+    chatSpam: '💬 Chat: „Ist das der Filter?“ · „Es ist dunkel. Sehr authentisch.“',
     chiaraMeltdown:
-      '„NOOO, mein 400-€-Glow!! Ohne Ringlicht sehe ich aus wie ein gewöhnlicher Fasan!! Stream AUS!“',
-    stoneyLine: 'Stoney: „Gutes Kupfer, leichter Prosecco-Abgang – und schon ist der Geheimtipp wieder geheim!“'
+      '„Licht! Wo ist mein Licht? So sehe ich ja aus wie ein Fasan!“',
+    stoneyLine: 'Stoney: „Ich hab nichts gegen Fasane. Im Gegenteil.“'
   },
   {
     id: 'musk',
-    label: '☁️ Stoneys Moschus-Photobomb live im Stream',
-    sublabel: 'Stoney posiert direkt hinter ihr mit voller Duftdrüse',
-    chatSpam: '💬 Chat: „OMG was ist das für eine grüne Wolke hinter ihr?! Ist das der neue Südtirol-Filter?!“',
+    label: '☁️ Stoney stellt sich dazu',
+    sublabel: 'Er muss gar nichts machen. Nur dastehen.',
+    chatSpam: '💬 Chat: „Warum weint sie?“ · „Schön, so viel Gefühl.“',
     chiaraMeltdown:
-      '„IHHH!! Warum riecht sogar mein Smartphone plötzlich nach nassem Steinmarder?! Besties, ich lösch sofort den Standort-Tag!!“',
-    stoneyLine: 'Stoney: „Mein natürliches Revier-Parfüm rettet mal wieder die Südtiroler Mieten, Bruder.“'
+      '„Was … was riecht da? Das geht nicht mehr raus. Das ist Seide!“',
+    stoneyLine: 'Stoney: „Sie hat gesagt, sie will was Echtes.“'
   },
   {
     id: 'factcheck',
-    label: '🦔 Igel-Faktencheck live im Stream-Chat',
-    sublabel: '„Nur Zecken, Regen & kein WLAN – bleibt lieber daheim!“',
-    chatSpam: '💬 Chat: „Kein 5G?! Und 3 Kilo Moos Kurtaxe?! Ich storniere sofort meinen Miet-SUV!!“',
+    label: '🦔 Im Chat die Wahrheit schreiben',
+    sublabel: '„Drei Stunden Stau, ein Klo, viele Zecken.“',
+    chatSpam: '💬 Chat: „EIN Klo?“ · „Storniert.“ · „Storniert.“',
     chiaraMeltdown:
-      '„WAS?! 100.000 Leute haben gerade abgesagt?! Ihr ruiniert mein #DolomitesVibes-Business!!“',
-    stoneyLine: 'Stoney: „Trockener Igel-Humor schlägt jeden Algorithmus, Mann.“'
+      '„Hunderttausend Absagen? Wer hat das mit dem Klo geschrieben?“',
+    stoneyLine: 'Stoney: „Ein Satz, Bruder. Ich hätt ein ganzes Kabel gebraucht.“'
   }
 ];
 
@@ -136,21 +136,21 @@ export interface TriviaQuestion {
 export const IGEL_POP_TRIVIA: readonly TriviaQuestion[] = [
   {
     statement:
-      '„Trockenmauern am Vinschger Sonnenberg speichern tagsüber Sonne und bieten hunderten Käfern, Grillen und Eidechsen Schutz.“',
+      '„Trockenmauern am Vinschger Sonnenberg speichern tagsüber Wärme. In den Fugen wohnen Käfer, Grillen und Eidechsen.“',
     isTrue: true,
     rightFeedback:
-      'Volltreffer! Genau deshalb sind unverfugte Trockenmauern das echte Schlaraffenland für Igel.',
+      'Stimmt! Solange sie keiner verfugt.',
     wrongFeedback:
-      'Doch, das stimmt zu 100 %! In den warmen Steinfugen wimmelt es von Insekten – probier’s nochmal!'
+      'Doch, das stimmt! In den warmen Fugen wimmelt es. Noch einmal!'
   },
   {
     statement:
-      '„Igel zahlen in Südtirol ab dem zweiten Lebensjahr automatisch Zweitwohnungssteuer auf ihren Laubhaufen.“',
+      '„Igel zahlen in Südtirol ab dem zweiten Lebensjahr Zweitwohnungssteuer auf ihren Laubhaufen.“',
     isTrue: false,
     rightFeedback:
-      'Natürlich erfunden – das hätte sich höchstens Elon Maus für die ImmoMaus AG ausgedacht!',
+      'Erfunden! Aber sag es nicht Elon Maus.',
     wrongFeedback:
-      'Haha, zum Glück erfunden! Sonst könnten wir gleich im Abflussrohr schlafen – tipp auf „Erfunden“!'
+      'Nein, erfunden. Noch! Probier es noch einmal.'
   }
 ];
 
@@ -164,31 +164,31 @@ export interface WattenRound {
 /** Authentic South Tyrolean „Watten“-Deuten rounds at the Eisacktal Buschenschank barrel! */
 export const WATTEN_ROUNDS: readonly WattenRound[] = [
   {
-    tellTitle: 'Runde 1/3 · Stoney zwinkert auffällig mit dem linken Auge!',
-    stoneyTell: 'Merke beim Südtiroler Watten: Zwinkern bedeutet „Ich hab den Weli (Schell-Sechser)!“',
+    tellTitle: 'Runde 1/3 · Stoney zwinkert.',
+    stoneyTell: 'Zwinkern heißt: Er hat den Weli, den Schell-Sechser.',
     correctCard: 'weli',
-    winLine: 'Stoney: „WELI! Der Dachs schaut drein wie ein geschorenes Schaf – 1:0 für uns!“'
+    winLine: 'Stoney: „Der Weli. Eins zu null.“'
   },
   {
-    tellTitle: 'Runde 2/3 · Stoney rümpft kurz die Nase (und schnüffelt)!',
-    stoneyTell: 'Merke beim Watten-Deuten: Nase rümpfen heißt „Der Max (Herz-König) liegt bereit!“',
+    tellTitle: 'Runde 2/3 · Stoney rümpft die Nase.',
+    stoneyTell: 'Nase rümpfen heißt: Er hat den Max, den Herz-König.',
     correctCard: 'max',
-    winLine: 'Stoney: „MAX! Passt schun, Bruder – der Fuchs schwitzt schon!“'
+    winLine: 'Stoney: „Der Max. Zwei zu null, Bruder.“'
   },
   {
-    tellTitle: 'Runde 3/3 · Stoney schnalzt leise mit der Zunge!',
-    stoneyTell: 'Merke beim Watten-Deuten: Zunge schnalzen bedeutet „Spitze (Eichel-Siebener) – jetzt ausschaffen!“',
+    tellTitle: 'Runde 3/3 · Stoney schnalzt mit der Zunge.',
+    stoneyTell: 'Schnalzen heißt: Er hat den Spitz, den Eichel-Siebener.',
     correctCard: 'spitze',
-    winLine: 'Stoney: „SPITZE & AUSGESCHAFFT! Gwonnen! A richtige Gaudi, her mit dem Glitzer-Pott!“'
+    winLine: 'Stoney: „Der Spitz. Das war’s.“'
   }
 ];
 
 export const BIATHLON_COMMENTARY: readonly string[] = [
-  '🎙️ Stoney: „Treffer 1! Sauber abgeräumt wie ein Profi in Antholz!“',
-  '🎙️ Stoney: „Treffer 2! Das Publikum im Pustertal tobt!“',
-  '🎙️ Stoney: „Treffer 3! Ruhiger Puls wie bei Rettungsschwimmermaus Rosi Haselhoff in Meran!“',
-  '🎙️ Stoney: „Treffer 4! Nur noch eine Scheibe bis Olympia-Gold 2026!“',
-  '🎙️ Stoney: „FÜNF VON FÜNF!! KOA STRAFRUNDE – GOLD FÜR IGEL & STONEY!“'
+  '🎙️ Stoney: „Eins. Das Publikum tobt nicht. Es ist auch keins da.“',
+  '🎙️ Stoney: „Zwei. Im Stadion wird es still. Vorher war es auch still.“',
+  '🎙️ Stoney: „Drei. Ruhige Pfote. Keine Ahnung, woher.“',
+  '🎙️ Stoney: „Vier. Jetzt nur nicht freuen. Liegt ihm ja.“',
+  '🎙️ Stoney: „Fünf. Gold. Ich hab einen Zapfen im Auge, das ist alles.“'
 ];
 
 export interface WorldSubTargetDef {
@@ -233,32 +233,32 @@ export const HIDDEN_SNIFF_STASHES: readonly HiddenStashDef[] = [
 /** Ambient road-trip banter lines evolving along the 3-Act buddy arc (reluctant ally -> partner -> brother). */
 export const REGIONAL_BANTER: Record<RegionId, readonly string[]> = {
   sexten: [
-    '„Bun dé, Stachelkugel! Glamping-Decks, 5-€-Foto-Drehkreuz – und überall klebt dieses goldene Maus-Logo. Ein Coup, dann siehst mich nie wieder… versprochen.“',
-    '„Witterst du den Münchner SUV da unten? Vier Stunden Brenner-Blockabfertigung – schön heißer Motor und Fremd-Marder! Halte kurz die Luft an!“'
+    '„Überall die goldene Maus. Auf dem Deck, auf dem Müll, auf dem Müll vom Deck.“',
+    '„Der SUV da unten kommt aus München. Vier Stunden Stau am Brenner, der Motor glüht noch. Wart kurz.“'
   ],
   pustertal: [
-    '„Hörst du die Musikkapelle im Zeltfest?! Und drüben wartet noch der Antholz-Biathlon-Stand von Olympia 2026 – gar nicht so übel mit dir, Stachel-Kollege.“',
-    '„Buddel Spencer gräbt hier seine Dachs-Riggertalschleife – schneller als Elon Maus’ Planierraupen!“'
+    '„Im Zelt spielt die Musikkapelle. Die hören dich nicht. Die hören nicht einmal sich.“',
+    '„Da drüben gräbt Buddel Spencer. Er sagt, er ist im Zeitplan. Er sagt nicht, in welchem.“'
   ],
   eisacktal: [
-    '„Geröstete Keschtn, Siaßer, Watten am Weinfass – und drüben glänzt der neue Walther-Maus-Park neben Ötzis Lauben! Wir geben ein ziemlich gutes Team ab, Partner.“',
-    '„Auf der A22 steht wieder Blockabfertigung – für mich das reinste All-You-Can-Sniff-Kabel-Buffet!“'
+    '„Keschtn, Sußer, Karten am Weinfass. Wenn uns keiner suchen würde, wär das ein Urlaub.“',
+    '„Auf der A22 stehen sie wieder. Zwölf Kilometer warme Motoren. Man muss auch Nein sagen können.“'
   ],
   kaltern: [
-    '„Fünfzig Wochen leerstehende Zweitwohnsitze – aber eine warme Piaggio Ape 50 parkt direkt an der Straße! Holen wir uns Elons Akten, Partner!“',
-    '„Chiara Pfauragni streamt hier für die ImmoMaus AG – wenn wir ihr Ringlicht kappen, platzt Elons Preisblase.“'
+    '„Fünfzig Wochen leer, und trotzdem brennt Licht. Da, eine Ape. Die wohnt wenigstens hier.“',
+    '„Wenn sie sagt, der See ist geheim, dann ist er es ab morgen nicht mehr.“'
   ],
   meran: [
-    '„Palmen in den Alpen, der neue E-Zug rollt bald rüber in den Vinschgau – und Elon Maus wartet oben am Pulverturm. Bleib nah bei mir… auch wenn ich stinke.“',
-    '„Drüben blinkt schon wieder ein EU-Herdenschutz-Laserzaun wegen einer 350-g-Stachelkugel…“'
+    '„Palmen. In den Alpen. Und oben am Pulverturm sitzt Elon Maus. … Du, wenn der was über mich sagt, frag zuerst mich.“',
+    '„Der Zaun da blinkt wegen dir. Vierhundert Gramm, und schon ein Fall für die EU.“'
   ],
   vinschgau: [
-    '„Glurns, Bruder! Ungespritzte Palabirnen-Streuobstwiese, Igel Pop an der Trockenmauer, neue E-Vinschger-Bahn bis Mals – schean schaug’s aus!“',
-    '„Der letzte Schienenersatz-Bus parkt noch am Ortsrand – und hier hüpfen einem die Heuschrecken freiwillig vor die Schnauze!“'
+    '„Keine Kamera, kein Schild, und die Heuschrecken springen einem ins Maul. Ich such noch den Fehler.“',
+    '„Der Schienenersatzbus steht auch noch da. Den hat keiner ersetzt.“'
   ],
   reschensee: [
-    '„Stille, Mondlicht, der Turm von Alt-Graun… hier oben vergisst man sogar das Sprücheklopfen, Bruder.“',
-    '„Und dieser Oldtimer am Ufer… Zündkabel aus den Siebzigern, Mann. Ein Stück echte Geschichte.“'
+    '„Da vorn steht er. … Ich sag grad nichts.“',
+    '„Der Oldtimer steht seit den Siebzigern da. Das Kabel lass ich ihm. Vielleicht.“'
   ]
 };
 

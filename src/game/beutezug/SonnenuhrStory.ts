@@ -91,7 +91,7 @@ export const UHR_INTRO: readonly DialogueBeat[] = [
 export const BOARD_TALK: readonly DialogueBeat[] = [
   { who: TAFEL, text: '9 Uhr: Frühstück, inklusive. 10 Uhr: Check-out. 11 Uhr: Frühschoppen. 12 Uhr: Mittagsruhe. 1 Uhr: Late Check-out, 45 Euro.' },
   { who: TAFEL, text: 'Der Hahn ist Teil des Erlebnisses. Bitte nicht füttern, bitte nicht bewerten. Ihre ImmoMaus.' },
-  { who: 'Stoney', text: 'Von der Nacht steht da nichts, Bruder. Die ist nicht im Preis.', mood: 'smug' }
+  { who: 'Stoney', text: 'Von der Nacht steht da nichts. Die ist nicht im Preis.', mood: 'smug' }
 ];
 
 /** The first time they hear an hour. After that they only grumble. */
@@ -110,14 +110,14 @@ export const REACTIONS: Record<Exclude<Outcome, 'leave'>, readonly DialogueBeat[
     { who: EINS, text: 'Inklusive.', mood: 'chill' },
     { who: ZWEI, text: 'Wir hatten noch keines.', mood: 'alert' },
     { who: EINS, text: 'Dann ist es noch nicht zehn.', mood: 'smug' },
-    { who: 'Stoney', text: 'Die gehen nicht, Bruder. Nicht ohne die Semmeln, die sie schon bezahlt haben.', mood: 'dry' }
+    { who: 'Stoney', text: 'Die gehen nicht. Nicht ohne die Semmeln, die sie schon bezahlt haben.', mood: 'dry' }
   ],
   drink: [
     { who: DREI, text: 'Elf Uhr! Frühschoppen!', mood: 'alert' },
     { who: ZWEI, text: 'Ist das nicht zu früh?', mood: 'chill' },
     { who: DREI, text: 'Heißt ja so.', mood: 'smug' },
     { who: EINS, text: 'Ich könnte danach gleich noch einmal frühstücken.', mood: 'chill' },
-    { who: 'Stoney', text: 'Falsche Richtung, Bruder. Die werden gerade gemütlich.', mood: 'dry' }
+    { who: 'Stoney', text: 'Falsche Richtung. Die werden gerade gemütlich.', mood: 'dry' }
   ],
   nap: [
     { who: DREI, text: 'Zwölf Uhr. Mittagsruhe!', mood: 'alert' },
@@ -177,7 +177,7 @@ export const SOLO_LATER: readonly (readonly DialogueBeat[])[] = [
   ]
 ];
 
-export const SOLO_WAITS = '„Er kräht, wenn du unter einem Berg stehst und rufst. Welche Stunde, steht auf der Tafel, Bruder.“';
-export const SOLO_FED = '„Gefrühstückt haben sie, Bruder. Was kommt auf der Tafel danach?“';
+export const SOLO_WAITS = '„Er kräht, wenn du unter einem Berg stehst und rufst. Welche Stunde, steht auf der Tafel.“';
+export const SOLO_FED = '„Gefrühstückt haben sie. Was kommt auf der Tafel danach?“';
 /** After a few hours that did not help. */
-export const READ_IT = '„Lies die Tafel von oben nach unten, Bruder. Erst essen, dann gehen. Machen wir auch so.“';
+export const READ_IT = '„Lies die Tafel von oben nach unten. Erst essen, dann gehen. Machen wir auch so.“';

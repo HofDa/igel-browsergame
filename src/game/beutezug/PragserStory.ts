@@ -99,7 +99,7 @@ export const PRAGS_INTRO: readonly DialogueBeat[] = [
   { who: TERENCE_MURMEL, text: 'Hinten anstellen. Ich stehe seit elf.', mood: 'dry' },
   { who: 'Ich', text: 'Seit elf Uhr?', mood: 'dry' },
   { who: TERENCE_MURMEL, text: 'Seit 2011.', mood: 'dry' },
-  { who: 'Stoney', text: 'Und was gibt es am Ende, Bruder?', mood: 'chill' },
+  { who: 'Stoney', text: 'Und was gibt es am Ende?', mood: 'chill' },
   { who: TERENCE_MURMEL, text: 'Ein Boot. 45 Minuten für 55 Euro. Nur dass man als Murmeltier keine Kreditkarte bekommt. Die schreiben einem im Winter, und keiner macht auf.', mood: 'dry' },
   { who: 'Ich', text: 'Wo willst du denn hin?', mood: 'dry' },
   { who: TERENCE_MURMEL, text: 'Heim. Da drüben unterm Seekofel ist eine Tür, da kommt man nur mit dem Boot hin. Ich bin damals kurz raus, sie haben hier eine Fernsehserie gedreht. Nur kurz, hab ich gesagt.', mood: 'chill' },
@@ -142,7 +142,7 @@ export const SWAN_LATER: readonly (readonly DialogueBeat[])[] = [
   ],
   [
     { who: SWAN_NAME, text: 'Boot sechs dürft ihr nehmen, wenn keiner schaut. Aber wer Boot neun findet, kriegt einen Finderlohn.', mood: 'dry' },
-    { who: 'Stoney', text: 'Ich könnte eins anmalen, Bruder.', mood: 'smug' }
+    { who: 'Stoney', text: 'Ich könnte eins anmalen.', mood: 'smug' }
   ]
 ];
 
@@ -177,7 +177,7 @@ export const SWAN_CALLS = {
 
 export const CAUGHT: readonly DialogueBeat[] = [
   { who: SWAN_NAME, text: 'BOOT SECHS! Sie sind auf drei Fotos und auf keiner Liste!', mood: 'alert' },
-  { who: 'Stoney', text: 'Wir sind nur zufällig im Bild, Bruder. Das ist hier jeder.', mood: 'smug' },
+  { who: 'Stoney', text: 'Wir sind nur zufällig im Bild. Das ist hier jeder.', mood: 'smug' },
   { who: SWAN_NAME, text: 'Zurück an den Steg. Und ich suche jetzt weiter Boot neun.', mood: 'alert' },
   { who: TERENCE_MURMEL, text: 'Wenn einer das Handy hebt, zählt er im Kopf bis drei. Da muss man weg sein. Ich hab denen lange genug zugeschaut.', mood: 'dry' }
 ];
@@ -201,7 +201,7 @@ export const OPENED: readonly DialogueBeat[] = [
   { who: OLD, text: 'Sind die Hirten noch draußen? Die hinter dem Schatz her waren? Darum haben sie damals das ganze Tal geflutet.', mood: 'alert' },
   { who: 'Ich', text: 'Hirten nicht. Aber jetzt kommen alle wegen dem Wasser.', mood: 'dry' },
   { who: OLD, text: '… Und nach dem Schatz fragt keiner?', mood: 'chill' },
-  { who: 'Stoney', text: 'Ich könnte kurz fragen, Bruder.', mood: 'smug' },
+  { who: 'Stoney', text: 'Ich könnte kurz fragen.', mood: 'smug' },
   { who: 'Ich', text: 'Stoney.', mood: 'dry' },
   { who: 'Stoney', text: 'Nur fürs Protokoll.', mood: 'smug' },
   { who: TERENCE_MURMEL, text: 'Danke fürs Mitnehmen. Und wenn wer nach mir fragt: Ich bin nur kurz weg.', mood: 'chill' }

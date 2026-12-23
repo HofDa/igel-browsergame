@@ -1,4 +1,5 @@
 import type { StorageLike } from '../systems/SaveSystem';
+import { ALL_LESSONS } from './FirstCoupLessons';
 
 /** Regions ordered East (right) → West (left), matching real Südtirol geography. */
 export type RegionId =
@@ -55,7 +56,7 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     bonusDropLoot: 0,
     escapeSpeedBoost: 1,
     tastingNote:
-      '„Bruder… erst wollt ich mich nur am warmen Motor aufwärmen, und dann riech ich einen Münchner Tiefgaragen-Marder am Zündkabel! Frechheit! Einmal wegbeißen – jetzt tanz ich dem Wachhund eine ganze Oper vor!“',
+      '„Ich wollt mich nur aufwärmen. Aber da war einer aus München dran, an dem Kabel. In meinem Tal! Jetzt hab ich Energie, Bruder. Wo ist der Hund?“',
     accentColor: 0xffc857
   },
   ebike: {
@@ -70,14 +71,14 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     bonusDropLoot: 0,
     escapeSpeedBoost: 1.05,
     tastingNote:
-      '„Schön warmer Akku – und zack, fremde Marder-Duftmarke am Ladekabel! Nix da, Südtirol gehört uns. Einmal flüsterleise durchgenagt, jetzt öffne ich jedes Tor wie Butter.“',
+      '„Kleines Kabel, leiser Biss. So ein Rad kostet neuntausend Euro und steht seit Juni an derselben Wand. Jetzt mach ich dir jedes Tor auf.“',
     accentColor: 0x6ce8c2
   },
   tractor: {
     id: 'tractor',
     vehicleLabel: 'Südtiroler Hof-Traktor',
     perkTitle: 'Schwerlast-Abwurf',
-    perkSummary: 'Stoney wirft doppelten Glitzerkram & dicke Vorräte ab.',
+    perkSummary: 'Stoney wirft doppelt so viel Glitzerkram und dicke Vorräte ab.',
     durationSec: 90,
     distractMultiplier: 1.1,
     cooldownMultiplier: 0.85,
@@ -85,14 +86,14 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     bonusDropLoot: 14,
     escapeSpeedBoost: 1,
     tastingNote:
-      '„Warmer Dieselblock, Jahrgang ’98… und der Rivale vom Nachbarhof hat seine Nase ans Kabel gedrückt! Den Duft beiß ich ihm raus – jetzt rüttle ich ganze Pergolen leer!“',
+      '„Diesel, achtundneunziger Jahrgang. Und der vom Nachbarhof hat schon hingerochen, der Depp. Jetzt rüttel ich an allem, was hängt.“',
     accentColor: 0xff8f4f
   },
   vespa: {
     id: 'vespa',
     vehicleLabel: 'Piaggio Ape 50 / Vespa',
-    perkTitle: 'Zweitakt-Flucht-Turbo',
-    perkSummary: 'Spürbarer Tempo- & Ausdauer-Schub bei Hof-Alarm.',
+    perkTitle: 'Zweitakt-Flucht',
+    perkSummary: 'Schneller und ausdauernder bei Hof-Alarm.',
     durationSec: 75,
     distractMultiplier: 1.2,
     cooldownMultiplier: 0.72,
@@ -100,7 +101,7 @@ export const CABLE_MENU: Readonly<Record<CableStrainId, CableStrainSpec>> = {
     bonusDropLoot: 4,
     escapeSpeedBoost: 1.22,
     tastingNote:
-      '„Kuschlig warm unterm Zweitakter-Motor der Piaggio Ape – und was riech ich?! Einen fremden Tal-Marder am Zündkabel! Ein wütender Biss – meine Schnurrhaare vibrieren im Zweitakt, wir fliegen durch die Hecken!“',
+      '„Zweitakter. Da zittern mir die Schnurrhaare noch am Sonntag. Wenn jetzt wer rennt, renn ich vorne.“',
     accentColor: 0xff6b9d
   }
 };
@@ -133,7 +134,7 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     title: 'Samtpfoten',
     cost: 28,
     description: '40 % weniger Schrittlärm auf Schotter, Holz und trockenem Laub.',
-    quote: 'Stefan Rabe: „Für zwanzig Kronkorken extra verrat ich dir, wie man auf Kies schwebt.“'
+    quote: 'Stefan Rabe: „Auf Kies hört dich der ganze Hof. Damit hört dich nur noch der halbe.“'
   },
   {
     id: 'backentaschen',
@@ -142,7 +143,7 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     title: 'Backentaschen XL',
     cost: 36,
     description: 'Taschen-Beutelimit steigt von 60 auf 120 Glitzerkram + 20 % Bonus-Beute.',
-    quote: 'Sau’l Goodman: „Paragraph 9 Beweis-Sicherung! Je mehr Glitzerkram ihr aus Elon Maus’ Kassen rettet, desto wasserdichter meine Klage.“'
+    quote: 'Sau’l Goodman: „Das ist keine Beute, das sind Beweismittel. Je mehr, desto besser.“'
   },
   {
     id: 'trueffelnase',
@@ -151,7 +152,7 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     title: 'Trüffelnase Pro',
     cost: 42,
     description: 'Schnüffeln enthüllt auch versteckten Glitzerkram, Kisten & Kabel-Spots weit voraus.',
-    quote: 'Stefan Rabe: „Glänzt im Dunkeln besser als ein verlorener Ehering am Kalterer See.“'
+    quote: 'Stefan Rabe: „Riecht, was andere verloren haben. Damit hab ich mein Nest bezahlt.“'
   },
   {
     id: 'feinschmecker',
@@ -160,7 +161,7 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     title: 'Feinschmecker-Zündung',
     cost: 50,
     description: 'Stoneys Kabel-Kick hält doppelt so lang und lädt 25 % schneller nach.',
-    quote: 'Stoney: „Erst die Motorwärme genießen, dann fremde Rivalen wegbeißen – Sau’l nennt das juristisch ‚Notwehr am Zündkabel‘.“'
+    quote: 'Stoney: „Sau’l nennt es Notwehr am Zündkabel. Ich nenn es Abendessen.“'
   },
   {
     id: 'moos_teppich',
@@ -168,26 +169,26 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     seller: 'stefan_rabe',
     title: 'Vinschgau-Moos-Samtteppich',
     cost: 35,
-    description: 'Luxus-Polsterung für deine mietfreie Villa Sonnenschein am Sonnenberg.',
-    quote: 'Weich wie im Fünf-Sterne-Chalet, nur ohne 450 € Reinigungsgebühr.'
+    description: 'Weicher Boden für die Villa Sonnenschein.',
+    quote: 'Wie im Fünf-Sterne-Chalet, nur ohne Endreinigung.'
   },
   {
     id: 'sonnenstein_lounge',
     category: 'villa',
     seller: 'stefan_rabe',
-    title: 'Warme Sonnenstein-Lounge',
+    title: 'Warmer Sonnenstein',
     cost: 48,
-    description: 'Speichert die Vinschger Herbstsonne bis tief in den Januar.',
-    quote: 'Südhang, unverbaut, null Nebenkosten.'
+    description: 'Speichert die Vinschger Herbstsonne bis in den Jänner.',
+    quote: 'Südhang, unverbaut. Nebenkosten: die Sonne.'
   },
   {
     id: 'insekten_bar',
     category: 'villa',
     seller: 'saul_goodman',
-    title: 'All-You-Can-Eat Insekten-Bar',
+    title: 'Insekten-Bar',
     cost: 55,
-    description: 'Lockt Laufkäfer, Heuschrecken und Grillen direkt an die Trockenmauer.',
-    quote: 'Sau’l Goodman: „Steuerfrei, unpfändbar und garantiert ohne ImmoMaus-Klausel! Das erste schuldenfreie Buffet westlich von Meran.“'
+    description: 'Lockt Laufkäfer, Heuschrecken und Grillen an die Trockenmauer.',
+    quote: 'Sau’l Goodman: „Unpfändbar. Läuft ja davon.“'
   },
   {
     id: 'glitzer_leuchter',
@@ -195,7 +196,7 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     seller: 'stefan_rabe',
     title: 'Glitzerkram-Kronleuchter',
     cost: 65,
-    description: 'E-Bike-Reflektoren & Törggelen-Kronkorken als edle Deko.',
+    description: 'E-Bike-Reflektoren und Kronkorken vom Törggelen. Man muss nur blinzeln.',
     quote: 'Stefan Rabe: „Fast zu schade zum Verkaufen. Fast.“'
   },
   {
@@ -204,8 +205,8 @@ export const SHOP_ITEMS: readonly ShopItemSpec[] = [
     seller: 'stefan_rabe',
     title: 'Südtiroler Marende-Brett',
     cost: 50,
-    description: 'Speck, Vinschger Schüttelbrot, Bergkäse & Palabirnen für eure mietfreie Villa Sonnenschein.',
-    quote: 'Stoney: „Endlich mietfrei marenden, Bruder – passt schun!“'
+    description: 'Speck, Schüttelbrot, Bergkäse und Palabirnen auf einem Brett.',
+    quote: 'Stoney: „Marende daheim, Bruder. Ich hab immer nur Marende bei anderen gehabt.“'
   }
 ];
 
@@ -305,6 +306,8 @@ export interface BeutezugSaveData {
   coldOpenDone: boolean;
   /** Stoney has explained once that running is loud. */
   noiseHint?: boolean;
+  /** What Stoney has shown during the first coup (bits of LESSONS). */
+  lessons?: number;
   /** Where the pass has been stamped. */
   stamps?: string[];
   /** Side quests under way, so that a reload does not begin them again. */
@@ -581,6 +584,7 @@ export class BeutezugSaveStore {
         tastedStrains: stringList(parsed.tastedStrains).filter((s): s is CableStrainId => s in CABLE_MENU),
         sommelierMastered: Boolean(parsed.sommelierMastered),
         noiseHint: parsed.noiseHint === true || undefined,
+        lessons: Number.isInteger(parsed.lessons) ? parsed.lessons! & ALL_LESSONS : undefined,
         stamps: stringList(parsed.stamps),
         jobs: readJobs(parsed.jobs),
         inspectedAds: stringList(parsed.inspectedAds),

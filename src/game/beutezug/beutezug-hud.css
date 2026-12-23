@@ -754,6 +754,77 @@
 
 .bz-stoney-say[hidden] { display: none; }
 
+/* Stoney's lessons in the first coup: at the bottom next to the keys, on phones in the head (see below) */
+.bz-lesson {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px);
+  transform: translateX(-50%);
+  width: min(460px, 92vw);
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 7px 10px 9px;
+  border-radius: 13px;
+  border: 2px solid #ffd45e;
+  background: #102620f2;
+  color: #fff3d2;
+  box-shadow: 0 4px 14px #06130f99;
+  text-align: left;
+  font: 600 15px/1.35 system-ui, sans-serif;
+}
+.bz-lesson[hidden], .bz-lesson > [hidden],
+.bz-ui:has(.bz-dialogue-box:not([hidden])) .bz-lesson { display: none; }
+.bz-lesson i {
+  grid-row: 1 / span 3;
+  align-self: start;
+  width: 40px;
+  height: 40px;
+  margin-top: 3px;
+  border-radius: 9px;
+  border: 2px solid #1f1810;
+  background: #dcc697 100% 42% / 200% no-repeat;
+  image-rendering: pixelated;
+}
+.bz-lesson b { font-size: 12px; font-weight: 800; color: #ffd45e; }
+.bz-lesson p, .bz-lesson small { grid-column: 2 / -1; margin: 0; }
+.bz-lesson small { font-size: 12.5px; font-weight: 500; font-style: italic; color: #b9d8c6; }
+.bz-lesson button {
+  pointer-events: auto;
+  appearance: none;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid #5f8573;
+  background: none;
+  color: #cfe3d6;
+  font: 600 12px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bz-lesson.urgent { border-color: #ff8a6b; }
+.bz-lesson.urgent b { color: #ffab8f; }
+.bz-lesson.done { border-color: #7fd6a0; }
+.bz-lesson.done b { color: #9be8b6; }
+.bz-ui:has(.bz-lesson:not([hidden])) .bz-objective { display: none; }
+.bz-ui[data-lesson="map"] .bz-minimap-btn { outline: 3px solid #ffd45e; outline-offset: 2px; }
+.bz-ui kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 .4em;
+  border-radius: 5px;
+  border: 1px solid #c9a468;
+  border-bottom-width: 3px;
+  background: #23443a;
+  color: #ffe8b0;
+  font: 700 .88em/1.45 system-ui, sans-serif;
+  text-align: center;
+}
+.bz-controls { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 1.35; }
+.bz-controls dt { font-weight: 700; color: #ffe39c; }
+.bz-controls dd { margin: 0; color: #e2f0e4; }
+
 /* Bold GTA-style Südtirol mission banner */
 .bz-banner {
   position: fixed;
@@ -1862,6 +1933,17 @@
   width: 100%;
   flex-basis: 100%;
 }
+.bz-touch .bz-lesson {
+  position: static;
+  transform: none;
+  width: min(100%, 440px);
+  flex-basis: min(100%, 440px);
+  column-gap: 8px;
+  padding: 5px 8px 7px;
+  font-size: 14.5px;
+}
+.bz-touch .bz-lesson button { min-height: 34px; }
+.bz-touch .bz-center:has(.bz-banner:not([hidden])) .bz-lesson { display: none; }
 .bz-touch .bz-banner-card { padding: 8px 12px; }
 .bz-touch .bz-banner-card h2 { font-size: 17px; }
 .bz-touch .bz-banner-card p { margin: 3px 0 0; font-size: 12px; }
@@ -1888,6 +1970,11 @@
   .bz-touch .bz-heist-meter { display: none; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
+  .bz-touch .bz-lesson { font-size: 13px; line-height: 1.25; grid-template-columns: 34px 1fr auto; padding: 3px 7px 5px; }
+  .bz-touch .bz-lesson i { width: 34px; height: 34px; }
+  .bz-touch .bz-lesson small { display: none; }
+  .bz-touch .bz-lesson button { min-height: 28px; }
+  .bz-touch .bz-center:has(.bz-lesson:not([hidden])) .bz-stoney-say { display: none; }
   .bz-touch .bz-topbar { flex-wrap: nowrap; }
   .bz-touch .bz-stats { flex: 0 0 116px; min-width: 0; padding: 4px 6px; font-size: 11px; }
   .bz-touch .bz-center { flex: 1 1 0; order: 0; }

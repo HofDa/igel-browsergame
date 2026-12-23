@@ -38,30 +38,30 @@ export interface EncounterTemplate {
 export const ENCOUNTER_TEMPLATES: readonly EncounterTemplate[] = [
   {
     kind: 'immo_drone',
-    title: 'ImmoMaus Makler-Drohne!',
-    subtitle: 'Schnapp dir den abgeworfenen Glitzer-Koffer, bevor sie abzieht!',
+    title: 'Makler-Drohne',
+    subtitle: 'Schnapp dir den Glitzer-Koffer, bevor sie abzieht.',
     durationSec: 36,
     rewardGlitzer: 18,
     rewardProviant: 15,
-    stoneyCallout: '„Bruder! Elon Maus’ Werbe-Drohne verliert Glitzerkram – schnapp den Koffer!“'
+    stoneyCallout: '„Da fliegt die ImmoMaus und verliert Glitzerkram. Hinterher!“'
   },
   {
     kind: 'hiker_pack',
-    title: 'Vergessener Wander-Rucksack!',
-    subtitle: 'Speck-Krümel, Apfelspalten & ein glänzender Karabiner am Wegesrand.',
+    title: 'Vergessener Rucksack',
+    subtitle: 'Speck, Apfelspalten und ein glänzender Karabiner am Wegrand.',
     durationSec: 40,
     rewardGlitzer: 15,
     rewardProviant: 45,
-    stoneyCallout: '„Jemand hat beim Drei-Zinnen-Selfie seinen Jausen-Rucksack vergessen, Mann!“'
+    stoneyCallout: '„Da hat wer seinen Rucksack stehen lassen. Fürs Foto, wahrscheinlich.“'
   },
   {
     kind: 'hot_oldtimer',
-    title: 'Heißgefahrener Oldtimer!',
-    subtitle: 'Pfeif Stoney ans Kabel (Q / Stoney-Taste) für Super-Kabel-Kick + Bonus!',
+    title: 'Warmer Oldtimer',
+    subtitle: 'Pfeif Stoney ans Kabel (Q / Stoney-Taste) für einen Kabel-Kick mit Bonus.',
     durationSec: 38,
     rewardGlitzer: 22,
     rewardProviant: 20,
-    stoneyCallout: '„Whoa, riechst du das?! Frisch geparkter Oldtimer – glühend warm und voller Rivalen-Duft!“'
+    stoneyCallout: '„Ein Oldtimer, frisch abgestellt. Der knackt noch. Pfeif mich ran, Bruder.“'
   }
 ];
 

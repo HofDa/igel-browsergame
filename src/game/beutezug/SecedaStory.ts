@@ -26,7 +26,7 @@ export const QUEUE_TALKS: readonly (readonly DialogueBeat[])[] = [
   ],
   [
     { who: 'Platz 39', text: 'Machst du kurz eins von mir und dem Drehkreuz? Nein, ohne den Berg. Der stört.', mood: 'smug' },
-    { who: 'Stoney', text: 'Bruder, morgen steht hier ein Drehkreuz fürs Drehkreuz.', mood: 'chill' }
+    { who: 'Stoney', text: 'Morgen steht hier ein Drehkreuz fürs Drehkreuz.', mood: 'chill' }
   ]
 ];
 
@@ -45,13 +45,13 @@ export const MONROE_TALKS: readonly (readonly DialogueBeat[])[] = [
 
 /** Chiara hands over the camera. */
 export const CHIARA_ASKS: readonly DialogueBeat[] = [
-  { who: CHIARA, text: 'STOPP! Raus aus dem Bild! Ich bin hier GANZ allein mit der Natur!', mood: 'alert' },
+  { who: CHIARA, text: 'Stopp! Raus aus dem Bild! Ich bin hier ganz allein mit der Natur!', mood: 'alert' },
   { who: 'Ich', text: 'Ich bin die Natur.', mood: 'dry' },
   { who: CHIARA, text: 'Süß. Hast du Daumen? Mein Kameramann sitzt noch im Tal, sein Timeslot ist erst um 21:30. Du drückst ab. Nur ich und die Berge. Der Filter heißt „Einsamkeit“.', mood: 'smug' },
   { who: 'Stoney', text: 'Und was zahlst du?', mood: 'chill' },
   { who: CHIARA, text: 'Reichweite.', mood: 'smug' },
   { who: 'Ich', text: 'Davon kommt man nicht durch den Winter.', mood: 'dry' },
-  { who: 'Stoney', text: 'Nimm die Kamera, Bruder. Alles, was du knipst, geht live an 4,2 Millionen. Und niemand hat gesagt, wohin du zielen sollst.', mood: 'chill' }
+  { who: 'Stoney', text: 'Nimm die Kamera. Alles, was du knipst, geht live an 4,2 Millionen. Und niemand hat gesagt, wohin du zielen sollst.', mood: 'chill' }
 ];
 
 /** After the third true picture. Where she flees to depends on whether the lake is burnt already. */
@@ -62,8 +62,8 @@ export function chiaraLeaves(lakeDone: boolean): readonly DialogueBeat[] {
     {
       who: CHIARA,
       text: lakeDone
-        ? 'Erst der See, jetzt der Berg! Ihr seid SO un-aesthetic! Ich zieh weiter. Nach Ibiza!'
-        : 'Ihr seid SO un-aesthetic! Ich zieh weiter an den Kalterer See. Der ist noch TOTAL geheim!',
+        ? 'Erst der See, jetzt der Berg. Und Ibiza war ausgebucht. Ich höre auf. Also, mit den Bergen.'
+        : 'Mit euch kann man nicht einsam sein. Ich zieh weiter an den Kalterer See. Der ist noch total geheim.',
       mood: 'alert'
     }
   ];
@@ -93,22 +93,22 @@ export const PHOTO_LABELS: Record<PhotoSubject, string> = {
 interface PhotoReaction { chiara: string; chat: string }
 
 const REACTIONS: Record<PhotoTruth, PhotoReaction> = {
-  queue: { chiara: 'Was war da drauf?! Das sind … meine engsten Freunde!', chat: 'Ist das die Seceda oder die Sicherheitskontrolle in München?' },
+  queue: { chiara: 'Was war da drauf? Das sind … meine engsten Freunde!', chat: 'Ist das die Seceda oder die Sicherheitskontrolle in München?' },
   turnstile: { chiara: 'Das ist Kunst! Das gehört zum Berg!', chat: 'Eine Tür auf einer Wiese. Fünf Euro. Ich storniere.' },
-  contract: { chiara: 'Das ist PRIVAT! Finger weg von meiner Tasche!', chat: '‚Honorar: ein Geheimtipp pro Woche.‘ Unterschrift: eine goldene Maus. #Werbung' }
+  contract: { chiara: 'Das ist privat! Weg von meiner Tasche!', chat: '‚Honorar: ein Geheimtipp pro Woche.‘ Unterschrift: eine goldene Maus. #Werbung' }
 };
 
 /** The picture she wants never is the picture she wants. */
 const RETAKES: readonly PhotoReaction[] = [
-  { chiara: 'Nochmal. Ich hab geblinzelt.', chat: 'So einsam! 😍 Wo ist das? Ich buche!' },
+  { chiara: 'Nochmal. Ich hab geblinzelt.', chat: 'So einsam! Wo ist das? Ich buche!' },
   { chiara: 'Nochmal. Der Berg schaut komisch.', chat: 'Ganz allein da oben. Ich komme mit 14 Freundinnen!' },
   { chiara: 'Nochmal. Kannst du den Wind wegmachen?', chat: 'Gibt es dort Parkplätze für Busse?' },
   { chiara: 'Aufnahme 48. Das Licht war bei Aufnahme 3 besser.', chat: 'Wer fotografiert da eigentlich, wenn sie allein ist?' }
 ];
 
 const ASIDE: Record<'stoney' | 'mountain', PhotoReaction> = {
-  stoney: { chiara: 'Wer ist DAS denn?', chat: 'Süß, ein Wiesel!' },
-  mountain: { chiara: 'Da bin ICH ja gar nicht drauf!', chat: 'Endlich einmal ein schönes Bild.' }
+  stoney: { chiara: 'Wer ist das denn?', chat: 'Süß, ein Wiesel!' },
+  mountain: { chiara: 'Da bin ich ja gar nicht drauf!', chat: 'Endlich einmal ein schönes Bild.' }
 };
 
 /** What a photo taken with its middle at `x` shows. Whatever Chiara wanted to hide wins. */

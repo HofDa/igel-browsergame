@@ -100,7 +100,7 @@ export const WRONG_SONGS: readonly (readonly DialogueBeat[])[] = [
   ]
 ];
 
-export const LEFT_FIRST = '„Noten liest man von links nach rechts, Bruder. Bring den ganz links in Ordnung und schau nicht mehr zurück.“';
+export const LEFT_FIRST = '„Noten liest man von links nach rechts. Bring den ganz links in Ordnung und schau nicht mehr zurück.“';
 export const SHEET_TALK: readonly DialogueBeat[] = [
   { who: 'Liedtafel', text: 'Schwarz: wo sie sitzen sollen. Rot: wo sie sitzen. Darunter steht: „Bitte nicht mitsingen.“' }
 ];

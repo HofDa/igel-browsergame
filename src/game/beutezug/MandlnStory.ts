@@ -77,16 +77,16 @@ export const MANDLN_INTRO: readonly DialogueBeat[] = [
   { who: TOAD, text: 'Nicht so laut. Ich zähle.', mood: 'dry' },
   { who: 'Ich', text: 'Was?', mood: 'dry' },
   { who: TOAD, text: 'Die Mandln. Zwölf müssen es sein. Meine Großmutter hat sie gezählt, meine Mutter hat sie gezählt, jetzt zähle ich. Seit ein paar Abenden komme ich auf dreizehn.', mood: 'alert' },
-  { who: 'Stoney', text: 'Bruder, vielleicht soll sie aufhören, sich abzuschlecken.', mood: 'smug' },
+  { who: 'Stoney', text: 'Vielleicht soll sie aufhören, sich abzuschlecken.', mood: 'smug' },
   { who: TOAD, text: 'Zähl du. Geh zu jedem hin, lass keinen aus. Und wenn der Nebel kommt: nicht stehen bleiben. Das halten sie für eine Bewerbung.', mood: 'dry' }
 ];
 
 /** Remarks while counting, keyed by how many it was. */
 export const COUNT_REMARKS: Readonly<Record<number, string>> = {
-  2: '„Steine, Bruder. Wir zählen Steine. Das ist der Tiefpunkt.“',
+  2: '„Steine. Wir zählen Steine. Das ist der Tiefpunkt.“',
   5: '„Der da hat vorhin woanders hingeschaut.“',
   8: '„Riechst du das? Eben. Hier riecht es nach gar nichts.“',
-  11: '„Bruder, wer hat das Radio ausgemacht?“'
+  11: '„Wer hat das Radio ausgemacht?“'
 };
 
 export const ALL_COUNTED: readonly DialogueBeat[] = [
@@ -97,7 +97,7 @@ export const ALL_COUNTED: readonly DialogueBeat[] = [
 ];
 
 export const AT_THE_HEART: readonly DialogueBeat[] = [
-  { who: 'Stoney', text: 'Bruder. Die stehen jetzt näher.', mood: 'alert' },
+  { who: 'Stoney', text: 'Du. Die stehen jetzt näher.', mood: 'alert' },
   { who: 'Ich', text: 'Ich weiß.', mood: 'dry' },
   { who: 'Stoney', text: 'Und wen haben sie da gerade gezählt?', mood: 'alert' },
   { who: 'Ich', text: 'Mich.', mood: 'dry' },
