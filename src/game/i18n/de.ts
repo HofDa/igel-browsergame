@@ -1,7 +1,7 @@
 import type { TranslationDictionary } from './types';
 
 export const de: TranslationDictionary = {
-  title: 'IGEL – Reise in den Winterschlaf',
+  title: 'Strawanzen – Reise in den Winterschlaf',
   subtitle: 'Von der Streuobstwiese bis zum Keschtnhain',
   menu: {
     continueGame: 'Fortsetzen (Nacht {night})',

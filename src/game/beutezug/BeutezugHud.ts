@@ -2999,7 +2999,7 @@ export class BeutezugHud {
     };
     buttons.push(mapBtn, wattenBtn, classicBtn, menuBtn);
 
-    this.openModalFrame('Pause · IGEL & STONEY', (body) => {
+    this.openModalFrame('Pause · Strawanzen', (body) => {
       const moss = document.createElement('button');
       moss.type = 'button';
       moss.className = 'bz-btn';

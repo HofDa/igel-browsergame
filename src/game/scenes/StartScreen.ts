@@ -70,9 +70,9 @@ export function openStartScreen(): StartScreen {
   page.className = classicOnly ? 'title-screen' : 'title-screen beutezug-cover';
   page.classList.toggle('touch-menu', isTouchGameplayEnvironment());
   page.innerHTML = classicOnly
-    ? `<header><span>Südtirol</span><h1><img src="./igel.svg" alt="IGEL"></h1><p>Reise in den Winterschlaf</p></header>
+    ? `<header><span>Südtirol · Jahr 1</span><h1><img src="./strawanzen.svg" alt="STRAWANZEN"></h1><p>Reise in den Winterschlaf</p></header>
        <nav aria-label="Hauptmenü"></nav>`
-    : `<header><span>Südtirol · Jahr 2</span><h1><img src="./igel.svg" alt="IGEL"></h1><p>&amp; STONEY · Der große Südtirol-Beutezug</p></header>
+    : `<header><span>Südtirol</span><h1><img src="./strawanzen.svg" alt="STRAWANZEN"></h1><p>Die große Reise</p></header>
        <nav aria-label="Hauptmenü"></nav>`;
   const nav = page.querySelector('nav')!;
   const bar = document.createElement('progress');

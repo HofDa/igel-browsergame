@@ -35,7 +35,8 @@ try {
 
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.locator('.title-screen.beutezug-cover').waitFor();
-    await page.getByText(/STONEY/i).waitFor();
+    await page.getByRole('img', { name: /STRAWANZEN/i }).waitFor();
+    await page.getByText('Die große Reise').waitFor();
     await page.getByRole('button', { name: 'Neues Spiel' }).waitFor();
     await page.getByRole('button', { name: 'Jahr 1: Klassisch' }).waitFor();
 
